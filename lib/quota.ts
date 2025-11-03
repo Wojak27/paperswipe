@@ -1,0 +1,102 @@
+import { createClient } from '@/lib/supabase/server';
+import { getTodayDateString } from './time';
+
+export const QUOTA_LIMITS = {
+  rights: 10,
+  bookmarks: 5,
+} as const;
+
+export interface UserQuota {
+  rights_used: number;
+  bookmarks_used: number;
+  limits: typeof QUOTA_LIMITS;
+}
+
+/**
+ * Get or create today's quota for a user
+ */
+export async function getUserQuota(userId: string): Promise<UserQuota> {
+  const supabase = await createClient();
+  const today = getTodayDateString();
+
+  const { data, error } = await supabase
+    .from('user_quotas')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('date', today)
+    .single();
+
+  if (error || !data) {
+    // Create new quota entry for today
+    const { data: newData } = await supabase
+      .from('user_quotas')
+      .insert({
+        user_id: userId,
+        date: today,
+        rights_used: 0,
+        bookmarks_used: 0,
+      })
+      .select()
+      .single();
+
+    return {
+      rights_used: newData?.rights_used || 0,
+      bookmarks_used: newData?.bookmarks_used || 0,
+      limits: QUOTA_LIMITS,
+    };
+  }
+
+  return {
+    rights_used: data.rights_used,
+    bookmarks_used: data.bookmarks_used,
+    limits: QUOTA_LIMITS,
+  };
+}
+
+/**
+ * Increment right swipe quota
+ */
+export async function incrementRightQuota(userId: string): Promise<boolean> {
+  const supabase = await createClient();
+  const today = getTodayDateString();
+
+  // Get current quota
+  const quota = await getUserQuota(userId);
+
+  if (quota.rights_used >= QUOTA_LIMITS.rights) {
+    return false; // Quota exceeded
+  }
+
+  // Increment
+  const { error } = await supabase
+    .from('user_quotas')
+    .update({ rights_used: quota.rights_used + 1 })
+    .eq('user_id', userId)
+    .eq('date', today);
+
+  return !error;
+}
+
+/**
+ * Increment bookmark quota
+ */
+export async function incrementBookmarkQuota(userId: string): Promise<boolean> {
+  const supabase = await createClient();
+  const today = getTodayDateString();
+
+  // Get current quota
+  const quota = await getUserQuota(userId);
+
+  if (quota.bookmarks_used >= QUOTA_LIMITS.bookmarks) {
+    return false; // Quota exceeded
+  }
+
+  // Increment
+  const { error } = await supabase
+    .from('user_quotas')
+    .update({ bookmarks_used: quota.bookmarks_used + 1 })
+    .eq('user_id', userId)
+    .eq('date', today);
+
+  return !error;
+}

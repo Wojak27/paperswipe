@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/jobs/slate",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/jobs/ingest",
+      "schedule": "15 3 * * *"
+    }
+  ]
+}

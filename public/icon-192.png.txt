@@ -1,0 +1,5 @@
+This is a placeholder for the 192x192 PWA icon.
+To create actual icons:
+1. Use any icon generator like https://realfavicongenerator.net/
+2. Or use ImageMagick: convert -size 192x192 xc:'#3b82f6' -gravity center -pointsize 80 -fill white -annotate +0+0 'arXiv' icon-192.png
+3. Create icon-192.png (192x192px) and icon-512.png (512x512px)
