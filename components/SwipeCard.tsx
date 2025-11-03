@@ -21,10 +21,17 @@ interface SwipeCardProps {
 export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [pdfExpanded, setPdfExpanded] = useState(false);
+  const [mobileExpanded, setMobileExpanded] = useState(false);
+  const [alwaysExpand, setAlwaysExpand] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('alwaysExpandMobile') === 'true';
+    }
+    return false;
+  });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const pdfCache = usePDFCache();
-  const [pdfLoading, setPdfLoading] = useState(!pdfCache.hasCache(paper.id));
+  const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfError, setPdfError] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null); // Desktop canvas
   const mobileCanvasRef = useRef<HTMLCanvasElement>(null); // Mobile preview canvas
@@ -36,7 +43,30 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
     setCurrentPage(1);
     setTotalPages(1);
     pdfDocRef.current = null;
-  }, [paper.id]);
+    setPdfError(false);
+
+    // Check if we have cached data to avoid showing loading state
+    const hasCachedData = pdfCache.hasCache(paper.id);
+    setPdfLoading(!hasCachedData);
+
+    // Only set initial state on paper change, don't force it
+    if (alwaysExpand && !mobileExpanded) {
+      setMobileExpanded(true);
+    } else if (!alwaysExpand && paper.id) {
+      // Reset to collapsed when paper changes if alwaysExpand is off
+      setMobileExpanded(false);
+    }
+  }, [paper.id, pdfCache]);
+
+  // Handle always expand toggle
+  const toggleAlwaysExpand = () => {
+    const newValue = !alwaysExpand;
+    setAlwaysExpand(newValue);
+    setMobileExpanded(newValue);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('alwaysExpandMobile', String(newValue));
+    }
+  };
 
   // Render PDF page to canvas
   useEffect(() => {
@@ -167,21 +197,46 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
       <div
         className="w-full bg-card border border-border rounded-2xl shadow-xl overflow-hidden cursor-pointer transition-all duration-300"
         onClick={handleCardClick}
-        style={{ minHeight: '500px', maxHeight: '85vh' }}
+        style={{
+          minHeight: '500px',
+          maxHeight: mobileExpanded ? '90vh' : '85vh',
+        }}
       >
         {/* Mobile Layout - Vertical Stack with Scroll Container */}
-        <div className="flex flex-col p-4 sm:p-6 md:hidden overflow-y-auto h-full">
-          {/* Title */}
-          <h2 className="text-lg font-bold line-clamp-2 mb-2">
-            {paper.title}
-          </h2>
+        <div
+          className="flex flex-col md:hidden overflow-y-auto transition-all duration-300"
+          style={{
+            height: mobileExpanded ? '90vh' : 'auto',
+            maxHeight: mobileExpanded ? '90vh' : '85vh',
+          }}
+        >
+          {/* Always Expand Toggle - At the very top */}
+          <div className="px-4 pt-3 pb-2 flex items-center justify-between bg-card">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={alwaysExpand}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  toggleAlwaysExpand();
+                }}
+                className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
+              />
+              <span className="text-xs text-muted-foreground">Always expand PDF</span>
+            </label>
+          </div>
 
-          {/* PDF First Page Preview - Expandable on Mobile */}
+          {/* PDF First Page Preview - Full Width, Expandable on Mobile */}
           {!pdfError && (
             <div
-              className="mb-3 rounded-lg overflow-hidden bg-muted relative cursor-pointer hover:opacity-90 transition-opacity md:hidden"
-              style={{ height: '160px', minHeight: '160px' }}
-              onClick={handlePdfClick}
+              className="bg-muted relative md:hidden w-full"
+              style={{
+                height: mobileExpanded ? '500px' : '200px',
+                minHeight: mobileExpanded ? '500px' : '200px',
+                marginLeft: 0,
+                marginRight: 0,
+                transition: 'none',
+              }}
             >
               {pdfLoading && (
                 <div className="absolute inset-0 flex items-center justify-center">
@@ -194,48 +249,99 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
                 style={{
                   width: '100%',
                   height: '100%',
-                  objectFit: 'cover',
+                  objectFit: mobileExpanded ? 'contain' : 'cover',
                   objectPosition: 'top'
                 }}
               />
-              <div className="absolute bottom-2 right-2 bg-black/60 text-white text-xs px-2 py-1 rounded">
-                Tap to expand
+              <div className="absolute bottom-2 right-2 flex gap-2">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMobileExpanded(!mobileExpanded);
+                  }}
+                  className="bg-black/60 text-white text-xs px-2 py-1 rounded hover:bg-black/80 transition-colors"
+                >
+                  {mobileExpanded ? 'Collapse' : 'Expand'}
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handlePdfClick(e);
+                  }}
+                  className="bg-black/60 text-white text-xs px-2 py-1 rounded hover:bg-black/80 transition-colors"
+                >
+                  Full Screen
+                </button>
               </div>
+              {/* Page Navigation Controls for Mobile Preview */}
+              {totalPages > 1 && (
+                <div className="absolute bottom-2 left-2 flex items-center gap-1 bg-background/95 backdrop-blur-sm border border-border rounded-full px-2 py-1 shadow-lg">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 rounded-full"
+                    onClick={handlePrevPage}
+                    disabled={currentPage === 1}
+                  >
+                    <ChevronLeft className="h-3 w-3" />
+                  </Button>
+                  <span className="text-xs font-medium min-w-[60px] text-center">
+                    {currentPage}/{totalPages}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 rounded-full"
+                    onClick={handleNextPage}
+                    disabled={currentPage === totalPages}
+                  >
+                    <ChevronRight className="h-3 w-3" />
+                  </Button>
+                </div>
+              )}
             </div>
           )}
 
-          {/* Abstract */}
-          <div className="mb-3">
-            <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
-              {paper.abstract}
+          {/* Content section with padding */}
+          <div className="px-4 sm:px-6 py-4">
+            {/* Title - Now below PDF */}
+            <h2 className="text-lg font-bold mb-3 leading-tight">
+              {paper.title}
+            </h2>
+
+            {/* Abstract */}
+            <div className="mb-3">
+              <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
+                {paper.abstract}
+              </p>
+            </div>
+
+            {/* Categories */}
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {paper.categories.slice(0, 4).map(cat => (
+                <span
+                  key={cat}
+                  className="px-2 py-0.5 bg-secondary text-secondary-foreground text-xs rounded-full"
+                >
+                  {cat}
+                </span>
+              ))}
+            </div>
+
+            {/* Authors */}
+            <p className="text-sm text-muted-foreground mb-1 line-clamp-1">
+              {authorsDisplay}
+            </p>
+
+            {/* Published date */}
+            <p className="text-xs text-muted-foreground">
+              Published {timeAgo(paper.published_at)}
             </p>
           </div>
 
-          {/* Categories */}
-          <div className="flex flex-wrap gap-1.5 mb-2">
-            {paper.categories.slice(0, 4).map(cat => (
-              <span
-                key={cat}
-                className="px-2 py-0.5 bg-secondary text-secondary-foreground text-xs rounded-full"
-              >
-                {cat}
-              </span>
-            ))}
-          </div>
-
-          {/* Authors */}
-          <p className="text-sm text-muted-foreground mb-1 line-clamp-1">
-            {authorsDisplay}
-          </p>
-
-          {/* Published date */}
-          <p className="text-xs text-muted-foreground">
-            Published {timeAgo(paper.published_at)}
-          </p>
-
           {/* Hint */}
           {!expanded && (
-            <p className="text-xs text-primary mt-2 text-center">
+            <p className="text-xs text-primary px-4 pb-4 text-center">
               Tap to expand, swipe to decide
             </p>
           )}
