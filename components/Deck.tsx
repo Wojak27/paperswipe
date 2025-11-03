@@ -91,6 +91,14 @@ export default function Deck({ initialPapers }: DeckProps) {
       if (response.ok) {
         const data = await response.json();
         setQuota(data.quota.rights_used, data.quota.bookmarks_used);
+
+        // Dispatch streak update event
+        if (data.streak) {
+          window.dispatchEvent(new CustomEvent('streak-updated', {
+            detail: { streak: data.streak }
+          }));
+        }
+
         showToast({
           message: action === 'hot' ? 'Added to Hot' : 'Bookmarked',
           type: 'success',

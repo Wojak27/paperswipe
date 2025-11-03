@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { incrementRightQuota, incrementBookmarkQuota, getUserQuota } from '@/lib/quota';
+import { updateStreak, getUserStreak } from '@/lib/streaks';
 
 export async function POST(request: NextRequest) {
   try {
@@ -96,12 +97,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Return updated quota
+    // Update streak for hot swipes (only count hot as engagement)
+    let streak = null;
+    if (action === 'hot') {
+      streak = await updateStreak(user.id);
+    } else {
+      // Just get current streak for display
+      streak = await getUserStreak(user.id);
+    }
+
+    // Return updated quota and streak
     const quota = await getUserQuota(user.id);
 
     return NextResponse.json({
       success: true,
       quota,
+      streak: streak ? {
+        current: streak.current_streak,
+        longest: streak.longest_streak,
+        total: streak.total_swipes,
+      } : null,
     });
   } catch (error) {
     console.error('Error in /api/interactions:', error);

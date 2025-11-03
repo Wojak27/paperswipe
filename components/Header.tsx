@@ -5,10 +5,20 @@ import Link from 'next/link';
 import { useAuthStore } from '@/lib/store';
 import AuthGateModal from './AuthGateModal';
 import { Button } from './ui/button';
+import { createClient } from '@/lib/supabase/client';
+import { LogOut } from 'lucide-react';
+import StreakDisplay from './StreakDisplay';
 
 export default function Header() {
-  const { isAuthenticated, user } = useAuthStore();
+  const { isAuthenticated, user, setUser } = useAuthStore();
   const [showAuthModal, setShowAuthModal] = useState(false);
+
+  const handleLogout = async () => {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    setUser(null);
+    window.location.href = '/';
+  };
 
   return (
     <>
@@ -21,6 +31,7 @@ export default function Header() {
           <div className="flex items-center gap-4">
             {isAuthenticated ? (
               <>
+                <StreakDisplay />
                 <Link href="/deck" className="text-sm hover:underline font-medium">
                   Swipe
                 </Link>
@@ -33,6 +44,15 @@ export default function Header() {
                 <span className="text-xs text-muted-foreground">
                   {user?.email}
                 </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleLogout}
+                  className="text-xs"
+                >
+                  <LogOut className="h-4 w-4 mr-1" />
+                  Logout
+                </Button>
               </>
             ) : (
               <>
