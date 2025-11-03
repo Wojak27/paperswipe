@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { timeAgo } from '@/lib/time';
 import { ExternalLink } from 'lucide-react';
+import HotPapersList from '@/components/HotPapersList';
 
 async function getSavedPapers() {
   const supabase = await createClient();
@@ -13,6 +14,9 @@ async function getSavedPapers() {
   if (!user) {
     return null;
   }
+
+  // Calculate 24 hours ago for Hot papers expiry
+  const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
   // Get user's interactions
   const { data: interactions } = await supabase
@@ -36,8 +40,9 @@ async function getSavedPapers() {
 
   const papersMap = new Map(papers?.map((p) => [p.id, p]) || []);
 
+  // Filter hot papers to last 24 hours only
   const hot = interactions
-    .filter((i) => i.action === 'hot')
+    .filter((i) => i.action === 'hot' && i.created_at >= twentyFourHoursAgo)
     .map((i) => ({ ...papersMap.get(i.paper_id), saved_at: i.created_at }))
     .filter((p) => p.id);
 
@@ -65,53 +70,11 @@ export default async function SavedPage() {
       {/* Hot papers */}
       <section className="mb-12">
         <h2 className="text-2xl font-semibold mb-4 flex items-center gap-2">
-          <span className="text-red-500">❤️</span> Hot ({hot.length})
+          <span className="text-red-500">❤️</span> Today's Hot ({hot.length})
         </h2>
+        <p className="text-sm text-muted-foreground mb-4">Papers you marked as hot in the last 24 hours</p>
 
-        {hot.length === 0 ? (
-          <p className="text-muted-foreground">No hot papers yet</p>
-        ) : (
-          <div className="space-y-4">
-            {hot.map((paper: any) => (
-              <div
-                key={paper.id}
-                className="border border-border rounded-lg p-4 space-y-2"
-              >
-                <h3 className="font-semibold text-lg line-clamp-2">
-                  {paper.title}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {paper.authors.slice(0, 3).join(', ')}
-                  {paper.authors.length > 3 && ` +${paper.authors.length - 3}`}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {paper.categories.slice(0, 4).map((cat: string) => (
-                    <span
-                      key={cat}
-                      className="px-2 py-1 bg-secondary text-secondary-foreground text-xs rounded-full"
-                    >
-                      {cat}
-                    </span>
-                  ))}
-                </div>
-                <div className="flex items-center gap-3 pt-2">
-                  <Button asChild size="sm" variant="default">
-                    <a href={paper.pdf_url} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="w-3 h-3 mr-1" />
-                      PDF
-                    </a>
-                  </Button>
-                  <Button asChild size="sm" variant="outline">
-                    <Link href={`/paper/${paper.id}`}>Details</Link>
-                  </Button>
-                  <span className="text-xs text-muted-foreground ml-auto">
-                    Saved {timeAgo(paper.saved_at)}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        <HotPapersList papers={hot} />
       </section>
 
       {/* Bookmarked papers */}

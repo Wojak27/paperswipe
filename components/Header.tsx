@@ -6,7 +6,7 @@ import { useAuthStore } from '@/lib/store';
 import AuthGateModal from './AuthGateModal';
 import { Button } from './ui/button';
 import { createClient } from '@/lib/supabase/client';
-import { LogOut, Menu, X } from 'lucide-react';
+import { LogOut, Menu, X, Heart } from 'lucide-react';
 import StreakDisplay from './StreakDisplay';
 
 export default function Header() {
@@ -37,9 +37,12 @@ export default function Header() {
             {isAuthenticated ? (
               <>
                 <StreakDisplay />
-                <Link href="/deck" className="text-sm hover:underline font-medium">
-                  Swipe
-                </Link>
+                <Button asChild size="sm" className="bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-md hover:shadow-lg transition-all">
+                  <Link href="/deck" className="gap-1.5">
+                    <Heart className="h-4 w-4 fill-current" />
+                    Swipe
+                  </Link>
+                </Button>
                 <Link href="/me/saved" className="text-sm hover:underline">
                   Saved
                 </Link>
@@ -101,9 +104,12 @@ export default function Header() {
             <nav className="container mx-auto px-4 py-4 flex flex-col gap-3">
               {isAuthenticated ? (
                 <>
-                  <Link href="/deck" className="text-sm py-2 hover:text-primary font-medium" onClick={closeMobileMenu}>
-                    Swipe
-                  </Link>
+                  <Button asChild size="sm" className="bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-md hover:shadow-lg transition-all w-full" onClick={closeMobileMenu}>
+                    <Link href="/deck" className="gap-1.5">
+                      <Heart className="h-4 w-4 fill-current" />
+                      Swipe
+                    </Link>
+                  </Button>
                   <Link href="/me/saved" className="text-sm py-2 hover:text-primary" onClick={closeMobileMenu}>
                     Saved
                   </Link>

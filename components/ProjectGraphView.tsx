@@ -1,0 +1,160 @@
+'use client';
+
+import { useEffect, useState, useRef } from 'react';
+import dynamic from 'next/dynamic';
+import { useToast } from './ui/toast';
+
+// Dynamically import ForceGraph2D to avoid SSR issues
+const ForceGraph2D = dynamic(() => import('react-force-graph-2d'), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-[600px] flex items-center justify-center border border-border rounded-lg bg-secondary/20">
+      <p className="text-muted-foreground">Loading graph...</p>
+    </div>
+  ),
+});
+
+interface GraphNode {
+  id: string;
+  name: string;
+  val: number;
+  color: string;
+}
+
+interface GraphLink {
+  source: string;
+  target: string;
+  value: number;
+}
+
+interface GraphData {
+  nodes: GraphNode[];
+  links: GraphLink[];
+}
+
+interface ProjectGraphViewProps {
+  projectId: string;
+}
+
+export default function ProjectGraphView({ projectId }: ProjectGraphViewProps) {
+  const [graphData, setGraphData] = useState<GraphData>({ nodes: [], links: [] });
+  const [loading, setLoading] = useState(true);
+  const { showToast } = useToast();
+  const graphRef = useRef<any>();
+
+  useEffect(() => {
+    fetchGraphData();
+  }, [projectId]);
+
+  const fetchGraphData = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch(`/api/projects/${projectId}/graph`);
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch graph data');
+      }
+
+      const data = await response.json();
+      setGraphData(data);
+    } catch (error) {
+      console.error('Error fetching graph data:', error);
+      showToast({
+        message: 'Failed to load graph visualization',
+        type: 'error'
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="w-full h-[600px] flex items-center justify-center border border-border rounded-lg bg-secondary/20">
+        <p className="text-muted-foreground">Loading graph...</p>
+      </div>
+    );
+  }
+
+  if (graphData.nodes.length === 0) {
+    return (
+      <div className="w-full h-[600px] flex items-center justify-center border border-border rounded-lg bg-secondary/20">
+        <div className="text-center">
+          <p className="text-muted-foreground mb-2">No papers to visualize</p>
+          <p className="text-sm text-muted-foreground">Add papers to this project to see connections</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative w-full h-[600px] border border-border rounded-lg overflow-hidden bg-background">
+      <ForceGraph2D
+        ref={graphRef}
+        graphData={graphData}
+        width={typeof window !== 'undefined' ? window.innerWidth - 100 : 800}
+        height={600}
+        nodeLabel="name"
+        nodeRelSize={8}
+        nodeColor={(node: any) => node.color}
+        linkWidth={(link: any) => Math.max(link.value, 1)}
+        linkDirectionalArrowLength={6}
+        linkDirectionalArrowRelPos={1}
+        linkDirectionalParticles={2}
+        linkDirectionalParticleWidth={(link: any) => Math.max(link.value * 2, 2)}
+        linkColor={() => 'rgba(100, 100, 100, 0.4)'}
+        nodeCanvasObject={(node: any, ctx: CanvasRenderingContext2D, globalScale: number) => {
+          const label = node.name;
+          const fontSize = 12 / globalScale;
+          ctx.font = `${fontSize}px Sans-Serif`;
+          const textWidth = ctx.measureText(label).width;
+          const bckgDimensions = [textWidth, fontSize].map(n => n + fontSize * 0.2);
+
+          // Draw node circle
+          ctx.fillStyle = node.color || '#3b82f6';
+          ctx.beginPath();
+          ctx.arc(node.x, node.y, 8, 0, 2 * Math.PI, false);
+          ctx.fill();
+
+          // Draw label background
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.fillRect(
+            node.x - bckgDimensions[0] / 2,
+            node.y + 12,
+            bckgDimensions[0],
+            bckgDimensions[1]
+          );
+
+          // Draw label text
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#000';
+          ctx.fillText(
+            label,
+            node.x,
+            node.y + 12 + bckgDimensions[1] / 2
+          );
+        }}
+        onNodeClick={(node: any) => {
+          // Navigate to paper detail page
+          window.location.href = `/paper/${node.id}`;
+        }}
+        cooldownTicks={100}
+        onEngineStop={() => {
+          setTimeout(() => {
+            graphRef.current?.zoomToFit(400, 50);
+          }, 100);
+        }}
+        enableNodeDrag={true}
+        enableZoomInteraction={true}
+        enablePanInteraction={true}
+      />
+      <div className="absolute bottom-4 left-4 bg-background/90 backdrop-blur-sm border border-border rounded-lg p-3 text-xs">
+        <p className="font-semibold mb-1">Citation Graph</p>
+        <p className="text-muted-foreground">Arrows show citation relationships</p>
+        <p className="text-muted-foreground">Click nodes to view paper details</p>
+        <p className="text-muted-foreground">Drag nodes to rearrange</p>
+      </div>
+    </div>
+  );
+}

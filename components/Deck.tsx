@@ -141,6 +141,65 @@ export default function Deck({ initialPapers }: DeckProps) {
     }
   };
 
+  const handleQuickSave = async () => {
+    if (currentIndex >= papers.length) return;
+
+    const paper = papers[currentIndex];
+
+    // Check if authenticated
+    if (!isAuthenticated) {
+      setShowAuthModal(true);
+      return;
+    }
+
+    try {
+      // Fetch default project
+      const response = await fetch('/api/projects');
+      if (!response.ok) {
+        showToast({ message: 'Failed to fetch projects', type: 'error' });
+        return;
+      }
+
+      const data = await response.json();
+      const defaultProject = data.projects?.find((p: any) => p.is_default);
+
+      if (!defaultProject) {
+        showToast({ message: 'No default project found', type: 'error' });
+        return;
+      }
+
+      // Save bookmark interaction
+      await handleSwipe(paper.id, 'bookmark', paper);
+
+      // Add to default project
+      const saveResponse = await fetch(`/api/projects/${defaultProject.id}/papers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paperId: paper.id,
+          paper: paper
+        }),
+      });
+
+      if (saveResponse.ok) {
+        setCurrentIndex(prev => prev + 1);
+        showToast({
+          message: `Saved to ${defaultProject.name}`,
+          type: 'success',
+        });
+      } else {
+        const errorData = await saveResponse.json().catch(() => ({ error: 'Unknown error' }));
+        showToast({
+          message: errorData.error || 'Failed to save',
+          type: 'error'
+        });
+      }
+    } catch (error) {
+      console.error('Error quick saving paper:', error);
+      showToast({ message: 'Failed to save to default project', type: 'error' });
+    }
+  };
+
   const handleBookmarkConfirm = async (projectId: string) => {
     if (!paperToBookmark) return;
 
@@ -265,6 +324,7 @@ export default function Deck({ initialPapers }: DeckProps) {
         onSkip={handleSkip}
         onHot={handleHot}
         onBookmark={handleBookmark}
+        onQuickSave={isAuthenticated ? handleQuickSave : undefined}
         disabled={!canInteract}
       />
 

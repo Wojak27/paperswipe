@@ -1,7 +1,8 @@
 import { redirect, notFound } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
-import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import ProjectDetailContent from '@/components/ProjectDetailContent';
 
 interface Paper {
   id: string;
@@ -94,70 +95,8 @@ export default async function ProjectDetailPage({
         </div>
       </div>
 
-      {/* Papers List */}
-      {papers.length === 0 ? (
-        <div className="text-center py-12 bg-muted/50 rounded-lg">
-          <p className="text-muted-foreground mb-4">
-            No papers in this project yet
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Bookmark papers while swiping to add them to this project
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {papers.map((paper) => (
-            <div
-              key={paper.id}
-              className="p-6 bg-card border border-border rounded-lg hover:border-primary transition-colors"
-            >
-              {/* Title */}
-              <div className="flex items-start justify-between gap-4 mb-3">
-                <h2 className="text-lg font-semibold flex-1">
-                  {paper.title}
-                </h2>
-                <a
-                  href={paper.abs_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary hover:text-primary/80 flex-shrink-0"
-                  title="View on arXiv"
-                >
-                  <ExternalLink className="w-5 h-5" />
-                </a>
-              </div>
-
-              {/* Authors */}
-              <p className="text-sm text-muted-foreground mb-3">
-                {paper.authors.slice(0, 3).join(', ')}
-                {paper.authors.length > 3 && ` +${paper.authors.length - 3} more`}
-              </p>
-
-              {/* Abstract (truncated) */}
-              <p className="text-sm text-foreground/80 line-clamp-3 mb-3">
-                {paper.abstract}
-              </p>
-
-              {/* Categories */}
-              <div className="flex flex-wrap gap-2">
-                {paper.categories.slice(0, 4).map((cat) => (
-                  <span
-                    key={cat}
-                    className="px-2 py-1 bg-secondary text-secondary-foreground text-xs rounded-full"
-                  >
-                    {cat}
-                  </span>
-                ))}
-                {paper.categories.length > 4 && (
-                  <span className="px-2 py-1 text-xs text-muted-foreground">
-                    +{paper.categories.length - 4} more
-                  </span>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {/* Papers Content with View Toggle */}
+      <ProjectDetailContent projectId={params.id} papers={papers} />
     </div>
   );
 }
