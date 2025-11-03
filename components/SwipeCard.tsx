@@ -30,6 +30,13 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
   const expandedCanvasRef = useRef<HTMLCanvasElement>(null);
   const pdfDocRef = useRef<any>(null);
 
+  // Reset pagination when paper changes
+  useEffect(() => {
+    setCurrentPage(1);
+    setTotalPages(1);
+    pdfDocRef.current = null;
+  }, [paper.id]);
+
   // Render PDF page to canvas
   useEffect(() => {
     let cancelled = false;
