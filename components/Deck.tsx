@@ -9,6 +9,7 @@ import AuthGateModal from './AuthGateModal';
 import DetailSheet from './DetailSheet';
 import PaywallCard from './PaywallCard';
 import BookmarkDialog from './BookmarkDialog';
+import DeckSettings, { DeckSettingsType } from './DeckSettings';
 import { ArxivPaper } from '@/lib/arxiv';
 import { useAuthStore, useQuotaStore } from '@/lib/store';
 import { useToast } from '@/components/ui/toast';
@@ -27,6 +28,8 @@ export default function Deck({ initialPapers }: DeckProps) {
   const [showPaywall, setShowPaywall] = useState(false);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
   const [paperToBookmark, setPaperToBookmark] = useState<ArxivPaper | null>(null);
+  const [isLoadingPapers, setIsLoadingPapers] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const cardRef = useRef<SimpleSwipeCardRef>(null);
 
   const { isAuthenticated } = useAuthStore();
@@ -245,11 +248,61 @@ export default function Deck({ initialPapers }: DeckProps) {
     setShowDetail(true);
   };
 
+  const handleSettingsApply = async (settings: DeckSettingsType) => {
+    setIsLoadingPapers(true);
+
+    try {
+      // Build query params
+      const params = new URLSearchParams();
+      params.set('cats', settings.categories.join(','));
+
+      // Fetch new papers based on settings
+      const response = await fetch(`/api/papers?${params.toString()}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch papers');
+      }
+
+      const data = await response.json();
+
+      // Reset deck with new papers
+      setPapers(data.items || []);
+      setCurrentIndex(0);
+
+      showToast({
+        message: `Loaded ${data.items?.length || 0} papers`,
+        type: 'success',
+      });
+    } catch (error) {
+      console.error('Error fetching papers:', error);
+      showToast({
+        message: 'Failed to load papers',
+        type: 'error',
+      });
+    } finally {
+      setIsLoadingPapers(false);
+    }
+  };
+
   const canInteract = currentIndex < papers.length && !showPaywall;
 
   return (
     <PDFCacheProvider>
+      <DeckSettings
+        open={showSettings}
+        onOpenChange={setShowSettings}
+        onApply={handleSettingsApply}
+      />
+
       <div className="relative w-full min-h-screen flex items-start justify-center px-2 sm:px-4 pt-10 pb-32 overflow-y-auto">
+        {isLoadingPapers && (
+          <div className="absolute inset-0 flex items-center justify-center bg-background/50 backdrop-blur-sm z-50">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+              <p className="text-sm text-muted-foreground">Loading papers...</p>
+            </div>
+          </div>
+        )}
+
         {showPaywall && (
           <PaywallCard />
         )}
@@ -321,6 +374,7 @@ export default function Deck({ initialPapers }: DeckProps) {
         onHot={handleHot}
         onBookmark={handleBookmark}
         onQuickSave={isAuthenticated ? handleQuickSave : undefined}
+        onSettings={() => setShowSettings(true)}
         disabled={!canInteract}
       />
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { X, Heart, Star } from 'lucide-react';
+import { X, Heart, Star, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface BottomBarProps {
@@ -8,10 +8,11 @@ interface BottomBarProps {
   onHot: () => void;
   onBookmark: () => void;
   onQuickSave?: () => void;
+  onSettings?: () => void;
   disabled?: boolean;
 }
 
-export default function BottomBar({ onSkip, onHot, onBookmark, onQuickSave, disabled }: BottomBarProps) {
+export default function BottomBar({ onSkip, onHot, onBookmark, onQuickSave, onSettings, disabled }: BottomBarProps) {
   return (
     <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50">
       <div className="bg-background/95 backdrop-blur-sm border border-border rounded-full shadow-2xl p-3 sm:p-4">
@@ -37,6 +38,18 @@ export default function BottomBar({ onSkip, onHot, onBookmark, onQuickSave, disa
               title="Quick save to default project"
             >
               <Star className="h-5 w-5 sm:h-6 sm:w-6" />
+            </Button>
+          )}
+
+          {onSettings && (
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-12 w-12 sm:h-14 sm:w-14 rounded-full border-2 hover:bg-blue-50 hover:border-blue-500 hover:text-blue-600 transition-all"
+              onClick={onSettings}
+              title="Settings"
+            >
+              <Settings className="h-6 w-6 sm:h-7 sm:w-7" />
             </Button>
           )}
 
