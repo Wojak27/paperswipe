@@ -70,7 +70,7 @@ export default async function SavedPage() {
       {/* Hot papers */}
       <section className="mb-12">
         <h2 className="text-2xl font-semibold mb-4 flex items-center gap-2">
-          <span className="text-red-500">❤️</span> Today's Hot ({hot.length})
+          <span className="text-red-500">❤️</span> Today's Hot
         </h2>
         <p className="text-sm text-muted-foreground mb-4">Papers you marked as hot in the last 24 hours</p>
 
@@ -80,7 +80,7 @@ export default async function SavedPage() {
       {/* Bookmarked papers */}
       <section>
         <h2 className="text-2xl font-semibold mb-4 flex items-center gap-2">
-          <span className="text-blue-500">🔖</span> Bookmarked ({bookmarked.length})
+          <span className="text-blue-500">🔖</span> Bookmarked
         </h2>
 
         {bookmarked.length === 0 ? (

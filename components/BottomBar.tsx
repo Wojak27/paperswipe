@@ -1,6 +1,6 @@
 'use client';
 
-import { X, Heart, Bookmark, Star } from 'lucide-react';
+import { X, Heart, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface BottomBarProps {
@@ -31,35 +31,24 @@ export default function BottomBar({ onSkip, onHot, onBookmark, onQuickSave, disa
             <Button
               variant="outline"
               size="icon"
-              className="h-9 w-9 sm:h-11 sm:w-11 rounded-full border-2 hover:bg-yellow-50 hover:border-yellow-500 hover:text-yellow-600 transition-all"
+              className="h-11 w-11 sm:h-13 sm:w-13 rounded-full border-2 hover:bg-yellow-50 hover:border-yellow-500 hover:text-yellow-600 transition-all"
               onClick={onQuickSave}
               disabled={disabled}
               title="Quick save to default project"
             >
-              <Star className="h-4 w-4 sm:h-5 sm:w-5" />
+              <Star className="h-5 w-5 sm:h-6 sm:w-6" />
             </Button>
           )}
 
           <Button
-            variant="outline"
-            size="icon"
-            className="h-9 w-9 sm:h-11 sm:w-11 rounded-full border-2 hover:bg-blue-50 hover:border-blue-500 hover:text-blue-500 transition-all"
-            onClick={onBookmark}
-            disabled={disabled}
-            title="Choose project"
-          >
-            <Bookmark className="h-4 w-4 sm:h-5 sm:w-5" />
-          </Button>
-
-          <Button
             variant="default"
             size="icon"
-            className="h-11 w-11 sm:h-13 sm:w-13 rounded-full bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg transition-all"
+            className="h-14 w-14 sm:h-16 sm:w-16 rounded-full bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg hover:shadow-xl transition-all"
             onClick={onHot}
             disabled={disabled}
             title="Mark as hot"
           >
-            <Heart className="h-5 w-5 sm:h-6 sm:w-6 fill-current" />
+            <Heart className="h-7 w-7 sm:h-8 sm:w-8 fill-current" />
           </Button>
         </div>
       </div>

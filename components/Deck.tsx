@@ -249,13 +249,13 @@ export default function Deck({ initialPapers }: DeckProps) {
 
   return (
     <PDFCacheProvider>
-      <div className="relative w-full min-h-screen flex items-start justify-center px-2 sm:px-4 pt-20 pb-32 overflow-y-auto">
+      <div className="relative w-full min-h-screen flex items-start justify-center px-2 sm:px-4 pt-10 pb-32 overflow-y-auto">
         {showPaywall && (
           <PaywallCard />
         )}
 
         {!showPaywall && currentIndex < papers.length ? (
-          <div className="relative w-full max-w-2xl" style={{ minHeight: '600px' }}>
+          <div className="relative w-full max-w-2xl md:max-w-6xl lg:max-w-7xl" style={{ minHeight: '600px' }}>
             {/* Render stack of 3 cards (current + 2 behind) */}
             {[2, 1, 0].map((offset) => {
               const index = currentIndex + offset;
@@ -276,7 +276,7 @@ export default function Deck({ initialPapers }: DeckProps) {
                     pointerEvents: isTopCard ? 'auto' : 'none',
                     transition: 'transform 0.3s ease-out',
                     minHeight: isTopCard ? 'auto' : '500px',
-                    maxHeight: !isTopCard ? '520px' : 'none',
+                    maxHeight:  'none',
                     overflow: !isTopCard ? 'hidden' : 'visible',
                   }}
                 >
@@ -314,10 +314,6 @@ export default function Deck({ initialPapers }: DeckProps) {
             <p className="text-sm mt-2">Come back tomorrow for fresh picks</p>
           </div>
         ) : null}
-      </div>
-
-      <div className="fixed top-14 sm:top-16 left-0 right-0 flex justify-center z-10 pt-2 bg-background/80 backdrop-blur-sm pb-2">
-        <SwipeMeter />
       </div>
 
       <BottomBar

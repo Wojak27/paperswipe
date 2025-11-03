@@ -25,6 +25,25 @@ export async function GET(request: NextRequest) {
 
     const categories = catsParam ? catsParam.split(',') : [];
 
+    // Get authenticated user to filter out their saved papers
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    let excludedPaperIds: Set<string> = new Set();
+
+    // If user is authenticated, fetch their already-interacted papers
+    if (user) {
+      const { data: interactions } = await supabase
+        .from('interactions')
+        .select('paper_id')
+        .eq('user_id', user.id)
+        .in('action', ['hot', 'bookmark']);
+
+      if (interactions && interactions.length > 0) {
+        excludedPaperIds = new Set(interactions.map(i => i.paper_id));
+      }
+    }
+
     // Decode seeds if provided
     let seedIds: string[] = [];
     if (seedsParam) {
@@ -38,8 +57,6 @@ export async function GET(request: NextRequest) {
 
     // If seeds provided, fetch them and rank by similarity
     if (seedIds.length > 0) {
-      const supabase = await createClient();
-
       // Fetch seed papers from DB
       const { data: seedPapers } = await supabase
         .from('papers')
@@ -71,8 +88,13 @@ export async function GET(request: NextRequest) {
         14
       );
 
+      // Filter out already-saved papers
+      const filteredCandidates = candidatesFromArxiv.filter(
+        paper => !excludedPaperIds.has(paper.id)
+      );
+
       // Rank by seeds
-      const ranked = rankBySeeds(seeds, candidatesFromArxiv);
+      const ranked = rankBySeeds(seeds, filteredCandidates);
       const deduplicated = deduplicatePapers(ranked);
       const items = deduplicated.slice(0, 20);
 
@@ -89,7 +111,10 @@ export async function GET(request: NextRequest) {
     // Category-based browse
     if (categories.length > 0) {
       const papers = await fetchRecentByCategories(categories, 100, 14);
-      const deduplicated = deduplicatePapers(papers);
+      const filteredPapers = papers.filter(
+        paper => !excludedPaperIds.has(paper.id)
+      );
+      const deduplicated = deduplicatePapers(filteredPapers);
       const items = deduplicated.slice(0, 20);
 
       return NextResponse.json({
@@ -104,7 +129,10 @@ export async function GET(request: NextRequest) {
 
     // Default: recent AI/ML papers
     const papers = await fetchRecentByCategories(['cs.AI', 'cs.LG'], 50, 7);
-    const deduplicated = deduplicatePapers(papers);
+    const filteredPapers = papers.filter(
+      paper => !excludedPaperIds.has(paper.id)
+    );
+    const deduplicated = deduplicatePapers(filteredPapers);
     const items = deduplicated.slice(0, 20);
 
     return NextResponse.json({
