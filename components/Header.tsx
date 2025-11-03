@@ -8,6 +8,7 @@ import { Button } from './ui/button';
 import { createClient } from '@/lib/supabase/client';
 import { LogOut, Menu, X, Heart } from 'lucide-react';
 import StreakDisplay from './StreakDisplay';
+import SearchBar from './SearchBar';
 
 export default function Header() {
   const { isAuthenticated, user, setUser } = useAuthStore();
@@ -37,6 +38,7 @@ export default function Header() {
             {isAuthenticated ? (
               <>
                 <StreakDisplay />
+                <SearchBar />
                 <Button asChild size="sm" className="bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-md hover:shadow-lg transition-all">
                   <Link href="/deck" className="gap-1.5">
                     <Heart className="h-4 w-4 fill-current" />
@@ -83,7 +85,12 @@ export default function Header() {
 
           {/* Mobile Menu Button */}
           <div className="md:hidden flex items-center gap-2">
-            {isAuthenticated && <StreakDisplay />}
+            {isAuthenticated && (
+              <>
+                <SearchBar />
+                <StreakDisplay />
+              </>
+            )}
             <button
               className="p-2"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
