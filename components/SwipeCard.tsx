@@ -26,8 +26,9 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
   const pdfCache = usePDFCache();
   const [pdfLoading, setPdfLoading] = useState(!pdfCache.hasCache(paper.id));
   const [pdfError, setPdfError] = useState(false);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const expandedCanvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null); // Desktop canvas
+  const mobileCanvasRef = useRef<HTMLCanvasElement>(null); // Mobile preview canvas
+  const expandedCanvasRef = useRef<HTMLCanvasElement>(null); // Mobile expanded canvas
   const pdfDocRef = useRef<any>(null);
 
   // Reset pagination when paper changes
@@ -111,11 +112,14 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
       }
     };
 
-    // Render to main canvas
+    // Render to desktop canvas
     if (canvasRef.current) {
       renderPDF(canvasRef.current, currentPage);
-    } else {
-      setTimeout(() => renderPDF(canvasRef.current, currentPage), 100);
+    }
+
+    // Render to mobile preview canvas
+    if (mobileCanvasRef.current) {
+      renderPDF(mobileCanvasRef.current, currentPage);
     }
 
     // Render to expanded canvas if mobile PDF is expanded
@@ -175,7 +179,7 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
           {/* PDF First Page Preview - Expandable on Mobile */}
           {!pdfError && (
             <div
-              className="mb-3 rounded-lg overflow-hidden bg-muted relative cursor-pointer hover:opacity-90 transition-opacity"
+              className="mb-3 rounded-lg overflow-hidden bg-muted relative cursor-pointer hover:opacity-90 transition-opacity md:hidden"
               style={{ height: '160px', minHeight: '160px' }}
               onClick={handlePdfClick}
             >
@@ -185,7 +189,7 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
                 </div>
               )}
               <canvas
-                ref={canvasRef}
+                ref={mobileCanvasRef}
                 className={`${pdfLoading ? 'hidden' : 'block'}`}
                 style={{
                   width: '100%',
