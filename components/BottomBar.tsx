@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Heart, Bookmark } from 'lucide-react';
+import { X, Heart, Bookmark } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface BottomBarProps {
@@ -17,11 +17,11 @@ export default function BottomBar({ onSkip, onHot, onBookmark, disabled }: Botto
         <Button
           variant="outline"
           size="icon"
-          className="h-14 w-14 rounded-full"
+          className="h-14 w-14 rounded-full border-2 hover:bg-red-50 hover:border-red-500 hover:text-red-500"
           onClick={onSkip}
           disabled={disabled}
         >
-          <ArrowLeft className="h-6 w-6" />
+          <X className="h-7 w-7" />
         </Button>
 
         <Button
@@ -37,7 +37,7 @@ export default function BottomBar({ onSkip, onHot, onBookmark, disabled }: Botto
         <Button
           variant="default"
           size="icon"
-          className="h-14 w-14 rounded-full bg-red-500 hover:bg-red-600 text-white"
+          className="h-14 w-14 rounded-full bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg"
           onClick={onHot}
           disabled={disabled}
         >

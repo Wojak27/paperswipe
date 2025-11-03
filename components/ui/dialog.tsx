@@ -92,4 +92,25 @@ const DialogDescription = React.forwardRef<
 ));
 DialogDescription.displayName = "DialogDescription";
 
-export { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription };
+const DialogTrigger = React.forwardRef<
+  HTMLButtonElement,
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { asChild?: boolean }
+>(({ children, asChild, ...props }, ref) => {
+  // If asChild is true, clone the child element and pass props to it
+  if (asChild && React.isValidElement(children)) {
+    return React.cloneElement(children as React.ReactElement<any>, {
+      ...props,
+      ref,
+    });
+  }
+
+  // Otherwise render as button
+  return (
+    <button ref={ref} {...props}>
+      {children}
+    </button>
+  );
+});
+DialogTrigger.displayName = "DialogTrigger";
+
+export { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger };

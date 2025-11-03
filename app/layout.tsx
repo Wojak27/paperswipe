@@ -8,7 +8,7 @@ import AuthProvider from "@/components/AuthProvider";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "arXiv Swipe - Discover Research Papers",
+  title: "PaperSwipe - Discover Research Papers",
   description: "Swipe through today's arXiv papers. Find the good stuff fast.",
   manifest: "/manifest.json",
 };

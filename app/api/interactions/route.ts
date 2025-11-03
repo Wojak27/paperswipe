@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { paperId, action } = body;
+    const { paperId, action, paper } = body;
 
     if (!paperId || !action) {
       return NextResponse.json(
@@ -48,6 +48,33 @@ export async function POST(request: NextRequest) {
           { error: 'Bookmark quota exceeded', reason: 'quota' },
           { status: 402 }
         );
+      }
+    }
+
+    // First, ensure the paper exists in the database
+    if (paper) {
+      const { error: paperError } = await supabase
+        .from('papers')
+        .upsert({
+          id: paper.id,
+          version: paper.version || 1,
+          title: paper.title,
+          abstract: paper.abstract,
+          authors: paper.authors,
+          categories: paper.categories,
+          published_at: paper.published_at,
+          pdf_url: paper.pdf_url,
+          abs_url: paper.abs_url,
+          code_url: paper.code_url || null,
+          preview_url: paper.preview_url || null,
+        }, {
+          onConflict: 'id', // Don't overwrite if paper already exists
+          ignoreDuplicates: true,
+        });
+
+      if (paperError) {
+        console.error('Error upserting paper:', paperError);
+        // Continue anyway - paper might already exist
       }
     }
 

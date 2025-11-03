@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
 
 interface SimpleSwipeCardProps {
   children: React.ReactNode;
@@ -9,12 +9,17 @@ interface SimpleSwipeCardProps {
   onCardRemoved?: () => void;
 }
 
-export default function SimpleSwipeCard({
+export interface SimpleSwipeCardRef {
+  swipeLeft: () => void;
+  swipeRight: () => void;
+}
+
+const SimpleSwipeCard = forwardRef<SimpleSwipeCardRef, SimpleSwipeCardProps>(({
   children,
   onSwipeLeft,
   onSwipeRight,
   onCardRemoved,
-}: SimpleSwipeCardProps) {
+}, ref) => {
   const [startX, setStartX] = useState(0);
   const [currentX, setCurrentX] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -59,6 +64,24 @@ export default function SimpleSwipeCard({
   const rotation = currentX / 20;
   const opacity = 1 - Math.abs(currentX) / 500;
 
+  // Expose programmatic swipe methods
+  useImperativeHandle(ref, () => ({
+    swipeLeft: () => {
+      setCurrentX(-1000);
+      setTimeout(() => {
+        onSwipeLeft?.();
+        onCardRemoved?.();
+      }, 300);
+    },
+    swipeRight: () => {
+      setCurrentX(1000);
+      setTimeout(() => {
+        onSwipeRight?.();
+        onCardRemoved?.();
+      }, 300);
+    },
+  }));
+
   return (
     <div
       ref={cardRef}
@@ -80,4 +103,8 @@ export default function SimpleSwipeCard({
       {children}
     </div>
   );
-}
+});
+
+SimpleSwipeCard.displayName = 'SimpleSwipeCard';
+
+export default SimpleSwipeCard;

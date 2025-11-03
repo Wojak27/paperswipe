@@ -1,6 +1,9 @@
+'use client';
+
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
+import PromoCodeInput from '@/components/PromoCodeInput';
 
 export default function ProPage() {
   return (
@@ -10,7 +13,7 @@ export default function ProPage() {
         <div className="space-y-4">
           <h1 className="text-4xl font-bold">Go Pro</h1>
           <p className="text-xl text-muted-foreground">
-            Unlimited swipes, unlimited saves
+            Unlimited swipes, unlimited projects
           </p>
         </div>
 
@@ -34,6 +37,10 @@ export default function ProPage() {
             </li>
             <li className="flex items-start gap-3">
               <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+              <span>Unlimited projects (free: 2 custom + 1 default)</span>
+            </li>
+            <li className="flex items-start gap-3">
+              <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
               <span>Faster preview generation</span>
             </li>
             <li className="flex items-start gap-3">
@@ -45,6 +52,12 @@ export default function ProPage() {
               <span>API access & integrations (coming soon)</span>
             </li>
           </ul>
+
+          {/* Promo code section */}
+          <div className="pt-6 border-t border-border">
+            <h3 className="text-sm font-medium mb-3">Have a promo code?</h3>
+            <PromoCodeInput />
+          </div>
 
           <div className="pt-4">
             <Button size="lg" className="w-full" disabled>

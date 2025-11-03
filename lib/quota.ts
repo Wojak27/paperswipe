@@ -63,7 +63,8 @@ export async function incrementRightQuota(userId: string): Promise<boolean> {
   // Get current quota
   const quota = await getUserQuota(userId);
 
-  if (quota.rights_used >= QUOTA_LIMITS.rights) {
+  // Check if user has remaining quota (allow 0-9, block at 10)
+  if (quota.rights_used > QUOTA_LIMITS.rights - 1) {
     return false; // Quota exceeded
   }
 
@@ -87,7 +88,8 @@ export async function incrementBookmarkQuota(userId: string): Promise<boolean> {
   // Get current quota
   const quota = await getUserQuota(userId);
 
-  if (quota.bookmarks_used >= QUOTA_LIMITS.bookmarks) {
+  // Check if user has remaining quota (allow 0-4, block at 5)
+  if (quota.bookmarks_used > QUOTA_LIMITS.bookmarks - 1) {
     return false; // Quota exceeded
   }
 

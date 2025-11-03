@@ -34,15 +34,12 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
           {paper.title}
         </h2>
 
-        {/* Authors */}
-        <p className="text-sm text-muted-foreground mb-3">
-          {authorsDisplay}
-        </p>
-
-        {/* Abstract */}
-        <p className={`text-sm text-foreground mb-4 ${expanded ? 'line-clamp-none' : 'line-clamp-5'}`}>
-          {paper.abstract}
-        </p>
+        {/* Abstract - now with full display and scrolling */}
+        <div className="flex-1 overflow-y-auto mb-4">
+          <p className="text-sm text-foreground">
+            {paper.abstract}
+          </p>
+        </div>
 
         {/* Categories */}
         <div className="flex flex-wrap gap-2 mb-3">
@@ -56,8 +53,13 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
           ))}
         </div>
 
+        {/* Authors - moved to bottom */}
+        <p className="text-sm text-muted-foreground mb-2">
+          {authorsDisplay}
+        </p>
+
         {/* Published date */}
-        <p className="text-xs text-muted-foreground mt-auto">
+        <p className="text-xs text-muted-foreground">
           Published {timeAgo(paper.published_at)}
         </p>
 
