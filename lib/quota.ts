@@ -60,15 +60,24 @@ export async function incrementRightQuota(userId: string): Promise<boolean> {
   const supabase = await createClient();
   const today = getTodayDateString();
 
+  // Check user's subscription tier
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('subscription_tier')
+    .eq('user_id', userId)
+    .single();
+
+  const isPro = profile?.subscription_tier === 'pro';
+
   // Get current quota
   const quota = await getUserQuota(userId);
 
-  // Check if user has remaining quota (allow 0-9, block at 10)
-  if (quota.rights_used > QUOTA_LIMITS.rights - 1) {
-    return false; // Quota exceeded
+  // Pro users have unlimited quota, but we still track usage
+  if (!isPro && quota.rights_used > QUOTA_LIMITS.rights - 1) {
+    return false; // Quota exceeded (free tier only)
   }
 
-  // Increment
+  // Increment usage counter for both free and pro
   const { error } = await supabase
     .from('user_quotas')
     .update({ rights_used: quota.rights_used + 1 })
@@ -85,15 +94,24 @@ export async function incrementBookmarkQuota(userId: string): Promise<boolean> {
   const supabase = await createClient();
   const today = getTodayDateString();
 
+  // Check user's subscription tier
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('subscription_tier')
+    .eq('user_id', userId)
+    .single();
+
+  const isPro = profile?.subscription_tier === 'pro';
+
   // Get current quota
   const quota = await getUserQuota(userId);
 
-  // Check if user has remaining quota (allow 0-4, block at 5)
-  if (quota.bookmarks_used > QUOTA_LIMITS.bookmarks - 1) {
-    return false; // Quota exceeded
+  // Pro users have unlimited quota, but we still track usage
+  if (!isPro && quota.bookmarks_used > QUOTA_LIMITS.bookmarks - 1) {
+    return false; // Quota exceeded (free tier only)
   }
 
-  // Increment
+  // Increment usage counter for both free and pro
   const { error } = await supabase
     .from('user_quotas')
     .update({ bookmarks_used: quota.bookmarks_used + 1 })

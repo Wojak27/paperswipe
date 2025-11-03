@@ -3,7 +3,7 @@
 import { useQuotaStore, useAuthStore } from '@/lib/store';
 
 export default function SwipeMeter() {
-  const { rightsUsed, rightsLimit, bookmarksUsed, bookmarksLimit } = useQuotaStore();
+  const { rightsUsed, rightsLimit, bookmarksUsed, bookmarksLimit, subscriptionTier } = useQuotaStore();
   const { isAuthenticated } = useAuthStore();
 
   if (!isAuthenticated) {
@@ -14,15 +14,21 @@ export default function SwipeMeter() {
     );
   }
 
+  const isPro = subscriptionTier === 'pro';
+
   return (
     <div className="flex items-center gap-4 text-xs">
       <div className="flex items-center gap-1">
         <span className="text-red-500">❤️</span>
-        <span className="font-medium">{rightsUsed}/{rightsLimit}</span>
+        <span className="font-medium">
+          {isPro ? rightsUsed : `${rightsUsed}/${rightsLimit}`}
+        </span>
       </div>
       <div className="flex items-center gap-1">
         <span className="text-blue-500">🔖</span>
-        <span className="font-medium">{bookmarksUsed}/{bookmarksLimit}</span>
+        <span className="font-medium">
+          {isPro ? bookmarksUsed : `${bookmarksUsed}/${bookmarksLimit}`}
+        </span>
       </div>
     </div>
   );

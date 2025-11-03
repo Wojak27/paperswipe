@@ -104,6 +104,7 @@ export default function ProjectPicker({ onSelectProject, selectedProjectId }: Pr
             <option>Loading...</option>
           ) : (
             <>
+              {!selectedProjectId && <option value="">Select a project...</option>}
               {projects.map((project) => (
                 <option key={project.id} value={project.id}>
                   {project.name} {project.is_default ? '(Default)' : ''}

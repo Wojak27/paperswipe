@@ -5,7 +5,8 @@ interface QuotaState {
   bookmarksUsed: number;
   rightsLimit: number;
   bookmarksLimit: number;
-  setQuota: (rightsUsed: number, bookmarksUsed: number) => void;
+  subscriptionTier: 'free' | 'pro';
+  setQuota: (rightsUsed: number, bookmarksUsed: number, subscriptionTier?: 'free' | 'pro') => void;
 }
 
 export const useQuotaStore = create<QuotaState>((set) => ({
@@ -13,7 +14,9 @@ export const useQuotaStore = create<QuotaState>((set) => ({
   bookmarksUsed: 0,
   rightsLimit: 10,
   bookmarksLimit: 5,
-  setQuota: (rightsUsed, bookmarksUsed) => set({ rightsUsed, bookmarksUsed }),
+  subscriptionTier: 'free',
+  setQuota: (rightsUsed, bookmarksUsed, subscriptionTier = 'free') =>
+    set({ rightsUsed, bookmarksUsed, subscriptionTier }),
 }));
 
 interface AuthState {

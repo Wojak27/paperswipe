@@ -41,6 +41,9 @@ export default function Header() {
                 <Link href="/me/projects" className="text-sm hover:underline">
                   Projects
                 </Link>
+                <Link href="/me/settings" className="text-sm hover:underline">
+                  Settings
+                </Link>
                 <span className="text-xs text-muted-foreground">
                   {user?.email}
                 </span>

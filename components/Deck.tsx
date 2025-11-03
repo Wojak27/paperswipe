@@ -48,7 +48,7 @@ export default function Deck({ initialPapers }: DeckProps) {
     try {
       const response = await fetch('/api/quota');
       const data = await response.json();
-      setQuota(data.rights_used, data.bookmarks_used);
+      setQuota(data.rights_used, data.bookmarks_used, data.subscription_tier);
     } catch (error) {
       console.error('Error fetching quota:', error);
     }
@@ -90,7 +90,7 @@ export default function Deck({ initialPapers }: DeckProps) {
 
       if (response.ok) {
         const data = await response.json();
-        setQuota(data.quota.rights_used, data.quota.bookmarks_used);
+        setQuota(data.quota.rights_used, data.quota.bookmarks_used, data.quota.subscription_tier);
 
         // Dispatch streak update event
         if (data.streak) {
@@ -112,21 +112,15 @@ export default function Deck({ initialPapers }: DeckProps) {
 
   const handleSkip = () => {
     if (currentIndex < papers.length) {
-      const paper = papers[currentIndex];
-      // Trigger animation
+      // Trigger animation - handleSwipe and setCurrentIndex will be called by the card's onSwipeLeft callback
       cardRef.current?.swipeLeft();
-      // handleSwipe and setCurrentIndex will be called by the card's onSwipeLeft callback
-      handleSwipe(paper.id, 'skip', paper);
     }
   };
 
   const handleHot = () => {
     if (currentIndex < papers.length) {
-      const paper = papers[currentIndex];
-      // Trigger animation
+      // Trigger animation - handleSwipe and setCurrentIndex will be called by the card's onSwipeRight callback
       cardRef.current?.swipeRight();
-      // handleSwipe and setCurrentIndex will be called by the card's onSwipeRight callback
-      handleSwipe(paper.id, 'hot', paper);
     }
   };
 
@@ -161,6 +155,9 @@ export default function Deck({ initialPapers }: DeckProps) {
       });
 
       if (response.ok) {
+        // Advance to next card
+        setCurrentIndex(prev => prev + 1);
+
         showToast({
           message: 'Paper saved to project',
           type: 'success',

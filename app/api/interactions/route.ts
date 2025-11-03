@@ -109,9 +109,19 @@ export async function POST(request: NextRequest) {
     // Return updated quota and streak
     const quota = await getUserQuota(user.id);
 
+    // Get subscription tier
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('subscription_tier')
+      .eq('user_id', user.id)
+      .single();
+
     return NextResponse.json({
       success: true,
-      quota,
+      quota: {
+        ...quota,
+        subscription_tier: profile?.subscription_tier || 'free',
+      },
       streak: streak ? {
         current: streak.current_streak,
         longest: streak.longest_streak,
