@@ -23,8 +23,15 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
 
   // Render PDF first page
   useEffect(() => {
+    let cancelled = false;
+
     const renderPDF = async () => {
-      if (!canvasRef.current) return;
+      // Always ensure canvas exists, even if component is hidden
+      if (!canvasRef.current) {
+        // Retry after a short delay if canvas isn't ready yet
+        setTimeout(renderPDF, 100);
+        return;
+      }
 
       try {
         setPdfLoading(true);
@@ -35,14 +42,18 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
         const loadingTask = pdfjsLib.getDocument(pdfUrl);
         const pdf = await loadingTask.promise;
 
+        if (cancelled) return;
+
         // Get first page
         const page = await pdf.getPage(1);
 
-        // Set canvas size for rendering
-        const scale = 0.5; // Lower scale for better performance
+        // Set canvas size for rendering with higher quality
+        const scale = 1.5; // Higher scale for better quality
         const viewport = page.getViewport({ scale });
 
         const canvas = canvasRef.current;
+        if (!canvas) return;
+
         const context = canvas.getContext('2d');
         if (!context) return;
 
@@ -56,15 +67,24 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
         };
 
         await page.render(renderContext).promise;
-        setPdfLoading(false);
+
+        if (!cancelled) {
+          setPdfLoading(false);
+        }
       } catch (error) {
-        console.error('Error rendering PDF:', error);
-        setPdfError(true);
-        setPdfLoading(false);
+        if (!cancelled) {
+          console.error('Error rendering PDF:', error);
+          setPdfError(true);
+          setPdfLoading(false);
+        }
       }
     };
 
     renderPDF();
+
+    return () => {
+      cancelled = true;
+    };
   }, [paper.id]);
 
   const handleCardClick = () => {
@@ -91,16 +111,21 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
 
         {/* PDF First Page Preview */}
         {!pdfError && (
-          <div className="mb-4 rounded-lg overflow-hidden bg-muted flex items-center justify-center">
+          <div className="mb-4 rounded-lg overflow-hidden bg-muted relative" style={{ height: '200px' }}>
             {pdfLoading && (
-              <div className="h-32 w-full flex items-center justify-center">
+              <div className="absolute inset-0 flex items-center justify-center">
                 <p className="text-xs text-muted-foreground">Loading preview...</p>
               </div>
             )}
             <canvas
               ref={canvasRef}
-              className={`w-full h-auto max-h-48 ${pdfLoading ? 'hidden' : 'block'}`}
-              style={{ objectFit: 'contain' }}
+              className={`${pdfLoading ? 'hidden' : 'block'}`}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                objectPosition: 'top'
+              }}
             />
           </div>
         )}
