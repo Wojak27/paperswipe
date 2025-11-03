@@ -178,13 +178,13 @@ export default function Deck({ initialPapers }: DeckProps) {
 
   return (
     <>
-      <div className="relative w-full h-full flex items-center justify-center p-4">
+      <div className="relative w-full min-h-screen flex items-start justify-center px-2 sm:px-4 pt-20 pb-32 overflow-y-auto">
         {showPaywall && (
           <PaywallCard />
         )}
 
         {!showPaywall && currentIndex < papers.length ? (
-          <div className="relative w-full max-w-2xl" style={{ height: '70vh' }}>
+          <div className="relative w-full max-w-2xl" style={{ minHeight: '600px' }}>
             {/* Render stack of 3 cards (current + 2 behind) */}
             {[2, 1, 0].map((offset) => {
               const index = currentIndex + offset;
@@ -193,16 +193,20 @@ export default function Deck({ initialPapers }: DeckProps) {
               const isTopCard = offset === 0;
               const zIndex = 30 - (offset * 10);
               const scale = 1 - (offset * 0.03);
-              const translateY = offset * 8;
+              const translateY = offset * 12;
 
               return (
                 <div
                   key={papers[index].id}
-                  className="absolute inset-0"
+                  className={isTopCard ? "relative" : "absolute top-0 left-0 right-0"}
                   style={{
                     zIndex,
-                    transform: `scale(${scale}) translateY(${translateY}px)`,
+                    transform: !isTopCard ? `scale(${scale}) translateY(${translateY}px)` : undefined,
                     pointerEvents: isTopCard ? 'auto' : 'none',
+                    transition: 'transform 0.3s ease-out',
+                    minHeight: isTopCard ? 'auto' : '500px',
+                    maxHeight: !isTopCard ? '520px' : 'none',
+                    overflow: !isTopCard ? 'hidden' : 'visible',
                   }}
                 >
                   {isTopCard ? (
@@ -241,7 +245,7 @@ export default function Deck({ initialPapers }: DeckProps) {
         ) : null}
       </div>
 
-      <div className="fixed top-16 left-0 right-0 flex justify-center z-10">
+      <div className="fixed top-14 sm:top-16 left-0 right-0 flex justify-center z-10 pt-2 bg-background/80 backdrop-blur-sm pb-2">
         <SwipeMeter />
       </div>
 

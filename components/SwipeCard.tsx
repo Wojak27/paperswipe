@@ -100,18 +100,19 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
 
   return (
     <div
-      className="absolute w-full h-full bg-card border border-border rounded-2xl shadow-xl overflow-hidden cursor-pointer"
+      className="w-full bg-card border border-border rounded-2xl shadow-xl overflow-visible cursor-pointer transition-all duration-300"
       onClick={handleCardClick}
+      style={{ minHeight: '500px' }}
     >
-      <div className="h-full flex flex-col p-6">
+      <div className="flex flex-col p-4 sm:p-6">
         {/* Title */}
-        <h2 className="text-xl font-bold line-clamp-2 mb-3">
+        <h2 className="text-lg sm:text-xl font-bold line-clamp-2 mb-2 sm:mb-3">
           {paper.title}
         </h2>
 
         {/* PDF First Page Preview */}
         {!pdfError && (
-          <div className="mb-4 rounded-lg overflow-hidden bg-muted relative" style={{ height: '200px' }}>
+          <div className="mb-3 sm:mb-4 rounded-lg overflow-hidden bg-muted relative" style={{ height: '160px', minHeight: '160px' }}>
             {pdfLoading && (
               <div className="absolute inset-0 flex items-center justify-center">
                 <p className="text-xs text-muted-foreground">Loading preview...</p>
@@ -130,19 +131,19 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
           </div>
         )}
 
-        {/* Abstract - now with full display and scrolling */}
-        <div className="flex-1 overflow-y-auto mb-4">
-          <p className="text-sm text-foreground">
+        {/* Abstract - full display without height restriction */}
+        <div className="mb-3 sm:mb-4">
+          <p className="text-xs sm:text-sm text-foreground leading-relaxed whitespace-pre-wrap">
             {paper.abstract}
           </p>
         </div>
 
         {/* Categories */}
-        <div className="flex flex-wrap gap-2 mb-3">
+        <div className="flex flex-wrap gap-1.5 sm:gap-2 mb-2 sm:mb-3">
           {paper.categories.slice(0, 4).map(cat => (
             <span
               key={cat}
-              className="px-2 py-1 bg-secondary text-secondary-foreground text-xs rounded-full"
+              className="px-2 py-0.5 sm:py-1 bg-secondary text-secondary-foreground text-xs rounded-full"
             >
               {cat}
             </span>
@@ -150,7 +151,7 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
         </div>
 
         {/* Authors - moved to bottom */}
-        <p className="text-sm text-muted-foreground mb-2">
+        <p className="text-xs sm:text-sm text-muted-foreground mb-1 sm:mb-2 line-clamp-1">
           {authorsDisplay}
         </p>
 
