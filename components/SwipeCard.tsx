@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { timeAgo } from '@/lib/time';
 import { ArxivPaper } from '@/lib/arxiv';
+import { usePDFCache } from '@/lib/pdfCache';
 import * as pdfjsLib from 'pdfjs-dist';
 
 // Set up PDF.js worker (v3 syntax)
@@ -17,7 +18,8 @@ interface SwipeCardProps {
 
 export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
   const [expanded, setExpanded] = useState(false);
-  const [pdfLoading, setPdfLoading] = useState(true);
+  const pdfCache = usePDFCache();
+  const [pdfLoading, setPdfLoading] = useState(!pdfCache.hasCache(paper.id));
   const [pdfError, setPdfError] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -26,13 +28,29 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
     let cancelled = false;
 
     const renderPDF = async () => {
-      // Always ensure canvas exists, even if component is hidden
+      // Always ensure canvas exists
       if (!canvasRef.current) {
         // Retry after a short delay if canvas isn't ready yet
         setTimeout(renderPDF, 100);
         return;
       }
 
+      const canvas = canvasRef.current;
+      const context = canvas.getContext('2d');
+      if (!context) return;
+
+      // Check if we have cached data
+      const cachedData = pdfCache.getCache(paper.id);
+      if (cachedData) {
+        // Restore from cache
+        canvas.width = cachedData.width;
+        canvas.height = cachedData.height;
+        context.putImageData(cachedData, 0, 0);
+        setPdfLoading(false);
+        return;
+      }
+
+      // No cache, need to render
       try {
         setPdfLoading(true);
         setPdfError(false);
@@ -51,12 +69,6 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
         const scale = 1.5; // Higher scale for better quality
         const viewport = page.getViewport({ scale });
 
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-
-        const context = canvas.getContext('2d');
-        if (!context) return;
-
         canvas.height = viewport.height;
         canvas.width = viewport.width;
 
@@ -69,6 +81,9 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
         await page.render(renderContext).promise;
 
         if (!cancelled) {
+          // Save to cache
+          const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+          pdfCache.setCache(paper.id, imageData);
           setPdfLoading(false);
         }
       } catch (error) {
@@ -85,7 +100,7 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
     return () => {
       cancelled = true;
     };
-  }, [paper.id]);
+  }, [paper.id, pdfCache]);
 
   const handleCardClick = () => {
     if (!expanded) {

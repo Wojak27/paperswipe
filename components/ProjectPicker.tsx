@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Check, Plus } from 'lucide-react';
 import { Button } from './ui/button';
 import {
@@ -30,9 +30,15 @@ export default function ProjectPicker({ onSelectProject, selectedProjectId }: Pr
   const [newProjectName, setNewProjectName] = useState('');
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const hasFetchedRef = useRef(false);
 
   useEffect(() => {
-    fetchProjects();
+    // Only fetch once per component lifecycle
+    if (!hasFetchedRef.current) {
+      hasFetchedRef.current = true;
+      fetchProjects();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchProjects = async () => {

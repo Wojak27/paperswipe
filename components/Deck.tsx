@@ -12,6 +12,7 @@ import BookmarkDialog from './BookmarkDialog';
 import { ArxivPaper } from '@/lib/arxiv';
 import { useAuthStore, useQuotaStore } from '@/lib/store';
 import { useToast } from '@/components/ui/toast';
+import { PDFCacheProvider } from '@/lib/pdfCache';
 
 interface DeckProps {
   initialPapers: ArxivPaper[];
@@ -147,11 +148,14 @@ export default function Deck({ initialPapers }: DeckProps) {
       // First save the bookmark interaction
       await handleSwipe(paperToBookmark.id, 'bookmark', paperToBookmark);
 
-      // Then add to the selected project
+      // Then add to the selected project - pass full paper object
       const response = await fetch(`/api/projects/${projectId}/papers`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paperId: paperToBookmark.id }),
+        body: JSON.stringify({
+          paperId: paperToBookmark.id,
+          paper: paperToBookmark
+        }),
       });
 
       if (response.ok) {
@@ -161,6 +165,14 @@ export default function Deck({ initialPapers }: DeckProps) {
         showToast({
           message: 'Paper saved to project',
           type: 'success',
+        });
+      } else {
+        // Handle error responses
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        console.error('Failed to save paper to project:', errorData);
+        showToast({
+          message: errorData.error || 'Failed to save to project',
+          type: 'error'
         });
       }
     } catch (error) {
@@ -177,7 +189,7 @@ export default function Deck({ initialPapers }: DeckProps) {
   const canInteract = currentIndex < papers.length && !showPaywall;
 
   return (
-    <>
+    <PDFCacheProvider>
       <div className="relative w-full min-h-screen flex items-start justify-center px-2 sm:px-4 pt-20 pb-32 overflow-y-auto">
         {showPaywall && (
           <PaywallCard />
@@ -277,6 +289,6 @@ export default function Deck({ initialPapers }: DeckProps) {
           onClose={() => setShowDetail(false)}
         />
       )}
-    </>
+    </PDFCacheProvider>
   );
 }
