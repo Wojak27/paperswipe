@@ -94,18 +94,11 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
         setPdfLoading(true);
         setPdfError(false);
 
-        // Load PDF - check persistent cache first
+        // Load PDF - use getOrFetch to prevent duplicate requests
         let pdf = pdfDocRef.current;
         if (!pdf) {
-          // Check if we have the PDF blob in persistent cache
-          const cachedBlob = await pdfCache.getCache(paper.id);
-
-          let pdfData: ArrayBuffer;
-          if (cachedBlob) {
-            // Use cached blob
-            pdfData = await cachedBlob.arrayBuffer();
-          } else {
-            // Fetch from proxy and cache it
+          // Get or fetch the PDF blob (automatically handles caching and deduplication)
+          const blob = await pdfCache.getOrFetch(paper.id, async () => {
             const pdfUrl = `/api/pdf-proxy?paperId=${paper.id}`;
             const response = await fetch(pdfUrl);
 
@@ -113,13 +106,10 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
               throw new Error(`Failed to fetch PDF: ${response.status}`);
             }
 
-            const blob = await response.blob();
-            pdfData = await blob.arrayBuffer();
+            return await response.blob();
+          });
 
-            // Cache the blob for future use
-            await pdfCache.setCache(paper.id, blob);
-          }
-
+          const pdfData = await blob.arrayBuffer();
           const loadingTask = pdfjsLib.getDocument({ data: pdfData });
           pdf = await loadingTask.promise;
           pdfDocRef.current = pdf;

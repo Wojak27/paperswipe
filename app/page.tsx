@@ -9,25 +9,25 @@ import { PDFCacheProvider } from '@/lib/pdfCache';
 
 const DEMO_PAPERS: ArxivPaper[] = [
   {
-    id: '1806.09525',
+    id: 'demo-how-to-read',
     version: 1,
     title: 'How to Read a Research Compendium',
     authors: ['Ben Marwick', 'Carl Boettiger', 'Lincoln Mullen'],
     abstract: 'Combining data, code, and text in a research compendium enables computational reproducibility of research findings. This paper provides practical guidance on reading and evaluating research compendia to assess their transparency and reproducibility. We introduce the concept of a research compendium as a comprehensive scholarly object that includes all materials needed to reproduce computational results.',
     categories: ['cs.GL', 'cs.DL'],
     published_at: '2018-06-25T17:14:32Z',
-    pdf_url: 'https://arxiv.org/pdf/1806.09525',
+    pdf_url: '/HowtoReadPaper.pdf',
     abs_url: 'https://arxiv.org/abs/1806.09525',
   },
   {
-    id: '1706.03762',
+    id: 'demo-attention',
     version: 5,
     title: 'Attention Is All You Need',
     authors: ['Ashish Vaswani', 'Noam Shazeer', 'Niki Parmar', 'Jakob Uszkoreit', 'Llion Jones', 'Aidan N. Gomez', 'Lukasz Kaiser', 'Illia Polosukhin'],
     abstract: 'The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.',
     categories: ['cs.CL', 'cs.LG'],
     published_at: '2017-06-12T17:57:34Z',
-    pdf_url: 'https://arxiv.org/pdf/1706.03762',
+    pdf_url: '/NIPS-2017-attention-is-all-you-need-Paper.pdf',
     abs_url: 'https://arxiv.org/abs/1706.03762',
   },
 ];

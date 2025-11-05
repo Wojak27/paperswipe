@@ -1,4 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readFile } from 'fs/promises';
+import { join } from 'path';
+
+// Map demo paper IDs to local PDF files
+const DEMO_PDFS: Record<string, string> = {
+  'demo-how-to-read': 'HowtoReadPaper.pdf',
+  'demo-attention': 'NIPS-2017-attention-is-all-you-need-Paper.pdf',
+};
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -12,6 +20,23 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    // Check if this is a demo paper - serve from local files
+    if (paperId in DEMO_PDFS) {
+      const filename = DEMO_PDFS[paperId];
+      const filePath = join(process.cwd(), 'public', filename);
+
+      console.log('[pdf-proxy] Serving local demo PDF:', filename);
+      const pdfBuffer = await readFile(filePath);
+
+      return new NextResponse(pdfBuffer, {
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Cache-Control': 'public, max-age=31536000, immutable', // Cache forever for demo files
+          'Access-Control-Allow-Origin': '*',
+        },
+      });
+    }
+
     // Fetch PDF from arXiv with proper headers to avoid reCAPTCHA
     const pdfUrl = `https://arxiv.org/pdf/${paperId}.pdf`;
     console.log('[pdf-proxy] Fetching PDF:', pdfUrl, 'for paperId:', paperId);

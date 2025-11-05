@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, useRef, ReactNode } from 'react';
 
 // IndexedDB database name and store
 const DB_NAME = 'paperswipe-pdf-cache';
@@ -19,6 +19,7 @@ interface PDFCacheContextType {
   getCache: (paperId: string) => Promise<Blob | null>;
   setCache: (paperId: string, blob: Blob) => Promise<void>;
   hasCache: (paperId: string) => Promise<boolean>;
+  getOrFetch: (paperId: string, fetchFn: () => Promise<Blob>) => Promise<Blob>;
   isReady: boolean;
 }
 
@@ -27,6 +28,7 @@ const PDFCacheContext = createContext<PDFCacheContextType | undefined>(undefined
 export function PDFCacheProvider({ children }: { children: ReactNode }) {
   const [db, setDb] = useState<IDBDatabase | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const inflightRequests = useRef<Map<string, Promise<Blob>>>(new Map());
 
   useEffect(() => {
     // Initialize IndexedDB
@@ -186,8 +188,38 @@ export function PDFCacheProvider({ children }: { children: ReactNode }) {
     });
   };
 
+  const getOrFetch = async (paperId: string, fetchFn: () => Promise<Blob>): Promise<Blob> => {
+    // Check cache first
+    const cached = await getCache(paperId);
+    if (cached) {
+      return cached;
+    }
+
+    // Check if there's already an in-flight request for this paper
+    const existingRequest = inflightRequests.current.get(paperId);
+    if (existingRequest) {
+      return existingRequest;
+    }
+
+    // Create new request
+    const request = (async () => {
+      try {
+        const blob = await fetchFn();
+        await setCache(paperId, blob);
+        return blob;
+      } finally {
+        // Clean up in-flight request
+        inflightRequests.current.delete(paperId);
+      }
+    })();
+
+    // Store in-flight request
+    inflightRequests.current.set(paperId, request);
+    return request;
+  };
+
   return (
-    <PDFCacheContext.Provider value={{ getCache, setCache, hasCache, isReady }}>
+    <PDFCacheContext.Provider value={{ getCache, setCache, hasCache, getOrFetch, isReady }}>
       {children}
     </PDFCacheContext.Provider>
   );
