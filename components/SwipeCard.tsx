@@ -5,7 +5,7 @@ import { timeAgo } from '@/lib/time';
 import { ArxivPaper } from '@/lib/arxiv';
 import { usePDFCache } from '@/lib/pdfCache';
 import * as pdfjsLib from 'pdfjs-dist';
-import { X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import { Button } from './ui/button';
 
 // Set up PDF.js worker (v3 syntax)
@@ -207,9 +207,12 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
   const handleCardClick = () => {
     if (!expanded) {
       setExpanded(true);
-    } else {
-      onDetail();
     }
+  };
+
+  const handleMoreInfo = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onDetail();
   };
 
   const handlePdfClick = (e: React.MouseEvent) => {
@@ -376,9 +379,20 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
             </p>
 
             {/* Published date */}
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground mb-3">
               Published {timeAgo(paper.published_at)}
             </p>
+
+            {/* More Info Button */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleMoreInfo}
+              className="w-full flex items-center justify-center gap-2"
+            >
+              <Info className="h-4 w-4" />
+              More Info
+            </Button>
           </div>
 
           {/* Hint */}
@@ -433,6 +447,17 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
             <p className="text-xs text-muted-foreground mb-3">
               Published {timeAgo(paper.published_at)}
             </p>
+
+            {/* More Info Button */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleMoreInfo}
+              className="w-full flex items-center justify-center gap-2 mb-3"
+            >
+              <Info className="h-4 w-4" />
+              More Info
+            </Button>
 
             {/* Hint */}
             {!expanded && (

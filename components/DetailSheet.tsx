@@ -2,7 +2,6 @@
 
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
-import PdfFirstPageCanvas from './PdfFirstPageCanvas';
 import { ArxivPaper } from '@/lib/arxiv';
 import { timeAgo } from '@/lib/time';
 import { ExternalLink } from 'lucide-react';
@@ -53,14 +52,6 @@ export default function DetailSheet({ paper, open, onClose }: DetailSheetProps) 
             </p>
           </div>
 
-          {/* Abstract */}
-          <div>
-            <h3 className="text-sm font-medium mb-1">Abstract</h3>
-            <p className="text-sm text-muted-foreground">
-              {paper.abstract}
-            </p>
-          </div>
-
           {/* Links */}
           <div className="flex gap-2">
             <Button
@@ -84,9 +75,6 @@ export default function DetailSheet({ paper, open, onClose }: DetailSheetProps) 
               </a>
             </Button>
           </div>
-
-          {/* Preview */}
-          <PdfFirstPageCanvas pdfUrl={paper.pdf_url} />
         </div>
       </SheetContent>
     </Sheet>
