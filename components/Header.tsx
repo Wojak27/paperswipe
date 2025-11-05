@@ -101,6 +101,9 @@ export default function Header() {
                 <Link href="/try" className="text-sm hover:underline">
                   Try now
                 </Link>
+                <Link href="/pricing" className="text-sm hover:underline">
+                  Pricing
+                </Link>
                 <Button
                   variant="default"
                   size="sm"
@@ -180,6 +183,9 @@ export default function Header() {
                 <>
                   <Link href="/try" className="text-sm py-2 hover:text-primary" onClick={closeMobileMenu}>
                     Try now
+                  </Link>
+                  <Link href="/pricing" className="text-sm py-2 hover:text-primary" onClick={closeMobileMenu}>
+                    Pricing
                   </Link>
                   <Button
                     variant="default"

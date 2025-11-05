@@ -46,8 +46,15 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
     setPdfError(false);
 
     // Check if we have cached data to avoid showing loading state
-    const hasCachedData = pdfCache.hasCache(paper.id);
-    setPdfLoading(!hasCachedData);
+    const checkCache = async () => {
+      if (pdfCache.isReady) {
+        const hasCachedData = await pdfCache.hasCache(paper.id);
+        setPdfLoading(!hasCachedData);
+      } else {
+        setPdfLoading(true);
+      }
+    };
+    checkCache();
 
     // Only set initial state on paper change, don't force it
     if (alwaysExpand && !mobileExpanded) {
@@ -78,28 +85,42 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
       const context = targetCanvas.getContext('2d');
       if (!context) return;
 
-      // Check if we have cached data for page 1
-      if (pageNum === 1) {
-        const cachedData = pdfCache.getCache(paper.id);
-        if (cachedData) {
-          targetCanvas.width = cachedData.width;
-          targetCanvas.height = cachedData.height;
-          context.putImageData(cachedData, 0, 0);
-          setPdfLoading(false);
-          return;
-        }
+      // Wait for cache to be ready
+      if (!pdfCache.isReady) {
+        return;
       }
 
-      // No cache or not page 1, need to render
       try {
         setPdfLoading(true);
         setPdfError(false);
 
-        // Load PDF through our proxy to avoid CORS issues
+        // Load PDF - check persistent cache first
         let pdf = pdfDocRef.current;
         if (!pdf) {
-          const pdfUrl = `/api/pdf-proxy?paperId=${paper.id}`;
-          const loadingTask = pdfjsLib.getDocument(pdfUrl);
+          // Check if we have the PDF blob in persistent cache
+          const cachedBlob = await pdfCache.getCache(paper.id);
+
+          let pdfData: ArrayBuffer;
+          if (cachedBlob) {
+            // Use cached blob
+            pdfData = await cachedBlob.arrayBuffer();
+          } else {
+            // Fetch from proxy and cache it
+            const pdfUrl = `/api/pdf-proxy?paperId=${paper.id}`;
+            const response = await fetch(pdfUrl);
+
+            if (!response.ok) {
+              throw new Error(`Failed to fetch PDF: ${response.status}`);
+            }
+
+            const blob = await response.blob();
+            pdfData = await blob.arrayBuffer();
+
+            // Cache the blob for future use
+            await pdfCache.setCache(paper.id, blob);
+          }
+
+          const loadingTask = pdfjsLib.getDocument({ data: pdfData });
           pdf = await loadingTask.promise;
           pdfDocRef.current = pdf;
           setTotalPages(pdf.numPages);
@@ -126,11 +147,6 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
         await page.render(renderContext).promise;
 
         if (!cancelled) {
-          // Save to cache only for page 1
-          if (pageNum === 1) {
-            const imageData = context.getImageData(0, 0, targetCanvas.width, targetCanvas.height);
-            pdfCache.setCache(paper.id, imageData);
-          }
           setPdfLoading(false);
         }
       } catch (error) {

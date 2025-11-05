@@ -10,10 +10,12 @@ import DetailSheet from './DetailSheet';
 import PaywallCard from './PaywallCard';
 import BookmarkDialog from './BookmarkDialog';
 import DeckSettings, { DeckSettingsType } from './DeckSettings';
+import FeedModeToggle from './FeedModeToggle';
 import { ArxivPaper } from '@/lib/arxiv';
 import { useAuthStore, useQuotaStore } from '@/lib/store';
 import { useToast } from '@/components/ui/toast';
 import { PDFCacheProvider } from '@/lib/pdfCache';
+import { useFeedMode, FeedMode } from '@/hooks/useFeedMode';
 
 interface DeckProps {
   initialPapers: ArxivPaper[];
@@ -37,6 +39,7 @@ export default function Deck({ initialPapers }: DeckProps) {
   const { isAuthenticated } = useAuthStore();
   const { rightsUsed, rightsLimit, setQuota } = useQuotaStore();
   const { showToast } = useToast();
+  const { mode: feedMode } = useFeedMode();
 
   useEffect(() => {
     // Fetch quota on mount
@@ -80,6 +83,8 @@ export default function Deck({ initialPapers }: DeckProps) {
       if (currentCategories.length > 0) {
         params.set('cats', currentCategories.join(','));
       }
+      // Add feed mode parameter
+      params.set('mode', feedMode);
 
       const response = await fetch(`/api/papers?${params.toString()}`);
       if (!response.ok) {
@@ -243,6 +248,7 @@ export default function Deck({ initialPapers }: DeckProps) {
       // Build query params
       const params = new URLSearchParams();
       params.set('cats', settings.categories.join(','));
+      params.set('mode', feedMode);
 
       // Fetch new papers based on settings
       const response = await fetch(`/api/papers?${params.toString()}`);
@@ -271,6 +277,44 @@ export default function Deck({ initialPapers }: DeckProps) {
     }
   };
 
+  const handleFeedModeChange = async (newMode: FeedMode) => {
+    setIsLoadingPapers(true);
+
+    try {
+      // Build query params with new mode
+      const params = new URLSearchParams();
+      if (currentCategories.length > 0) {
+        params.set('cats', currentCategories.join(','));
+      }
+      params.set('mode', newMode);
+
+      // Fetch new papers based on new mode
+      const response = await fetch(`/api/papers?${params.toString()}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch papers');
+      }
+
+      const data = await response.json();
+
+      // Reset deck with new papers
+      setPapers(data.items || []);
+      setCurrentIndex(0);
+
+      showToast({
+        message: `Switched to ${newMode} mode`,
+        type: 'success',
+      });
+    } catch (error) {
+      console.error('Error fetching papers:', error);
+      showToast({
+        message: 'Failed to load papers',
+        type: 'error',
+      });
+    } finally {
+      setIsLoadingPapers(false);
+    }
+  };
+
   const canInteract = currentIndex < papers.length && !showPaywall;
 
   return (
@@ -281,7 +325,14 @@ export default function Deck({ initialPapers }: DeckProps) {
         onApply={handleSettingsApply}
       />
 
-      <div className="relative w-full min-h-screen flex items-start justify-center px-2 sm:px-4 pt-10 pb-32 overflow-y-auto">
+      <div className="relative w-full min-h-screen flex flex-col items-center px-2 sm:px-4 pt-10 pb-32 overflow-y-auto">
+        {/* Feed Mode Toggle */}
+        {isAuthenticated && (
+          <div className="w-full max-w-2xl md:max-w-6xl lg:max-w-7xl mb-4 flex justify-center">
+            <FeedModeToggle onModeChange={handleFeedModeChange} />
+          </div>
+        )}
+
         {isLoadingPapers && (
           <div className="absolute inset-0 flex items-center justify-center bg-background/50 backdrop-blur-sm z-50">
             <div className="text-center">

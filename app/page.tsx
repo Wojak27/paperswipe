@@ -1,67 +1,315 @@
+'use client';
+
 import Link from 'next/link';
-import { Flame, Bookmark, Sparkles, Shield, Zap, ChevronRight, CheckCircle, Brain } from "lucide-react";
+import { useState, useEffect } from 'react';
+import { Flame, Bookmark, Sparkles, Zap, ChevronRight, CheckCircle, Brain, X } from "lucide-react";
+import SwipeCard from '@/components/SwipeCard';
+import { ArxivPaper } from '@/lib/arxiv';
+import { PDFCacheProvider } from '@/lib/pdfCache';
+
+const DEMO_PAPERS: ArxivPaper[] = [
+  {
+    id: '1806.09525',
+    version: 1,
+    title: 'How to Read a Research Compendium',
+    authors: ['Ben Marwick', 'Carl Boettiger', 'Lincoln Mullen'],
+    abstract: 'Combining data, code, and text in a research compendium enables computational reproducibility of research findings. This paper provides practical guidance on reading and evaluating research compendia to assess their transparency and reproducibility. We introduce the concept of a research compendium as a comprehensive scholarly object that includes all materials needed to reproduce computational results.',
+    categories: ['cs.GL', 'cs.DL'],
+    published_at: '2018-06-25T17:14:32Z',
+    pdf_url: 'https://arxiv.org/pdf/1806.09525',
+    abs_url: 'https://arxiv.org/abs/1806.09525',
+  },
+  {
+    id: '1706.03762',
+    version: 5,
+    title: 'Attention Is All You Need',
+    authors: ['Ashish Vaswani', 'Noam Shazeer', 'Niki Parmar', 'Jakob Uszkoreit', 'Llion Jones', 'Aidan N. Gomez', 'Lukasz Kaiser', 'Illia Polosukhin'],
+    abstract: 'The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.',
+    categories: ['cs.CL', 'cs.LG'],
+    published_at: '2017-06-12T17:57:34Z',
+    pdf_url: 'https://arxiv.org/pdf/1706.03762',
+    abs_url: 'https://arxiv.org/abs/1706.03762',
+  },
+];
 
 export default function LandingPage() {
+  const [currentCard, setCurrentCard] = useState(0);
+  const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
+  const [isAnimating, setIsAnimating] = useState(false);
+
+  const handleSwipe = (direction: 'left' | 'right') => {
+    if (isAnimating) return;
+
+    setSwipeDirection(direction);
+    setIsAnimating(true);
+
+    setTimeout(() => {
+      setCurrentCard((prev) => (prev + 1) % DEMO_PAPERS.length);
+      setSwipeDirection(null);
+      setIsAnimating(false);
+    }, 300);
+  };
+
+  useEffect(() => {
+    // Auto-advance demo every 6 seconds (slower pace)
+    const interval = setInterval(() => {
+      if (!isAnimating && currentCard < DEMO_PAPERS.length - 1) {
+        handleSwipe('right');
+      }
+    }, 6000);
+
+    return () => clearInterval(interval);
+  }, [isAnimating, currentCard]);
+
+  const currentPaper = DEMO_PAPERS[currentCard];
+
   return (
-    <main className="min-h-screen bg-gradient-to-b from-white to-slate-50 text-slate-900">
-      {/* Hero */}
-      <section className="relative overflow-hidden">
+    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
+      {/* Hero with Interactive Demo */}
+      <section className="relative overflow-hidden min-h-[90vh] flex items-center">
+        {/* Background decoration */}
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute -top-24 right-[-20%] h-72 w-72 rounded-full bg-fuchsia-400/20 blur-3xl" />
-          <div className="absolute -bottom-16 left-[-10%] h-72 w-72 rounded-full bg-indigo-400/20 blur-3xl" />
+          <div className="absolute top-1/4 right-[-10%] h-96 w-96 rounded-full bg-fuchsia-400/10 blur-3xl" />
+          <div className="absolute bottom-1/4 left-[-10%] h-96 w-96 rounded-full bg-indigo-400/10 blur-3xl" />
         </div>
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-14 sm:py-20 grid md:grid-cols-2 gap-10 items-center">
-          <div>
-            <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight">
-              Swipe through today's <span className="bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-rose-500 bg-clip-text text-transparent">arXiv</span>.
-              <br className="hidden sm:block" /> Find the good stuff fast.
-            </h1>
-            <p className="mt-4 text-slate-600 sm:text-lg">
-              Pick a field or drop a few seed papers. Swipe <span className="font-medium">Hot</span> to save, <span className="font-medium">Skip</span> to triage. Ten Hot saves per day are free.
-            </p>
-            <div className="mt-6 flex items-center gap-3">
-              <Link href="/try" className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-white font-semibold shadow hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400">
-                <Flame className="h-5 w-5" /> Try now
-              </Link>
-              <a href="#features" className="inline-flex items-center gap-2 rounded-2xl border border-slate-300 px-5 py-3 font-semibold hover:bg-white">
-                Learn more
-              </a>
+
+        <div className="container mx-auto px-4 py-12">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
+            {/* Left: Text content */}
+            <div className="text-center lg:text-left space-y-6">
+              <div className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-100 to-fuchsia-100 rounded-full text-sm font-medium text-slate-800">
+                <Sparkles className="h-4 w-4" />
+                AI-Powered Research Discovery
+              </div>
+
+              <h1 className="text-4xl sm:text-6xl font-bold tracking-tight leading-tight">
+                Research exploration
+                <br />
+                <span className="bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-rose-500 bg-clip-text text-transparent">
+                  gamified
+                </span>
+              </h1>
+
+              <p className="text-lg text-slate-600 max-w-xl mx-auto lg:mx-0">
+                Swipe through arXiv papers like Tinder. Hot papers you love, skip the rest.
+                AI-powered feeds help you discover breakthroughs faster.
+              </p>
+
+              <div className="flex flex-col sm:flex-row items-center gap-4 justify-center lg:justify-start">
+                <Link
+                  href="/try"
+                  className="group inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-6 py-3 text-white font-semibold shadow-lg hover:shadow-xl hover:scale-105 transition-all"
+                >
+                  <Flame className="h-5 w-5" />
+                  Start swiping now
+                  <ChevronRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                </Link>
+                <a
+                  href="#pricing"
+                  className="inline-flex items-center gap-2 rounded-2xl border-2 border-slate-300 px-6 py-3 font-semibold hover:bg-slate-50 transition-colors"
+                >
+                  View pricing
+                </a>
+              </div>
+              <p className="text-sm text-slate-500">No signup needed • 10 saves/day free</p>
+
+              {/* Stats */}
+              <div className="grid grid-cols-3 gap-4 pt-8 max-w-md mx-auto lg:mx-0">
+                <div className="text-center lg:text-left">
+                  <div className="text-2xl font-bold text-slate-900">10/day</div>
+                  <div className="text-xs text-slate-600">Hot saves free</div>
+                </div>
+                <div className="text-center lg:text-left">
+                  <div className="text-2xl font-bold text-slate-900">∞</div>
+                  <div className="text-xs text-slate-600">Skips</div>
+                </div>
+                <div className="text-center lg:text-left">
+                  <div className="text-2xl font-bold text-slate-900">3</div>
+                  <div className="text-xs text-slate-600">Feed modes</div>
+                </div>
+              </div>
             </div>
-            <p className="mt-3 text-xs text-slate-500">No signup needed to try. Email login unlocks saving & sync.</p>
+
+            {/* Right: Interactive card demo */}
+            <div className="relative h-[600px] flex items-center justify-center">
+              <PDFCacheProvider>
+                {/* Card stack */}
+                <div className="relative w-full max-w-[400px]">
+                  {/* Background cards */}
+                  {currentCard < DEMO_PAPERS.length - 1 && (
+                    <div
+                      className="absolute top-0 left-0 right-0 mx-auto w-[95%] pointer-events-none"
+                      style={{
+                        transform: 'scale(0.95) translateY(16px)',
+                        zIndex: 10,
+                        transition: 'transform 0.3s ease-out',
+                      }}
+                    >
+                      <SwipeCard
+                        paper={DEMO_PAPERS[currentCard + 1]}
+                        onDetail={() => {}}
+                      />
+                    </div>
+                  )}
+
+                  {/* Top card (interactive) */}
+                  {currentCard < DEMO_PAPERS.length ? (
+                    <div
+                      className="relative z-20 transition-all duration-300"
+                      style={{
+                        transform: swipeDirection === 'left'
+                          ? 'translateX(-150%) rotate(-20deg)'
+                          : swipeDirection === 'right'
+                          ? 'translateX(150%) rotate(20deg)'
+                          : 'translateX(0) rotate(0)',
+                        opacity: swipeDirection ? 0 : 1,
+                      }}
+                    >
+                      <SwipeCard
+                        paper={currentPaper}
+                        onDetail={() => {}}
+                      />
+                    </div>
+                  ) : (
+                    <div className="relative z-20">
+                      <div className="rounded-3xl border-2 border-dashed border-slate-300 bg-gradient-to-br from-indigo-50 to-fuchsia-50 p-8 shadow-2xl">
+                        <div className="flex flex-col items-center justify-center h-[500px] text-center">
+                          <Sparkles className="h-16 w-16 text-fuchsia-500 mb-4" />
+                          <h3 className="text-2xl font-bold mb-2">Your next discovery awaits</h3>
+                          <p className="text-slate-600 mb-6 max-w-sm">
+                            Start swiping through real papers from arXiv. No signup needed.
+                          </p>
+                          <Link
+                            href="/try"
+                            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-6 py-3 text-white font-semibold shadow-lg hover:scale-105 transition-transform"
+                          >
+                            <Flame className="h-5 w-5" />
+                            Try it now
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Swipe hint */}
+                  <div className="absolute -bottom-16 left-0 right-0 text-center">
+                    <p className="text-sm text-slate-500 flex items-center justify-center gap-2">
+                      <span className="hidden sm:inline">Watch the demo or click to try</span>
+                      <span className="sm:hidden">Watch demo</span>
+                      <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+                    </p>
+                  </div>
+                </div>
+              </PDFCacheProvider>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Features */}
+      <section className="py-20 bg-white">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl sm:text-4xl font-bold mb-4">Why researchers love it</h2>
+            <p className="text-lg text-slate-600 max-w-2xl mx-auto">
+              Built for speed, powered by AI, designed for discovery
+            </p>
           </div>
 
-          {/* Phone mockup */}
-          <div className="mx-auto w-full max-w-[420px]">
-            <div className="mx-auto w-[320px] sm:w-[360px] aspect-[9/19] rounded-[2.2rem] border border-slate-300 bg-white shadow-2xl relative overflow-hidden">
-              <div className="absolute inset-x-10 top-2 h-6 rounded-full bg-slate-200"/>
-              <div className="absolute inset-0 pt-8">
-                {/* Mock deck card */}
-                <div className="mx-auto mt-6 w-[90%] rounded-2xl border border-slate-200 bg-white p-4 shadow-md">
-                  <div className="flex items-center gap-2 text-[10px] text-slate-500">
-                    <span className="inline-flex items-center gap-1"><Brain className="h-3 w-3"/>cs.LG</span>
-                    <span>•</span>
-                    <span>Published 2d ago</span>
-                  </div>
-                  <h3 className="mt-2 line-clamp-2 text-base font-semibold">Scaling Laws for Tiny Models in Noisy Environments</h3>
-                  <p className="mt-1 line-clamp-3 text-sm text-slate-600">
-                    We investigate sample‑efficient training under harsh noise regimes and present a simple recipe that closes the gap to large‑scale baselines…
-                  </p>
-                  <p className="mt-2 text-[12px] text-slate-500">A. Researcher, B. Scientist, +2</p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+            <FeatureCard
+              icon={<Brain className="h-6 w-6" />}
+              title="Smart AI Recommendations"
+              gradient="from-purple-500 to-indigo-500"
+            >
+              Vector search + Thompson sampling exploration helps you discover papers you didn't know you needed.
+            </FeatureCard>
+
+            <FeatureCard
+              icon={<Zap className="h-6 w-6" />}
+              title="Lightning Fast Triage"
+              gradient="from-amber-500 to-orange-500"
+            >
+              Swipe through 50 papers in 5 minutes. No more endless scrolling through arXiv feeds.
+            </FeatureCard>
+
+            <FeatureCard
+              icon={<Bookmark className="h-6 w-6" />}
+              title="Organized Collections"
+              gradient="from-blue-500 to-cyan-500"
+            >
+              Save to projects, preview PDFs, and keep track of what matters. 20 papers/project free.
+            </FeatureCard>
+          </div>
+        </div>
+      </section>
+
+      {/* How it works */}
+      <section className="py-20 bg-gradient-to-b from-white to-slate-50">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl sm:text-4xl font-bold mb-4">Three simple steps</h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+            <StepCard
+              number={1}
+              title="Pick your mode"
+              description="Choose New for latest papers, Relevant for similar content, or Smart (Pro) for AI-curated feeds."
+            />
+            <StepCard
+              number={2}
+              title="Swipe away"
+              description="Right = Hot (save to Today's Hot), Left = Skip, Up = Bookmark to project. Keyboard shortcuts available."
+            />
+            <StepCard
+              number={3}
+              title="Stay organized"
+              description="Review your hot picks daily, organize in projects, and let AI learn what you love."
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Pricing Section */}
+      <section id="pricing" className="py-20 bg-white">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl sm:text-4xl font-bold mb-4">Simple, transparent pricing</h2>
+            <p className="text-lg text-slate-600 max-w-2xl mx-auto">
+              Start free forever. Upgrade to Plus for unlimited saves and AI features.
+            </p>
+          </div>
+
+          <div className="max-w-4xl mx-auto">
+            <div className="rounded-3xl border-2 border-slate-200 bg-gradient-to-br from-slate-50 to-white p-8 md:p-12 shadow-xl">
+              <div className="grid md:grid-cols-2 gap-8 items-center">
+                <div>
+                  <h3 className="text-3xl font-bold mb-4">Start free, upgrade when ready</h3>
+                  <ul className="space-y-3 text-slate-700">
+                    <li className="flex items-start gap-3">
+                      <CheckCircle className="h-5 w-5 text-green-500 flex-shrink-0 mt-0.5" />
+                      <span><strong>Free:</strong> 10 hot saves/day, 5 bookmarks/day, New & Relevant modes</span>
+                    </li>
+                    <li className="flex items-start gap-3">
+                      <CheckCircle className="h-5 w-5 text-green-500 flex-shrink-0 mt-0.5" />
+                      <span><strong>Plus:</strong> Unlimited saves, Smart AI feed, vector search, 5GB storage</span>
+                    </li>
+                  </ul>
                 </div>
-                {/* Bottom actions */}
-                <div className="absolute bottom-0 left-0 right-0 p-4">
-                  <div className="flex items-center justify-center gap-6">
-                    <button className="h-14 w-14 rounded-full border border-slate-300 bg-white shadow-md active:scale-95" aria-label="Skip">
-                      <Shield className="mx-auto h-6 w-6" />
-                    </button>
-                    <button className="h-16 w-16 rounded-full bg-slate-900 text-white shadow-lg active:scale-95" aria-label="Hot save">
-                      <Flame className="mx-auto h-7 w-7" />
-                    </button>
-                    <button className="h-14 w-14 rounded-full border border-slate-300 bg-white shadow-md active:scale-95" aria-label="Bookmark">
-                      <Bookmark className="mx-auto h-6 w-6" />
-                    </button>
+
+                <div className="text-center md:text-left">
+                  <div className="inline-block rounded-2xl bg-slate-900 p-8 text-white shadow-2xl">
+                    <p className="text-sm uppercase tracking-wide text-slate-400 mb-2">Plus tier</p>
+                    <p className="text-4xl font-bold mb-1">$9.99<span className="text-xl font-normal">/mo</span></p>
+                    <p className="text-sm text-slate-400 mb-6">Unlock all features</p>
+                    <Link
+                      href="/pricing"
+                      className="inline-block w-full px-6 py-3 bg-white text-slate-900 font-semibold rounded-xl hover:bg-slate-100 transition-colors"
+                    >
+                      View all plans
+                    </Link>
                   </div>
-                  <p className="mt-3 text-center text-[11px] text-slate-500">10 Hot saves/day free • Unlimited skips</p>
                 </div>
               </div>
             </div>
@@ -69,91 +317,32 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Social proof / quick ticks */}
-      <section className="mx-auto max-w-6xl px-4 sm:px-6 py-8">
-        <ul className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm text-slate-700">
-          {[
-            { icon: <Zap className="h-4 w-4" />, t: "Fast mobile triage" },
-            { icon: <Sparkles className="h-4 w-4" />, t: "Seed papers or categories" },
-            { icon: <Flame className="h-4 w-4" />, t: "Save what matters (10/day free)" },
-          ].map((x, i) => (
-            <li key={i} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
-              <span className="text-slate-600">{x.icon}</span>
-              <span>{x.t}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* Features */}
-      <section id="features" className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16">
-        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Everything you need to keep up</h2>
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-          <FeatureCard icon={<Flame className="h-5 w-5" />} title="Swipe to save">
-            Right = Hot (save), Left = Skip, Bookmark for later. Keyboard optional; designed for thumbs.
-          </FeatureCard>
-          <FeatureCard icon={<Brain className="h-5 w-5" />} title="Seed‑aware deck">
-            Paste up to 5 arXiv IDs or upload PDFs to tailor your deck instantly—no signup required.
-          </FeatureCard>
-          <FeatureCard icon={<Bookmark className="h-5 w-5" />} title="Read when ready">
-            Open the PDF or preview the first page without leaving your deck.
-          </FeatureCard>
-        </div>
-      </section>
-
-      {/* How it works */}
-      <section id="how" className="mx-auto max-w-6xl px-4 sm:px-6 py-12">
-        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">How it works</h2>
-        <ol className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Step n={1} title="Pick a field or seeds" desc="Choose categories like cs.LG or paste up to 5 arXiv links." />
-          <Step n={2} title="Swipe your daily deck" desc="Ten Hot saves per day are free. Skips are unlimited." />
-          <Step n={3} title="Log in to sync" desc="Email magic link to keep your saved papers across devices." />
-        </ol>
-        <div className="mt-6">
-          <Link href="/try" className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-white font-semibold shadow hover:bg-slate-800">
-            Start now <ChevronRight className="h-4 w-4" />
+      {/* Final CTA */}
+      <section className="py-20 bg-gradient-to-br from-indigo-600 via-fuchsia-600 to-rose-600 text-white">
+        <div className="container mx-auto px-4 text-center">
+          <h2 className="text-3xl sm:text-5xl font-bold mb-6">
+            Ready to find your next breakthrough?
+          </h2>
+          <p className="text-xl text-white/90 mb-8 max-w-2xl mx-auto">
+            Join researchers who've already discovered thousands of papers with PaperSwipe.
+          </p>
+          <Link
+            href="/try"
+            className="inline-flex items-center gap-2 rounded-2xl bg-white text-slate-900 px-8 py-4 text-lg font-semibold shadow-2xl hover:scale-105 transition-transform"
+          >
+            <Flame className="h-6 w-6" />
+            Start swiping now
           </Link>
-        </div>
-      </section>
-
-      {/* Pricing teaser */}
-      <section id="pricing" className="mx-auto max-w-6xl px-4 sm:px-6 py-12">
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="grid md:grid-cols-2 gap-6 items-center">
-            <div>
-              <h3 className="text-xl font-bold">Free to start, simple to upgrade</h3>
-              <ul className="mt-4 space-y-2 text-sm text-slate-700">
-                <li className="flex items-start gap-2"><CheckCircle className="mt-0.5 h-4 w-4 text-emerald-500"/> 10 Hot saves/day • Unlimited skips</li>
-                <li className="flex items-start gap-2"><CheckCircle className="mt-0.5 h-4 w-4 text-emerald-500"/> Seed‑based decks • Category decks</li>
-                <li className="flex items-start gap-2"><CheckCircle className="mt-0.5 h-4 w-4 text-emerald-500"/> First‑page preview</li>
-              </ul>
-            </div>
-            <div className="rounded-2xl border border-slate-200 p-5">
-              <p className="text-2xl font-extrabold">Pro <span className="text-base font-semibold text-slate-500">(coming soon)</span></p>
-              <p className="mt-1 text-sm text-slate-600">Unlimited saves, faster previews, alerts & integrations.</p>
-              <Link href="/try" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-white font-semibold shadow hover:bg-slate-800">Try free</Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section id="faq" className="mx-auto max-w-6xl px-4 sm:px-6 py-12">
-        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">FAQ</h2>
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Faq q="Do I need an account to try it?" a="No. You can try a seed or category deck right away. We'll only ask you to log in if you want to save (Hot) a paper."/>
-          <Faq q="What counts toward the daily limit?" a="Right‑swiping Hot counts toward your 10/day free saves. Skips are unlimited. Bookmarks may be limited in future."/>
-          <Faq q="Where do papers come from?" a="Metadata is fetched from arXiv. PDFs are opened on arXiv; we don't re‑host full papers."/>
-          <Faq q="Will it work on desktop?" a="Yes. It's mobile‑first but responsive."/>
+          <p className="mt-4 text-sm text-white/80">No credit card required • Free forever tier</p>
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200/70">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 text-sm text-slate-600">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <p>© {new Date().getFullYear()} PaperSwipe • Built for fast research triage</p>
-            <p className="max-w-[680px] text-xs leading-relaxed">
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="container mx-auto px-4 py-8">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-600">
+            <p>© {new Date().getFullYear()} PaperSwipe • Fast research triage</p>
+            <p className="max-w-md text-xs text-center">
               This product uses the arXiv API but is not endorsed by arXiv. All rights to papers remain with their authors and publishers.
             </p>
           </div>
@@ -163,35 +352,39 @@ export default function LandingPage() {
   );
 }
 
-function FeatureCard({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+function FeatureCard({
+  icon,
+  title,
+  children,
+  gradient
+}: {
+  icon: React.ReactNode;
+  title: string;
+  children: React.ReactNode;
+  gradient: string;
+}) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-center gap-2 text-slate-700">
-        <span>{icon}</span>
-        <h3 className="font-semibold">{title}</h3>
+    <div className="group relative rounded-2xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-xl transition-all">
+      <div className={`absolute inset-0 rounded-2xl bg-gradient-to-br ${gradient} opacity-0 group-hover:opacity-5 transition-opacity`} />
+      <div className={`inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br ${gradient} text-white mb-4`}>
+        {icon}
       </div>
-      <p className="mt-2 text-sm text-slate-600">{children}</p>
+      <h3 className="text-lg font-bold mb-2">{title}</h3>
+      <p className="text-sm text-slate-600">{children}</p>
     </div>
   );
 }
 
-function Step({ n, title, desc }: { n: number; title: string; desc: string }) {
+function StepCard({ number, title, description }: { number: number; title: string; description: string }) {
   return (
-    <li className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-center gap-2">
-        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-900 text-white text-xs font-bold">{n}</div>
-        <h3 className="font-semibold">{title}</h3>
+    <div className="relative">
+      <div className="flex flex-col items-center text-center">
+        <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-white text-xl font-bold mb-4 shadow-lg">
+          {number}
+        </div>
+        <h3 className="text-xl font-bold mb-2">{title}</h3>
+        <p className="text-slate-600">{description}</p>
       </div>
-      <p className="mt-2 text-sm text-slate-600">{desc}</p>
-    </li>
-  );
-}
-
-function Faq({ q, a }: { q: string; a: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h3 className="font-semibold">{q}</h3>
-      <p className="mt-2 text-sm text-slate-600">{a}</p>
     </div>
   );
 }

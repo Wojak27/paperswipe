@@ -1,32 +1,193 @@
 'use client';
 
-import React, { createContext, useContext, useRef, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+
+// IndexedDB database name and store
+const DB_NAME = 'paperswipe-pdf-cache';
+const DB_VERSION = 1;
+const STORE_NAME = 'pdfs';
+const MAX_CACHE_SIZE = 100 * 1024 * 1024; // 100MB limit
+
+interface CacheEntry {
+  paperId: string;
+  blob: Blob;
+  size: number;
+  timestamp: number;
+}
 
 interface PDFCacheContextType {
-  getCache: (paperId: string) => ImageData | null;
-  setCache: (paperId: string, imageData: ImageData) => void;
-  hasCache: (paperId: string) => boolean;
+  getCache: (paperId: string) => Promise<Blob | null>;
+  setCache: (paperId: string, blob: Blob) => Promise<void>;
+  hasCache: (paperId: string) => Promise<boolean>;
+  isReady: boolean;
 }
 
 const PDFCacheContext = createContext<PDFCacheContextType | undefined>(undefined);
 
 export function PDFCacheProvider({ children }: { children: ReactNode }) {
-  const cacheRef = useRef<Map<string, ImageData>>(new Map());
+  const [db, setDb] = useState<IDBDatabase | null>(null);
+  const [isReady, setIsReady] = useState(false);
 
-  const getCache = (paperId: string): ImageData | null => {
-    return cacheRef.current.get(paperId) || null;
+  useEffect(() => {
+    // Initialize IndexedDB
+    const initDB = async () => {
+      if (typeof window === 'undefined') return;
+
+      try {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+        request.onerror = () => {
+          console.error('Failed to open IndexedDB:', request.error);
+          setIsReady(true); // Mark as ready anyway to not block the app
+        };
+
+        request.onsuccess = () => {
+          const database = request.result;
+          setDb(database);
+          setIsReady(true);
+        };
+
+        request.onupgradeneeded = (event) => {
+          const database = (event.target as IDBOpenDBRequest).result;
+
+          // Create object store if it doesn't exist
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            const objectStore = database.createObjectStore(STORE_NAME, { keyPath: 'paperId' });
+            objectStore.createIndex('timestamp', 'timestamp', { unique: false });
+          }
+        };
+      } catch (error) {
+        console.error('Error initializing IndexedDB:', error);
+        setIsReady(true); // Mark as ready anyway
+      }
+    };
+
+    initDB();
+  }, []);
+
+  const getCacheSize = async (): Promise<number> => {
+    if (!db) return 0;
+
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, 'readonly');
+      const store = transaction.objectStore(STORE_NAME);
+      const request = store.getAll();
+
+      request.onsuccess = () => {
+        const entries = request.result as CacheEntry[];
+        const totalSize = entries.reduce((sum, entry) => sum + entry.size, 0);
+        resolve(totalSize);
+      };
+
+      request.onerror = () => {
+        reject(request.error);
+      };
+    });
   };
 
-  const setCache = (paperId: string, imageData: ImageData): void => {
-    cacheRef.current.set(paperId, imageData);
+  const evictOldestEntry = async (): Promise<void> => {
+    if (!db) return;
+
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, 'readwrite');
+      const store = transaction.objectStore(STORE_NAME);
+      const index = store.index('timestamp');
+      const request = index.openCursor();
+
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (cursor) {
+          cursor.delete();
+          resolve();
+        } else {
+          resolve();
+        }
+      };
+
+      request.onerror = () => {
+        reject(request.error);
+      };
+    });
   };
 
-  const hasCache = (paperId: string): boolean => {
-    return cacheRef.current.has(paperId);
+  const getCache = async (paperId: string): Promise<Blob | null> => {
+    if (!db) return null;
+
+    return new Promise((resolve) => {
+      const transaction = db.transaction(STORE_NAME, 'readonly');
+      const store = transaction.objectStore(STORE_NAME);
+      const request = store.get(paperId);
+
+      request.onsuccess = () => {
+        const entry = request.result as CacheEntry | undefined;
+        resolve(entry?.blob || null);
+      };
+
+      request.onerror = () => {
+        console.error('Error getting cache:', request.error);
+        resolve(null);
+      };
+    });
+  };
+
+  const setCache = async (paperId: string, blob: Blob): Promise<void> => {
+    if (!db) return;
+
+    const size = blob.size;
+    const timestamp = Date.now();
+
+    // Check if we need to evict entries to make space
+    let currentSize = await getCacheSize();
+    while (currentSize + size > MAX_CACHE_SIZE) {
+      await evictOldestEntry();
+      currentSize = await getCacheSize();
+    }
+
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, 'readwrite');
+      const store = transaction.objectStore(STORE_NAME);
+
+      const entry: CacheEntry = {
+        paperId,
+        blob,
+        size,
+        timestamp,
+      };
+
+      const request = store.put(entry);
+
+      request.onsuccess = () => {
+        resolve();
+      };
+
+      request.onerror = () => {
+        console.error('Error setting cache:', request.error);
+        reject(request.error);
+      };
+    });
+  };
+
+  const hasCache = async (paperId: string): Promise<boolean> => {
+    if (!db) return false;
+
+    return new Promise((resolve) => {
+      const transaction = db.transaction(STORE_NAME, 'readonly');
+      const store = transaction.objectStore(STORE_NAME);
+      const request = store.get(paperId);
+
+      request.onsuccess = () => {
+        resolve(!!request.result);
+      };
+
+      request.onerror = () => {
+        console.error('Error checking cache:', request.error);
+        resolve(false);
+      };
+    });
   };
 
   return (
-    <PDFCacheContext.Provider value={{ getCache, setCache, hasCache }}>
+    <PDFCacheContext.Provider value={{ getCache, setCache, hasCache, isReady }}>
       {children}
     </PDFCacheContext.Provider>
   );

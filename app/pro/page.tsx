@@ -41,6 +41,22 @@ export default function ProPage() {
             </li>
             <li className="flex items-start gap-3">
               <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+              <span>Unlimited papers per project (free: 20 papers/project)</span>
+            </li>
+            <li className="flex items-start gap-3">
+              <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+              <span>10GB total storage for PDFs and previews</span>
+            </li>
+            <li className="flex items-start gap-3">
+              <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+              <span><strong>Smart Feed:</strong> AI-powered personalized paper recommendations</span>
+            </li>
+            <li className="flex items-start gap-3">
+              <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+              <span>Intelligent exploration to discover new research areas</span>
+            </li>
+            <li className="flex items-start gap-3">
+              <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
               <span>Faster preview generation</span>
             </li>
             <li className="flex items-start gap-3">
@@ -76,6 +92,8 @@ export default function ProPage() {
             <li>10 hot swipes per day</li>
             <li>5 bookmarks per day</li>
             <li>Unlimited skips</li>
+            <li>20 papers per project</li>
+            <li>New & Relevant feed modes</li>
             <li>Category & seed-based discovery</li>
           </ul>
         </div>

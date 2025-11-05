@@ -8,9 +8,67 @@ import AuthProvider from "@/components/AuthProvider";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "PaperSwipe - Discover Research Papers",
-  description: "Swipe through today's arXiv papers. Find the good stuff fast.",
+  metadataBase: new URL('https://paperswipe.com'),
+  title: {
+    default: "PaperSwipe - AI-Powered arXiv Paper Discovery",
+    template: "%s | PaperSwipe",
+  },
+  description: "Swipe through today's arXiv papers with AI-powered recommendations. Find the good stuff fast with personalized feeds, smart exploration, and organized projects.",
+  keywords: [
+    "arxiv",
+    "research papers",
+    "academic papers",
+    "paper discovery",
+    "machine learning",
+    "AI recommendations",
+    "research organization",
+    "paper feed",
+    "scientific papers",
+    "academic research",
+    "tinder for papers",
+    "paper swipe",
+  ],
+  authors: [{ name: "PaperSwipe" }],
+  creator: "PaperSwipe",
+  publisher: "PaperSwipe",
   manifest: "/manifest.json",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: "https://paperswipe.com",
+    siteName: "PaperSwipe",
+    title: "PaperSwipe - AI-Powered arXiv Paper Discovery",
+    description: "Swipe through today's arXiv papers with AI-powered recommendations. Find the good stuff fast.",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "PaperSwipe - Discover Research Papers",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "PaperSwipe - AI-Powered arXiv Paper Discovery",
+    description: "Swipe through today's arXiv papers with AI-powered recommendations. Find the good stuff fast.",
+    images: ["/og-image.png"],
+    creator: "@paperswipe",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-video-preview': -1,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+    },
+  },
 };
 
 export const viewport: Viewport = {
