@@ -1,6 +1,6 @@
 'use client';
 
-import { X, Heart, Bookmark, Settings } from 'lucide-react';
+import { X, Flame, Bookmark, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface BottomBarProps {
@@ -58,7 +58,7 @@ export default function BottomBar({ onSkip, onHot, onBookmark, onSettings, disab
             disabled={disabled}
             title="Mark as hot"
           >
-            <Heart className="h-7 w-7 sm:h-8 sm:w-8 fill-current" />
+            <Flame className="h-7 w-7 sm:h-8 sm:w-8 fill-current" />
           </Button>
         </div>
       </div>

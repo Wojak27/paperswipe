@@ -11,6 +11,7 @@ interface StreakData {
 
 export default function StreakDisplay() {
   const [streak, setStreak] = useState<StreakData | null>(null);
+  const [showTooltip, setShowTooltip] = useState(false);
   const hasFetchedStreakRef = useRef(false);
 
   useEffect(() => {
@@ -54,12 +55,37 @@ export default function StreakDisplay() {
     };
   }, []);
 
-  if (!streak || streak.current === 0) return null;
+  if (!streak) return null;
 
   return (
-    <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-gradient-to-r from-orange-100 to-red-100 text-orange-700 text-xs font-medium">
-      <Flame className="h-3 w-3" />
-      <span>{streak.current} day{streak.current !== 1 ? 's' : ''}</span>
+    <div
+      className="relative"
+      onMouseEnter={() => setShowTooltip(true)}
+      onMouseLeave={() => setShowTooltip(false)}
+    >
+      <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-gradient-to-r from-orange-100 to-red-100 text-orange-700 text-xs font-medium cursor-pointer">
+        <Flame className="h-3 w-3" />
+        <span>{streak.current} day{streak.current !== 1 ? 's' : ''}</span>
+      </div>
+
+      {showTooltip && (
+        <div className="absolute top-full mt-2 left-1/2 -translate-x-1/2 bg-popover text-popover-foreground p-3 rounded-lg shadow-lg border z-50 whitespace-nowrap">
+          <div className="text-xs space-y-1">
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">Current:</span>
+              <span className="font-medium">{streak.current} days</span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">Longest:</span>
+              <span className="font-medium">{streak.longest} days</span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">Total swipes:</span>
+              <span className="font-medium">{streak.total}</span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

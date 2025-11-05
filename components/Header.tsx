@@ -2,11 +2,12 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useAuthStore } from '@/lib/store';
 import AuthGateModal from './AuthGateModal';
 import { Button } from './ui/button';
 import { createClient } from '@/lib/supabase/client';
-import { LogOut, Menu, X, Heart } from 'lucide-react';
+import { LogOut, Menu, X, Layers, Flame, ChevronDown, Settings } from 'lucide-react';
 import StreakDisplay from './StreakDisplay';
 import SearchBar from './SearchBar';
 
@@ -15,7 +16,10 @@ export default function Header() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hotCount, setHotCount] = useState(0);
+  const [showUserMenu, setShowUserMenu] = useState(false);
   const hasFetchedHotCountRef = useRef(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -41,6 +45,18 @@ export default function Header() {
 
     window.addEventListener('hot-interaction-success', handleHotIncrement);
     return () => window.removeEventListener('hot-interaction-success', handleHotIncrement);
+  }, []);
+
+  // Click outside handler for user menu dropdown
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setShowUserMenu(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   const fetchHotCount = async (signal?: AbortSignal) => {
@@ -69,7 +85,9 @@ export default function Header() {
       <header className="fixed top-0 left-0 right-0 z-40 bg-background border-b border-border">
         <div className="container mx-auto px-4 h-14 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
-            <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-indigo-500 via-fuchsia-500 to-rose-500 shadow-inner" />
+            <div className="h-7 w-7 " >
+              <img src='/icon-192.png' />
+              </div>
             <span className="font-semibold tracking-tight">PaperSwipe</span>
           </Link>
 
@@ -79,13 +97,14 @@ export default function Header() {
               <>
                 <StreakDisplay />
                 <SearchBar />
-                <Button asChild size="sm" className="bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-md hover:shadow-lg transition-all">
+                <Button asChild size="sm" className={`bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-md hover:shadow-lg transition-all ${pathname === '/deck' ? 'ring-2 ring-white ring-offset-2' : ''}`}>
                   <Link href="/deck" className="flex items-center gap-1.5">
-                    <Heart className="h-4 w-4 fill-current" />
+                    <Layers className="h-4 w-4" />
                     Swipe
                   </Link>
                 </Button>
-                <Link href="/me/saved" className="text-sm hover:underline flex items-center gap-1.5">
+                <Link href="/me/saved" className={`text-sm hover:underline flex items-center gap-1.5 ${pathname === '/me/saved' ? 'underline font-semibold' : ''}`}>
+                  <Flame className="h-4 w-4" />
                   Today's Hot
                   {hotCount > 0 && (
                     <span className="bg-red-500 text-white text-xs font-medium px-1.5 py-0.5 rounded-full">
@@ -93,24 +112,41 @@ export default function Header() {
                     </span>
                   )}
                 </Link>
-                <Link href="/me/projects" className="text-sm hover:underline">
+                <Link href="/me/projects" className={`text-sm hover:underline ${pathname === '/me/projects' ? 'underline font-semibold' : ''}`}>
                   Projects
                 </Link>
-                <Link href="/me/settings" className="text-sm hover:underline">
-                  Settings
-                </Link>
-                <span className="text-xs text-muted-foreground">
-                  {user?.email}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleLogout}
-                  className="text-xs"
-                >
-                  <LogOut className="h-4 w-4 mr-1" />
-                  Logout
-                </Button>
+                <div className="relative" ref={userMenuRef}>
+                  <button
+                    onClick={() => setShowUserMenu(!showUserMenu)}
+                    className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+                  >
+                    {user?.email}
+                    <ChevronDown className="h-3 w-3" />
+                  </button>
+
+                  {showUserMenu && (
+                    <div className="absolute top-full right-0 mt-2 w-48 bg-popover border rounded-lg shadow-lg py-1 z-50">
+                      <Link
+                        href="/me/settings"
+                        className="block px-4 py-2 text-sm hover:bg-accent transition-colors"
+                        onClick={() => setShowUserMenu(false)}
+                      >
+                        <Settings className="h-4 w-4 inline mr-2" />
+                        Settings
+                      </Link>
+                      <button
+                        onClick={() => {
+                          handleLogout();
+                          setShowUserMenu(false);
+                        }}
+                        className="w-full text-left px-4 py-2 text-sm hover:bg-accent transition-colors text-red-600"
+                      >
+                        <LogOut className="h-4 w-4 inline mr-2" />
+                        Logout
+                      </button>
+                    </div>
+                  )}
+                </div>
               </>
             ) : (
               <>
@@ -161,11 +197,12 @@ export default function Header() {
                 <>
                   <Button asChild size="sm" className="bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-md hover:shadow-lg transition-all w-full" onClick={closeMobileMenu}>
                     <Link href="/deck" className="flex items-center gap-1.5">
-                      <Heart className="h-4 w-4 fill-current" />
+                      <Layers className="h-4 w-4" />
                       Swipe
                     </Link>
                   </Button>
-                  <Link href="/me/saved" className="text-sm py-2 hover:text-primary flex items-center gap-1.5" onClick={closeMobileMenu}>
+                  <Link href="/me/saved" className={`text-sm py-2 hover:text-primary flex items-center gap-1.5 ${pathname === '/me/saved' ? 'font-semibold text-primary' : ''}`} onClick={closeMobileMenu}>
+                    <Flame className="h-4 w-4" />
                     Today's Hot
                     {hotCount > 0 && (
                       <span className="bg-red-500 text-white text-xs font-medium px-1.5 py-0.5 rounded-full">
@@ -173,14 +210,19 @@ export default function Header() {
                       </span>
                     )}
                   </Link>
-                  <Link href="/me/projects" className="text-sm py-2 hover:text-primary" onClick={closeMobileMenu}>
+                  <Link href="/me/projects" className={`text-sm py-2 hover:text-primary ${pathname === '/me/projects' ? 'font-semibold text-primary' : ''}`} onClick={closeMobileMenu}>
                     Projects
-                  </Link>
-                  <Link href="/me/settings" className="text-sm py-2 hover:text-primary" onClick={closeMobileMenu}>
-                    Settings
                   </Link>
                   <div className="border-t border-border pt-3 mt-2">
                     <p className="text-xs text-muted-foreground mb-3">{user?.email}</p>
+                    <Link
+                      href="/me/settings"
+                      className="block px-4 py-2 text-sm hover:bg-accent transition-colors rounded"
+                      onClick={closeMobileMenu}
+                    >
+                      <Settings className="h-4 w-4 inline mr-2" />
+                      Settings
+                    </Link>
                     <Button
                       variant="outline"
                       size="sm"
@@ -188,7 +230,7 @@ export default function Header() {
                         handleLogout();
                         closeMobileMenu();
                       }}
-                      className="w-full"
+                      className="w-full mt-2 text-red-600"
                     >
                       <LogOut className="h-4 w-4 mr-1" />
                       Logout
