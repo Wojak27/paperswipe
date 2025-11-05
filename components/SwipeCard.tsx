@@ -32,12 +32,21 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const pdfCache = usePDFCache();
+  const [cacheReady, setCacheReady] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfError, setPdfError] = useState(false);
+  const pdfLoadingRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement>(null); // Desktop canvas
   const mobileCanvasRef = useRef<HTMLCanvasElement>(null); // Mobile preview canvas
   const expandedCanvasRef = useRef<HTMLCanvasElement>(null); // Mobile expanded canvas
   const pdfDocRef = useRef<any>(null);
+
+  // Sync cache ready state without triggering re-renders from pdfCache object changes
+  useEffect(() => {
+    if (pdfCache.isReady && !cacheReady) {
+      setCacheReady(true);
+    }
+  }, [pdfCache.isReady, cacheReady]);
 
   // Reset pagination when paper changes
   useEffect(() => {
@@ -48,11 +57,20 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
 
     // Check if we have cached data to avoid showing loading state
     const checkCache = async () => {
-      if (pdfCache.isReady) {
+      if (cacheReady) {
         const hasCachedData = await pdfCache.hasCache(paper.id);
-        setPdfLoading(!hasCachedData);
+        const shouldLoad = !hasCachedData;
+        // Only update if state actually changes
+        if (pdfLoadingRef.current !== shouldLoad) {
+          pdfLoadingRef.current = shouldLoad;
+          setPdfLoading(shouldLoad);
+        }
       } else {
-        setPdfLoading(true);
+        // Only update if not already loading
+        if (!pdfLoadingRef.current) {
+          pdfLoadingRef.current = true;
+          setPdfLoading(true);
+        }
       }
     };
     checkCache();
@@ -64,7 +82,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
       // Reset to collapsed when paper changes if alwaysExpand is off
       setMobileExpanded(false);
     }
-  }, [paper.id, pdfCache]);
+  }, [paper.id, cacheReady]);
 
   // Handle always expand toggle
   const toggleAlwaysExpand = () => {
@@ -88,17 +106,24 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
 
       // Skip PDF loading if loadPdf is false (background cards)
       if (!loadPdf) {
-        setPdfLoading(false);
+        if (pdfLoadingRef.current) {
+          pdfLoadingRef.current = false;
+          setPdfLoading(false);
+        }
         return;
       }
 
       // Wait for cache to be ready
-      if (!pdfCache.isReady) {
+      if (!cacheReady) {
         return;
       }
 
       try {
-        setPdfLoading(true);
+        // Only update loading state if not already loading
+        if (!pdfLoadingRef.current) {
+          pdfLoadingRef.current = true;
+          setPdfLoading(true);
+        }
         setPdfError(false);
 
         // Load PDF - use getOrFetch to prevent duplicate requests
@@ -143,14 +168,18 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
 
         await page.render(renderContext).promise;
 
-        if (!cancelled) {
+        if (!cancelled && pdfLoadingRef.current) {
+          pdfLoadingRef.current = false;
           setPdfLoading(false);
         }
       } catch (error) {
         if (!cancelled) {
           console.error('Error rendering PDF:', error);
           setPdfError(true);
-          setPdfLoading(false);
+          if (pdfLoadingRef.current) {
+            pdfLoadingRef.current = false;
+            setPdfLoading(false);
+          }
         }
       }
     };
@@ -173,7 +202,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
     return () => {
       cancelled = true;
     };
-  }, [paper.id, pdfCache, pdfExpanded, currentPage, loadPdf]);
+  }, [paper.id, cacheReady, pdfExpanded, currentPage, loadPdf]);
 
   const handleCardClick = () => {
     if (!expanded) {
