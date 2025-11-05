@@ -1,0 +1,282 @@
+'use client';
+
+import { useState, useEffect, useRef } from 'react';
+import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { Button } from './ui/button';
+import * as pdfjsLib from 'pdfjs-dist';
+
+// Set up PDF.js worker
+if (typeof window !== 'undefined') {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+}
+
+interface PdfViewerProps {
+  pdfUrl: string;
+  className?: string;
+  initialPage?: number;
+  onLoadSuccess?: (numPages: number) => void;
+  scale?: number;
+}
+
+export default function PdfViewer({
+  pdfUrl,
+  className = '',
+  initialPage = 1,
+  onLoadSuccess,
+  scale = 1.5,
+}: PdfViewerProps) {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [currentPage, setCurrentPage] = useState(initialPage);
+  const [totalPages, setTotalPages] = useState(1);
+  const [isHovered, setIsHovered] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const pdfDocRef = useRef<any>(null);
+  const renderTaskRef = useRef<any>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadAndRenderPDF = async () => {
+      if (!canvasRef.current) return;
+
+      try {
+        setLoading(true);
+        setError(false);
+
+        // Load PDF if not already loaded
+        let pdf = pdfDocRef.current;
+        if (!pdf) {
+          console.log('[PdfViewer] Loading PDF from URL:', pdfUrl);
+
+          // Fetch the PDF data first to check what we're getting
+          const response = await fetch(pdfUrl);
+          console.log('[PdfViewer] Fetch response:', {
+            status: response.status,
+            contentType: response.headers.get('content-type'),
+            contentLength: response.headers.get('content-length')
+          });
+
+          if (!response.ok) {
+            // Check if it's a rate limit error
+            if (response.status === 429) {
+              const errorData = await response.json().catch(() => ({ error: 'Rate limited' }));
+              throw new Error(errorData.error || 'ArXiv is temporarily rate limiting requests. Please wait a moment and try again.');
+            }
+            throw new Error(`Failed to fetch PDF: ${response.status} ${response.statusText}`);
+          }
+
+          const contentType = response.headers.get('content-type') || '';
+          console.log('[PdfViewer] Response content-type:', contentType);
+
+          // Check if we got HTML instead of PDF
+          if (contentType.includes('text/html') || contentType.includes('application/json')) {
+            const text = await response.text();
+            console.error('[PdfViewer] Received non-PDF response:', text.substring(0, 200));
+            throw new Error('Received HTML instead of PDF. ArXiv may be rate limiting. Please wait and try again.');
+          }
+
+          const arrayBuffer = await response.arrayBuffer();
+          console.log('[PdfViewer] ArrayBuffer size:', arrayBuffer.byteLength);
+
+          // Check if it's actually a PDF by looking at the magic bytes
+          const uint8Array = new Uint8Array(arrayBuffer);
+          const header = String.fromCharCode(...uint8Array.slice(0, 5));
+          console.log('[PdfViewer] PDF header:', header, 'Should be: %PDF-');
+
+          if (!header.startsWith('%PDF')) {
+            console.error('[PdfViewer] Invalid PDF header, first 100 bytes:',
+              String.fromCharCode(...uint8Array.slice(0, 100)));
+            throw new Error('Invalid PDF file received. ArXiv may be rate limiting. Please try again later.');
+          }
+
+          const loadingTask = pdfjsLib.getDocument({
+            data: uint8Array,
+            isEvalSupported: false,
+          });
+          pdf = await loadingTask.promise;
+          pdfDocRef.current = pdf;
+          setTotalPages(pdf.numPages);
+          console.log('[PdfViewer] PDF loaded successfully, pages:', pdf.numPages);
+
+          if (onLoadSuccess) {
+            onLoadSuccess(pdf.numPages);
+          }
+        }
+
+        if (cancelled) return;
+
+        // Cancel any ongoing render task
+        if (renderTaskRef.current) {
+          renderTaskRef.current.cancel();
+        }
+
+        // Get requested page
+        const page = await pdf.getPage(currentPage);
+
+        if (cancelled) return;
+
+        // Calculate viewport
+        const viewport = page.getViewport({ scale });
+
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+
+        const context = canvas.getContext('2d');
+        if (!context) return;
+
+        // Set canvas dimensions
+        canvas.height = viewport.height;
+        canvas.width = viewport.width;
+
+        // Render PDF page to canvas
+        const renderContext = {
+          canvasContext: context,
+          viewport: viewport,
+        };
+
+        renderTaskRef.current = page.render(renderContext);
+        await renderTaskRef.current.promise;
+
+        if (!cancelled) {
+          setLoading(false);
+        }
+      } catch (err: any) {
+        if (err?.name === 'RenderingCancelledException') {
+          // Ignore cancellation errors
+          return;
+        }
+        if (!cancelled) {
+          console.error('Error loading PDF:', err);
+          setError(true);
+          setLoading(false);
+        }
+      }
+    };
+
+    loadAndRenderPDF();
+
+    return () => {
+      cancelled = true;
+      if (renderTaskRef.current) {
+        renderTaskRef.current.cancel();
+      }
+    };
+  }, [pdfUrl, currentPage, scale, onLoadSuccess]);
+
+  // Clean up on unmount
+  useEffect(() => {
+    return () => {
+      if (pdfDocRef.current) {
+        pdfDocRef.current.destroy();
+        pdfDocRef.current = null;
+      }
+    };
+  }, [pdfUrl]);
+
+  const handlePrevPage = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (currentPage > 1) {
+      setCurrentPage(currentPage - 1);
+    }
+  };
+
+  const handleNextPage = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (currentPage < totalPages) {
+      setCurrentPage(currentPage + 1);
+    }
+  };
+
+  if (error) {
+    // Extract arXiv ID from the pdfUrl if it's a proxy URL
+    const arxivIdMatch = pdfUrl.match(/paperId=([^&]+)/);
+    const arxivId = arxivIdMatch ? arxivIdMatch[1] : null;
+
+    return (
+      <div className={`flex flex-col items-center justify-center bg-muted/20 p-6 ${className}`}>
+        <p className="text-sm text-muted-foreground mb-4 text-center">
+          Failed to load PDF preview
+        </p>
+        {arxivId && (
+          <a
+            href={`https://arxiv.org/pdf/${arxivId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm text-primary hover:underline"
+          >
+            Open PDF on arXiv →
+          </a>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`relative ${className}`}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+    >
+      {loading && (
+        <div className="absolute inset-0 flex items-center justify-center bg-muted/20">
+          <div className="flex flex-col items-center gap-2">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <span className="text-sm text-muted-foreground">Loading PDF...</span>
+          </div>
+        </div>
+      )}
+
+      <canvas
+        ref={canvasRef}
+        className={`w-full h-auto ${loading ? 'opacity-0' : 'opacity-100'} transition-opacity`}
+        style={{
+          maxWidth: '100%',
+          height: 'auto',
+        }}
+      />
+
+      {/* Navigation controls - show on hover when there are multiple pages */}
+      {totalPages > 1 && isHovered && !loading && (
+        <>
+          {/* Previous button */}
+          {currentPage > 1 && (
+            <div className="absolute left-2 top-1/2 -translate-y-1/2">
+              <Button
+                variant="secondary"
+                size="icon"
+                className="h-10 w-10 rounded-full shadow-lg bg-background/95 backdrop-blur-sm hover:bg-background"
+                onClick={handlePrevPage}
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </Button>
+            </div>
+          )}
+
+          {/* Next button */}
+          {currentPage < totalPages && (
+            <div className="absolute right-2 top-1/2 -translate-y-1/2">
+              <Button
+                variant="secondary"
+                size="icon"
+                className="h-10 w-10 rounded-full shadow-lg bg-background/95 backdrop-blur-sm hover:bg-background"
+                onClick={handleNextPage}
+              >
+                <ChevronRight className="h-5 w-5" />
+              </Button>
+            </div>
+          )}
+
+          {/* Page indicator */}
+          <div className="absolute bottom-2 left-1/2 -translate-x-1/2">
+            <div className="bg-background/95 backdrop-blur-sm border border-border rounded-full px-3 py-1 shadow-lg">
+              <span className="text-xs font-medium">
+                {currentPage} / {totalPages}
+              </span>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

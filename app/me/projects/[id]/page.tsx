@@ -12,6 +12,7 @@ interface Paper {
   categories: string[];
   published_at: string;
   abs_url: string;
+  pdf_url: string;
 }
 
 interface ProjectPaper {
@@ -58,7 +59,8 @@ export default async function ProjectDetailPage({
         authors,
         categories,
         published_at,
-        abs_url
+        abs_url,
+        pdf_url
       )
     `)
     .eq('project_id', params.id)
@@ -67,7 +69,7 @@ export default async function ProjectDetailPage({
   const papers = (projectPapers as ProjectPaper[] | null)?.map(pp => pp.papers) || [];
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl">
+    <div className="mx-auto px-4 py-8 max-w-full w-full">
       {/* Header */}
       <div className="mb-8">
         <Link

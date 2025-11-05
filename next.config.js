@@ -16,6 +16,14 @@ const nextConfig = {
         'canvas': 'commonjs canvas',
       });
     }
+
+    // Fix for canvas and pdfjs in client-side rendering
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      canvas: false,
+      encoding: false,
+    };
+
     return config;
   },
 };

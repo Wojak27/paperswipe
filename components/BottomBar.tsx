@@ -1,18 +1,17 @@
 'use client';
 
-import { X, Heart, Star, Settings } from 'lucide-react';
+import { X, Heart, Bookmark, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface BottomBarProps {
   onSkip: () => void;
   onHot: () => void;
   onBookmark: () => void;
-  onQuickSave?: () => void;
   onSettings?: () => void;
   disabled?: boolean;
 }
 
-export default function BottomBar({ onSkip, onHot, onBookmark, onQuickSave, onSettings, disabled }: BottomBarProps) {
+export default function BottomBar({ onSkip, onHot, onBookmark, onSettings, disabled }: BottomBarProps) {
   return (
     <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50">
       <div className="bg-background/95 backdrop-blur-sm border border-border rounded-full shadow-2xl p-3 sm:p-4">
@@ -28,18 +27,16 @@ export default function BottomBar({ onSkip, onHot, onBookmark, onQuickSave, onSe
             <X className="h-5 w-5 sm:h-6 sm:w-6" />
           </Button>
 
-          {onQuickSave && (
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-11 w-11 sm:h-13 sm:w-13 rounded-full border-2 hover:bg-yellow-50 hover:border-yellow-500 hover:text-yellow-600 transition-all"
-              onClick={onQuickSave}
-              disabled={disabled}
-              title="Quick save to default project"
-            >
-              <Star className="h-5 w-5 sm:h-6 sm:w-6" />
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-11 w-11 sm:h-13 sm:w-13 rounded-full border-2 hover:bg-blue-50 hover:border-blue-500 hover:text-blue-600 transition-all"
+            onClick={onBookmark}
+            disabled={disabled}
+            title="Bookmark to project"
+          >
+            <Bookmark className="h-5 w-5 sm:h-6 sm:w-6" />
+          </Button>
 
           {onSettings && (
             <Button

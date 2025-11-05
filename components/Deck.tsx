@@ -30,6 +30,8 @@ export default function Deck({ initialPapers }: DeckProps) {
   const [paperToBookmark, setPaperToBookmark] = useState<ArxivPaper | null>(null);
   const [isLoadingPapers, setIsLoadingPapers] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [currentCategories, setCurrentCategories] = useState<string[]>([]);
   const cardRef = useRef<SimpleSwipeCardRef>(null);
 
   const { isAuthenticated } = useAuthStore();
@@ -43,10 +45,20 @@ export default function Deck({ initialPapers }: DeckProps) {
     // Check for pending hot action from localStorage
     const pendingHot = localStorage.getItem('pendingHot');
     if (pendingHot && isAuthenticated) {
-      handleSwipe(pendingHot, 'hot', true);
+      handleSwipe(pendingHot, 'hot', undefined, true);
       localStorage.removeItem('pendingHot');
     }
   }, [isAuthenticated]);
+
+  // Infinite loading: fetch more papers when running low
+  useEffect(() => {
+    const remainingPapers = papers.length - currentIndex;
+
+    // If less than 3 papers remaining and not already loading, fetch more
+    if (remainingPapers < 3 && !isLoadingMore && !showPaywall) {
+      fetchMorePapers();
+    }
+  }, [currentIndex, papers.length, isLoadingMore, showPaywall]);
 
   const fetchQuota = async () => {
     try {
@@ -58,12 +70,42 @@ export default function Deck({ initialPapers }: DeckProps) {
     }
   };
 
-  const handleSwipe = useCallback(async (paperId: string, action: 'hot' | 'skip' | 'bookmark', paper?: ArxivPaper, skipAuth = false) => {
-    if (action === 'skip') {
-      // Skip is always free
-      return;
-    }
+  const fetchMorePapers = async () => {
+    if (isLoadingMore) return;
 
+    setIsLoadingMore(true);
+
+    try {
+      const params = new URLSearchParams();
+      if (currentCategories.length > 0) {
+        params.set('cats', currentCategories.join(','));
+      }
+
+      const response = await fetch(`/api/papers?${params.toString()}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch more papers');
+      }
+
+      const data = await response.json();
+      const newPapers = data.items || [];
+
+      if (newPapers.length > 0) {
+        // Append new papers, filtering out any duplicates
+        setPapers(prev => {
+          const existingIds = new Set(prev.map(p => p.id));
+          const uniqueNew = newPapers.filter((p: ArxivPaper) => !existingIds.has(p.id));
+          return [...prev, ...uniqueNew];
+        });
+      }
+    } catch (error) {
+      console.error('Error fetching more papers:', error);
+    } finally {
+      setIsLoadingMore(false);
+    }
+  };
+
+  const handleSwipe = useCallback(async (paperId: string, action: 'hot' | 'skip' | 'bookmark', paper?: ArxivPaper, skipAuth = false) => {
+    // Skip actions should still be tracked to avoid showing the same paper
     if (!isAuthenticated && !skipAuth) {
       // Anonymous user: save to localStorage and show auth modal
       if (action === 'hot') {
@@ -103,10 +145,12 @@ export default function Deck({ initialPapers }: DeckProps) {
           }));
         }
 
-        showToast({
-          message: action === 'hot' ? 'Added to Hot' : 'Bookmarked',
-          type: 'success',
-        });
+        if (action !== 'skip') {
+          showToast({
+            message: action === 'hot' ? 'Added to Hot' : 'Bookmarked',
+            type: 'success',
+          });
+        }
       }
     } catch (error) {
       console.error('Error saving interaction:', error);
@@ -141,65 +185,6 @@ export default function Deck({ initialPapers }: DeckProps) {
       // Show project picker dialog
       setPaperToBookmark(paper);
       setShowBookmarkDialog(true);
-    }
-  };
-
-  const handleQuickSave = async () => {
-    if (currentIndex >= papers.length) return;
-
-    const paper = papers[currentIndex];
-
-    // Check if authenticated
-    if (!isAuthenticated) {
-      setShowAuthModal(true);
-      return;
-    }
-
-    try {
-      // Fetch default project
-      const response = await fetch('/api/projects');
-      if (!response.ok) {
-        showToast({ message: 'Failed to fetch projects', type: 'error' });
-        return;
-      }
-
-      const data = await response.json();
-      const defaultProject = data.projects?.find((p: any) => p.is_default);
-
-      if (!defaultProject) {
-        showToast({ message: 'No default project found', type: 'error' });
-        return;
-      }
-
-      // Save bookmark interaction
-      await handleSwipe(paper.id, 'bookmark', paper);
-
-      // Add to default project
-      const saveResponse = await fetch(`/api/projects/${defaultProject.id}/papers`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          paperId: paper.id,
-          paper: paper
-        }),
-      });
-
-      if (saveResponse.ok) {
-        setCurrentIndex(prev => prev + 1);
-        showToast({
-          message: `Saved to ${defaultProject.name}`,
-          type: 'success',
-        });
-      } else {
-        const errorData = await saveResponse.json().catch(() => ({ error: 'Unknown error' }));
-        showToast({
-          message: errorData.error || 'Failed to save',
-          type: 'error'
-        });
-      }
-    } catch (error) {
-      console.error('Error quick saving paper:', error);
-      showToast({ message: 'Failed to save to default project', type: 'error' });
     }
   };
 
@@ -252,6 +237,9 @@ export default function Deck({ initialPapers }: DeckProps) {
     setIsLoadingPapers(true);
 
     try {
+      // Save categories for future fetches
+      setCurrentCategories(settings.categories);
+
       // Build query params
       const params = new URLSearchParams();
       params.set('cats', settings.categories.join(','));
@@ -373,7 +361,6 @@ export default function Deck({ initialPapers }: DeckProps) {
         onSkip={handleSkip}
         onHot={handleHot}
         onBookmark={handleBookmark}
-        onQuickSave={isAuthenticated ? handleQuickSave : undefined}
         onSettings={() => setShowSettings(true)}
         disabled={!canInteract}
       />

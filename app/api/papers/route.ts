@@ -16,12 +16,15 @@ interface SeedPaperMeta {
   abs_url: string;
 }
 
+type FeedMode = 'new' | 'relevant' | 'smart';
+
 export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
     const catsParam = searchParams.get('cats');
     const seedsParam = searchParams.get('seeds');
     const cursor = searchParams.get('cursor');
+    const mode = searchParams.get('mode') as FeedMode | null;
 
     const categories = catsParam ? catsParam.split(',') : [];
 
@@ -37,11 +40,16 @@ export async function GET(request: NextRequest) {
         .from('interactions')
         .select('paper_id')
         .eq('user_id', user.id)
-        .in('action', ['hot', 'bookmark']);
+        .in('action', ['hot', 'bookmark', 'skip']);
 
       if (interactions && interactions.length > 0) {
         excludedPaperIds = new Set(interactions.map(i => i.paper_id));
       }
+    }
+
+    // NEW: Check if using feed mode (new/relevant/smart)
+    if (mode && ['new', 'relevant', 'smart'].includes(mode) && user) {
+      return await getFeedModeResponse(mode, user.id, supabase, excludedPaperIds);
     }
 
     // Decode seeds if provided
@@ -150,4 +158,150 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+/**
+ * Get papers from pre-computed slate for the specified feed mode
+ */
+async function getFeedModeResponse(
+  mode: FeedMode,
+  userId: string,
+  supabase: any,
+  excludedPaperIds: Set<string>
+): Promise<NextResponse> {
+  const today = new Date().toISOString().split('T')[0];
+
+  // Check if Smart mode is allowed for this user
+  if (mode === 'smart') {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('subscription_tier')
+      .eq('user_id', userId)
+      .single();
+
+    if (profile?.subscription_tier !== 'pro') {
+      return NextResponse.json(
+        { error: 'Smart mode requires Pro subscription' },
+        { status: 403 }
+      );
+    }
+  }
+
+  // Get today's slate for this user and mode
+  const { data: slate, error: slateError } = await supabase
+    .from('user_slates')
+    .select('paper_ids')
+    .eq('user_id', userId)
+    .eq('date', today)
+    .eq('mode', mode)
+    .single();
+
+  if (slateError || !slate || !slate.paper_ids || slate.paper_ids.length === 0) {
+    console.log(`[Feed Mode] No slate found for user ${userId}, mode ${mode}, falling back to live generation`);
+
+    // Fallback: generate on-the-fly (this should rarely happen)
+    return await generateFeedModeLive(mode, userId, supabase, excludedPaperIds);
+  }
+
+  // Filter out papers user has interacted with since slate generation
+  const filteredPaperIds = slate.paper_ids.filter(
+    (paperId: string) => !excludedPaperIds.has(paperId)
+  );
+
+  if (filteredPaperIds.length === 0) {
+    console.log(`[Feed Mode] All slate papers filtered out, generating live`);
+    return await generateFeedModeLive(mode, userId, supabase, excludedPaperIds);
+  }
+
+  // Get full paper data
+  const { data: papers, error: papersError } = await supabase
+    .from('papers')
+    .select('*')
+    .in('id', filteredPaperIds.slice(0, 20));
+
+  if (papersError || !papers || papers.length === 0) {
+    console.error('[Feed Mode] Error fetching papers:', papersError);
+    return NextResponse.json(
+      { error: 'Failed to fetch papers' },
+      { status: 500 }
+    );
+  }
+
+  // Preserve slate order
+  const paperMap = new Map(papers.map((p: any) => [p.id, p]));
+  const orderedPapers = filteredPaperIds
+    .slice(0, 20)
+    .map((id: string) => paperMap.get(id))
+    .filter(Boolean);
+
+  // Track impressions for these papers
+  await trackImpressions(userId, orderedPapers.map((p: any) => p.id), supabase);
+
+  return NextResponse.json({
+    items: orderedPapers,
+    nextCursor: null,
+    mode,
+  }, {
+    headers: {
+      'Cache-Control': 'private, s-maxage=60, stale-while-revalidate=120',
+    },
+  });
+}
+
+/**
+ * Generate feed mode response live (fallback when slate doesn't exist)
+ */
+async function generateFeedModeLive(
+  mode: FeedMode,
+  userId: string,
+  supabase: any,
+  excludedPaperIds: Set<string>
+): Promise<NextResponse> {
+  // This is a simplified fallback - the cron job should handle most cases
+  // For now, just return recent papers from popular categories
+  const { data: papers } = await supabase
+    .from('papers')
+    .select('*')
+    .gte('published_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
+    .order('published_at', { ascending: false })
+    .limit(20);
+
+  const filtered = (papers || []).filter((p: any) => !excludedPaperIds.has(p.id));
+
+  return NextResponse.json({
+    items: filtered,
+    nextCursor: null,
+    mode,
+    fallback: true,
+  }, {
+    headers: {
+      'Cache-Control': 'private, s-maxage=30',
+    },
+  });
+}
+
+/**
+ * Track paper impressions for no-repeat-today rule
+ */
+async function trackImpressions(
+  userId: string,
+  paperIds: string[],
+  supabase: any
+): Promise<void> {
+  if (paperIds.length === 0) return;
+
+  const now = new Date().toISOString();
+  const impressions = paperIds.map(paperId => ({
+    user_id: userId,
+    paper_id: paperId,
+    shown_at: now,
+  }));
+
+  // Insert impressions (ignore conflicts for today)
+  await supabase
+    .from('user_impressions')
+    .upsert(impressions, {
+      onConflict: 'user_id,paper_id,shown_date',
+      ignoreDuplicates: true,
+    });
 }

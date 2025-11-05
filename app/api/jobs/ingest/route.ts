@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const supabase = createServiceClient();
+    const supabase = await createServiceClient();
 
     // Fetch recent papers for tracked categories
     const categories = ARXIV_CATEGORIES.map(c => c.id);

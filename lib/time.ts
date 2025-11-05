@@ -36,3 +36,47 @@ export function getTodayDateString(): string {
 export function parseArxivDate(dateStr: string): Date {
   return new Date(dateStr);
 }
+
+/**
+ * Returns time remaining until 24 hours after the given date
+ * Format: "23h 45m left" or "2h 15m left" or "45m left"
+ */
+export function timeRemaining(savedAt: Date | string): string {
+  const saved = typeof savedAt === 'string' ? new Date(savedAt) : savedAt;
+  const expiryTime = saved.getTime() + (24 * 60 * 60 * 1000); // 24 hours from saved
+  const now = Date.now();
+  const remaining = expiryTime - now;
+
+  // If expired or about to expire
+  if (remaining <= 0) return 'expired';
+  if (remaining < 60000) return '< 1m left'; // Less than 1 minute
+
+  const remainingMin = Math.floor(remaining / 60000);
+  const remainingHour = Math.floor(remainingMin / 60);
+  const remainingMinRemainder = remainingMin % 60;
+
+  if (remainingHour > 0) {
+    if (remainingMinRemainder > 0) {
+      return `${remainingHour}h ${remainingMinRemainder}m left`;
+    }
+    return `${remainingHour}h left`;
+  }
+
+  return `${remainingMin}m left`;
+}
+
+/**
+ * Returns color class based on time remaining
+ */
+export function getTimeRemainingColor(savedAt: Date | string): string {
+  const saved = typeof savedAt === 'string' ? new Date(savedAt) : savedAt;
+  const expiryTime = saved.getTime() + (24 * 60 * 60 * 1000);
+  const now = Date.now();
+  const remaining = expiryTime - now;
+
+  const hoursRemaining = remaining / (60 * 60 * 1000);
+
+  if (hoursRemaining > 12) return 'text-green-600';
+  if (hoursRemaining > 6) return 'text-yellow-600';
+  return 'text-red-600';
+}

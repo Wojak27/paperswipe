@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuthStore } from '@/lib/store';
 import AuthGateModal from './AuthGateModal';
@@ -14,6 +14,30 @@ export default function Header() {
   const { isAuthenticated, user, setUser } = useAuthStore();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [hotCount, setHotCount] = useState(0);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      // Fetch hot count on mount and when auth changes
+      fetchHotCount();
+
+      // Refresh count every 30 seconds
+      const interval = setInterval(fetchHotCount, 30000);
+      return () => clearInterval(interval);
+    } else {
+      setHotCount(0);
+    }
+  }, [isAuthenticated]);
+
+  const fetchHotCount = async () => {
+    try {
+      const response = await fetch('/api/interactions/hot-count');
+      const data = await response.json();
+      setHotCount(data.count || 0);
+    } catch (error) {
+      console.error('Error fetching hot count:', error);
+    }
+  };
 
   const handleLogout = async () => {
     const supabase = createClient();
@@ -40,13 +64,18 @@ export default function Header() {
                 <StreakDisplay />
                 <SearchBar />
                 <Button asChild size="sm" className="bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-md hover:shadow-lg transition-all">
-                  <Link href="/deck" className="gap-1.5">
+                  <Link href="/deck" className="flex items-center gap-1.5">
                     <Heart className="h-4 w-4 fill-current" />
                     Swipe
                   </Link>
                 </Button>
-                <Link href="/me/saved" className="text-sm hover:underline">
-                  Saved
+                <Link href="/me/saved" className="text-sm hover:underline flex items-center gap-1.5">
+                  Today's Hot
+                  {hotCount > 0 && (
+                    <span className="bg-red-500 text-white text-xs font-medium px-1.5 py-0.5 rounded-full">
+                      {hotCount}
+                    </span>
+                  )}
                 </Link>
                 <Link href="/me/projects" className="text-sm hover:underline">
                   Projects
@@ -112,13 +141,18 @@ export default function Header() {
               {isAuthenticated ? (
                 <>
                   <Button asChild size="sm" className="bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-md hover:shadow-lg transition-all w-full" onClick={closeMobileMenu}>
-                    <Link href="/deck" className="gap-1.5">
+                    <Link href="/deck" className="flex items-center gap-1.5">
                       <Heart className="h-4 w-4 fill-current" />
                       Swipe
                     </Link>
                   </Button>
-                  <Link href="/me/saved" className="text-sm py-2 hover:text-primary" onClick={closeMobileMenu}>
-                    Saved
+                  <Link href="/me/saved" className="text-sm py-2 hover:text-primary flex items-center gap-1.5" onClick={closeMobileMenu}>
+                    Today's Hot
+                    {hotCount > 0 && (
+                      <span className="bg-red-500 text-white text-xs font-medium px-1.5 py-0.5 rounded-full">
+                        {hotCount}
+                      </span>
+                    )}
                   </Link>
                   <Link href="/me/projects" className="text-sm py-2 hover:text-primary" onClick={closeMobileMenu}>
                     Projects

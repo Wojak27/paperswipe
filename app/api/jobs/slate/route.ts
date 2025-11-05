@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const supabase = createServiceClient();
+    const supabase = await createServiceClient();
     const today = getTodayDateString();
 
     // For MVP, we'll create a global slate that can be reused for all users

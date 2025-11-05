@@ -80,9 +80,6 @@ export default function DeckSettings({ open, onOpenChange, onApply }: DeckSettin
       <SheetContent side="right" className="w-[400px] sm:w-[540px] overflow-y-auto">
         <SheetHeader>
           <SheetTitle>Paper Settings</SheetTitle>
-          <p className="text-sm text-muted-foreground">
-            Customize how papers are sorted and filtered
-          </p>
         </SheetHeader>
 
         <div className="mt-6 space-y-6">

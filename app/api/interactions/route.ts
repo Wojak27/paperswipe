@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { incrementRightQuota, incrementBookmarkQuota, getUserQuota } from '@/lib/quota';
 import { updateStreak, getUserStreak } from '@/lib/streaks';
+import { updateExplorationStats } from '@/lib/exploration';
 
 export async function POST(request: NextRequest) {
   try {
@@ -17,7 +18,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { paperId, action, paper } = body;
+    const { paperId, action, paper, isExploration } = body;
 
     if (!paperId || !action) {
       return NextResponse.json(
@@ -104,6 +105,17 @@ export async function POST(request: NextRequest) {
     } else {
       // Just get current streak for display
       streak = await getUserStreak(user.id);
+    }
+
+    // Update exploration stats if this was an exploration paper
+    if (isExploration && paper && paper.categories) {
+      const wasPositive = action === 'hot' || action === 'bookmark';
+      try {
+        await updateExplorationStats(user.id, paperId, paper.categories, wasPositive);
+      } catch (explorationError) {
+        console.error('Error updating exploration stats:', explorationError);
+        // Don't fail the request if exploration tracking fails
+      }
     }
 
     // Return updated quota and streak

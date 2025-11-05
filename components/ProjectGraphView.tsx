@@ -39,12 +39,44 @@ interface ProjectGraphViewProps {
 export default function ProjectGraphView({ projectId }: ProjectGraphViewProps) {
   const [graphData, setGraphData] = useState<GraphData>({ nodes: [], links: [] });
   const [loading, setLoading] = useState(true);
+  const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
   const { showToast } = useToast();
   const graphRef = useRef<any>();
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetchGraphData();
   }, [projectId]);
+
+  // Handle responsive sizing
+  useEffect(() => {
+    const updateDimensions = () => {
+      if (containerRef.current) {
+        const width = containerRef.current.offsetWidth;
+        const height = typeof window !== 'undefined' && window.innerWidth < 768
+          ? Math.min(window.innerHeight * 0.6, 500) // Mobile: 60% viewport height, max 500px
+          : 600; // Desktop: fixed 600px
+        setDimensions({ width, height });
+      }
+    };
+
+    updateDimensions();
+    window.addEventListener('resize', updateDimensions);
+
+    // Use ResizeObserver to detect when the panel is resized
+    const resizeObserver = new ResizeObserver(() => {
+      updateDimensions();
+    });
+
+    if (containerRef.current) {
+      resizeObserver.observe(containerRef.current);
+    }
+
+    return () => {
+      window.removeEventListener('resize', updateDimensions);
+      resizeObserver.disconnect();
+    };
+  }, []);
 
   const fetchGraphData = async () => {
     try {
@@ -70,30 +102,34 @@ export default function ProjectGraphView({ projectId }: ProjectGraphViewProps) {
 
   if (loading) {
     return (
-      <div className="w-full h-[600px] flex items-center justify-center border border-border rounded-lg bg-secondary/20">
-        <p className="text-muted-foreground">Loading graph...</p>
+      <div ref={containerRef} className="w-full" style={{ height: `${dimensions.height}px` }}>
+        <div className="w-full h-full flex items-center justify-center border border-border rounded-lg bg-secondary/20">
+          <p className="text-muted-foreground">Loading graph...</p>
+        </div>
       </div>
     );
   }
 
   if (graphData.nodes.length === 0) {
     return (
-      <div className="w-full h-[600px] flex items-center justify-center border border-border rounded-lg bg-secondary/20">
-        <div className="text-center">
-          <p className="text-muted-foreground mb-2">No papers to visualize</p>
-          <p className="text-sm text-muted-foreground">Add papers to this project to see connections</p>
+      <div ref={containerRef} className="w-full" style={{ height: `${dimensions.height}px` }}>
+        <div className="w-full h-full flex items-center justify-center border border-border rounded-lg bg-secondary/20">
+          <div className="text-center">
+            <p className="text-muted-foreground mb-2">No papers to visualize</p>
+            <p className="text-sm text-muted-foreground">Add papers to this project to see connections</p>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="relative w-full h-[600px] border border-border rounded-lg overflow-hidden bg-background">
+    <div ref={containerRef} className="relative w-full border border-border rounded-lg overflow-hidden bg-background" style={{ height: `${dimensions.height}px` }}>
       <ForceGraph2D
         ref={graphRef}
         graphData={graphData}
-        width={typeof window !== 'undefined' ? window.innerWidth - 100 : 800}
-        height={600}
+        width={dimensions.width}
+        height={dimensions.height}
         nodeLabel="name"
         nodeRelSize={8}
         nodeColor={(node: any) => node.color}

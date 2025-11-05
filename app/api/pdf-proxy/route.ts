@@ -12,19 +12,40 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // Fetch PDF from arXiv
+    // Fetch PDF from arXiv with proper headers to avoid reCAPTCHA
     const pdfUrl = `https://arxiv.org/pdf/${paperId}.pdf`;
-    const response = await fetch(pdfUrl);
+    console.log('[pdf-proxy] Fetching PDF:', pdfUrl, 'for paperId:', paperId);
+    const response = await fetch(pdfUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'application/pdf,*/*',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Cache-Control': 'no-cache',
+      },
+    });
 
     if (!response.ok) {
+      console.error('[pdf-proxy] Failed to fetch PDF:', response.status, response.statusText);
       return NextResponse.json(
         { error: 'Failed to fetch PDF from arXiv' },
         { status: response.status }
       );
     }
 
+    const contentType = response.headers.get('content-type') || '';
+
+    // Check if arXiv returned HTML (reCAPTCHA page) instead of PDF
+    if (contentType.includes('text/html')) {
+      console.error('[pdf-proxy] ArXiv returned HTML (likely reCAPTCHA), content-type:', contentType);
+      return NextResponse.json(
+        { error: 'ArXiv rate limiting detected. Please try again in a moment.' },
+        { status: 429 }
+      );
+    }
+
     // Get the PDF as a buffer
     const pdfBuffer = await response.arrayBuffer();
+    console.log('[pdf-proxy] PDF fetched successfully, size:', pdfBuffer.byteLength, 'content-type:', contentType);
 
     // Return the PDF with appropriate headers
     return new NextResponse(pdfBuffer, {
