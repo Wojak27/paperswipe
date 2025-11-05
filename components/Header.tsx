@@ -37,14 +37,14 @@ export default function Header() {
     };
   }, [isAuthenticated]);
 
-  // Expose method to increment hot count (called by Deck after successful hot interaction)
+  // Fetch hot count when user likes an article (called by Deck after successful hot interaction)
   useEffect(() => {
-    const handleHotIncrement = () => {
-      setHotCount(prev => prev + 1);
+    const handleHotInteraction = () => {
+      fetchHotCount();
     };
 
-    window.addEventListener('hot-interaction-success', handleHotIncrement);
-    return () => window.removeEventListener('hot-interaction-success', handleHotIncrement);
+    window.addEventListener('hot-interaction-success', handleHotInteraction);
+    return () => window.removeEventListener('hot-interaction-success', handleHotInteraction);
   }, []);
 
   // Click outside handler for user menu dropdown
@@ -112,7 +112,7 @@ export default function Header() {
                     </span>
                   )}
                 </Link>
-                <Link href="/me/projects" className={`text-sm hover:underline ${pathname === '/me/projects' ? 'underline font-semibold' : ''}`}>
+                <Link href="/me/projects" className={`text-sm hover:underline ${pathname?.startsWith('/me/projects') ? 'underline font-semibold' : ''}`}>
                   Projects
                 </Link>
                 <div className="relative" ref={userMenuRef}>
@@ -210,7 +210,7 @@ export default function Header() {
                       </span>
                     )}
                   </Link>
-                  <Link href="/me/projects" className={`text-sm py-2 hover:text-primary ${pathname === '/me/projects' ? 'font-semibold text-primary' : ''}`} onClick={closeMobileMenu}>
+                  <Link href="/me/projects" className={`text-sm py-2 hover:text-primary ${pathname?.startsWith('/me/projects') ? 'font-semibold text-primary' : ''}`} onClick={closeMobileMenu}>
                     Projects
                   </Link>
                   <div className="border-t border-border pt-3 mt-2">
