@@ -245,6 +245,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
         style={{
           minHeight: '500px',
           maxHeight: mobileExpanded ? '90vh' : '85vh',
+          aspectRatio: "1.2",
         }}
       >
         {/* Mobile Layout - Vertical Stack with Scroll Container */}
@@ -469,7 +470,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
 
           {/* Right Column - PDF Preview (2/3, Full Height) */}
           {!pdfError && (
-            <div className="w-2/3 bg-muted relative flex flex-col items-center justify-start">
+            <div className="bg-muted relative flex flex-col items-center justify-start">
               {pdfLoading && (
                 <div className="absolute inset-0 flex items-center justify-center">
                   <p className="text-sm text-muted-foreground">Loading preview...</p>

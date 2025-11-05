@@ -34,6 +34,7 @@ export default function Deck({ initialPapers }: DeckProps) {
   const [showSettings, setShowSettings] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [currentCategories, setCurrentCategories] = useState<string[]>([]);
+  const [hasMorePapers, setHasMorePapers] = useState(true);
   const cardRef = useRef<SimpleSwipeCardRef>(null);
 
   const { isAuthenticated } = useAuthStore();
@@ -41,6 +42,8 @@ export default function Deck({ initialPapers }: DeckProps) {
   const { showToast } = useToast();
   const { mode: feedMode } = useFeedMode();
   const hasFetchedQuotaRef = useRef(false);
+  const feedModeChangeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,10 +71,10 @@ export default function Deck({ initialPapers }: DeckProps) {
     const remainingPapers = papers.length - currentIndex;
 
     // If less than 3 papers remaining and not already loading, fetch more
-    if (remainingPapers < 3 && !isLoadingMore && !showPaywall) {
+    if (remainingPapers < 3 && !isLoadingMore && !showPaywall && hasMorePapers) {
       fetchMorePapers();
     }
-  }, [currentIndex, papers.length, isLoadingMore, showPaywall]);
+  }, [currentIndex, papers.length, isLoadingMore, showPaywall, hasMorePapers]);
 
   const fetchQuota = async (signal?: AbortSignal) => {
     try {
@@ -86,7 +89,7 @@ export default function Deck({ initialPapers }: DeckProps) {
   };
 
   const fetchMorePapers = async () => {
-    if (isLoadingMore) return;
+    if (isLoadingMore || !hasMorePapers) return;
 
     setIsLoadingMore(true);
 
@@ -111,11 +114,24 @@ export default function Deck({ initialPapers }: DeckProps) {
         setPapers(prev => {
           const existingIds = new Set(prev.map(p => p.id));
           const uniqueNew = newPapers.filter((p: ArxivPaper) => !existingIds.has(p.id));
+
+          // If no new unique papers were added, stop fetching more
+          if (uniqueNew.length === 0) {
+            console.log('[Deck] No new unique papers, stopping infinite load');
+            setHasMorePapers(false);
+          }
+
           return [...prev, ...uniqueNew];
         });
+      } else {
+        // No papers returned, stop trying to fetch more
+        console.log('[Deck] No papers returned from API, stopping infinite load');
+        setHasMorePapers(false);
       }
     } catch (error) {
       console.error('Error fetching more papers:', error);
+      // On error, stop trying to fetch more to prevent infinite loop
+      setHasMorePapers(false);
     } finally {
       setIsLoadingMore(false);
     }
@@ -275,9 +291,10 @@ export default function Deck({ initialPapers }: DeckProps) {
 
       const data = await response.json();
 
-      // Reset deck with new papers
+      // Reset deck with new papers and re-enable infinite loading
       setPapers(data.items || []);
       setCurrentIndex(0);
+      setHasMorePapers(true);
 
       showToast({
         message: `Loaded ${data.items?.length || 0} papers`,
@@ -295,41 +312,68 @@ export default function Deck({ initialPapers }: DeckProps) {
   };
 
   const handleFeedModeChange = async (newMode: FeedMode) => {
+    // Clear any pending timeout to debounce rapid mode changes
+    if (feedModeChangeTimeoutRef.current) {
+      clearTimeout(feedModeChangeTimeoutRef.current);
+    }
+
+    // Cancel any in-flight request
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+
+    // Show loading state immediately
     setIsLoadingPapers(true);
 
-    try {
-      // Build query params with new mode
-      const params = new URLSearchParams();
-      if (currentCategories.length > 0) {
-        params.set('cats', currentCategories.join(','));
+    // Debounce: wait 300ms before actually fetching
+    feedModeChangeTimeoutRef.current = setTimeout(async () => {
+      try {
+        // Create new abort controller for this request
+        abortControllerRef.current = new AbortController();
+
+        // Build query params with new mode
+        const params = new URLSearchParams();
+        if (currentCategories.length > 0) {
+          params.set('cats', currentCategories.join(','));
+        }
+        params.set('mode', newMode);
+
+        // Fetch new papers based on new mode
+        const response = await fetch(`/api/papers?${params.toString()}`, {
+          signal: abortControllerRef.current.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch papers');
+        }
+
+        const data = await response.json();
+
+        // Reset deck with new papers and re-enable infinite loading
+        setPapers(data.items || []);
+        setCurrentIndex(0);
+        setHasMorePapers(true);
+
+        showToast({
+          message: `Switched to ${newMode} mode`,
+          type: 'success',
+        });
+      } catch (error) {
+        // Don't show error if request was aborted (user switched modes again)
+        if (error instanceof Error && error.name === 'AbortError') {
+          console.log('[Deck] Feed mode change aborted (user switched again)');
+          return;
+        }
+
+        console.error('Error fetching papers:', error);
+        showToast({
+          message: 'Failed to load papers',
+          type: 'error',
+        });
+      } finally {
+        setIsLoadingPapers(false);
       }
-      params.set('mode', newMode);
-
-      // Fetch new papers based on new mode
-      const response = await fetch(`/api/papers?${params.toString()}`);
-      if (!response.ok) {
-        throw new Error('Failed to fetch papers');
-      }
-
-      const data = await response.json();
-
-      // Reset deck with new papers
-      setPapers(data.items || []);
-      setCurrentIndex(0);
-
-      showToast({
-        message: `Switched to ${newMode} mode`,
-        type: 'success',
-      });
-    } catch (error) {
-      console.error('Error fetching papers:', error);
-      showToast({
-        message: 'Failed to load papers',
-        type: 'error',
-      });
-    } finally {
-      setIsLoadingPapers(false);
-    }
+    }, 300); // 300ms debounce delay
   };
 
   const canInteract = currentIndex < papers.length && !showPaywall;

@@ -8,6 +8,134 @@ const DEMO_PDFS: Record<string, string> = {
   'demo-attention': 'NIPS-2017-attention-is-all-you-need-Paper.pdf',
 };
 
+// Rate limiting configuration
+const MIN_REQUEST_DELAY = 1500; // 1.5 seconds between requests to arXiv
+let lastRequestTime = 0;
+const requestQueue: Array<() => Promise<void>> = [];
+let isProcessingQueue = false;
+
+// In-flight requests map to prevent duplicate fetches
+const inflightRequests = new Map<string, Promise<NextResponse>>();
+
+// Failed requests cache with exponential backoff
+interface FailedRequest {
+  timestamp: number;
+  attempts: number;
+  nextRetryTime: number;
+}
+const failedRequests = new Map<string, FailedRequest>();
+
+// Process the request queue with rate limiting
+async function processQueue() {
+  if (isProcessingQueue || requestQueue.length === 0) {
+    return;
+  }
+
+  isProcessingQueue = true;
+
+  while (requestQueue.length > 0) {
+    const now = Date.now();
+    const timeSinceLastRequest = now - lastRequestTime;
+
+    // Wait if we need to respect rate limit
+    if (timeSinceLastRequest < MIN_REQUEST_DELAY) {
+      const delay = MIN_REQUEST_DELAY - timeSinceLastRequest;
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+
+    const task = requestQueue.shift();
+    if (task) {
+      lastRequestTime = Date.now();
+      await task();
+    }
+  }
+
+  isProcessingQueue = false;
+}
+
+// Fetch PDF from arXiv with exponential backoff retry logic
+async function fetchPDFWithRetry(paperId: string, attempt: number = 1): Promise<NextResponse> {
+  const maxAttempts = 3;
+  const pdfUrl = `https://arxiv.org/pdf/${paperId}.pdf`;
+
+  try {
+    console.log(`[pdf-proxy] Fetching PDF (attempt ${attempt}/${maxAttempts}):`, pdfUrl);
+
+    const response = await fetch(pdfUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'application/pdf,*/*',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Cache-Control': 'no-cache',
+      },
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+
+    // Check if arXiv returned HTML (reCAPTCHA page) instead of PDF
+    if (contentType.includes('text/html') || !response.ok) {
+      const statusCode = contentType.includes('text/html') ? 429 : response.status;
+      console.error(`[pdf-proxy] Request failed (attempt ${attempt}/${maxAttempts}):`, statusCode, contentType.includes('text/html') ? 'reCAPTCHA detected' : response.statusText);
+
+      // If we have attempts left and it's a rate limit error, retry with exponential backoff
+      if (attempt < maxAttempts && (statusCode === 429 || contentType.includes('text/html'))) {
+        const backoffDelay = Math.pow(2, attempt) * 1000; // 2s, 4s, 8s
+        console.log(`[pdf-proxy] Retrying in ${backoffDelay}ms...`);
+        await new Promise(resolve => setTimeout(resolve, backoffDelay));
+        return fetchPDFWithRetry(paperId, attempt + 1);
+      }
+
+      // Record failed request
+      failedRequests.set(paperId, {
+        timestamp: Date.now(),
+        attempts: attempt,
+        nextRetryTime: Date.now() + (60 * 1000), // Wait 1 minute before allowing retry
+      });
+
+      return NextResponse.json(
+        {
+          error: contentType.includes('text/html')
+            ? 'ArXiv rate limiting detected. Please try again in a moment.'
+            : 'Failed to fetch PDF from arXiv',
+          retryAfter: 60
+        },
+        { status: statusCode }
+      );
+    }
+
+    // Get the PDF as a buffer
+    const pdfBuffer = await response.arrayBuffer();
+    console.log('[pdf-proxy] PDF fetched successfully, size:', pdfBuffer.byteLength);
+
+    // Clear any failed request record on success
+    failedRequests.delete(paperId);
+
+    // Return the PDF with appropriate headers
+    return new NextResponse(pdfBuffer, {
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Cache-Control': 'public, max-age=86400', // Cache for 24 hours
+        'Access-Control-Allow-Origin': '*',
+      },
+    });
+  } catch (error) {
+    console.error(`[pdf-proxy] Error fetching PDF (attempt ${attempt}/${maxAttempts}):`, error);
+
+    // Retry on network errors
+    if (attempt < maxAttempts) {
+      const backoffDelay = Math.pow(2, attempt) * 1000;
+      console.log(`[pdf-proxy] Retrying in ${backoffDelay}ms...`);
+      await new Promise(resolve => setTimeout(resolve, backoffDelay));
+      return fetchPDFWithRetry(paperId, attempt + 1);
+    }
+
+    return NextResponse.json(
+      { error: 'Failed to proxy PDF' },
+      { status: 500 }
+    );
+  }
+}
+
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const paperId = searchParams.get('paperId');
@@ -20,7 +148,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // Check if this is a demo paper - serve from local files
+    // Check if this is a demo paper - serve from local files (no rate limiting needed)
     if (paperId in DEMO_PDFS) {
       const filename = DEMO_PDFS[paperId];
       const filePath = join(process.cwd(), 'public', filename);
@@ -31,57 +159,63 @@ export async function GET(request: NextRequest) {
       return new NextResponse(pdfBuffer, {
         headers: {
           'Content-Type': 'application/pdf',
-          'Cache-Control': 'public, max-age=31536000, immutable', // Cache forever for demo files
+          'Cache-Control': 'public, max-age=31536000, immutable',
           'Access-Control-Allow-Origin': '*',
         },
       });
     }
 
-    // Fetch PDF from arXiv with proper headers to avoid reCAPTCHA
-    const pdfUrl = `https://arxiv.org/pdf/${paperId}.pdf`;
-    console.log('[pdf-proxy] Fetching PDF:', pdfUrl, 'for paperId:', paperId);
-    const response = await fetch(pdfUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'application/pdf,*/*',
-        'Accept-Language': 'en-US,en;q=0.9',
-        'Cache-Control': 'no-cache',
-      },
-    });
-
-    if (!response.ok) {
-      console.error('[pdf-proxy] Failed to fetch PDF:', response.status, response.statusText);
+    // Check if this request recently failed and should be blocked temporarily
+    const failedRequest = failedRequests.get(paperId);
+    if (failedRequest && Date.now() < failedRequest.nextRetryTime) {
+      const waitTime = Math.ceil((failedRequest.nextRetryTime - Date.now()) / 1000);
+      console.log(`[pdf-proxy] Request blocked, retry in ${waitTime}s`);
       return NextResponse.json(
-        { error: 'Failed to fetch PDF from arXiv' },
-        { status: response.status }
-      );
-    }
-
-    const contentType = response.headers.get('content-type') || '';
-
-    // Check if arXiv returned HTML (reCAPTCHA page) instead of PDF
-    if (contentType.includes('text/html')) {
-      console.error('[pdf-proxy] ArXiv returned HTML (likely reCAPTCHA), content-type:', contentType);
-      return NextResponse.json(
-        { error: 'ArXiv rate limiting detected. Please try again in a moment.' },
+        {
+          error: 'Request recently failed. Please wait before retrying.',
+          retryAfter: waitTime
+        },
         { status: 429 }
       );
     }
 
-    // Get the PDF as a buffer
-    const pdfBuffer = await response.arrayBuffer();
-    console.log('[pdf-proxy] PDF fetched successfully, size:', pdfBuffer.byteLength, 'content-type:', contentType);
+    // Check if there's already an in-flight request for this paper
+    const existingRequest = inflightRequests.get(paperId);
+    if (existingRequest) {
+      console.log('[pdf-proxy] Returning existing in-flight request for:', paperId);
+      return existingRequest;
+    }
 
-    // Return the PDF with appropriate headers
-    return new NextResponse(pdfBuffer, {
-      headers: {
-        'Content-Type': 'application/pdf',
-        'Cache-Control': 'public, max-age=86400', // Cache for 24 hours
-        'Access-Control-Allow-Origin': '*', // Allow CORS
-      },
+    // Create a new request promise
+    const requestPromise = new Promise<NextResponse>((resolve) => {
+      // Add to queue with rate limiting
+      requestQueue.push(async () => {
+        try {
+          const result = await fetchPDFWithRetry(paperId);
+          resolve(result);
+        } catch (error) {
+          console.error('[pdf-proxy] Error in queue processing:', error);
+          resolve(NextResponse.json(
+            { error: 'Failed to proxy PDF' },
+            { status: 500 }
+          ));
+        } finally {
+          // Remove from in-flight requests
+          inflightRequests.delete(paperId);
+        }
+      });
+
+      // Start processing the queue
+      processQueue();
     });
+
+    // Store in-flight request
+    inflightRequests.set(paperId, requestPromise);
+
+    return requestPromise;
   } catch (error) {
-    console.error('Error proxying PDF:', error);
+    console.error('[pdf-proxy] Error in GET handler:', error);
+    inflightRequests.delete(paperId);
     return NextResponse.json(
       { error: 'Failed to proxy PDF' },
       { status: 500 }

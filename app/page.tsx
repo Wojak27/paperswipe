@@ -74,7 +74,7 @@ export default function LandingPage() {
         </div>
 
         <div className="container mx-auto px-4 py-12">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
+          <div className="grid xl:grid-cols-2 gap-12 items-center">
             {/* Left: Text content */}
             <div className="text-center lg:text-left space-y-6">
               <div className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-100 to-fuchsia-100 rounded-full text-sm font-medium text-slate-800">
@@ -134,7 +134,7 @@ export default function LandingPage() {
             <div className="relative h-[600px] flex items-center justify-center">
               <PDFCacheProvider>
                 {/* Card stack */}
-                <div className="relative w-full max-w-[400px]">
+                <div className="relative w-full aspect-square">
                   {/* Background cards */}
                   {currentCard < DEMO_PAPERS.length - 1 && (
                     <div
