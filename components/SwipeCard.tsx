@@ -16,9 +16,10 @@ if (typeof window !== 'undefined') {
 interface SwipeCardProps {
   paper: ArxivPaper;
   onDetail: () => void;
+  loadPdf?: boolean; // If false, skip PDF loading (for background cards)
 }
 
-export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
+export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [pdfExpanded, setPdfExpanded] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState(false);
@@ -84,6 +85,12 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
 
       const context = targetCanvas.getContext('2d');
       if (!context) return;
+
+      // Skip PDF loading if loadPdf is false (background cards)
+      if (!loadPdf) {
+        setPdfLoading(false);
+        return;
+      }
 
       // Wait for cache to be ready
       if (!pdfCache.isReady) {
@@ -166,7 +173,7 @@ export default function SwipeCard({ paper, onDetail }: SwipeCardProps) {
     return () => {
       cancelled = true;
     };
-  }, [paper.id, pdfCache, pdfExpanded, currentPage]);
+  }, [paper.id, pdfCache, pdfExpanded, currentPage, loadPdf]);
 
   const handleCardClick = () => {
     if (!expanded) {

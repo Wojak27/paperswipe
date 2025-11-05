@@ -150,6 +150,11 @@ export default function Deck({ initialPapers }: DeckProps) {
           }));
         }
 
+        // Dispatch hot-count increment event for Header
+        if (action === 'hot') {
+          window.dispatchEvent(new Event('hot-interaction-success'));
+        }
+
         if (action !== 'skip') {
           showToast({
             message: action === 'hot' ? 'Added to Hot' : 'Bookmarked',
@@ -388,12 +393,14 @@ export default function Deck({ initialPapers }: DeckProps) {
                       <SwipeCard
                         paper={papers[index]}
                         onDetail={() => handleDetailOpen(papers[index])}
+                        loadPdf={true}
                       />
                     </SimpleSwipeCard>
                   ) : (
                     <SwipeCard
                       paper={papers[index]}
                       onDetail={() => {}}
+                      loadPdf={false}
                     />
                   )}
                 </div>

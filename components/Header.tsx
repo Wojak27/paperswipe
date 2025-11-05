@@ -18,16 +18,22 @@ export default function Header() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      // Fetch hot count on mount and when auth changes
+      // Fetch hot count only on mount and when auth changes
       fetchHotCount();
-
-      // Refresh count every 30 seconds
-      const interval = setInterval(fetchHotCount, 30000);
-      return () => clearInterval(interval);
     } else {
       setHotCount(0);
     }
   }, [isAuthenticated]);
+
+  // Expose method to increment hot count (called by Deck after successful hot interaction)
+  useEffect(() => {
+    const handleHotIncrement = () => {
+      setHotCount(prev => prev + 1);
+    };
+
+    window.addEventListener('hot-interaction-success', handleHotIncrement);
+    return () => window.removeEventListener('hot-interaction-success', handleHotIncrement);
+  }, []);
 
   const fetchHotCount = async () => {
     try {
