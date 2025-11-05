@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useAuthStore } from '@/lib/store';
 import AuthGateModal from './AuthGateModal';
@@ -15,14 +15,22 @@ export default function Header() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hotCount, setHotCount] = useState(0);
+  const hasFetchedHotCountRef = useRef(false);
 
   useEffect(() => {
-    if (isAuthenticated) {
-      // Fetch hot count only on mount and when auth changes
-      fetchHotCount();
-    } else {
+    const controller = new AbortController();
+
+    if (isAuthenticated && !hasFetchedHotCountRef.current) {
+      hasFetchedHotCountRef.current = true;
+      fetchHotCount(controller.signal);
+    } else if (!isAuthenticated) {
       setHotCount(0);
+      hasFetchedHotCountRef.current = false;
     }
+
+    return () => {
+      controller.abort();
+    };
   }, [isAuthenticated]);
 
   // Expose method to increment hot count (called by Deck after successful hot interaction)
@@ -35,12 +43,14 @@ export default function Header() {
     return () => window.removeEventListener('hot-interaction-success', handleHotIncrement);
   }, []);
 
-  const fetchHotCount = async () => {
+  const fetchHotCount = async (signal?: AbortSignal) => {
     try {
-      const response = await fetch('/api/interactions/hot-count');
+      const response = await fetch('/api/interactions/hot-count', { signal });
+      if (signal?.aborted) return;
       const data = await response.json();
       setHotCount(data.count || 0);
     } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return;
       console.error('Error fetching hot count:', error);
     }
   };

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Flame } from 'lucide-react';
 
 interface StreakData {
@@ -11,19 +11,31 @@ interface StreakData {
 
 export default function StreakDisplay() {
   const [streak, setStreak] = useState<StreakData | null>(null);
+  const hasFetchedStreakRef = useRef(false);
 
   useEffect(() => {
-    fetchStreak();
+    const controller = new AbortController();
+
+    if (!hasFetchedStreakRef.current) {
+      hasFetchedStreakRef.current = true;
+      fetchStreak(controller.signal);
+    }
+
+    return () => {
+      controller.abort();
+    };
   }, []);
 
-  const fetchStreak = async () => {
+  const fetchStreak = async (signal?: AbortSignal) => {
     try {
-      const response = await fetch('/api/streak');
+      const response = await fetch('/api/streak', { signal });
+      if (signal?.aborted) return;
       if (response.ok) {
         const data = await response.json();
         setStreak(data.streak);
       }
     } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return;
       console.error('Error fetching streak:', error);
     }
   };

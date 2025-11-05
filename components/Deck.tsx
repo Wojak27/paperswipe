@@ -40,10 +40,16 @@ export default function Deck({ initialPapers }: DeckProps) {
   const { rightsUsed, rightsLimit, setQuota } = useQuotaStore();
   const { showToast } = useToast();
   const { mode: feedMode } = useFeedMode();
+  const hasFetchedQuotaRef = useRef(false);
 
   useEffect(() => {
-    // Fetch quota on mount
-    fetchQuota();
+    const controller = new AbortController();
+
+    // Fetch quota only once on mount
+    if (!hasFetchedQuotaRef.current) {
+      hasFetchedQuotaRef.current = true;
+      fetchQuota(controller.signal);
+    }
 
     // Check for pending hot action from localStorage
     const pendingHot = localStorage.getItem('pendingHot');
@@ -51,6 +57,10 @@ export default function Deck({ initialPapers }: DeckProps) {
       handleSwipe(pendingHot, 'hot', undefined, true);
       localStorage.removeItem('pendingHot');
     }
+
+    return () => {
+      controller.abort();
+    };
   }, [isAuthenticated]);
 
   // Infinite loading: fetch more papers when running low
@@ -63,12 +73,14 @@ export default function Deck({ initialPapers }: DeckProps) {
     }
   }, [currentIndex, papers.length, isLoadingMore, showPaywall]);
 
-  const fetchQuota = async () => {
+  const fetchQuota = async (signal?: AbortSignal) => {
     try {
-      const response = await fetch('/api/quota');
+      const response = await fetch('/api/quota', { signal });
+      if (signal?.aborted) return;
       const data = await response.json();
       setQuota(data.rights_used, data.bookmarks_used, data.subscription_tier);
     } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return;
       console.error('Error fetching quota:', error);
     }
   };
