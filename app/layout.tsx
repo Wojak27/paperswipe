@@ -4,6 +4,7 @@ import "./globals.css";
 import Header from "@/components/Header";
 import { ToastProvider } from "@/components/ui/toast";
 import AuthProvider from "@/components/AuthProvider";
+import CookieConsent from "@/components/CookieConsent";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -93,6 +94,7 @@ export default function RootLayout({
             <main className="pt-14 min-h-screen">
               {children}
             </main>
+            <CookieConsent />
           </ToastProvider>
         </AuthProvider>
       </body>

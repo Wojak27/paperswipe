@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { Flame, Bookmark, Sparkles, Zap, ChevronRight, CheckCircle, Brain, X } from "lucide-react";
 import SwipeCard from '@/components/SwipeCard';
+import AnimatedText from '@/components/AnimatedText';
 import { ArxivPaper } from '@/lib/arxiv';
 import { PDFCacheProvider } from '@/lib/pdfCache';
 
@@ -76,9 +77,13 @@ export default function LandingPage() {
               <h1 className="text-4xl sm:text-6xl font-bold tracking-tight leading-tight text-center">
                 Research exploration
                 <br />
-                <span className="bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-rose-500 bg-clip-text text-transparent">
-                  gamified
-                </span>
+                <AnimatedText
+                  words={['Gamified', 'Simplified', 'Swipey-Fied']}
+                  className="bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-rose-500 bg-clip-text text-transparent"
+                  typingSpeed={80}
+                  deletingSpeed={40}
+                  pauseDuration={1500}
+                />
               </h1>
 
               <p className="text-lg text-slate-600 max-w-xl m-auto">
