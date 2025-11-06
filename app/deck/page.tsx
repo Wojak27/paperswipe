@@ -47,7 +47,7 @@ export default async function DeckPage({
   }
 
   return (
-    <div className="h-[calc(100vh-3.5rem)] overflow-hidden">
+    <div className="h-[calc(100vh-3.5rem)]">
       <Deck initialPapers={papers} />
     </div>
   );

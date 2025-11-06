@@ -249,8 +249,6 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
         onClick={handleCardClick}
         style={{
           minHeight: sp(500),
-
-          aspectRatio: mobileExpanded ? "auto" : "1.2",
           borderRadius: sp(16),
         }}
       >
