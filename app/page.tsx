@@ -50,16 +50,7 @@ export default function LandingPage() {
     }, 300);
   };
 
-  useEffect(() => {
-    // Auto-advance demo every 6 seconds (slower pace)
-    const interval = setInterval(() => {
-      if (!isAnimating && currentCard < DEMO_PAPERS.length - 1) {
-        handleSwipe('right');
-      }
-    }, 6000);
-
-    return () => clearInterval(interval);
-  }, [isAnimating, currentCard]);
+  // Auto-advance removed - manual control only
 
   const currentPaper = DEMO_PAPERS[currentCard];
 
@@ -73,16 +64,16 @@ export default function LandingPage() {
           <div className="absolute bottom-1/4 left-[-10%] h-96 w-96 rounded-full bg-indigo-400/10 blur-3xl" />
         </div>
 
-        <div className="container mx-auto px-4 py-12">
-          <div className="grid xl:grid-cols-2 gap-12 items-center">
+        <div className="mx-auto px-4 py-12 max-w-screen-xl">
+          <div className="grid gap-12 items-center">
             {/* Left: Text content */}
             <div className="text-center lg:text-left space-y-6">
-              <div className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-100 to-fuchsia-100 rounded-full text-sm font-medium text-slate-800">
+              {/* <div className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-100 to-fuchsia-100 rounded-full text-sm font-medium text-slate-800">
                 <Sparkles className="h-4 w-4" />
                 AI-Powered Research Discovery
-              </div>
+              </div> */}
 
-              <h1 className="text-4xl sm:text-6xl font-bold tracking-tight leading-tight">
+              <h1 className="text-4xl sm:text-6xl font-bold tracking-tight leading-tight text-center">
                 Research exploration
                 <br />
                 <span className="bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-rose-500 bg-clip-text text-transparent">
@@ -90,12 +81,12 @@ export default function LandingPage() {
                 </span>
               </h1>
 
-              <p className="text-lg text-slate-600 max-w-xl mx-auto lg:mx-0">
+              <p className="text-lg text-slate-600 max-w-xl m-auto">
                 Swipe through arXiv papers like Tinder. Hot papers you love, skip the rest.
                 AI-powered feeds help you discover breakthroughs faster.
               </p>
 
-              <div className="flex flex-col sm:flex-row items-center gap-4 justify-center lg:justify-start">
+              <div className="flex flex-col sm:flex-row items-center gap-4 justify-center ">
                 <Link
                   href="/try"
                   className="group inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-6 py-3 text-white font-semibold shadow-lg hover:shadow-xl hover:scale-105 transition-all"
@@ -104,17 +95,10 @@ export default function LandingPage() {
                   Start swiping now
                   <ChevronRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
                 </Link>
-                <a
-                  href="#pricing"
-                  className="inline-flex items-center gap-2 rounded-2xl border-2 border-slate-300 px-6 py-3 font-semibold hover:bg-slate-50 transition-colors"
-                >
-                  View pricing
-                </a>
               </div>
-              <p className="text-sm text-slate-500">No signup needed • 10 saves/day free</p>
 
               {/* Stats */}
-              <div className="grid grid-cols-3 gap-4 pt-8 max-w-md mx-auto lg:mx-0">
+              <div className="grid grid-cols-3 gap-4 pt-8 max-w-md mx-auto">
                 <div className="text-center lg:text-left">
                   <div className="text-2xl font-bold text-slate-900">10/day</div>
                   <div className="text-xs text-slate-600">Hot saves free</div>
@@ -131,7 +115,7 @@ export default function LandingPage() {
             </div>
 
             {/* Right: Interactive card demo */}
-            <div className="relative h-[600px] flex items-center justify-center">
+            <div className="relative h-[50%] flex items-center justify-center">
               <PDFCacheProvider>
                 {/* Card stack */}
                 <div className="relative w-full aspect-square">
@@ -148,6 +132,7 @@ export default function LandingPage() {
                       <SwipeCard
                         paper={DEMO_PAPERS[currentCard + 1]}
                         onDetail={() => {}}
+                        fontScale={1}
                       />
                     </div>
                   )}
@@ -168,6 +153,7 @@ export default function LandingPage() {
                       <SwipeCard
                         paper={currentPaper}
                         onDetail={() => {}}
+                        fontScale={0.85}
                       />
                     </div>
                   ) : (
@@ -191,13 +177,24 @@ export default function LandingPage() {
                     </div>
                   )}
 
-                  {/* Swipe hint */}
-                  <div className="absolute -bottom-16 left-0 right-0 text-center">
-                    <p className="text-sm text-slate-500 flex items-center justify-center gap-2">
-                      <span className="hidden sm:inline">Watch the demo or click to try</span>
-                      <span className="sm:hidden">Watch demo</span>
-                      <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-                    </p>
+                  {/* Manual swipe controls */}
+                  <div className="absolute bottom-0 left-0 right-0 flex justify-center items-center gap-8">
+                    <button
+                      onClick={() => handleSwipe('left')}
+                      disabled={isAnimating}
+                      className="w-24 h-24 rounded-full bg-white border-2 border-slate-300 flex items-center justify-center hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg hover:scale-110"
+                      aria-label="Skip paper"
+                    >
+                      <X className="w-12 h-12 text-slate-600" />
+                    </button>
+                    <button
+                      onClick={() => handleSwipe('right')}
+                      disabled={isAnimating}
+                      className="w-24 h-24 rounded-full bg-gradient-to-r from-orange-500 to-pink-500 flex items-center justify-center hover:from-orange-600 hover:to-pink-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg hover:scale-110"
+                      aria-label="Hot paper"
+                    >
+                      <Flame className="w-12 h-12 text-white" />
+                    </button>
                   </div>
                 </div>
               </PDFCacheProvider>

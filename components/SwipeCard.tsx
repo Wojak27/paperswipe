@@ -16,10 +16,15 @@ if (typeof window !== 'undefined') {
 interface SwipeCardProps {
   paper: ArxivPaper;
   onDetail: () => void;
+  fontScale?: number;
   loadPdf?: boolean; // If false, skip PDF loading (for background cards)
 }
 
-export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCardProps) {
+export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1 }: SwipeCardProps) {
+  // Helper functions for scaling
+  const fs = (remSize: number) => `${remSize * fontScale}rem`;
+  const sp = (pxSize: number) => `${pxSize * fontScale}px`;
+
   const [expanded, setExpanded] = useState(false);
   const [pdfExpanded, setPdfExpanded] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState(false);
@@ -268,7 +273,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
                 }}
                 className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
               />
-              <span className="text-xs text-muted-foreground">Always expand PDF</span>
+              <span className="text-muted-foreground" style={{ fontSize: fs(0.75) }}>Always expand PDF</span>
             </label>
           </div>
 
@@ -286,7 +291,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
             >
               {pdfLoading && (
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <p className="text-xs text-muted-foreground">Loading preview...</p>
+                  <p className="text-muted-foreground" style={{ fontSize: fs(0.75) }}>Loading preview...</p>
                 </div>
               )}
               <canvas
@@ -305,7 +310,8 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
                     e.stopPropagation();
                     setMobileExpanded(!mobileExpanded);
                   }}
-                  className="bg-black/60 text-white text-xs px-2 py-1 rounded hover:bg-black/80 transition-colors"
+                  className="bg-black/60 text-white rounded hover:bg-black/80 transition-colors"
+                  style={{ fontSize: fs(0.75), padding: `${sp(4)} ${sp(8)}` }}
                 >
                   {mobileExpanded ? 'Collapse' : 'Expand'}
                 </button>
@@ -314,7 +320,8 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
                     e.stopPropagation();
                     handlePdfClick(e);
                   }}
-                  className="bg-black/60 text-white text-xs px-2 py-1 rounded hover:bg-black/80 transition-colors"
+                  className="bg-black/60 text-white rounded hover:bg-black/80 transition-colors"
+                  style={{ fontSize: fs(0.75), padding: `${sp(4)} ${sp(8)}` }}
                 >
                   Full Screen
                 </button>
@@ -331,7 +338,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
                   >
                     <ChevronLeft className="h-3 w-3" />
                   </Button>
-                  <span className="text-xs font-medium min-w-[60px] text-center">
+                  <span className="font-medium text-center" style={{ fontSize: fs(0.75), minWidth: sp(60) }}>
                     {currentPage}/{totalPages}
                   </span>
                   <Button
@@ -349,25 +356,26 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
           )}
 
           {/* Content section with padding */}
-          <div className="px-4 sm:px-6 py-4">
+          <div style={{ padding: sp(16) }}>
             {/* Title - Now below PDF */}
-            <h2 className="text-lg font-bold mb-3 leading-tight">
+            <h2 className="font-bold leading-tight" style={{ fontSize: fs(1.125), marginBottom: sp(12) }}>
               {paper.title}
             </h2>
 
             {/* Abstract */}
-            <div className="mb-3">
-              <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
+            <div style={{ marginBottom: sp(12) }}>
+              <p className="text-foreground leading-relaxed whitespace-pre-wrap" style={{ fontSize: fs(0.875) }}>
                 {paper.abstract}
               </p>
             </div>
 
             {/* Categories */}
-            <div className="flex flex-wrap gap-1.5 mb-2">
+            <div className="flex flex-wrap" style={{ gap: sp(6), marginBottom: sp(8) }}>
               {paper.categories.slice(0, 4).map(cat => (
                 <span
                   key={cat}
-                  className="px-2 py-0.5 bg-secondary text-secondary-foreground text-xs rounded-full"
+                  className="bg-secondary text-secondary-foreground rounded-full"
+                  style={{ padding: `${sp(2)} ${sp(8)}`, fontSize: fs(0.75) }}
                 >
                   {cat}
                 </span>
@@ -375,12 +383,12 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
             </div>
 
             {/* Authors */}
-            <p className="text-sm text-muted-foreground mb-1 line-clamp-1">
+            <p className="text-muted-foreground line-clamp-1" style={{ fontSize: fs(0.875), marginBottom: sp(4) }}>
               {authorsDisplay}
             </p>
 
             {/* Published date */}
-            <p className="text-xs text-muted-foreground mb-3">
+            <p className="text-muted-foreground" style={{ fontSize: fs(0.75), marginBottom: sp(12) }}>
               Published {timeAgo(paper.published_at)}
             </p>
 
@@ -389,46 +397,48 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
               variant="outline"
               size="sm"
               onClick={handleMoreInfo}
-              className="w-full flex items-center justify-center gap-2"
+              className="w-full flex items-center justify-center"
+              style={{ gap: sp(8), fontSize: fs(0.875) }}
             >
-              <Info className="h-4 w-4" />
+              <Info style={{ width: sp(16), height: sp(16) }} />
               More Info
             </Button>
           </div>
 
           {/* Hint */}
           {!expanded && (
-            <p className="text-xs text-primary px-4 pb-4 text-center">
+            <p className="text-primary text-center" style={{ fontSize: fs(0.75), padding: `0 ${sp(16)} ${sp(16)} ${sp(16)}` }}>
               Tap to expand, swipe to decide
             </p>
           )}
         </div>
 
         {/* Desktop Layout - Two Columns */}
-        <div className="hidden md:flex" style={{ height: '85vh', maxHeight: '85vh' }}>
+        <div className="hidden md:flex" style={{}}>
           {/* Left Column - Abstract and Metadata (1/3) */}
-          <div className="w-1/3 p-6 flex flex-col overflow-y-auto border-r border-border">
+          <div className="flex flex-col overflow-y-auto border-r border-border" style={{ padding: sp(24), flex:1 }}>
             {/* Title */}
-            <h2 className="text-lg font-bold mb-3 leading-tight">
+            <h2 className="font-bold leading-tight" style={{ fontSize: fs(1.125), marginBottom: sp(12) }}>
               {paper.title}
             </h2>
 
             {/* Abstract */}
-            <div className="mb-4 flex-grow">
-              <h3 className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wide">Abstract</h3>
-              <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
+            <div className="flex-grow" style={{ marginBottom: sp(16) }}>
+              <h3 className="font-semibold text-muted-foreground uppercase tracking-wide" style={{ fontSize: fs(0.75), marginBottom: sp(8) }}>Abstract</h3>
+              <p className="text-foreground leading-relaxed whitespace-pre-wrap" style={{ fontSize: fs(0.875) }}>
                 {paper.abstract}
               </p>
             </div>
 
             {/* Categories */}
-            <div className="mb-3">
-              <h3 className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wide">Categories</h3>
-              <div className="flex flex-wrap gap-1.5">
+            <div style={{ marginBottom: sp(12) }}>
+              <h3 className="font-semibold text-muted-foreground uppercase tracking-wide" style={{ fontSize: fs(0.75), marginBottom: sp(8) }}>Categories</h3>
+              <div className="flex flex-wrap" style={{ gap: sp(6) }}>
                 {paper.categories.slice(0, 6).map(cat => (
                   <span
                     key={cat}
-                    className="px-2 py-0.5 bg-secondary text-secondary-foreground text-xs rounded-full"
+                    className="bg-secondary text-secondary-foreground rounded-full"
+                    style={{ padding: `${sp(2)} ${sp(8)}`, fontSize: fs(0.75) }}
                   >
                     {cat}
                   </span>
@@ -437,15 +447,15 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
             </div>
 
             {/* Authors */}
-            <div className="mb-3">
-              <h3 className="text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wide">Authors</h3>
-              <p className="text-sm text-foreground">
+            <div style={{ marginBottom: sp(12) }}>
+              <h3 className="font-semibold text-muted-foreground uppercase tracking-wide" style={{ fontSize: fs(0.75), marginBottom: sp(4) }}>Authors</h3>
+              <p className="text-foreground" style={{ fontSize: fs(0.875) }}>
                 {authorsDisplay}
               </p>
             </div>
 
             {/* Published date */}
-            <p className="text-xs text-muted-foreground mb-3">
+            <p className="text-muted-foreground" style={{ fontSize: fs(0.75), marginBottom: sp(12) }}>
               Published {timeAgo(paper.published_at)}
             </p>
 
@@ -454,29 +464,23 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
               variant="outline"
               size="sm"
               onClick={handleMoreInfo}
-              className="w-full flex items-center justify-center gap-2 mb-3"
+              className="w-full flex items-center justify-center"
+              style={{ gap: sp(8), marginBottom: sp(12), fontSize: fs(0.875) }}
             >
-              <Info className="h-4 w-4" />
+              <Info style={{ width: sp(16), height: sp(16) }} />
               More Info
             </Button>
-
-            {/* Hint */}
-            {!expanded && (
-              <p className="text-xs text-primary mt-auto text-center py-2 border-t border-border">
-                Click to expand, swipe to decide
-              </p>
-            )}
           </div>
 
           {/* Right Column - PDF Preview (2/3, Full Height) */}
           {!pdfError && (
-            <div className="bg-muted relative flex flex-col items-center justify-start">
+            <div className="bg-muted relative flex flex-col items-center justify-start" style={{flex:2}}>
               {pdfLoading && (
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <p className="text-sm text-muted-foreground">Loading preview...</p>
+                  <p className="text-muted-foreground" style={{ fontSize: fs(0.875) }}>Loading preview...</p>
                 </div>
               )}
-              <div className="flex-1 flex items-start justify-center overflow-hidden w-full p-4">
+              <div className="flex items-start justify-center overflow-hidden w-full p-0" style={{height:"100%",aspectRatio:"0.775"}}>
                 <canvas
                   ref={canvasRef}
                   className={`${pdfLoading ? 'hidden' : 'block'} max-w-full h-auto`}
@@ -498,7 +502,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
-                  <span className="text-sm font-medium min-w-[80px] text-center">
+                  <span className="font-medium text-center" style={{ fontSize: fs(0.875), minWidth: sp(80) }}>
                     Page {currentPage} / {totalPages}
                   </span>
                   <Button
@@ -547,7 +551,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true }: SwipeCard
               >
                 <ChevronLeft className="h-5 w-5" />
               </Button>
-              <span className="text-sm font-medium min-w-[90px] text-center text-foreground">
+              <span className="font-medium text-center text-foreground" style={{ fontSize: fs(0.875), minWidth: sp(90) }}>
                 Page {currentPage} / {totalPages}
               </span>
               <Button

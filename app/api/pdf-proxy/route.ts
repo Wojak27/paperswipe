@@ -15,7 +15,7 @@ const requestQueue: Array<() => Promise<void>> = [];
 let isProcessingQueue = false;
 
 // In-flight requests map to prevent duplicate fetches
-const inflightRequests = new Map<string, Promise<NextResponse>>();
+const inflightRequests = new Map<string, Promise<ArrayBuffer>>();
 
 // Failed requests cache with exponential backoff
 interface FailedRequest {
@@ -54,7 +54,7 @@ async function processQueue() {
 }
 
 // Fetch PDF from arXiv with exponential backoff retry logic
-async function fetchPDFWithRetry(paperId: string, attempt: number = 1): Promise<NextResponse> {
+async function fetchPDFWithRetry(paperId: string, attempt: number = 1): Promise<ArrayBuffer> {
   const maxAttempts = 3;
   const pdfUrl = `https://arxiv.org/pdf/${paperId}.pdf`;
 
@@ -92,15 +92,9 @@ async function fetchPDFWithRetry(paperId: string, attempt: number = 1): Promise<
         nextRetryTime: Date.now() + (60 * 1000), // Wait 1 minute before allowing retry
       });
 
-      return NextResponse.json(
-        {
-          error: contentType.includes('text/html')
-            ? 'ArXiv rate limiting detected. Please try again in a moment.'
-            : 'Failed to fetch PDF from arXiv',
-          retryAfter: 60
-        },
-        { status: statusCode }
-      );
+      throw new Error(contentType.includes('text/html')
+        ? 'ArXiv rate limiting detected. Please try again in a moment.'
+        : 'Failed to fetch PDF from arXiv');
     }
 
     // Get the PDF as a buffer
@@ -110,14 +104,7 @@ async function fetchPDFWithRetry(paperId: string, attempt: number = 1): Promise<
     // Clear any failed request record on success
     failedRequests.delete(paperId);
 
-    // Return the PDF with appropriate headers
-    return new NextResponse(pdfBuffer, {
-      headers: {
-        'Content-Type': 'application/pdf',
-        'Cache-Control': 'public, max-age=86400', // Cache for 24 hours
-        'Access-Control-Allow-Origin': '*',
-      },
-    });
+    return pdfBuffer;
   } catch (error) {
     console.error(`[pdf-proxy] Error fetching PDF (attempt ${attempt}/${maxAttempts}):`, error);
 
@@ -129,10 +116,7 @@ async function fetchPDFWithRetry(paperId: string, attempt: number = 1): Promise<
       return fetchPDFWithRetry(paperId, attempt + 1);
     }
 
-    return NextResponse.json(
-      { error: 'Failed to proxy PDF' },
-      { status: 500 }
-    );
+    throw error;
   }
 }
 
@@ -182,12 +166,26 @@ export async function GET(request: NextRequest) {
     // Check if there's already an in-flight request for this paper
     const existingRequest = inflightRequests.get(paperId);
     if (existingRequest) {
-      console.log('[pdf-proxy] Returning existing in-flight request for:', paperId);
-      return existingRequest;
+      console.log('[pdf-proxy] Waiting for existing in-flight request for:', paperId);
+      try {
+        const pdfBuffer = await existingRequest;
+        return new NextResponse(pdfBuffer, {
+          headers: {
+            'Content-Type': 'application/pdf',
+            'Cache-Control': 'public, max-age=86400', // Cache for 24 hours
+            'Access-Control-Allow-Origin': '*',
+          },
+        });
+      } catch (error) {
+        return NextResponse.json(
+          { error: error instanceof Error ? error.message : 'Failed to proxy PDF' },
+          { status: 500 }
+        );
+      }
     }
 
     // Create a new request promise
-    const requestPromise = new Promise<NextResponse>((resolve) => {
+    const requestPromise = new Promise<ArrayBuffer>((resolve, reject) => {
       // Add to queue with rate limiting
       requestQueue.push(async () => {
         try {
@@ -195,10 +193,7 @@ export async function GET(request: NextRequest) {
           resolve(result);
         } catch (error) {
           console.error('[pdf-proxy] Error in queue processing:', error);
-          resolve(NextResponse.json(
-            { error: 'Failed to proxy PDF' },
-            { status: 500 }
-          ));
+          reject(error);
         } finally {
           // Remove from in-flight requests
           inflightRequests.delete(paperId);
@@ -212,7 +207,21 @@ export async function GET(request: NextRequest) {
     // Store in-flight request
     inflightRequests.set(paperId, requestPromise);
 
-    return requestPromise;
+    try {
+      const pdfBuffer = await requestPromise;
+      return new NextResponse(pdfBuffer, {
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Cache-Control': 'public, max-age=86400', // Cache for 24 hours
+          'Access-Control-Allow-Origin': '*',
+        },
+      });
+    } catch (error) {
+      return NextResponse.json(
+        { error: error instanceof Error ? error.message : 'Failed to proxy PDF' },
+        { status: 500 }
+      );
+    }
   } catch (error) {
     console.error('[pdf-proxy] Error in GET handler:', error);
     inflightRequests.delete(paperId);
