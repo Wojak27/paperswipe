@@ -245,20 +245,21 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
   return (
     <>
       <div
-        className="w-full bg-card border border-border rounded-2xl shadow-xl overflow-hidden cursor-pointer transition-all duration-300"
+        className="w-full bg-card border border-border shadow-xl overflow-hidden cursor-pointer transition-all duration-300"
         onClick={handleCardClick}
         style={{
-          minHeight: '500px',
-          maxHeight: mobileExpanded ? '90vh' : '85vh',
-          aspectRatio: "1.2",
+          minHeight: sp(500),
+
+          aspectRatio: mobileExpanded ? "auto" : "1.2",
+          borderRadius: sp(16),
         }}
       >
         {/* Mobile Layout - Vertical Stack with Scroll Container */}
         <div
-          className="flex flex-col md:hidden overflow-y-auto transition-all duration-300"
+          className="flex flex-col lg:hidden overflow-y-auto transition-all duration-300"
           style={{
-            height: mobileExpanded ? '90vh' : 'auto',
-            maxHeight: mobileExpanded ? '90vh' : '85vh',
+            height: mobileExpanded ? "100%" : 'auto',
+            maxHeight: mobileExpanded ? "none" : sp(850),
           }}
         >
           {/* Always Expand Toggle - At the very top */}
@@ -273,17 +274,17 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
                 }}
                 className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
               />
-              <span className="text-muted-foreground" style={{ fontSize: fs(0.75) }}>Always expand PDF</span>
+              <span className="text-muted-foreground" style={{ fontSize: fs(0.75) }}>Expand Paper</span>
             </label>
           </div>
 
           {/* PDF First Page Preview - Full Width, Expandable on Mobile */}
           {!pdfError && (
             <div
-              className="bg-muted relative md:hidden w-full"
+              className="bg-muted relative lg:hidden w-full"
               style={{
-                height: mobileExpanded ? '500px' : '200px',
-                minHeight: mobileExpanded ? '500px' : '200px',
+                height: mobileExpanded ? "100%" : sp( 300),
+                minHeight: sp(mobileExpanded ? 500 : 200),
                 marginLeft: 0,
                 marginRight: 0,
                 transition: 'none',
@@ -300,7 +301,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
                 style={{
                   width: '100%',
                   height: '100%',
-                  objectFit: mobileExpanded ? 'contain' : 'cover',
+                  objectFit:'cover',
                   objectPosition: 'top'
                 }}
               />
@@ -414,7 +415,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
         </div>
 
         {/* Desktop Layout - Two Columns */}
-        <div className="hidden md:flex" style={{}}>
+        <div className="hidden lg:flex" style={{}}>
           {/* Left Column - Abstract and Metadata (1/3) */}
           <div className="flex flex-col overflow-y-auto border-r border-border" style={{ padding: sp(24), flex:1 }}>
             {/* Title */}
@@ -423,9 +424,9 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
             </h2>
 
             {/* Abstract */}
-            <div className="flex-grow" style={{ marginBottom: sp(16) }}>
+            <div className="" style={{ marginBottom: sp(16) }}>
               <h3 className="font-semibold text-muted-foreground uppercase tracking-wide" style={{ fontSize: fs(0.75), marginBottom: sp(8) }}>Abstract</h3>
-              <p className="text-foreground leading-relaxed whitespace-pre-wrap" style={{ fontSize: fs(0.875) }}>
+              <p className="text-foreground leading-relaxed whitespace-pre-wrap" style={{ fontSize: fs(1.2) }}>
                 {paper.abstract}
               </p>
             </div>
@@ -465,7 +466,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
               size="sm"
               onClick={handleMoreInfo}
               className="w-full flex items-center justify-center"
-              style={{ gap: sp(8), marginBottom: sp(12), fontSize: fs(0.875) }}
+              style={{ gap: sp(8), marginBottom: sp(12), fontSize: fs(1.1) }}
             >
               <Info style={{ width: sp(16), height: sp(16) }} />
               More Info
@@ -524,7 +525,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
       {/* Mobile PDF Expanded Modal */}
       {pdfExpanded && (
         <div
-          className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4 md:hidden"
+          className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4 lg:hidden"
           onClick={() => setPdfExpanded(false)}
         >
           <button

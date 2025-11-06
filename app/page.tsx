@@ -178,7 +178,7 @@ export default function LandingPage() {
                   )}
 
                   {/* Manual swipe controls */}
-                  <div className="absolute bottom-0 left-0 right-0 flex justify-center items-center gap-8">
+                  <div className="sticky -bottom-20 left-0 right-0 flex justify-center items-center gap-8 z-50">
                     <button
                       onClick={() => handleSwipe('left')}
                       disabled={isAnimating}
