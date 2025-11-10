@@ -14,6 +14,65 @@ export interface ArxivPaper {
 }
 
 /**
+ * Rate limiter for arXiv API
+ * arXiv allows max 3 requests per second
+ */
+class ArxivRateLimiter {
+  private lastRequestTime = 0;
+  private minInterval = 350; // ~3 requests per second (slightly conservative)
+
+  async throttle(): Promise<void> {
+    const now = Date.now();
+    const timeSinceLastRequest = now - this.lastRequestTime;
+
+    if (timeSinceLastRequest < this.minInterval) {
+      const delay = this.minInterval - timeSinceLastRequest;
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+
+    this.lastRequestTime = Date.now();
+  }
+}
+
+const rateLimiter = new ArxivRateLimiter();
+
+/**
+ * Fetch with retry logic for transient failures
+ */
+async function fetchWithRetry(
+  url: string,
+  options: RequestInit,
+  maxRetries = 3
+): Promise<Response> {
+  let lastError: Error | null = null;
+
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      await rateLimiter.throttle();
+      const response = await fetch(url, options);
+
+      // Retry on 5xx errors
+      if (response.status >= 500 && attempt < maxRetries - 1) {
+        console.warn(`arXiv API returned ${response.status}, retrying... (attempt ${attempt + 1}/${maxRetries})`);
+        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1))); // Exponential backoff
+        continue;
+      }
+
+      return response;
+    } catch (error) {
+      lastError = error as Error;
+      if (attempt < maxRetries - 1) {
+        console.warn(`arXiv API request failed, retrying... (attempt ${attempt + 1}/${maxRetries})`, error);
+        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+        continue;
+      }
+    }
+  }
+
+  throw lastError || new Error('Failed to fetch from arXiv API');
+}
+
+/**
  * Fetch papers from arXiv API by category
  */
 export async function fetchRecentByCategories(
@@ -32,7 +91,7 @@ export async function fetchRecentByCategories(
   const url = `https://export.arxiv.org/api/query?${searchQuery}`;
 
   try {
-    const response = await fetch(url, {
+    const response = await fetchWithRetry(url, {
       next: { revalidate: 300 }, // Cache for 5 minutes
     });
 
@@ -58,7 +117,7 @@ export async function fetchById(arxivId: string): Promise<ArxivPaper | null> {
   const url = `https://export.arxiv.org/api/query?id_list=${normalizedId}`;
 
   try {
-    const response = await fetch(url, {
+    const response = await fetchWithRetry(url, {
       next: { revalidate: 3600 }, // Cache for 1 hour
     });
 
@@ -89,7 +148,7 @@ export async function fetchByIds(arxivIds: string[]): Promise<ArxivPaper[]> {
   const url = `https://export.arxiv.org/api/query?id_list=${idList}`;
 
   try {
-    const response = await fetch(url, {
+    const response = await fetchWithRetry(url, {
       next: { revalidate: 600 }, // Cache for 10 minutes
     });
 

@@ -19,6 +19,8 @@ interface Paper {
 }
 
 export default function SearchBar() {
+  // Detect desktop for auto-expand
+  const [isDesktop, setIsDesktop] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Paper[]>([]);
@@ -30,6 +32,22 @@ export default function SearchBar() {
   const inputRef = useRef<HTMLInputElement>(null);
   const { showToast } = useToast();
 
+  // Auto-expand on desktop (md breakpoint = 768px)
+  useEffect(() => {
+    const checkDesktop = () => {
+      const desktop = window.innerWidth >= 768;
+      setIsDesktop(desktop);
+      // Always expand on desktop
+      if (desktop) {
+        setIsExpanded(true);
+      }
+    };
+
+    checkDesktop();
+    window.addEventListener('resize', checkDesktop);
+    return () => window.removeEventListener('resize', checkDesktop);
+  }, []);
+
   useEffect(() => {
     if (isExpanded && inputRef.current) {
       inputRef.current.focus();
@@ -40,7 +58,8 @@ export default function SearchBar() {
     const handleClickOutside = (event: MouseEvent) => {
       if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
         setShowResults(false);
-        if (!query) {
+        // On mobile, allow collapsing. On desktop, keep expanded
+        if (!query && !isDesktop) {
           setIsExpanded(false);
         }
       }
@@ -48,7 +67,7 @@ export default function SearchBar() {
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [query]);
+  }, [query, isDesktop]);
 
   useEffect(() => {
     const debounceTimer = setTimeout(() => {
@@ -175,7 +194,10 @@ export default function SearchBar() {
   };
 
   const handleClose = () => {
-    setIsExpanded(false);
+    // On desktop, just clear the search. On mobile, collapse
+    if (!isDesktop) {
+      setIsExpanded(false);
+    }
     setShowResults(false);
     setResults([]);
     setQuery('');

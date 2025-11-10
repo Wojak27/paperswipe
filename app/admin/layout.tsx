@@ -52,6 +52,12 @@ export default async function AdminLayout({
                 Users
               </Link>
               <Link
+                href="/admin/cron"
+                className="text-sm hover:text-primary transition-colors"
+              >
+                Cron Jobs
+              </Link>
+              <Link
                 href="/"
                 className="text-sm text-muted-foreground hover:text-foreground transition-colors"
               >
