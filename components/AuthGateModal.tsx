@@ -6,22 +6,19 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/components/ui/toast';
-import { Mail, Hash } from 'lucide-react';
+import { Mail } from 'lucide-react';
 
 interface AuthGateModalProps {
   open: boolean;
   onClose: () => void;
 }
 
-type AuthMode = 'magic' | 'otp';
-
 export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
-  const [authMode, setAuthMode] = useState<AuthMode>('otp');
-  const [otpSent, setOtpSent] = useState(false);
-  const [magicLinkSent, setMagicLinkSent] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
+  const [showOtpInput, setShowOtpInput] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
   const { showToast } = useToast();
 
@@ -29,8 +26,8 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
   const handleClose = () => {
     setEmail('');
     setOtp('');
-    setOtpSent(false);
-    setMagicLinkSent(false);
+    setEmailSent(false);
+    setShowOtpInput(false);
     setResendTimer(0);
     onClose();
   };
@@ -49,15 +46,17 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
     }, 1000);
   };
 
-  const handleSendOtp = async () => {
+  const handleSendEmail = async () => {
     if (!email) return;
 
     setLoading(true);
     try {
       const supabase = createClient();
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
       const { error } = await supabase.auth.signInWithOtp({
         email,
         options: {
+          emailRedirectTo: `${appUrl}/deck${window.location.search}`,
           shouldCreateUser: true,
         },
       });
@@ -65,13 +64,13 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
       if (error) {
         showToast({ message: error.message, type: 'error' });
       } else {
-        setOtpSent(true);
+        setEmailSent(true);
         startResendTimer();
-        showToast({ message: 'Verification code sent to your email', type: 'success' });
+        showToast({ message: 'Check your email for sign-in options', type: 'success' });
       }
     } catch (error) {
-      console.error('Error sending OTP:', error);
-      showToast({ message: 'Failed to send verification code', type: 'error' });
+      console.error('Error sending email:', error);
+      showToast({ message: 'Failed to send email', type: 'error' });
     } finally {
       setLoading(false);
     }
@@ -105,85 +104,28 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
     }
   };
 
-  const handleSendMagicLink = async () => {
-    if (!email) return;
-
-    setLoading(true);
-    try {
-      const supabase = createClient();
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
-      const { error } = await supabase.auth.signInWithOtp({
-        email,
-        options: {
-          emailRedirectTo: `${appUrl}/deck${window.location.search}`,
-          shouldCreateUser: true,
-        },
-      });
-
-      if (error) {
-        showToast({ message: error.message, type: 'error' });
-      } else {
-        setMagicLinkSent(true);
-        showToast({ message: 'Check your email for the sign-in link', type: 'success' });
-      }
-    } catch (error) {
-      console.error('Error sending magic link:', error);
-      showToast({ message: 'Failed to send sign-in link', type: 'error' });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleResendOtp = () => {
+  const handleResendEmail = () => {
     setOtp('');
-    handleSendOtp();
+    handleSendEmail();
   };
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-xl font-semibold">Welcome to PaperSwipe</DialogTitle>
+          <DialogTitle className="text-xl font-semibold">We're Glad You Want to Join!</DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
-            {otpSent
-              ? 'Enter the 6-digit code sent to your email'
-              : magicLinkSent
-              ? 'Check your inbox and click the link to sign in'
-              : 'Sign in to save your preferences and track your reading'}
+            {emailSent && !showOtpInput
+              ? 'Check your email for sign-in options. You can use the 6-digit code below or click the magic link.'
+              : showOtpInput
+              ? 'Enter the 6-digit code from your email'
+              : 'Sign in to save your preferences and track your reading. At PaperSwipe we simplify the login process with passwordless logins!'}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 pt-2">
-          {/* Auth Mode Toggle */}
-          {!otpSent && !magicLinkSent && (
-            <div className="flex gap-2 p-1 bg-muted rounded-lg">
-              <button
-                onClick={() => setAuthMode('otp')}
-                className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-all ${
-                  authMode === 'otp'
-                    ? 'bg-background shadow-sm text-foreground'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <Hash className="h-4 w-4" />
-                6-Digit Code
-              </button>
-              <button
-                onClick={() => setAuthMode('magic')}
-                className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-all ${
-                  authMode === 'magic'
-                    ? 'bg-background shadow-sm text-foreground'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <Mail className="h-4 w-4" />
-                Email Link
-              </button>
-            </div>
-          )}
-
-          {/* Email Input (shown initially for both modes) */}
-          {!otpSent && !magicLinkSent && (
+          {/* Email Input (shown initially) */}
+          {!emailSent && (
             <>
               <div className="space-y-2">
                 <label htmlFor="email" className="text-sm font-medium">
@@ -197,7 +139,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
                   onChange={(e) => setEmail(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
-                      authMode === 'otp' ? handleSendOtp() : handleSendMagicLink();
+                      handleSendEmail();
                     }
                   }}
                   className="h-11"
@@ -205,29 +147,64 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
               </div>
 
               <Button
-                onClick={authMode === 'otp' ? handleSendOtp : handleSendMagicLink}
+                onClick={handleSendEmail}
                 disabled={loading || !email}
                 className="w-full h-11"
               >
-                {loading ? (
-                  'Sending...'
-                ) : authMode === 'otp' ? (
-                  'Send verification code'
-                ) : (
-                  'Send sign-in link'
-                )}
+                {loading ? 'Sending...' : 'Continue with Email'}
               </Button>
 
               <p className="text-xs text-center text-muted-foreground">
-                {authMode === 'otp'
-                  ? "We'll email you a 6-digit code to verify your identity"
-                  : "We'll email you a link to sign in instantly"}
+                We'll email you both a 6-digit code and a magic link for easy sign-in
+              </p>
+            </>
+          )}
+
+          {/* Email Sent - Show Options */}
+          {emailSent && !showOtpInput && (
+            <>
+              <div className="text-center py-4">
+                <div className="mx-auto w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mb-3">
+                  <Mail className="h-6 w-6 text-primary" />
+                </div>
+                <p className="text-sm text-muted-foreground mb-1">
+                  Email sent to
+                </p>
+                <p className="font-medium mb-4">{email}</p>
+                <p className="text-sm text-muted-foreground">
+                  Your email contains both a 6-digit code and a magic link. Use whichever you prefer!
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Button
+                  onClick={() => setShowOtpInput(true)}
+                  className="w-full h-11"
+                >
+                  I have the code
+                </Button>
+                <Button onClick={handleClose} variant="outline" className="w-full">
+                  I'll click the link
+                </Button>
+                <button
+                  onClick={() => {
+                    setEmailSent(false);
+                    setEmail('');
+                  }}
+                  className="w-full text-sm text-muted-foreground hover:text-foreground transition-colors pt-2"
+                >
+                  Use a different email
+                </button>
+              </div>
+
+              <p className="text-xs text-center text-muted-foreground">
+                Didn't receive the email? Check your spam folder.
               </p>
             </>
           )}
 
           {/* OTP Verification Input */}
-          {otpSent && (
+          {showOtpInput && (
             <>
               <div className="space-y-2">
                 <label htmlFor="otp" className="text-sm font-medium">
@@ -267,58 +244,24 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
               <div className="flex items-center justify-between text-sm">
                 <button
                   onClick={() => {
-                    setOtpSent(false);
+                    setShowOtpInput(false);
                     setOtp('');
                   }}
                   className="text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  Change email
+                  Back
                 </button>
                 <button
-                  onClick={handleResendOtp}
+                  onClick={handleResendEmail}
                   disabled={resendTimer > 0 || loading}
                   className="text-primary hover:underline disabled:opacity-50 disabled:no-underline"
                 >
-                  {resendTimer > 0 ? `Resend in ${resendTimer}s` : 'Resend code'}
+                  {resendTimer > 0 ? `Resend in ${resendTimer}s` : 'Resend email'}
                 </button>
               </div>
 
               <p className="text-xs text-center text-muted-foreground">
-                Didn't receive the code? Check your spam folder or try resending.
-              </p>
-            </>
-          )}
-
-          {/* Magic Link Sent State */}
-          {magicLinkSent && (
-            <>
-              <div className="text-center py-4">
-                <div className="mx-auto w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mb-3">
-                  <Mail className="h-6 w-6 text-primary" />
-                </div>
-                <p className="text-sm text-muted-foreground mb-1">
-                  We've sent an email to
-                </p>
-                <p className="font-medium">{email}</p>
-              </div>
-
-              <div className="space-y-2">
-                <Button onClick={handleClose} variant="outline" className="w-full">
-                  Close
-                </Button>
-                <button
-                  onClick={() => {
-                    setMagicLinkSent(false);
-                    setEmail('');
-                  }}
-                  className="w-full text-sm text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  Use a different email
-                </button>
-              </div>
-
-              <p className="text-xs text-center text-muted-foreground">
-                Click the link in the email to sign in. The link expires in 1 hour.
+                Or go back and click the magic link in your email instead.
               </p>
             </>
           )}
