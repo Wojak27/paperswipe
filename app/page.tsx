@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Flame, Bookmark, Sparkles, Zap, ChevronRight, CheckCircle, Brain, X } from "lucide-react";
 import SwipeCard from '@/components/SwipeCard';
+import SimpleSwipeCard, { SimpleSwipeCardRef } from '@/components/SimpleSwipeCard';
 import AnimatedText from '@/components/AnimatedText';
 import { ArxivPaper } from '@/lib/arxiv';
 import { PDFCacheProvider } from '@/lib/pdfCache';
@@ -31,27 +32,30 @@ const DEMO_PAPERS: ArxivPaper[] = [
     pdf_url: '/NIPS-2017-attention-is-all-you-need-Paper.pdf',
     abs_url: 'https://arxiv.org/abs/1706.03762',
   },
+  {
+    id: 'demo-unet',
+    version: 1,
+    title: 'U-Net: Convolutional Networks for Biomedical Image Segmentation',
+    authors: ['Olaf Ronneberger', 'Philipp Fischer', 'Thomas Brox'],
+    abstract: 'There is large consent that successful training of deep networks requires many thousand annotated training samples. In this paper, we present a network and training strategy that relies on the strong use of data augmentation to use the available annotated samples more efficiently. The architecture consists of a contracting path to capture context and a symmetric expanding path that enables precise localization.',
+    categories: ['cs.CV'],
+    published_at: '2015-05-18T20:32:03Z',
+    pdf_url: '/1505.04597v1.pdf',
+    abs_url: 'https://arxiv.org/abs/1505.04597',
+  },
 ];
 
 export default function LandingPage() {
   const [currentCard, setCurrentCard] = useState(0);
-  const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
-  const [isAnimating, setIsAnimating] = useState(false);
+  const cardRef = useRef<SimpleSwipeCardRef>(null);
 
-  const handleSwipe = (direction: 'left' | 'right') => {
-    if (isAnimating) return;
-
-    setSwipeDirection(direction);
-    setIsAnimating(true);
-
-    setTimeout(() => {
-      setCurrentCard((prev) => (prev + 1) % DEMO_PAPERS.length);
-      setSwipeDirection(null);
-      setIsAnimating(false);
-    }, 300);
+  const handleSkip = () => {
+    cardRef.current?.swipeLeft();
   };
 
-  // Auto-advance removed - manual control only
+  const handleHot = () => {
+    cardRef.current?.swipeRight();
+  };
 
   const currentPaper = DEMO_PAPERS[currentCard];
 
@@ -124,35 +128,31 @@ export default function LandingPage() {
               <PDFCacheProvider>
                 {/* Card stack */}
                 <div className="relative w-full aspect-square">
-                  {/* Background cards */}
-                  {currentCard < DEMO_PAPERS.length - 1 && (
-                    <div
-                      className="absolute top-0 left-0 right-0 mx-auto w-[95%] pointer-events-none"
-                      style={{
-                        transform: 'scale(0.95) translateY(16px)',
-                        zIndex: 10,
-                        transition: 'transform 0.3s ease-out',
-                      }}
-                    >
-                      <SwipeCard
-                        paper={DEMO_PAPERS[currentCard + 1]}
-                        onDetail={() => {}}
-                        fontScale={1}
-                      />
-                    </div>
-                  )}
+                  {/* Background card - always show with looping */}
+                  <div
+                    className="absolute top-0 left-0 right-0 mx-auto w-[95%] pointer-events-none"
+                    style={{
+                      transform: 'scale(0.95) translateY(16px)',
+                      zIndex: 10,
+                      transition: 'transform 0.3s ease-out',
+                    }}
+                  >
+                    <SwipeCard
+                      paper={DEMO_PAPERS[(currentCard + 1) % DEMO_PAPERS.length]}
+                      onDetail={() => {}}
+                      fontScale={1}
+                    />
+                  </div>
 
                   {/* Top card (interactive) */}
-                  {currentCard < DEMO_PAPERS.length ? (
-                    <div
-                      className="relative z-20 transition-all duration-300"
-                      style={{
-                        transform: swipeDirection === 'left'
-                          ? 'translateX(-150%) rotate(-20deg)'
-                          : swipeDirection === 'right'
-                          ? 'translateX(150%) rotate(20deg)'
-                          : 'translateX(0) rotate(0)',
-                        opacity: swipeDirection ? 0 : 1,
+                  <div className="relative z-20">
+                    <SimpleSwipeCard
+                      ref={cardRef}
+                      onSwipeLeft={() => {
+                        setCurrentCard((prev) => (prev + 1) % DEMO_PAPERS.length);
+                      }}
+                      onSwipeRight={() => {
+                        setCurrentCard((prev) => (prev + 1) % DEMO_PAPERS.length);
                       }}
                     >
                       <SwipeCard
@@ -160,42 +160,21 @@ export default function LandingPage() {
                         onDetail={() => {}}
                         fontScale={0.85}
                       />
-                    </div>
-                  ) : (
-                    <div className="relative z-20">
-                      <div className="rounded-3xl border-2 border-dashed border-slate-300 bg-gradient-to-br from-indigo-50 to-fuchsia-50 p-8 shadow-2xl">
-                        <div className="flex flex-col items-center justify-center h-[500px] text-center">
-                          <Sparkles className="h-16 w-16 text-fuchsia-500 mb-4" />
-                          <h3 className="text-2xl font-bold mb-2">Your next discovery awaits</h3>
-                          <p className="text-slate-600 mb-6 max-w-sm">
-                            Start swiping through real papers from arXiv. No signup needed.
-                          </p>
-                          <Link
-                            href="/try"
-                            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-6 py-3 text-white font-semibold shadow-lg hover:scale-105 transition-transform"
-                          >
-                            <Flame className="h-5 w-5" />
-                            Try it now
-                          </Link>
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                    </SimpleSwipeCard>
+                  </div>
 
                   {/* Manual swipe controls */}
                   <div className="sticky -bottom-20 left-0 right-0 flex justify-center items-center gap-8 z-50">
                     <button
-                      onClick={() => handleSwipe('left')}
-                      disabled={isAnimating}
-                      className="w-24 h-24 rounded-full bg-white border-2 border-slate-300 flex items-center justify-center hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg hover:scale-110"
+                      onClick={handleSkip}
+                      className="w-24 h-24 rounded-full bg-white border-2 border-slate-300 flex items-center justify-center hover:bg-slate-50 transition-all shadow-lg hover:scale-110"
                       aria-label="Skip paper"
                     >
                       <X className="w-12 h-12 text-slate-600" />
                     </button>
                     <button
-                      onClick={() => handleSwipe('right')}
-                      disabled={isAnimating}
-                      className="w-24 h-24 rounded-full bg-gradient-to-r from-orange-500 to-pink-500 flex items-center justify-center hover:from-orange-600 hover:to-pink-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg hover:scale-110"
+                      onClick={handleHot}
+                      className="w-24 h-24 rounded-full bg-gradient-to-r from-orange-500 to-pink-500 flex items-center justify-center hover:from-orange-600 hover:to-pink-600 transition-all shadow-lg hover:scale-110"
                       aria-label="Hot paper"
                     >
                       <Flame className="w-12 h-12 text-white" />

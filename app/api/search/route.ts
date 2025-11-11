@@ -74,7 +74,7 @@ function parseArxivXML(xmlText: string): ArxivPaper[] {
         authors,
         categories,
         published_at,
-        pdf_url: `https://arxiv.org/pdf/${baseId}.pdf`,
+        pdf_url: `https://export.arxiv.org/pdf/${baseId}.pdf`,
         abs_url: `https://arxiv.org/abs/${baseId}`,
       });
     } catch (error) {

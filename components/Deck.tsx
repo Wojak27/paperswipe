@@ -11,11 +11,13 @@ import PaywallCard from './PaywallCard';
 import BookmarkDialog from './BookmarkDialog';
 import DeckSettings, { DeckSettingsType } from './DeckSettings';
 import FeedModeToggle from './FeedModeToggle';
-import { ArxivPaper } from '@/lib/arxiv';
+import { ArxivPaper, ARXIV_CATEGORIES } from '@/lib/arxiv';
 import { useAuthStore, useQuotaStore } from '@/lib/store';
 import { useToast } from '@/components/ui/toast';
 import { PDFCacheProvider } from '@/lib/pdfCache';
 import { useFeedMode, FeedMode } from '@/hooks/useFeedMode';
+import { Button } from './ui/button';
+import { Filter } from 'lucide-react';
 
 interface DeckProps {
   initialPapers: ArxivPaper[];
@@ -52,6 +54,17 @@ export default function Deck({ initialPapers }: DeckProps) {
     if (!hasFetchedQuotaRef.current) {
       hasFetchedQuotaRef.current = true;
       fetchQuota(controller.signal);
+    }
+
+    // Load categories from localStorage
+    const saved = localStorage.getItem('deckSettings');
+    if (saved) {
+      try {
+        const settings = JSON.parse(saved) as DeckSettingsType;
+        setCurrentCategories(settings.categories);
+      } catch (e) {
+        console.error('Error loading deck settings:', e);
+      }
     }
 
     // Check for pending hot action from localStorage
@@ -387,10 +400,31 @@ export default function Deck({ initialPapers }: DeckProps) {
       />
 
       <div className="relative w-full min-h-screen flex flex-col items-center px-2 sm:px-4 pt-10 pb-32 overflow-y-auto">
-        {/* Feed Mode Toggle */}
+        {/* Feed Mode Toggle and Category Display */}
         {isAuthenticated && (
-          <div className="w-full max-w-2xl md:max-w-6xl lg:max-w-7xl mb-4 flex justify-center">
+          <div className="w-full max-w-2xl md:max-w-6xl lg:max-w-7xl mb-4 flex flex-col items-center gap-3">
             <FeedModeToggle onModeChange={handleFeedModeChange} />
+
+            {/* Category Badge Display */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowSettings(true)}
+              className="gap-2 text-xs"
+            >
+              <Filter className="h-3 w-3" />
+              {currentCategories.length === 0 ? (
+                'All Categories'
+              ) : currentCategories.length <= 3 ? (
+                currentCategories.map(cat =>
+                  ARXIV_CATEGORIES.find(c => c.id === cat)?.name.split(' ')[0] || cat
+                ).join(' • ')
+              ) : (
+                `${currentCategories.slice(0, 2).map(cat =>
+                  ARXIV_CATEGORIES.find(c => c.id === cat)?.name.split(' ')[0] || cat
+                ).join(' • ')} +${currentCategories.length - 2} more`
+              )}
+            </Button>
           </div>
         )}
 

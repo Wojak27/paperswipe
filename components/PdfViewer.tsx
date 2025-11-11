@@ -200,7 +200,7 @@ export default function PdfViewer({
         </p>
         {arxivId && (
           <a
-            href={`https://arxiv.org/pdf/${arxivId}`}
+            href={`https://export.arxiv.org/pdf/${arxivId}`}
             target="_blank"
             rel="noopener noreferrer"
             className="text-sm text-primary hover:underline"

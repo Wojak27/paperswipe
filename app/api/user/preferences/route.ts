@@ -20,8 +20,9 @@ export async function GET() {
       .from('profiles')
       .select('preferences')
       .eq('user_id', user.id)
-      .single();
+      .maybeSingle();
 
+    // If no profile exists yet, return empty preferences
     if (error) {
       console.error('Error fetching preferences:', error);
       return NextResponse.json(
@@ -30,6 +31,7 @@ export async function GET() {
       );
     }
 
+    // Return empty object if profile doesn't exist or has no preferences
     return NextResponse.json({
       preferences: data?.preferences || {},
     });
@@ -71,7 +73,7 @@ export async function PATCH(request: NextRequest) {
       .from('profiles')
       .select('preferences')
       .eq('user_id', user.id)
-      .single();
+      .maybeSingle();
 
     // Merge new preferences with existing ones
     const mergedPreferences = {

@@ -6,6 +6,7 @@ import { join } from 'path';
 const DEMO_PDFS: Record<string, string> = {
   'demo-how-to-read': 'HowtoReadPaper.pdf',
   'demo-attention': 'NIPS-2017-attention-is-all-you-need-Paper.pdf',
+  'demo-unet': '1505.04597v1.pdf',
 };
 
 // Rate limiting configuration
@@ -56,7 +57,7 @@ async function processQueue() {
 // Fetch PDF from arXiv with exponential backoff retry logic
 async function fetchPDFWithRetry(paperId: string, attempt: number = 1): Promise<ArrayBuffer> {
   const maxAttempts = 3;
-  const pdfUrl = `https://arxiv.org/pdf/${paperId}.pdf`;
+  const pdfUrl = `https://export.arxiv.org/pdf/${paperId}.pdf`;
 
   try {
     console.log(`[pdf-proxy] Fetching PDF (attempt ${attempt}/${maxAttempts}):`, pdfUrl);

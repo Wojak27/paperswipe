@@ -62,6 +62,6 @@ export function buildArxivUrls(id: string, version?: number) {
   const versionSuffix = version ? `v${version}` : '';
   return {
     abs: `https://arxiv.org/abs/${id}${versionSuffix}`,
-    pdf: `https://arxiv.org/pdf/${id}${versionSuffix}.pdf`,
+    pdf: `https://export.arxiv.org/pdf/${id}${versionSuffix}.pdf`,
   };
 }
