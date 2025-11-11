@@ -125,7 +125,7 @@ export default function LandingPage() {
             <div className="relative h-[50%] flex items-center justify-center">
               <PDFCacheProvider>
                 {/* Card stack - 3 cards like /deck */}
-                <div className="relative w-full aspect-square" style={{ minHeight: '600px' }}>
+                <div className="relative w-full" style={{ minHeight: 'min(600px, 85vh)', maxHeight: 'calc(100vh - 280px)' }}>
                   {/* Render stack of 3 cards (current + 2 behind) */}
                   {[2, 1, 0].map((offset) => {
                     const index = (currentCard + offset) % DEMO_PAPERS.length;
@@ -136,7 +136,7 @@ export default function LandingPage() {
 
                     return (
                       <div
-                        key={`${index}-${offset}`}
+                        key={index}
                         className={isTopCard ? "relative" : "absolute top-0 left-0 right-0"}
                         style={{
                           zIndex,
@@ -148,49 +148,40 @@ export default function LandingPage() {
                           overflow: !isTopCard ? 'hidden' : 'visible',
                         }}
                       >
-                        {isTopCard ? (
-                          <SimpleSwipeCard
-                            ref={cardRef}
-                            key={DEMO_PAPERS[index].id}
-                            onSwipeLeft={() => {
-                              setCurrentCard((prev) => (prev + 1) % DEMO_PAPERS.length);
-                            }}
-                            onSwipeRight={() => {
-                              setCurrentCard((prev) => (prev + 1) % DEMO_PAPERS.length);
-                            }}
-                          >
-                            <SwipeCard
-                              paper={DEMO_PAPERS[index]}
-                              onDetail={() => {}}
-                              fontScale={0.85}
-                            />
-                          </SimpleSwipeCard>
-                        ) : (
+                        <SimpleSwipeCard
+                          ref={isTopCard ? cardRef : null}
+                          onSwipeLeft={isTopCard ? () => {
+                            setCurrentCard((prev) => (prev + 1) % DEMO_PAPERS.length);
+                          } : undefined}
+                          onSwipeRight={isTopCard ? () => {
+                            setCurrentCard((prev) => (prev + 1) % DEMO_PAPERS.length);
+                          } : undefined}
+                        >
                           <SwipeCard
                             paper={DEMO_PAPERS[index]}
                             onDetail={() => {}}
                             fontScale={0.85}
                           />
-                        )}
+                        </SimpleSwipeCard>
                       </div>
                     );
                   })}
 
                   {/* Manual swipe controls */}
-                  <div className="sticky -bottom-20 left-0 right-0 flex justify-center items-center gap-8 z-50">
+                  <div className="sticky -bottom-12 sm:-bottom-20 left-0 right-0 flex justify-center items-center gap-4 sm:gap-8 z-50">
                     <button
                       onClick={handleSkip}
-                      className="w-24 h-24 rounded-full bg-white border-2 border-slate-300 flex items-center justify-center hover:bg-slate-50 transition-all shadow-lg hover:scale-110"
+                      className="w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-white border-2 border-slate-300 flex items-center justify-center hover:bg-slate-50 transition-all shadow-lg hover:scale-110"
                       aria-label="Skip paper"
                     >
-                      <X className="w-12 h-12 text-slate-600" />
+                      <X className="w-8 h-8 sm:w-12 sm:h-12 text-slate-600" />
                     </button>
                     <button
                       onClick={handleHot}
-                      className="w-24 h-24 rounded-full bg-gradient-to-r from-orange-500 to-pink-500 flex items-center justify-center hover:from-orange-600 hover:to-pink-600 transition-all shadow-lg hover:scale-110"
+                      className="w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-gradient-to-r from-orange-500 to-pink-500 flex items-center justify-center hover:from-orange-600 hover:to-pink-600 transition-all shadow-lg hover:scale-110"
                       aria-label="Hot paper"
                     >
-                      <Flame className="w-12 h-12 text-white" />
+                      <Flame className="w-8 h-8 sm:w-12 sm:h-12 text-white" />
                     </button>
                   </div>
                 </div>
@@ -242,24 +233,27 @@ export default function LandingPage() {
       <section className="py-20 bg-gradient-to-b from-white to-slate-50">
         <div className="container mx-auto px-4">
           <div className="text-center mb-12">
-            <h2 className="text-3xl sm:text-4xl font-bold mb-4">Three simple steps</h2>
+            <h2 className="text-3xl sm:text-4xl font-bold mb-4">How It Works</h2>
+            <p className="text-lg text-slate-600 max-w-2xl mx-auto">
+              Inspired by &quot;How to Read a Paper&quot; — a proven 3-pass approach to efficient research
+            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
             <StepCard
               number={1}
-              title="Pick your mode"
-              description="Choose New for latest papers, Relevant for similar content, or Smart (Pro) for AI-curated feeds."
+              title="First Pass: Swipe & Skim"
+              description="Swipe through papers and read abstracts. Right = Hot (interesting), Left = Skip. Quick triage to identify promising research in seconds."
             />
             <StepCard
               number={2}
-              title="Swipe away"
-              description="Right = Hot (save to Today's Hot), Left = Skip, Up = Bookmark to project. Keyboard shortcuts available."
+              title="Second Pass: Today's Hot"
+              description="Sift through your curated 'Today's Hot' collection. Preview PDFs, read introductions, assess relevance. Papers stay in Hot for 24 hours only."
             />
             <StepCard
               number={3}
-              title="Stay organized"
-              description="Review your hot picks daily, organize in projects, and let AI learn what you love."
+              title="Third Pass: Deep Dive"
+              description="Save papers to projects for in-depth study. Organize by topic, add bookmarks. Papers are automatically removed from Hot after 24h if not saved."
             />
           </div>
         </div>

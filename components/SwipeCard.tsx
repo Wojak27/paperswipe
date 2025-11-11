@@ -362,8 +362,8 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
             </h2>
 
             {/* Abstract */}
-            <div style={{ marginBottom: sp(12) }}>
-              <p className="text-foreground leading-relaxed whitespace-pre-wrap" style={{ fontSize: fs(0.875) }}>
+            <div style={{ marginBottom: sp(12), maxHeight: mobileExpanded ? 'none' : sp(150), overflow: mobileExpanded ? 'visible' : 'hidden' }}>
+              <p className={`text-foreground leading-relaxed whitespace-pre-wrap ${!mobileExpanded ? 'line-clamp-6' : ''}`} style={{ fontSize: fs(0.875) }}>
                 {paper.abstract}
               </p>
             </div>
@@ -422,7 +422,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
             </h2>
 
             {/* Abstract */}
-            <div className="" style={{ marginBottom: sp(16) }}>
+            <div className="overflow-y-auto" style={{ marginBottom: sp(16), maxHeight: sp(400) }}>
               <h3 className="font-semibold text-muted-foreground uppercase tracking-wide" style={{ fontSize: fs(0.75), marginBottom: sp(8) }}>Abstract</h3>
               <p className="text-foreground leading-relaxed whitespace-pre-wrap" style={{ fontSize: fs(1.2) }}>
                 {paper.abstract}
