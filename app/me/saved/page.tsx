@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import BookmarkedPapersList from '@/components/BookmarkedPapersList';
 import HotPapersDetailView from '@/components/HotPapersDetailView';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 async function getSavedPapers() {
   const supabase = await createClient();
@@ -61,32 +62,41 @@ export default async function SavedPage() {
   const { hot, bookmarked } = saved;
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <h1 className="text-3xl font-bold mb-8">Your saved papers</h1>
+    <div className="container mx-auto px-4 pb-8">
+      <Tabs defaultValue="hot" className="w-full">
+        <TabsList className="sticky top-14 z-30 bg-background border-b w-full justify-start rounded-none h-auto p-0">
+          <TabsTrigger
+            value="hot"
+            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
+          >
+            <span className="text-red-500 mr-2">❤️</span> Today's Hot
+            {hot.length > 0 && (
+              <span className="ml-2 text-xs text-muted-foreground">
+                ({hot.length})
+              </span>
+            )}
+          </TabsTrigger>
+          <TabsTrigger
+            value="bookmarks"
+            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
+          >
+            <span className="text-blue-500 mr-2">🔖</span> Bookmarks
+            {bookmarked.length > 0 && (
+              <span className="ml-2 text-xs text-muted-foreground">
+                ({bookmarked.length})
+              </span>
+            )}
+          </TabsTrigger>
+        </TabsList>
 
-      {/* Hot papers */}
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold mb-4 flex items-center gap-2">
-          <span className="text-red-500">❤️</span> Today's Hot
-          {hot.length > 0 && (
-            <span className="text-sm font-normal text-muted-foreground">
-              ({hot.length} {hot.length === 1 ? 'paper' : 'papers'})
-            </span>
-          )}
-        </h2>
-        <p className="text-sm text-muted-foreground mb-4">Papers you marked as hot in the last 24 hours</p>
+        <TabsContent value="hot" className="mt-0">
+          <HotPapersDetailView papers={hot} />
+        </TabsContent>
 
-        <HotPapersDetailView papers={hot} />
-      </section>
-
-      {/* Bookmarked papers */}
-      <section>
-        <h2 className="text-2xl font-semibold mb-4 flex items-center gap-2">
-          <span className="text-blue-500">🔖</span> Bookmarked
-        </h2>
-
-        <BookmarkedPapersList papers={bookmarked} />
-      </section>
+        <TabsContent value="bookmarks" className="mt-6">
+          <BookmarkedPapersList papers={bookmarked} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

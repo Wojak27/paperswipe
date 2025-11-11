@@ -194,7 +194,7 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
   // Desktop view with resizable panels and swap button
   return (
     <>
-      <ResizablePanelGroup direction="horizontal" className="min-h-[600px] rounded-lg border">
+      <ResizablePanelGroup direction="horizontal" className="sticky top-[120px] min-h-[600px] max-h-[calc(100vh-140px)] rounded-lg border">
         {layout === 'list-left' ? (
           <>
             {/* Left panel - Papers list */}
