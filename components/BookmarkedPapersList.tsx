@@ -2,12 +2,13 @@
 
 import { useState } from 'react';
 import { Button } from './ui/button';
-import { ExternalLink, Trash2 } from 'lucide-react';
+import { ExternalLink, Trash2, FolderPlus, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { timeAgo } from '@/lib/time';
 import { generateBadges, getBadgeClasses } from '@/lib/badges';
 import { useToast } from './ui/toast';
 import { useQuotaStore } from '@/lib/store';
+import BookmarkDialog from './BookmarkDialog';
 
 interface Paper {
   id: string;
@@ -28,8 +29,95 @@ interface BookmarkedPapersListProps {
 export default function BookmarkedPapersList({ papers: initialPapers }: BookmarkedPapersListProps) {
   const [papers, setPapers] = useState(initialPapers);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
+  const [selectedPaper, setSelectedPaper] = useState<Paper | null>(null);
+  const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
   const { showToast } = useToast();
   const { setQuota } = useQuotaStore();
+
+  const handleAddToProject = (paper: Paper) => {
+    setSelectedPaper(paper);
+    setShowBookmarkDialog(true);
+  };
+
+  const handleProjectConfirm = async (projectId: string) => {
+    if (!selectedPaper) return;
+
+    try {
+      const response = await fetch(`/api/projects/${projectId}/papers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paperId: selectedPaper.id,
+          paper: selectedPaper
+        }),
+      });
+
+      if (response.ok) {
+        // Delete the interaction after successfully adding to project
+        const deleteResponse = await fetch(`/api/interactions/${selectedPaper.id}`, {
+          method: 'DELETE',
+        });
+
+        if (deleteResponse.ok) {
+          const data = await deleteResponse.json();
+          if (data.quota) {
+            setQuota(data.quota.rights_used, data.quota.bookmarks_used, data.quota.subscription_tier);
+          }
+
+          // Remove paper from UI
+          setPapers(prev => prev.filter(p => p.id !== selectedPaper.id));
+        }
+
+        showToast({
+          message: 'Paper added to project',
+          type: 'success',
+        });
+        setShowBookmarkDialog(false);
+      } else {
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        showToast({
+          message: errorData.error || 'Failed to add to project',
+          type: 'error'
+        });
+      }
+    } catch (error) {
+      console.error('Error adding paper to project:', error);
+      showToast({ message: 'Failed to add to project', type: 'error' });
+    }
+  };
+
+  const handleShare = async (paper: Paper) => {
+    const paperUrl = paper.pdf_url || `https://arxiv.org/abs/${paper.id}`;
+    const shareText = `${paper.title}\n\n${paperUrl}`;
+
+    try {
+      // Try native share API first (mobile/modern browsers)
+      if (navigator.share) {
+        await navigator.share({
+          title: paper.title,
+          text: shareText,
+          url: paperUrl,
+        });
+        showToast({
+          message: 'Shared successfully',
+          type: 'success',
+        });
+      } else {
+        // Fallback to clipboard
+        await navigator.clipboard.writeText(shareText);
+        showToast({
+          message: 'Link copied to clipboard',
+          type: 'success',
+        });
+      }
+    } catch (error) {
+      // If user cancels share dialog, error is thrown but it's not really an error
+      if (error instanceof Error && error.name !== 'AbortError') {
+        console.error('Error sharing paper:', error);
+        showToast({ message: 'Failed to share', type: 'error' });
+      }
+    }
+  };
 
   const handleDelete = async (paper: Paper) => {
     if (!confirm('Remove this paper from bookmarks? This cannot be undone.')) {
@@ -74,7 +162,22 @@ export default function BookmarkedPapersList({ papers: initialPapers }: Bookmark
   };
 
   if (papers.length === 0) {
-    return <p className="text-muted-foreground">No bookmarked papers yet</p>;
+    return (
+      <div className="flex flex-col items-center justify-center py-16 space-y-4">
+        <div className="text-center space-y-2">
+          <h3 className="text-2xl font-semibold">🎉 Great job!</h3>
+          <p className="text-muted-foreground">
+            You've reviewed all your bookmarked papers
+          </p>
+        </div>
+        <Button
+          size="lg"
+          onClick={() => window.location.href = '/deck'}
+        >
+          Find more papers
+        </Button>
+      </div>
+    );
   }
 
   return (
@@ -131,6 +234,24 @@ export default function BookmarkedPapersList({ papers: initialPapers }: Bookmark
               </Button>
               <Button
                 size="sm"
+                variant="outline"
+                onClick={() => handleAddToProject(paper)}
+                className="gap-1.5"
+              >
+                <FolderPlus className="w-3 h-3" />
+                Add to Project
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => handleShare(paper)}
+                className="gap-1.5"
+              >
+                <Share2 className="w-3 h-3" />
+                Share
+              </Button>
+              <Button
+                size="sm"
                 variant="ghost"
                 onClick={() => handleDelete(paper)}
                 disabled={deletingPaper === paper.id}
@@ -146,6 +267,14 @@ export default function BookmarkedPapersList({ papers: initialPapers }: Bookmark
           </div>
         );
       })}
+      {selectedPaper && (
+        <BookmarkDialog
+          open={showBookmarkDialog}
+          onClose={() => setShowBookmarkDialog(false)}
+          onConfirm={handleProjectConfirm}
+          paperTitle={selectedPaper.title}
+        />
+      )}
     </div>
   );
 }

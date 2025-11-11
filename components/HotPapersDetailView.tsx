@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from './ui/button';
-import { FolderPlus, Trash2, ChevronLeft, FlipHorizontal } from 'lucide-react';
+import { FolderPlus, Trash2, ChevronLeft, FlipHorizontal, Bookmark, Share2 } from 'lucide-react';
 import { timeAgo, timeRemaining, getTimeRemainingColor } from '@/lib/time';
 import { generateBadges, getBadgeClasses } from '@/lib/badges';
 import BookmarkDialog from './BookmarkDialog';
@@ -58,6 +58,26 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
       });
 
       if (response.ok) {
+        // Delete the interaction after successfully adding to project
+        const deleteResponse = await fetch(`/api/interactions/${selectedPaper.id}`, {
+          method: 'DELETE',
+        });
+
+        if (deleteResponse.ok) {
+          const data = await deleteResponse.json();
+          if (data.quota) {
+            setQuota(data.quota.rights_used, data.quota.bookmarks_used, data.quota.subscription_tier);
+          }
+
+          // Remove paper from UI
+          setPapers(prev => {
+            const updated = prev.filter(p => p.id !== selectedPaper.id);
+            // Select the first paper if available
+            setSelectedPaper(updated[0] || null);
+            return updated;
+          });
+        }
+
         showToast({
           message: 'Paper added to project',
           type: 'success',
@@ -128,8 +148,100 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
     setShowMobileDetail(true);
   };
 
+  const handleAddToBookmarks = async (paper: Paper) => {
+    try {
+      const response = await fetch('/api/interactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paperId: paper.id,
+          action: 'bookmark'
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.quota) {
+          setQuota(data.quota.rights_used, data.quota.bookmarks_used, data.quota.subscription_tier);
+        }
+
+        // Remove paper from Hot list
+        setPapers(prev => {
+          const updated = prev.filter(p => p.id !== paper.id);
+          // If deleted paper was selected, select the first paper
+          if (selectedPaper?.id === paper.id) {
+            setSelectedPaper(updated[0] || null);
+          }
+          return updated;
+        });
+
+        showToast({
+          message: 'Added to Bookmarks',
+          type: 'success',
+        });
+      } else {
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        showToast({
+          message: errorData.error || 'Failed to add to bookmarks',
+          type: 'error'
+        });
+      }
+    } catch (error) {
+      console.error('Error adding to bookmarks:', error);
+      showToast({ message: 'Failed to add to bookmarks', type: 'error' });
+    }
+  };
+
+  const handleShare = async (paper: Paper) => {
+    const paperUrl = paper.pdf_url || `https://arxiv.org/abs/${paper.id}`;
+    const shareText = `${paper.title}\n\n${paperUrl}`;
+
+    try {
+      // Try native share API first (mobile/modern browsers)
+      if (navigator.share) {
+        await navigator.share({
+          title: paper.title,
+          text: shareText,
+          url: paperUrl,
+        });
+        showToast({
+          message: 'Shared successfully',
+          type: 'success',
+        });
+      } else {
+        // Fallback to clipboard
+        await navigator.clipboard.writeText(shareText);
+        showToast({
+          message: 'Link copied to clipboard',
+          type: 'success',
+        });
+      }
+    } catch (error) {
+      // If user cancels share dialog, error is thrown but it's not really an error
+      if (error instanceof Error && error.name !== 'AbortError') {
+        console.error('Error sharing paper:', error);
+        showToast({ message: 'Failed to share', type: 'error' });
+      }
+    }
+  };
+
   if (papers.length === 0) {
-    return <p className="text-muted-foreground">No hot papers yet</p>;
+    return (
+      <div className="flex flex-col items-center justify-center py-16 space-y-4">
+        <div className="text-center space-y-2">
+          <h3 className="text-2xl font-semibold">🎉 Great job!</h3>
+          <p className="text-muted-foreground">
+            You've reviewed all your hot papers
+          </p>
+        </div>
+        <Button
+          size="lg"
+          onClick={() => window.location.href = '/deck'}
+        >
+          Find more papers
+        </Button>
+      </div>
+    );
   }
 
   // Mobile view
@@ -149,12 +261,6 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
           <PDFCacheProvider key={selectedPaper.id}>
             <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper} />
           </PDFCacheProvider>
-          <PaperActions
-            paper={selectedPaper}
-            onAddToProject={handleAddToProject}
-            onDelete={handleDelete}
-            deletingPaper={deletingPaper}
-          />
           {selectedPaper && (
             <BookmarkDialog
               open={showBookmarkDialog}
@@ -176,6 +282,11 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
               paper={paper}
               isSelected={false}
               onClick={() => handlePaperClick(paper)}
+              onAddToProject={handleAddToProject}
+              onAddToBookmarks={handleAddToBookmarks}
+              onShare={handleShare}
+              onDelete={handleDelete}
+              deletingPaper={deletingPaper}
             />
           ))}
         </div>
@@ -206,6 +317,11 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
                     paper={paper}
                     isSelected={selectedPaper?.id === paper.id}
                     onClick={() => setSelectedPaper(paper)}
+                    onAddToProject={handleAddToProject}
+                    onAddToBookmarks={handleAddToBookmarks}
+                    onShare={handleShare}
+                    onDelete={handleDelete}
+                    deletingPaper={deletingPaper}
                   />
                 ))}
               </div>
@@ -282,6 +398,11 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
                     paper={paper}
                     isSelected={selectedPaper?.id === paper.id}
                     onClick={() => setSelectedPaper(paper)}
+                    onAddToProject={handleAddToProject}
+                    onAddToBookmarks={handleAddToBookmarks}
+                    onShare={handleShare}
+                    onDelete={handleDelete}
+                    deletingPaper={deletingPaper}
                   />
                 ))}
               </div>
@@ -289,31 +410,6 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
           </>
         )}
       </ResizablePanelGroup>
-
-      {/* Action buttons overlay (desktop) */}
-      {selectedPaper && (
-        <div className="mt-4 flex items-center gap-3">
-          <Button
-            size="default"
-            variant="outline"
-            onClick={() => handleAddToProject(selectedPaper)}
-            className="gap-1.5"
-          >
-            <FolderPlus className="w-4 h-4" />
-            Add to Project
-          </Button>
-          <Button
-            size="default"
-            variant="ghost"
-            onClick={() => handleDelete(selectedPaper)}
-            disabled={deletingPaper === selectedPaper.id}
-            className="gap-1.5 text-red-600 hover:text-red-700 hover:bg-red-50"
-          >
-            <Trash2 className="w-4 h-4" />
-            Delete
-          </Button>
-        </div>
-      )}
 
       {selectedPaper && (
         <BookmarkDialog
@@ -332,82 +428,102 @@ function PaperListItem({
   paper,
   isSelected,
   onClick,
+  onAddToProject,
+  onAddToBookmarks,
+  onShare,
+  onDelete,
+  deletingPaper,
 }: {
   paper: Paper;
   isSelected: boolean;
   onClick: () => void;
+  onAddToProject: (paper: Paper) => void;
+  onAddToBookmarks: (paper: Paper) => void;
+  onShare: (paper: Paper) => void;
+  onDelete: (paper: Paper) => void;
+  deletingPaper: string | null;
 }) {
   const badges = generateBadges(paper);
 
   return (
     <div
-      onClick={onClick}
-      className={`border rounded-lg p-3 space-y-2 cursor-pointer transition-colors ${
+      className={`border rounded-lg p-3 space-y-2 transition-colors ${
         isSelected ? 'border-primary bg-primary/5' : 'border-border hover:bg-accent'
       }`}
     >
-      <h3 className="font-semibold text-sm line-clamp-2">{paper.title}</h3>
-      <p className="text-xs text-muted-foreground">
-        {paper.authors.slice(0, 2).join(', ')}
-        {paper.authors.length > 2 && ` +${paper.authors.length - 2}`}
-      </p>
+      <div onClick={onClick} className="cursor-pointer">
+        <h3 className="font-semibold text-sm line-clamp-2">{paper.title}</h3>
+        <p className="text-xs text-muted-foreground">
+          {paper.authors.slice(0, 2).join(', ')}
+          {paper.authors.length > 2 && ` +${paper.authors.length - 2}`}
+        </p>
 
-      {/* Badges */}
-      {badges.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {badges.map((badge, idx) => (
-            <span key={idx} className={getBadgeClasses(badge.variant) + ' text-xs'}>
-              {badge.text}
-            </span>
-          ))}
+        {/* Badges */}
+        {badges.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {badges.map((badge, idx) => (
+              <span key={idx} className={getBadgeClasses(badge.variant) + ' text-xs'}>
+                {badge.text}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Time remaining */}
+        <div className="flex items-center gap-2 text-xs">
+          <span className="text-muted-foreground">Saved {timeAgo(paper.saved_at)}</span>
+          <span>•</span>
+          <span className={getTimeRemainingColor(paper.saved_at)}>
+            {timeRemaining(paper.saved_at)}
+          </span>
         </div>
-      )}
+      </div>
 
-      {/* Time remaining */}
-      <div className="flex items-center gap-2 text-xs">
-        <span className="text-muted-foreground">Saved {timeAgo(paper.saved_at)}</span>
-        <span>•</span>
-        <span className={getTimeRemainingColor(paper.saved_at)}>
-          {timeRemaining(paper.saved_at)}
-        </span>
+      {/* Action buttons */}
+      <div className="flex flex-wrap gap-1.5 pt-1" onClick={(e) => e.stopPropagation()}>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => onAddToProject(paper)}
+          className="h-7 px-2 gap-1"
+          title="Add to Project"
+        >
+          <FolderPlus className="h-3 w-3" />
+          <span className="text-xs">Project</span>
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => onAddToBookmarks(paper)}
+          className="h-7 px-2 gap-1"
+          title="Add to Bookmarks"
+        >
+          <Bookmark className="h-3 w-3" />
+          <span className="text-xs">Bookmark</span>
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => onShare(paper)}
+          className="h-7 px-2 gap-1"
+          title="Share"
+        >
+          <Share2 className="h-3 w-3" />
+          <span className="text-xs">Share</span>
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => onDelete(paper)}
+          disabled={deletingPaper === paper.id}
+          className="h-7 px-2 gap-1 text-red-600 hover:text-red-700 hover:bg-red-50"
+          title="Delete"
+        >
+          <Trash2 className="h-3 w-3" />
+          <span className="text-xs">Delete</span>
+        </Button>
       </div>
     </div>
   );
 }
 
-// Paper actions component
-function PaperActions({
-  paper,
-  onAddToProject,
-  onDelete,
-  deletingPaper,
-}: {
-  paper: Paper;
-  onAddToProject: (paper: Paper) => void;
-  onDelete: (paper: Paper) => void;
-  deletingPaper: string | null;
-}) {
-  return (
-    <div className="flex flex-wrap gap-3 pt-4">
-      <Button
-        size="default"
-        variant="outline"
-        onClick={() => onAddToProject(paper)}
-        className="gap-1.5"
-      >
-        <FolderPlus className="w-4 h-4" />
-        Add to Project
-      </Button>
-      <Button
-        size="default"
-        variant="ghost"
-        onClick={() => onDelete(paper)}
-        disabled={deletingPaper === paper.id}
-        className="gap-1.5 text-red-600 hover:text-red-700 hover:bg-red-50"
-      >
-        <Trash2 className="w-4 h-4" />
-        Delete
-      </Button>
-    </div>
-  );
-}

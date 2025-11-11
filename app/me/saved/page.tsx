@@ -1,65 +1,99 @@
-import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import BookmarkedPapersList from '@/components/BookmarkedPapersList';
 import HotPapersDetailView from '@/components/HotPapersDetailView';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { createClient } from '@/lib/supabase/client';
 
-async function getSavedPapers() {
-  const supabase = await createClient();
-
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return null;
-  }
-
-  // Calculate 24 hours ago for Hot papers expiry
-  const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-
-  // Get user's interactions
-  const { data: interactions } = await supabase
-    .from('interactions')
-    .select('paper_id, action, created_at')
-    .eq('user_id', user.id)
-    .in('action', ['hot', 'bookmark'])
-    .order('created_at', { ascending: false });
-
-  if (!interactions || interactions.length === 0) {
-    return { hot: [], bookmarked: [] };
-  }
-
-  const paperIds = interactions.map((i) => i.paper_id);
-
-  // Get paper details
-  const { data: papers } = await supabase
-    .from('papers')
-    .select('*')
-    .in('id', paperIds);
-
-  const papersMap = new Map(papers?.map((p) => [p.id, p]) || []);
-
-  // Filter hot papers to last 24 hours only
-  const hot = interactions
-    .filter((i) => i.action === 'hot' && i.created_at >= twentyFourHoursAgo)
-    .map((i) => ({ ...papersMap.get(i.paper_id), saved_at: i.created_at }))
-    .filter((p) => p.id);
-
-  const bookmarked = interactions
-    .filter((i) => i.action === 'bookmark')
-    .map((i) => ({ ...papersMap.get(i.paper_id), saved_at: i.created_at }))
-    .filter((p) => p.id);
-
-  return { hot, bookmarked };
+interface Paper {
+  id: string;
+  title: string;
+  abstract?: string;
+  authors: string[];
+  categories: string[];
+  pdf_url: string;
+  code_url?: string;
+  published_at?: string;
+  saved_at: string;
 }
 
-export default async function SavedPage() {
-  const saved = await getSavedPapers();
+export default function SavedPage() {
+  const router = useRouter();
+  const [hot, setHot] = useState<Paper[]>([]);
+  const [bookmarked, setBookmarked] = useState<Paper[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  if (!saved) {
-    redirect('/try');
+  useEffect(() => {
+    async function fetchPapers() {
+      try {
+        const supabase = createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+
+        if (!user) {
+          router.push('/try');
+          return;
+        }
+
+        // Calculate 24 hours ago for Hot papers expiry
+        const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+        // Get user's interactions
+        const { data: interactions } = await supabase
+          .from('interactions')
+          .select('paper_id, action, created_at')
+          .eq('user_id', user.id)
+          .in('action', ['hot', 'bookmark'])
+          .order('created_at', { ascending: false });
+
+        if (!interactions || interactions.length === 0) {
+          setHot([]);
+          setBookmarked([]);
+          setLoading(false);
+          return;
+        }
+
+        const paperIds = interactions.map((i) => i.paper_id);
+
+        // Get paper details
+        const { data: papers } = await supabase
+          .from('papers')
+          .select('*')
+          .in('id', paperIds);
+
+        const papersMap = new Map(papers?.map((p) => [p.id, p]) || []);
+
+        // Filter hot papers to last 24 hours only
+        const hotPapers = interactions
+          .filter((i) => i.action === 'hot' && i.created_at >= twentyFourHoursAgo)
+          .map((i) => ({ ...papersMap.get(i.paper_id), saved_at: i.created_at }))
+          .filter((p) => p.id);
+
+        const bookmarkedPapers = interactions
+          .filter((i) => i.action === 'bookmark')
+          .map((i) => ({ ...papersMap.get(i.paper_id), saved_at: i.created_at }))
+          .filter((p) => p.id);
+
+        setHot(hotPapers as Paper[]);
+        setBookmarked(bookmarkedPapers as Paper[]);
+      } catch (error) {
+        console.error('Error fetching papers:', error);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchPapers();
+  }, [router]);
+
+  if (loading) {
+    return (
+      <div className="container mx-auto px-4 pb-8 flex items-center justify-center min-h-[400px]">
+        <p className="text-muted-foreground">Loading...</p>
+      </div>
+    );
   }
-
-  const { hot, bookmarked } = saved;
 
   return (
     <div className="container mx-auto px-4 pb-8">
