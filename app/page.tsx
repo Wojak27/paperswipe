@@ -57,8 +57,6 @@ export default function LandingPage() {
     cardRef.current?.swipeRight();
   };
 
-  const currentPaper = DEMO_PAPERS[currentCard];
-
   return (
     <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
       {/* Hero with Interactive Demo */}
@@ -126,42 +124,57 @@ export default function LandingPage() {
             {/* Right: Interactive card demo */}
             <div className="relative h-[50%] flex items-center justify-center">
               <PDFCacheProvider>
-                {/* Card stack */}
-                <div className="relative w-full aspect-square">
-                  {/* Background card - always show with looping */}
-                  <div
-                    className="absolute top-0 left-0 right-0 mx-auto w-[95%] pointer-events-none"
-                    style={{
-                      transform: 'scale(0.95) translateY(16px)',
-                      zIndex: 10,
-                      transition: 'transform 0.3s ease-out',
-                    }}
-                  >
-                    <SwipeCard
-                      paper={DEMO_PAPERS[(currentCard + 1) % DEMO_PAPERS.length]}
-                      onDetail={() => {}}
-                      fontScale={1}
-                    />
-                  </div>
+                {/* Card stack - 3 cards like /deck */}
+                <div className="relative w-full aspect-square" style={{ minHeight: '600px' }}>
+                  {/* Render stack of 3 cards (current + 2 behind) */}
+                  {[2, 1, 0].map((offset) => {
+                    const index = (currentCard + offset) % DEMO_PAPERS.length;
+                    const isTopCard = offset === 0;
+                    const zIndex = 30 - (offset * 10);
+                    const scale = 1 - (offset * 0.03);
+                    const translateY = offset * 12;
 
-                  {/* Top card (interactive) */}
-                  <div className="relative z-20">
-                    <SimpleSwipeCard
-                      ref={cardRef}
-                      onSwipeLeft={() => {
-                        setCurrentCard((prev) => (prev + 1) % DEMO_PAPERS.length);
-                      }}
-                      onSwipeRight={() => {
-                        setCurrentCard((prev) => (prev + 1) % DEMO_PAPERS.length);
-                      }}
-                    >
-                      <SwipeCard
-                        paper={currentPaper}
-                        onDetail={() => {}}
-                        fontScale={0.85}
-                      />
-                    </SimpleSwipeCard>
-                  </div>
+                    return (
+                      <div
+                        key={`${index}-${offset}`}
+                        className={isTopCard ? "relative" : "absolute top-0 left-0 right-0"}
+                        style={{
+                          zIndex,
+                          transform: !isTopCard ? `scale(${scale}) translateY(${translateY}px)` : undefined,
+                          pointerEvents: isTopCard ? 'auto' : 'none',
+                          transition: 'transform 0.3s ease-out',
+                          minHeight: isTopCard ? 'auto' : '500px',
+                          maxHeight: 'none',
+                          overflow: !isTopCard ? 'hidden' : 'visible',
+                        }}
+                      >
+                        {isTopCard ? (
+                          <SimpleSwipeCard
+                            ref={cardRef}
+                            key={DEMO_PAPERS[index].id}
+                            onSwipeLeft={() => {
+                              setCurrentCard((prev) => (prev + 1) % DEMO_PAPERS.length);
+                            }}
+                            onSwipeRight={() => {
+                              setCurrentCard((prev) => (prev + 1) % DEMO_PAPERS.length);
+                            }}
+                          >
+                            <SwipeCard
+                              paper={DEMO_PAPERS[index]}
+                              onDetail={() => {}}
+                              fontScale={0.85}
+                            />
+                          </SimpleSwipeCard>
+                        ) : (
+                          <SwipeCard
+                            paper={DEMO_PAPERS[index]}
+                            onDetail={() => {}}
+                            fontScale={0.85}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
 
                   {/* Manual swipe controls */}
                   <div className="sticky -bottom-20 left-0 right-0 flex justify-center items-center gap-8 z-50">
