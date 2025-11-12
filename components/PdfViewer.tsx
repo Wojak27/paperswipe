@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { Button } from './ui/button';
 import * as pdfjsLib from 'pdfjs-dist';
+import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 // Set up PDF.js worker
 if (typeof window !== 'undefined') {
@@ -33,6 +35,10 @@ export default function PdfViewer({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pdfDocRef = useRef<any>(null);
   const renderTaskRef = useRef<any>(null);
+  const isMobile = useMediaQuery('(max-width: 768px)');
+
+  // Adjust scale for mobile devices
+  const effectiveScale = isMobile ? 1.0 : scale;
 
   useEffect(() => {
     let cancelled = false;
@@ -117,7 +123,7 @@ export default function PdfViewer({
         if (cancelled) return;
 
         // Calculate viewport
-        const viewport = page.getViewport({ scale });
+        const viewport = page.getViewport({ scale: effectiveScale });
 
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -162,7 +168,7 @@ export default function PdfViewer({
         renderTaskRef.current.cancel();
       }
     };
-  }, [pdfUrl, currentPage, scale, onLoadSuccess]);
+  }, [pdfUrl, currentPage, effectiveScale, onLoadSuccess]);
 
   // Clean up on unmount
   useEffect(() => {
@@ -219,7 +225,7 @@ export default function PdfViewer({
       onMouseLeave={() => setIsHovered(false)}
     >
       {loading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-muted/20">
+        <div className="absolute inset-0 flex items-center justify-center bg-muted/20 z-10">
           <div className="flex flex-col items-center gap-2">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
             <span className="text-sm text-muted-foreground">Loading PDF...</span>
@@ -227,14 +233,31 @@ export default function PdfViewer({
         </div>
       )}
 
-      <canvas
-        ref={canvasRef}
-        className={`w-full h-auto ${loading ? 'opacity-0' : 'opacity-100'} transition-opacity`}
-        style={{
-          maxWidth: '100%',
-          height: 'auto',
-        }}
-      />
+      <TransformWrapper
+        initialScale={1}
+        minScale={0.5}
+        maxScale={4}
+        centerOnInit={false}
+        limitToBounds={true}
+        pinch={{ step: 0.1 }}
+        wheel={{ step: 0.1 }}
+        panning={{ disabled: false }}
+        doubleClick={{ disabled: false, mode: "zoomIn", step: 0.5 }}
+      >
+        <TransformComponent
+          wrapperClass="w-full h-full"
+          contentClass="w-full h-full flex items-center justify-center"
+        >
+          <canvas
+            ref={canvasRef}
+            className={`w-full h-auto ${loading ? 'opacity-0' : 'opacity-100'} transition-opacity`}
+            style={{
+              maxWidth: '100%',
+              height: 'auto',
+            }}
+          />
+        </TransformComponent>
+      </TransformWrapper>
 
       {/* Navigation controls - show on hover when there are multiple pages */}
       {totalPages > 1 && isHovered && !loading && (

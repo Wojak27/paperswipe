@@ -399,32 +399,62 @@ export default function Deck({ initialPapers }: DeckProps) {
         onApply={handleSettingsApply}
       />
 
-      <div className="relative w-full min-h-screen flex flex-col items-center px-2 sm:px-4 pt-10 pb-32 overflow-y-auto">
-        {/* Feed Mode Toggle and Category Display */}
+      <div className="relative w-full min-h-screen flex flex-col items-center px-2 sm:px-4 pt-20 md:pt-24 pb-32 overflow-y-auto">
+        {/* Feed Mode Toggle and Category Display - Sticky */}
         {isAuthenticated && (
-          <div className="w-full max-w-2xl md:max-w-6xl lg:max-w-7xl mb-4 flex flex-col items-center gap-3">
-            <FeedModeToggle onModeChange={handleFeedModeChange} />
+          <div className="fixed top-14 left-0 right-0 z-30 bg-background/95 backdrop-blur-sm border-b border-border">
+            <div className="w-full max-w-2xl md:max-w-6xl lg:max-w-7xl mx-auto py-3 px-2 sm:px-4 flex flex-col items-center gap-3">
+              <FeedModeToggle onModeChange={handleFeedModeChange} />
 
-            {/* Category Badge Display */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowSettings(true)}
-              className="gap-2 text-xs"
-            >
-              <Filter className="h-3 w-3" />
-              {currentCategories.length === 0 ? (
-                'All Categories'
-              ) : currentCategories.length <= 3 ? (
-                currentCategories.map(cat =>
-                  ARXIV_CATEGORIES.find(c => c.id === cat)?.name.split(' ')[0] || cat
-                ).join(' • ')
-              ) : (
-                `${currentCategories.slice(0, 2).map(cat =>
-                  ARXIV_CATEGORIES.find(c => c.id === cat)?.name.split(' ')[0] || cat
-                ).join(' • ')} +${currentCategories.length - 2} more`
-              )}
-            </Button>
+              {/* Category Pills Display */}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {currentCategories.length === 0 ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowSettings(true)}
+                    className="gap-2 text-xs"
+                  >
+                    <Filter className="h-3 w-3" />
+                    Select Categories
+                  </Button>
+                ) : (
+                  <>
+                    {currentCategories.slice(0, 5).map(cat => {
+                      const category = ARXIV_CATEGORIES.find(c => c.id === cat);
+                      return (
+                        <Button
+                          key={cat}
+                          variant="secondary"
+                          size="sm"
+                          className="gap-1 text-xs h-7 px-2"
+                        >
+                          {category?.name.split(' ')[0] || cat}
+                        </Button>
+                      );
+                    })}
+                    {currentCategories.length > 5 && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="text-xs h-7 px-2"
+                      >
+                        +{currentCategories.length - 5} more
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowSettings(true)}
+                      className="gap-1 text-xs h-7 px-2"
+                    >
+                      <Filter className="h-3 w-3" />
+                      Edit
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
           </div>
         )}
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { fetchRecentByCategories } from '@/lib/arxiv';
 import { rankBySeeds, deduplicatePapers } from '@/lib/recs';
 import { createClient } from '@/lib/supabase/server';
+import { generateAndStoreSlates } from '@/lib/slate-generator';
 
 export const runtime = 'edge';
 
@@ -250,6 +251,7 @@ async function getFeedModeResponse(
 
 /**
  * Generate feed mode response live (fallback when slate doesn't exist)
+ * Triggers on-demand slate generation in the background
  */
 async function generateFeedModeLive(
   mode: FeedMode,
@@ -257,27 +259,63 @@ async function generateFeedModeLive(
   supabase: any,
   excludedPaperIds: Set<string>
 ): Promise<NextResponse> {
-  // This is a simplified fallback - the cron job should handle most cases
-  // For now, just return recent papers from popular categories
-  const { data: papers } = await supabase
-    .from('papers')
-    .select('*')
-    .gte('published_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
-    .order('published_at', { ascending: false })
-    .limit(20);
+  console.log(`[On-Demand Generation] Generating slate for user ${userId}, mode ${mode}`);
 
-  const filtered = (papers || []).filter((p: any) => !excludedPaperIds.has(p.id));
+  const today = new Date().toISOString().split('T')[0];
 
-  return NextResponse.json({
-    items: filtered,
-    nextCursor: null,
-    mode,
-    fallback: true,
-  }, {
-    headers: {
-      'Cache-Control': 'private, s-maxage=30',
-    },
-  });
+  try {
+    // Generate and store slates for this user (non-blocking)
+    // Don't await - let it run in the background to avoid timeout
+    generateAndStoreSlates(userId, today, supabase, excludedPaperIds).catch(error => {
+      console.error(`[On-Demand Generation] Background generation failed for user ${userId}:`, error);
+    });
+
+    // Meanwhile, return a quick fallback response
+    // Get recent papers from popular categories
+    const { data: papers } = await supabase
+      .from('papers')
+      .select('*')
+      .gte('published_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
+      .order('published_at', { ascending: false })
+      .limit(20);
+
+    const filtered = (papers || []).filter((p: any) => !excludedPaperIds.has(p.id));
+
+    return NextResponse.json({
+      items: filtered,
+      nextCursor: null,
+      mode,
+      fallback: true,
+      message: 'Generating personalized recommendations in background. Refresh in a few moments for better results.',
+    }, {
+      headers: {
+        'Cache-Control': 'private, s-maxage=10', // Short cache since slate will be ready soon
+      },
+    });
+  } catch (error) {
+    console.error('[On-Demand Generation] Error:', error);
+
+    // Still return fallback papers even if generation fails
+    const { data: papers } = await supabase
+      .from('papers')
+      .select('*')
+      .gte('published_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
+      .order('published_at', { ascending: false })
+      .limit(20);
+
+    const filtered = (papers || []).filter((p: any) => !excludedPaperIds.has(p.id));
+
+    return NextResponse.json({
+      items: filtered,
+      nextCursor: null,
+      mode,
+      fallback: true,
+    }, {
+      headers: {
+        'Cache-Control': 'private, s-maxage=30',
+      },
+    });
+  }
 }
 
 /**

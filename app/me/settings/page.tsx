@@ -1,6 +1,9 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import PromoCodeInput from '@/components/PromoCodeInput';
+import TagManagementSection from '@/components/TagManagementSection';
+import UpgradeToProSection from '@/components/UpgradeToProSection';
+import StripeStatusBanner from '@/components/StripeStatusBanner';
 import { Crown } from 'lucide-react';
 
 interface RedeemedCode {
@@ -50,6 +53,9 @@ export default async function SettingsPage() {
     <div className="container mx-auto px-4 py-8 max-w-4xl">
       <h1 className="text-3xl font-bold mb-8">Account Settings</h1>
 
+      {/* Stripe Success/Canceled Banner */}
+      <StripeStatusBanner />
+
       {/* Account Information */}
       <div className="mb-8 p-6 bg-card border border-border rounded-lg">
         <h2 className="text-xl font-semibold mb-4">Account Information</h2>
@@ -75,6 +81,16 @@ export default async function SettingsPage() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Upgrade to Pro Section */}
+      <div className="mb-8">
+        <UpgradeToProSection currentTier={tier} />
+      </div>
+
+      {/* Tag Management */}
+      <div className="mb-8">
+        <TagManagementSection />
       </div>
 
       {/* Promo Code Section */}

@@ -18,10 +18,25 @@ interface Paper {
   abs_url: string;
 }
 
-export default function SearchBar() {
+interface SearchBarProps {
+  isExpanded?: boolean;
+  onExpandChange?: (expanded: boolean) => void;
+}
+
+export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChange }: SearchBarProps = {}) {
   // Detect desktop for auto-expand
   const [isDesktop, setIsDesktop] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [internalIsExpanded, setInternalIsExpanded] = useState(false);
+
+  // Use external state if provided, otherwise use internal state
+  const isExpanded = externalIsExpanded ?? internalIsExpanded;
+  const setIsExpanded = (value: boolean) => {
+    if (onExpandChange) {
+      onExpandChange(value);
+    } else {
+      setInternalIsExpanded(value);
+    }
+  };
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Paper[]>([]);
   const [loading, setLoading] = useState(false);

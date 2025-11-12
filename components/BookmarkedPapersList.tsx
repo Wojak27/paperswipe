@@ -2,13 +2,16 @@
 
 import { useState } from 'react';
 import { Button } from './ui/button';
-import { ExternalLink, Trash2, FolderPlus, Share2 } from 'lucide-react';
+import { ExternalLink, Trash2, FolderPlus, Share2, Tag as TagIcon } from 'lucide-react';
 import Link from 'next/link';
 import { timeAgo } from '@/lib/time';
 import { generateBadges, getBadgeClasses } from '@/lib/badges';
 import { useToast } from './ui/toast';
 import { useQuotaStore } from '@/lib/store';
 import BookmarkDialog from './BookmarkDialog';
+import TagSelector from './TagSelector';
+import { TagList } from './TagChip';
+import { UserTag } from '@/lib/types/tags';
 
 interface Paper {
   id: string;
@@ -20,6 +23,7 @@ interface Paper {
   code_url?: string;
   published_at?: string;
   saved_at: string;
+  tags?: UserTag[];
 }
 
 interface BookmarkedPapersListProps {
@@ -31,6 +35,8 @@ export default function BookmarkedPapersList({ papers: initialPapers }: Bookmark
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
   const [selectedPaper, setSelectedPaper] = useState<Paper | null>(null);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
+  const [showTagSelector, setShowTagSelector] = useState(false);
+  const [selectedPaperForTags, setSelectedPaperForTags] = useState<Paper | null>(null);
   const { showToast } = useToast();
   const { setQuota } = useQuotaStore();
 
@@ -117,6 +123,24 @@ export default function BookmarkedPapersList({ papers: initialPapers }: Bookmark
         showToast({ message: 'Failed to share', type: 'error' });
       }
     }
+  };
+
+  const handleOpenTagSelector = (paper: Paper) => {
+    setSelectedPaperForTags(paper);
+    setShowTagSelector(true);
+  };
+
+  const handleTagsSaved = (updatedTags: UserTag[]) => {
+    if (!selectedPaperForTags) return;
+
+    // Update the papers array with the new tags
+    setPapers(prev =>
+      prev.map(p =>
+        p.id === selectedPaperForTags.id
+          ? { ...p, tags: updatedTags }
+          : p
+      )
+    );
   };
 
   const handleDelete = async (paper: Paper) => {
@@ -221,6 +245,11 @@ export default function BookmarkedPapersList({ papers: initialPapers }: Bookmark
               ))}
             </div>
 
+            {/* Tags */}
+            {paper.tags && paper.tags.length > 0 && (
+              <TagList tags={paper.tags} size="sm" maxTags={4} />
+            )}
+
             {/* Actions */}
             <div className="flex items-center gap-3 pt-2 flex-wrap">
               <Button asChild size="sm" variant="default" className="gap-1.5">
@@ -252,6 +281,15 @@ export default function BookmarkedPapersList({ papers: initialPapers }: Bookmark
               </Button>
               <Button
                 size="sm"
+                variant="outline"
+                onClick={() => handleOpenTagSelector(paper)}
+                className="gap-1.5"
+              >
+                <TagIcon className="w-3 h-3" />
+                Tags
+              </Button>
+              <Button
+                size="sm"
                 variant="ghost"
                 onClick={() => handleDelete(paper)}
                 disabled={deletingPaper === paper.id}
@@ -273,6 +311,19 @@ export default function BookmarkedPapersList({ papers: initialPapers }: Bookmark
           onClose={() => setShowBookmarkDialog(false)}
           onConfirm={handleProjectConfirm}
           paperTitle={selectedPaper.title}
+        />
+      )}
+
+      {selectedPaperForTags && (
+        <TagSelector
+          open={showTagSelector}
+          onClose={() => {
+            setShowTagSelector(false);
+            setSelectedPaperForTags(null);
+          }}
+          onTagsSaved={handleTagsSaved}
+          paperId={selectedPaperForTags.id}
+          paperTitle={selectedPaperForTags.title}
         />
       )}
     </div>

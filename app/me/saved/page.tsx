@@ -6,6 +6,7 @@ import BookmarkedPapersList from '@/components/BookmarkedPapersList';
 import HotPapersDetailView from '@/components/HotPapersDetailView';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { createClient } from '@/lib/supabase/client';
+import { UserTag } from '@/lib/types/tags';
 
 interface Paper {
   id: string;
@@ -17,6 +18,7 @@ interface Paper {
   code_url?: string;
   published_at?: string;
   saved_at: string;
+  tags?: UserTag[];
 }
 
 export default function SavedPage() {
@@ -74,6 +76,48 @@ export default function SavedPage() {
           .filter((i) => i.action === 'bookmark')
           .map((i) => ({ ...papersMap.get(i.paper_id), saved_at: i.created_at }))
           .filter((p) => p.id);
+
+        // Fetch tags for all papers
+        if (paperIds.length > 0) {
+          const { data: paperTags } = await supabase
+            .from('paper_tags')
+            .select(`
+              paper_id,
+              user_tags (
+                id,
+                user_id,
+                name,
+                color,
+                tag_type,
+                default_tag_id,
+                created_at,
+                updated_at
+              )
+            `)
+            .eq('user_id', user.id)
+            .in('paper_id', paperIds);
+
+          // Create a map of paper_id to tags
+          const tagsMap = new Map<string, UserTag[]>();
+          if (paperTags) {
+            paperTags.forEach((pt: any) => {
+              if (pt.user_tags) {
+                if (!tagsMap.has(pt.paper_id)) {
+                  tagsMap.set(pt.paper_id, []);
+                }
+                tagsMap.get(pt.paper_id)!.push(pt.user_tags);
+              }
+            });
+          }
+
+          // Add tags to papers
+          hotPapers.forEach((p: any) => {
+            p.tags = tagsMap.get(p.id) || [];
+          });
+          bookmarkedPapers.forEach((p: any) => {
+            p.tags = tagsMap.get(p.id) || [];
+          });
+        }
 
         setHot(hotPapers as Paper[]);
         setBookmarked(bookmarkedPapers as Paper[]);

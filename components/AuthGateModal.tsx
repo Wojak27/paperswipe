@@ -82,7 +82,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
     setLoading(true);
     try {
       const supabase = createClient();
-      const { error } = await supabase.auth.verifyOtp({
+      const { data, error } = await supabase.auth.verifyOtp({
         email,
         token: otp,
         type: 'email',
@@ -92,6 +92,15 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
         showToast({ message: 'Invalid or expired code. Please try again.', type: 'error' });
       } else {
         showToast({ message: 'Successfully signed in!', type: 'success' });
+
+        // Trigger slate generation in background for new users
+        // Don't await - let it run while user navigates
+        if (data.user) {
+          fetch('/api/slates/generate', { method: 'POST' }).catch(err => {
+            console.error('Failed to trigger slate generation:', err);
+          });
+        }
+
         handleClose();
         // Redirect to deck
         window.location.href = '/deck';

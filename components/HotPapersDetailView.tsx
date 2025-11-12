@@ -2,28 +2,20 @@
 
 import { useState } from 'react';
 import { Button } from './ui/button';
-import { FolderPlus, Trash2, ChevronLeft, FlipHorizontal, Bookmark, Share2 } from 'lucide-react';
-import { timeAgo, timeRemaining, getTimeRemainingColor } from '@/lib/time';
-import { generateBadges, getBadgeClasses } from '@/lib/badges';
+import { FlipHorizontal, Menu } from 'lucide-react';
 import BookmarkDialog from './BookmarkDialog';
+import TagSelector from './TagSelector';
 import { useToast } from './ui/toast';
 import { useQuotaStore } from '@/lib/store';
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable';
 import PaperPdfViewer from './PaperPdfViewer';
 import { useLayoutPreference } from '@/hooks/useLayoutPreference';
 import { PDFCacheProvider } from '@/lib/pdfCache';
-
-interface Paper {
-  id: string;
-  title: string;
-  abstract?: string;
-  authors: string[];
-  categories: string[];
-  pdf_url: string;
-  code_url?: string;
-  published_at?: string;
-  saved_at: string;
-}
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { Sheet, SheetContent } from './ui/sheet';
+import PaperList from './PaperList';
+import { Paper } from './PaperListItem';
+import { UserTag } from '@/lib/types/tags';
 
 interface HotPapersDetailViewProps {
   papers: Paper[];
@@ -33,11 +25,14 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
   const [papers, setPapers] = useState(initialPapers);
   const [selectedPaper, setSelectedPaper] = useState<Paper | null>(initialPapers[0] || null);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
+  const [showTagSelector, setShowTagSelector] = useState(false);
+  const [selectedPaperForTags, setSelectedPaperForTags] = useState<Paper | null>(null);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
-  const [showMobileDetail, setShowMobileDetail] = useState(false);
-  const { showToast } = useToast();
+  const [showMobilePaperList, setShowMobilePaperList] = useState(false);
+  const { showToast} = useToast();
   const { setQuota } = useQuotaStore();
   const { layout, swapLayout } = useLayoutPreference();
+  const isMobile = useMediaQuery('(max-width: 768px)');
 
   const handleAddToProject = (paper: Paper) => {
     setSelectedPaper(paper);
@@ -145,7 +140,7 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
 
   const handlePaperClick = (paper: Paper) => {
     setSelectedPaper(paper);
-    setShowMobileDetail(true);
+    setShowMobilePaperList(false);
   };
 
   const handleAddToBookmarks = async (paper: Paper) => {
@@ -225,6 +220,29 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
     }
   };
 
+  const handleOpenTagSelector = (paper: Paper) => {
+    setSelectedPaperForTags(paper);
+    setShowTagSelector(true);
+  };
+
+  const handleTagsSaved = (updatedTags: UserTag[]) => {
+    if (!selectedPaperForTags) return;
+
+    // Update the papers array
+    setPapers(prev =>
+      prev.map(p =>
+        p.id === selectedPaperForTags.id
+          ? { ...p, tags: updatedTags }
+          : p
+      )
+    );
+
+    // Also update selectedPaper if it's the same paper
+    if (selectedPaper?.id === selectedPaperForTags.id) {
+      setSelectedPaper(prev => prev ? { ...prev, tags: updatedTags } : null);
+    }
+  };
+
   if (papers.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 space-y-4">
@@ -244,58 +262,73 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
     );
   }
 
-  // Mobile view
-  if (typeof window !== 'undefined' && window.innerWidth < 768) {
-    if (showMobileDetail && selectedPaper) {
-      return (
-        <div className="space-y-4">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowMobileDetail(false)}
-            className="mb-4"
-          >
-            <ChevronLeft className="w-4 h-4 mr-1" />
-            Back to list
-          </Button>
-          <PDFCacheProvider key={selectedPaper.id}>
-            <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper} />
-          </PDFCacheProvider>
-          {selectedPaper && (
-            <BookmarkDialog
-              open={showBookmarkDialog}
-              onClose={() => setShowBookmarkDialog(false)}
-              onConfirm={handleProjectConfirm}
-              paperTitle={selectedPaper.title}
-            />
-          )}
-        </div>
-      );
-    }
-
+  // Mobile view with Sheet for paper list
+  if (isMobile) {
     return (
       <>
-        <div className="space-y-4">
-          {papers.map((paper) => (
-            <PaperListItem
-              key={paper.id}
-              paper={paper}
-              isSelected={false}
-              onClick={() => handlePaperClick(paper)}
+        {/* PDF Viewer - Full screen */}
+        <div className="relative h-[calc(100vh-120px)]">
+          {selectedPaper ? (
+            <PDFCacheProvider key={selectedPaper.id}>
+              <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper} />
+            </PDFCacheProvider>
+          ) : (
+            <div className="flex items-center justify-center h-full text-muted-foreground">
+              Select a paper to view PDF
+            </div>
+          )}
+
+          {/* Floating "Papers" button */}
+          <Button
+            onClick={() => setShowMobilePaperList(true)}
+            className="fixed top-20 left-4 z-40 shadow-lg"
+            size="sm"
+          >
+            <Menu className="h-4 w-4 mr-2" />
+            Papers ({papers.length})
+          </Button>
+        </div>
+
+        {/* Sheet with paper list */}
+        <Sheet open={showMobilePaperList} onOpenChange={setShowMobilePaperList}>
+          <SheetContent side="left" className="w-[85vw] p-0">
+            <PaperList
+              papers={papers}
+              selectedPaperId={selectedPaper?.id || null}
+              onSelectPaper={(paper) => {
+                setSelectedPaper(paper);
+                setShowMobilePaperList(false);
+              }}
               onAddToProject={handleAddToProject}
               onAddToBookmarks={handleAddToBookmarks}
               onShare={handleShare}
+              onOpenTagSelector={handleOpenTagSelector}
               onDelete={handleDelete}
               deletingPaper={deletingPaper}
             />
-          ))}
-        </div>
+          </SheetContent>
+        </Sheet>
+
+        {/* Dialogs */}
         {selectedPaper && (
           <BookmarkDialog
             open={showBookmarkDialog}
             onClose={() => setShowBookmarkDialog(false)}
             onConfirm={handleProjectConfirm}
             paperTitle={selectedPaper.title}
+          />
+        )}
+
+        {selectedPaperForTags && (
+          <TagSelector
+            open={showTagSelector}
+            onClose={() => {
+              setShowTagSelector(false);
+              setSelectedPaperForTags(null);
+            }}
+            onTagsSaved={handleTagsSaved}
+            paperId={selectedPaperForTags.id}
+            paperTitle={selectedPaperForTags.title}
           />
         )}
       </>
@@ -305,26 +338,22 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
   // Desktop view with resizable panels and swap button
   return (
     <>
-      <ResizablePanelGroup direction="horizontal" className="sticky top-[120px] min-h-[600px] max-h-[calc(100vh-140px)] rounded-lg border">
+      <ResizablePanelGroup direction="horizontal" className="hidden md:flex sticky top-[120px] min-h-[600px] max-h-[calc(100vh-140px)] rounded-lg border">
         {layout === 'list-left' ? (
           <>
             {/* Left panel - Papers list */}
             <ResizablePanel defaultSize={35} minSize={25} maxSize={50}>
-              <div className="h-full overflow-y-auto p-4 space-y-3">
-                {papers.map((paper) => (
-                  <PaperListItem
-                    key={paper.id}
-                    paper={paper}
-                    isSelected={selectedPaper?.id === paper.id}
-                    onClick={() => setSelectedPaper(paper)}
-                    onAddToProject={handleAddToProject}
-                    onAddToBookmarks={handleAddToBookmarks}
-                    onShare={handleShare}
-                    onDelete={handleDelete}
-                    deletingPaper={deletingPaper}
-                  />
-                ))}
-              </div>
+              <PaperList
+                papers={papers}
+                selectedPaperId={selectedPaper?.id || null}
+                onSelectPaper={setSelectedPaper}
+                onAddToProject={handleAddToProject}
+                onAddToBookmarks={handleAddToBookmarks}
+                onShare={handleShare}
+                onOpenTagSelector={handleOpenTagSelector}
+                onDelete={handleDelete}
+                deletingPaper={deletingPaper}
+              />
             </ResizablePanel>
 
             {/* Swap button on resize handle */}
@@ -391,21 +420,17 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
 
             {/* Right panel - Papers list */}
             <ResizablePanel defaultSize={35} minSize={25} maxSize={50}>
-              <div className="h-full overflow-y-auto p-4 space-y-3">
-                {papers.map((paper) => (
-                  <PaperListItem
-                    key={paper.id}
-                    paper={paper}
-                    isSelected={selectedPaper?.id === paper.id}
-                    onClick={() => setSelectedPaper(paper)}
-                    onAddToProject={handleAddToProject}
-                    onAddToBookmarks={handleAddToBookmarks}
-                    onShare={handleShare}
-                    onDelete={handleDelete}
-                    deletingPaper={deletingPaper}
-                  />
-                ))}
-              </div>
+              <PaperList
+                papers={papers}
+                selectedPaperId={selectedPaper?.id || null}
+                onSelectPaper={setSelectedPaper}
+                onAddToProject={handleAddToProject}
+                onAddToBookmarks={handleAddToBookmarks}
+                onShare={handleShare}
+                onOpenTagSelector={handleOpenTagSelector}
+                onDelete={handleDelete}
+                deletingPaper={deletingPaper}
+              />
             </ResizablePanel>
           </>
         )}
@@ -419,111 +444,19 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
           paperTitle={selectedPaper.title}
         />
       )}
+
+      {selectedPaperForTags && (
+        <TagSelector
+          open={showTagSelector}
+          onClose={() => {
+            setShowTagSelector(false);
+            setSelectedPaperForTags(null);
+          }}
+          onTagsSaved={handleTagsSaved}
+          paperId={selectedPaperForTags.id}
+          paperTitle={selectedPaperForTags.title}
+        />
+      )}
     </>
   );
 }
-
-// Paper list item component
-function PaperListItem({
-  paper,
-  isSelected,
-  onClick,
-  onAddToProject,
-  onAddToBookmarks,
-  onShare,
-  onDelete,
-  deletingPaper,
-}: {
-  paper: Paper;
-  isSelected: boolean;
-  onClick: () => void;
-  onAddToProject: (paper: Paper) => void;
-  onAddToBookmarks: (paper: Paper) => void;
-  onShare: (paper: Paper) => void;
-  onDelete: (paper: Paper) => void;
-  deletingPaper: string | null;
-}) {
-  const badges = generateBadges(paper);
-
-  return (
-    <div
-      className={`border rounded-lg p-3 space-y-2 transition-colors ${
-        isSelected ? 'border-primary bg-primary/5' : 'border-border hover:bg-accent'
-      }`}
-    >
-      <div onClick={onClick} className="cursor-pointer">
-        <h3 className="font-semibold text-sm line-clamp-2">{paper.title}</h3>
-        <p className="text-xs text-muted-foreground">
-          {paper.authors.slice(0, 2).join(', ')}
-          {paper.authors.length > 2 && ` +${paper.authors.length - 2}`}
-        </p>
-
-        {/* Badges */}
-        {badges.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {badges.map((badge, idx) => (
-              <span key={idx} className={getBadgeClasses(badge.variant) + ' text-xs'}>
-                {badge.text}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {/* Time remaining */}
-        <div className="flex items-center gap-2 text-xs">
-          <span className="text-muted-foreground">Saved {timeAgo(paper.saved_at)}</span>
-          <span>•</span>
-          <span className={getTimeRemainingColor(paper.saved_at)}>
-            {timeRemaining(paper.saved_at)}
-          </span>
-        </div>
-      </div>
-
-      {/* Action buttons */}
-      <div className="flex flex-wrap gap-1.5 pt-1" onClick={(e) => e.stopPropagation()}>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => onAddToProject(paper)}
-          className="h-7 px-2 gap-1"
-          title="Add to Project"
-        >
-          <FolderPlus className="h-3 w-3" />
-          <span className="text-xs">Project</span>
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => onAddToBookmarks(paper)}
-          className="h-7 px-2 gap-1"
-          title="Add to Bookmarks"
-        >
-          <Bookmark className="h-3 w-3" />
-          <span className="text-xs">Bookmark</span>
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => onShare(paper)}
-          className="h-7 px-2 gap-1"
-          title="Share"
-        >
-          <Share2 className="h-3 w-3" />
-          <span className="text-xs">Share</span>
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => onDelete(paper)}
-          disabled={deletingPaper === paper.id}
-          className="h-7 px-2 gap-1 text-red-600 hover:text-red-700 hover:bg-red-50"
-          title="Delete"
-        >
-          <Trash2 className="h-3 w-3" />
-          <span className="text-xs">Delete</span>
-        </Button>
-      </div>
-    </div>
-  );
-}
-

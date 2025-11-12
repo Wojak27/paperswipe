@@ -17,6 +17,7 @@ export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hotCount, setHotCount] = useState(0);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [mobileSearchExpanded, setMobileSearchExpanded] = useState(false);
   const hasFetchedHotCountRef = useRef(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -84,11 +85,23 @@ export default function Header() {
     <>
       <header className="fixed top-0 left-0 right-0 z-40 bg-background border-b border-border">
         <div className="max-w-screen-xl mx-auto px-4 h-14 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="h-7 w-7 " >
-              <img src='/icon-192.png' />
-              </div>
-            <span className="font-semibold tracking-tight">PaperSwipe</span>
+          <Link
+            href="/"
+            className={`flex items-center gap-2 transition-all duration-300 md:transition-none ${
+              mobileSearchExpanded ? 'md:translate-x-0 -translate-x-12' : 'translate-x-0'
+            }`}
+            style={{
+              transitionTimingFunction: mobileSearchExpanded
+                ? 'cubic-bezier(0.68, -0.55, 0.265, 1.55)'
+                : 'ease-out'
+            }}
+          >
+            <div className="h-7 w-7" >
+              <img src='/icon-192.png' alt="PaperSwipe" />
+            </div>
+            <span className={`font-semibold tracking-tight hidden md:inline transition-opacity duration-200 ${
+              mobileSearchExpanded ? 'md:opacity-100 opacity-0' : 'opacity-100'
+            }`}>PaperSwipe</span>
           </Link>
 
           {/* Desktop Navigation */}
@@ -171,21 +184,28 @@ export default function Header() {
           <div className="md:hidden flex items-center gap-2">
             {isAuthenticated && (
               <>
-                <SearchBar />
-                <StreakDisplay />
+                <div className={`${mobileSearchExpanded ? 'absolute left-1/2 -translate-x-1/2' : ''}`}>
+                  <SearchBar
+                    isExpanded={mobileSearchExpanded}
+                    onExpandChange={setMobileSearchExpanded}
+                  />
+                </div>
+                {!mobileSearchExpanded && <StreakDisplay />}
               </>
             )}
-            <button
-              className="p-2"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              aria-label="Toggle menu"
-            >
-              {mobileMenuOpen ? (
-                <X className="h-5 w-5" />
-              ) : (
-                <Menu className="h-5 w-5" />
-              )}
-            </button>
+            {!mobileSearchExpanded && (
+              <button
+                className="p-2"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                aria-label="Toggle menu"
+              >
+                {mobileMenuOpen ? (
+                  <X className="h-5 w-5" />
+                ) : (
+                  <Menu className="h-5 w-5" />
+                )}
+              </button>
+            )}
           </div>
         </div>
 
