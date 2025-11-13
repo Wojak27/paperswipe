@@ -149,16 +149,10 @@ export default function LandingPage() {
             </div>
 
             {/* Right: Interactive card demo */}
-            <div className="relative">
+            <div className="relative max-w-5xl h-[90vh] flex flex-col">
               <PDFCacheProvider>
                 {/* Card stack - 3 cards like /deck */}
-                <div
-                  className="relative w-full"
-                  style={{
-                    minHeight: "min(600px, 85vh)",
-                    maxHeight: "calc(100vh - 280px)",
-                  }}
-                >
+                <div className="relative w-full h-full" style={{}}>
                   {/* Render stack of 3 cards (current + 2 behind) */}
                   {[2, 1, 0].map((offset) => {
                     const index = (currentCard + offset) % DEMO_PAPERS.length;
@@ -234,7 +228,7 @@ export default function LandingPage() {
 
               {/* Manual swipe controls - matching /deck style */}
               <div className="sticky bottom-2 left-0 right-0 z-50 px-4">
-                <div className="bg-white/95 backdrop-blur-sm border-2 border-slate-200 rounded-2xl shadow-2xl p-4">
+                <div className="bg-white/95 backdrop-blur-sm border-2 border-slate-200 rounded-2xl">
                   <div className="flex items-stretch justify-center gap-3">
                     {/* Skip Button */}
                     <button
@@ -243,9 +237,10 @@ export default function LandingPage() {
                       aria-label="Skip paper"
                     >
                       <X className="h-8 w-8" />
-                      <div className="flex flex-col items-center gap-0.5">
-                        <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">SKIP</span>
-                        <span className="text-[10px] sm:text-xs text-slate-500">Press X</span>
+                      <div className="flex-col items-center gap-0.5 hidden md:flex">
+                        <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
+                          SKIP
+                        </span>
                       </div>
                     </button>
 
@@ -256,9 +251,10 @@ export default function LandingPage() {
                       aria-label="Interested in paper"
                     >
                       <Heart className="h-8 w-8 fill-current" />
-                      <div className="flex flex-col items-center gap-0.5">
-                        <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">INTERESTED</span>
-                        <span className="text-[10px] sm:text-xs text-white/80">Press I</span>
+                      <div className="flex-col items-center gap-0.5 hidden md:flex">
+                        <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
+                          INTERESTED
+                        </span>
                       </div>
                     </button>
                   </div>

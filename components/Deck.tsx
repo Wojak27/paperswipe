@@ -579,7 +579,7 @@ export default function Deck({ initialPapers }: DeckProps) {
           {showPaywall && <PaywallCard />}
 
           {!showPaywall && currentIndex < papers.length ? (
-            <div className="relative w-full max-w-[1024px] h-full py-4">
+            <div className="relative w-full max-w-5xl h-full py-4">
               {/* Render stack of 3 cards (current + 2 behind) */}
               {[2, 1, 0].map((offset) => {
                 const index = currentIndex + offset;
