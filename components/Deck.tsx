@@ -506,7 +506,7 @@ export default function Deck({ initialPapers }: DeckProps) {
         {/* Component A: Feed Mode Toggle and Categories */}
         {isAuthenticated && (
           <div className="flex-shrink-0 bg-background border-b border-border">
-            <div className="w-full max-w-2xl mx-auto py-3 px-2 sm:px-4 flex flex-col items-center gap-3">
+            <div className="w-full max-w-2xl mx-auto py-3 px-2 sm:px-4 flex flex-row lg:flex-col justify-between lg:justify-normal items-center gap-3">
               <FeedModeToggle onModeChange={handleFeedModeChange} />
 
               {/* Category Pills Display */}
@@ -532,7 +532,7 @@ export default function Deck({ initialPapers }: DeckProps) {
                           key={cat}
                           variant="secondary"
                           size="sm"
-                          className="gap-1 text-xs h-7 px-2"
+                          className="gap-1 text-xs h-7 px-2 lg:block hidden"
                         >
                           {category?.name.split(" ")[0] || cat}
                         </Button>
@@ -542,7 +542,7 @@ export default function Deck({ initialPapers }: DeckProps) {
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="text-xs h-7 px-2"
+                        className="text-xs h-7 px-2 lg:block hidden"
                       >
                         +{currentCategories.length - 5} more
                       </Button>
@@ -661,12 +661,9 @@ export default function Deck({ initialPapers }: DeckProps) {
                   disabled={!canInteract}
                 >
                   <X className="h-8 w-8" />
-                  <div className="flex flex-col items-center gap-0.5">
+                  <div className="md:flex hidden flex-col items-center gap-0.5">
                     <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
                       SKIP
-                    </span>
-                    <span className="text-[10px] sm:text-xs text-muted-foreground">
-                      Press X
                     </span>
                   </div>
                 </Button>
@@ -679,12 +676,9 @@ export default function Deck({ initialPapers }: DeckProps) {
                   disabled={!canInteract}
                 >
                   <Bookmark className="h-8 w-8" />
-                  <div className="flex flex-col items-center gap-0.5">
-                    <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
+                  <div className="md:flex hidden flex-col items-center gap-0.5">
+                    <span className="font-bold  text-xs sm:text-sm uppercase tracking-wide">
                       SAVE
-                    </span>
-                    <span className="text-[10px] sm:text-xs text-muted-foreground">
-                      Press S
                     </span>
                   </div>
                 </Button>
@@ -697,12 +691,9 @@ export default function Deck({ initialPapers }: DeckProps) {
                   disabled={!canInteract}
                 >
                   <Heart className="h-8 w-8 fill-current" />
-                  <div className="flex flex-col items-center gap-0.5">
+                  <div className="flex-col items-center gap-0.5 hidden md:flex ">
                     <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
                       INTERESTED
-                    </span>
-                    <span className="text-[10px] sm:text-xs text-white/80">
-                      Press I
                     </span>
                   </div>
                 </Button>
