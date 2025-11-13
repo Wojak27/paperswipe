@@ -37,6 +37,7 @@ export default function Deck({ initialPapers }: DeckProps) {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [currentCategories, setCurrentCategories] = useState<string[]>([]);
   const [hasMorePapers, setHasMorePapers] = useState(true);
+  const [scrollLocked, setScrollLocked] = useState(false);
   const cardRef = useRef<SimpleSwipeCardRef>(null);
 
   const { isAuthenticated } = useAuthStore();
@@ -88,6 +89,63 @@ export default function Deck({ initialPapers }: DeckProps) {
       fetchMorePapers();
     }
   }, [currentIndex, papers.length, isLoadingMore, showPaywall, hasMorePapers]);
+
+  // Reset scroll lock when card changes
+  useEffect(() => {
+    setScrollLocked(false);
+  }, [currentIndex]);
+
+  const canInteract = currentIndex < papers.length && !showPaywall;
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Don't trigger shortcuts when typing in input fields
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextArea) {
+        return;
+      }
+
+      // Don't trigger if modals are open
+      if (showAuthModal || showDetail || showBookmarkDialog || showPaywall) {
+        // Allow Escape to close modals
+        if (e.key === 'Escape') {
+          setShowAuthModal(false);
+          setShowDetail(false);
+          setShowBookmarkDialog(false);
+        }
+        return;
+      }
+
+      const currentPaper = papers[currentIndex];
+      if (!currentPaper || !canInteract) return;
+
+      switch (e.key.toLowerCase()) {
+        case 'x':
+        case 'arrowleft':
+          e.preventDefault();
+          handleSkip();
+          break;
+        case 's':
+        case 'arrowdown':
+          e.preventDefault();
+          handleBookmark();
+          break;
+        case 'i':
+        case 'arrowright':
+          e.preventDefault();
+          handleHot();
+          break;
+        case ' ':
+          e.preventDefault();
+          // Open paper in new tab
+          window.open(currentPaper.pdf_url, '_blank');
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [currentIndex, papers, canInteract, showAuthModal, showDetail, showBookmarkDialog, showPaywall]);
 
   const fetchQuota = async (signal?: AbortSignal) => {
     try {
@@ -389,8 +447,6 @@ export default function Deck({ initialPapers }: DeckProps) {
     }, 300); // 300ms debounce delay
   };
 
-  const canInteract = currentIndex < papers.length && !showPaywall;
-
   return (
     <PDFCacheProvider>
       <DeckSettings
@@ -509,11 +565,13 @@ export default function Deck({ initialPapers }: DeckProps) {
                         handleSwipe(papers[index].id, 'hot', papers[index]);
                         setCurrentIndex(prev => prev + 1);
                       }}
+                      scrollLocked={scrollLocked}
                     >
                       <SwipeCard
                         paper={papers[index]}
                         onDetail={() => handleDetailOpen(papers[index])}
                         loadPdf={true}
+                        onScrollLockChange={setScrollLocked}
                       />
                     </SimpleSwipeCard>
                   ) : (
@@ -539,7 +597,6 @@ export default function Deck({ initialPapers }: DeckProps) {
         onSkip={handleSkip}
         onHot={handleHot}
         onBookmark={handleBookmark}
-        onSettings={() => setShowSettings(true)}
         disabled={!canInteract}
       />
 

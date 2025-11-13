@@ -1,64 +1,60 @@
 'use client';
 
-import { X, Flame, Bookmark, Settings } from 'lucide-react';
+import { X, Heart, Bookmark } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface BottomBarProps {
   onSkip: () => void;
   onHot: () => void;
   onBookmark: () => void;
-  onSettings?: () => void;
   disabled?: boolean;
 }
 
-export default function BottomBar({ onSkip, onHot, onBookmark, onSettings, disabled }: BottomBarProps) {
+export default function BottomBar({ onSkip, onHot, onBookmark, disabled }: BottomBarProps) {
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50">
-      <div className="bg-background/95 backdrop-blur-sm border border-border rounded-full shadow-2xl p-3 sm:p-4">
-        <div className="flex items-center justify-center gap-2 sm:gap-3">
+    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-full max-w-2xl px-4">
+      <div className="bg-background/95 backdrop-blur-sm border border-border rounded-2xl shadow-2xl p-4">
+        <div className="flex items-stretch justify-center gap-3">
+          {/* Skip Button */}
           <Button
             variant="outline"
-            size="icon"
-            className="h-11 w-11 sm:h-13 sm:w-13 rounded-full border-2 hover:bg-red-50 hover:border-red-500 hover:text-red-500 transition-all"
+            className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] border-2 hover:bg-red-50 hover:border-red-500 hover:text-red-500 dark:hover:bg-red-950/30 transition-all rounded-xl"
             onClick={onSkip}
             disabled={disabled}
-            title="Skip"
           >
-            <X className="h-5 w-5 sm:h-6 sm:w-6" />
+            <X className="h-8 w-8" />
+            <div className="flex flex-col items-center gap-0.5">
+              <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">SKIP</span>
+              <span className="text-[10px] sm:text-xs text-muted-foreground">Press X</span>
+            </div>
           </Button>
 
+          {/* Save Button */}
           <Button
             variant="outline"
-            size="icon"
-            className="h-11 w-11 sm:h-13 sm:w-13 rounded-full border-2 hover:bg-blue-50 hover:border-blue-500 hover:text-blue-600 transition-all"
+            className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] border-2 hover:bg-blue-50 hover:border-blue-500 hover:text-blue-600 dark:hover:bg-blue-950/30 transition-all rounded-xl"
             onClick={onBookmark}
             disabled={disabled}
-            title="Bookmark to project"
           >
-            <Bookmark className="h-5 w-5 sm:h-6 sm:w-6" />
+            <Bookmark className="h-8 w-8" />
+            <div className="flex flex-col items-center gap-0.5">
+              <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">SAVE</span>
+              <span className="text-[10px] sm:text-xs text-muted-foreground">Press S</span>
+            </div>
           </Button>
 
-          {onSettings && (
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-12 w-12 sm:h-14 sm:w-14 rounded-full border-2 hover:bg-blue-50 hover:border-blue-500 hover:text-blue-600 transition-all"
-              onClick={onSettings}
-              title="Settings"
-            >
-              <Settings className="h-6 w-6 sm:h-7 sm:w-7" />
-            </Button>
-          )}
-
+          {/* Interested Button */}
           <Button
             variant="default"
-            size="icon"
-            className="h-14 w-14 sm:h-16 sm:w-16 rounded-full bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg hover:shadow-xl transition-all"
+            className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
             onClick={onHot}
             disabled={disabled}
-            title="Mark as hot"
           >
-            <Flame className="h-7 w-7 sm:h-8 sm:w-8 fill-current" />
+            <Heart className="h-8 w-8 fill-current" />
+            <div className="flex flex-col items-center gap-0.5">
+              <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">INTERESTED</span>
+              <span className="text-[10px] sm:text-xs text-white/80">Press I</span>
+            </div>
           </Button>
         </div>
       </div>

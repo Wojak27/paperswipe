@@ -11,6 +11,7 @@ import {
   CheckCircle,
   Brain,
   X,
+  Heart,
 } from "lucide-react";
 import SwipeCard from "@/components/SwipeCard";
 import SimpleSwipeCard, {
@@ -231,22 +232,37 @@ export default function LandingPage() {
                 </div>
               </PDFCacheProvider>
 
-              {/* Manual swipe controls */}
-              <div className="sticky bottom-2 left-0 right-0 flex justify-center items-center gap-4 sm:gap-8 z-50">
-                <button
-                  onClick={handleSkip}
-                  className="w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-white border-2 border-slate-300 flex items-center justify-center hover:bg-slate-50 transition-all shadow-lg hover:scale-110"
-                  aria-label="Skip paper"
-                >
-                  <X className="w-8 h-8 sm:w-12 sm:h-12 text-slate-600" />
-                </button>
-                <button
-                  onClick={handleHot}
-                  className="w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-gradient-to-r from-orange-500 to-pink-500 flex items-center justify-center hover:from-orange-600 hover:to-pink-600 transition-all shadow-lg hover:scale-110"
-                  aria-label="Hot paper"
-                >
-                  <Flame className="w-8 h-8 sm:w-12 sm:h-12 text-white" />
-                </button>
+              {/* Manual swipe controls - matching /deck style */}
+              <div className="sticky bottom-2 left-0 right-0 z-50 px-4">
+                <div className="bg-white/95 backdrop-blur-sm border-2 border-slate-200 rounded-2xl shadow-2xl p-4">
+                  <div className="flex items-stretch justify-center gap-3">
+                    {/* Skip Button */}
+                    <button
+                      onClick={handleSkip}
+                      className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] border-2 border-slate-300 hover:bg-red-50 hover:border-red-500 hover:text-red-500 transition-all rounded-xl bg-white"
+                      aria-label="Skip paper"
+                    >
+                      <X className="h-8 w-8" />
+                      <div className="flex flex-col items-center gap-0.5">
+                        <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">SKIP</span>
+                        <span className="text-[10px] sm:text-xs text-slate-500">Press X</span>
+                      </div>
+                    </button>
+
+                    {/* Interested Button */}
+                    <button
+                      onClick={handleHot}
+                      className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
+                      aria-label="Interested in paper"
+                    >
+                      <Heart className="h-8 w-8 fill-current" />
+                      <div className="flex flex-col items-center gap-0.5">
+                        <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">INTERESTED</span>
+                        <span className="text-[10px] sm:text-xs text-white/80">Press I</span>
+                      </div>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

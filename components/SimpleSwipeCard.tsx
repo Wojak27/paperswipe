@@ -7,6 +7,7 @@ interface SimpleSwipeCardProps {
   onSwipeLeft?: () => void;
   onSwipeRight?: () => void;
   onCardRemoved?: () => void;
+  scrollLocked?: boolean;
 }
 
 export interface SimpleSwipeCardRef {
@@ -19,6 +20,7 @@ const SimpleSwipeCard = forwardRef<SimpleSwipeCardRef, SimpleSwipeCardProps>(({
   onSwipeLeft,
   onSwipeRight,
   onCardRemoved,
+  scrollLocked = false,
 }, ref) => {
   const [startX, setStartX] = useState(0);
   const [currentX, setCurrentX] = useState(0);
@@ -26,18 +28,19 @@ const SimpleSwipeCard = forwardRef<SimpleSwipeCardRef, SimpleSwipeCardProps>(({
   const cardRef = useRef<HTMLDivElement>(null);
 
   const handleStart = (clientX: number) => {
+    if (scrollLocked) return; // Don't allow swiping when locked
     setStartX(clientX);
     setCurrentX(0);
     setIsDragging(true);
   };
 
   const handleMove = (clientX: number) => {
-    if (!isDragging) return;
+    if (!isDragging || scrollLocked) return; // Don't move when locked
     setCurrentX(clientX - startX);
   };
 
   const handleEnd = () => {
-    if (!isDragging) return;
+    if (!isDragging || scrollLocked) return; // Don't end when locked
     setIsDragging(false);
 
     const threshold = 100;
@@ -96,7 +99,8 @@ const SimpleSwipeCard = forwardRef<SimpleSwipeCardRef, SimpleSwipeCardProps>(({
         transform: `translateX(${currentX}px) rotate(${rotation}deg)`,
         opacity,
         transition: isDragging ? 'none' : 'all 0.3s ease-out',
-        cursor: isDragging ? 'grabbing' : 'grab',
+        cursor: scrollLocked ? 'default' : (isDragging ? 'grabbing' : 'grab'),
+        touchAction: scrollLocked ? 'pan-y' : 'none', // Allow vertical scroll when locked
       }}
       className="select-none relative w-full h-full"
     >

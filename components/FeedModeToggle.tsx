@@ -71,11 +71,11 @@ export default function FeedModeToggle({ className, onModeChange }: FeedModeTogg
               }}
               disabled={isDisabled}
               className={`
-                relative px-3 py-1.5 rounded-md text-xs font-medium transition-all
+                relative px-3 py-1.5 rounded-md text-xs font-semibold transition-all
                 flex items-center gap-1.5
                 ${isActive
-                  ? 'bg-background shadow-sm text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-background shadow-md text-foreground border-2 border-primary/20 ring-1 ring-primary/10'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-background/50'
                 }
                 ${isDisabled
                   ? 'opacity-50 cursor-not-allowed'

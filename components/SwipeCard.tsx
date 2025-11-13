@@ -5,8 +5,7 @@ import { timeAgo } from '@/lib/time';
 import { ArxivPaper } from '@/lib/arxiv';
 import { usePDFCache } from '@/lib/pdfCache';
 import * as pdfjsLib from 'pdfjs-dist';
-import { X, ChevronLeft, ChevronRight, Info } from 'lucide-react';
-import { Button } from './ui/button';
+import { Maximize2, ChevronLeft, ChevronRight, X } from 'lucide-react';
 
 // Set up PDF.js worker (v3 syntax)
 if (typeof window !== 'undefined') {
@@ -18,22 +17,16 @@ interface SwipeCardProps {
   onDetail: () => void;
   fontScale?: number;
   loadPdf?: boolean; // If false, skip PDF loading (for background cards)
+  onScrollLockChange?: (locked: boolean) => void; // Callback when scroll lock state changes
 }
 
-export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1 }: SwipeCardProps) {
+export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1, onScrollLockChange }: SwipeCardProps) {
   // Helper functions for scaling
   const fs = (remSize: number) => `${remSize * fontScale}rem`;
   const sp = (pxSize: number) => `${pxSize * fontScale}px`;
 
   const [expanded, setExpanded] = useState(false);
   const [pdfExpanded, setPdfExpanded] = useState(false);
-  const [mobileExpanded, setMobileExpanded] = useState(false);
-  const [alwaysExpand, setAlwaysExpand] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('alwaysExpandMobile') === 'true';
-    }
-    return false;
-  });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const pdfCache = usePDFCache();
@@ -43,7 +36,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
   const pdfLoadingRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement>(null); // Desktop canvas
   const mobileCanvasRef = useRef<HTMLCanvasElement>(null); // Mobile preview canvas
-  const expandedCanvasRef = useRef<HTMLCanvasElement>(null); // Mobile expanded canvas
+  const expandedCanvasRef = useRef<HTMLCanvasElement>(null); // Expanded PDF canvas
   const pdfDocRef = useRef<any>(null);
 
   // Sync cache ready state without triggering re-renders from pdfCache object changes
@@ -52,6 +45,13 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
       setCacheReady(true);
     }
   }, [pdfCache.isReady, cacheReady]);
+
+  // Notify parent when scroll lock should be enabled/disabled (mobile only)
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) { // lg breakpoint
+      onScrollLockChange?.(expanded);
+    }
+  }, [expanded, onScrollLockChange]);
 
   // Reset pagination when paper changes
   useEffect(() => {
@@ -79,25 +79,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
       }
     };
     checkCache();
-
-    // Only set initial state on paper change, don't force it
-    if (alwaysExpand && !mobileExpanded) {
-      setMobileExpanded(true);
-    } else if (!alwaysExpand && paper.id) {
-      // Reset to collapsed when paper changes if alwaysExpand is off
-      setMobileExpanded(false);
-    }
   }, [paper.id, cacheReady]);
-
-  // Handle always expand toggle
-  const toggleAlwaysExpand = () => {
-    const newValue = !alwaysExpand;
-    setAlwaysExpand(newValue);
-    setMobileExpanded(newValue);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('alwaysExpandMobile', String(newValue));
-    }
-  };
 
   // Render PDF page to canvas
   useEffect(() => {
@@ -199,7 +181,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
       renderPDF(mobileCanvasRef.current, currentPage);
     }
 
-    // Render to expanded canvas if mobile PDF is expanded
+    // Render to expanded canvas when modal is open
     if (pdfExpanded && expandedCanvasRef.current) {
       renderPDF(expandedCanvasRef.current, currentPage);
     }
@@ -207,7 +189,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
     return () => {
       cancelled = true;
     };
-  }, [paper.id, cacheReady, pdfExpanded, currentPage, loadPdf]);
+  }, [paper.id, cacheReady, currentPage, loadPdf, pdfExpanded]);
 
   const handleCardClick = () => {
     if (!expanded) {
@@ -215,16 +197,18 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
     }
   };
 
-  const handleMoreInfo = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onDetail();
+  const authorsDisplay = paper.authors.slice(0, 3).join(', ') +
+    (paper.authors.length > 3 ? ` +${paper.authors.length - 3}` : '');
+
+  // Check if paper is "NEW" (published within last year)
+  const isNew = () => {
+    const publishedDate = new Date(paper.published_at);
+    const oneYearAgo = new Date();
+    oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+    return publishedDate > oneYearAgo;
   };
 
-  const handlePdfClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setPdfExpanded(true);
-  };
-
+  // Pagination handlers
   const handlePrevPage = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (currentPage > 1) {
@@ -239,8 +223,11 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
     }
   };
 
-  const authorsDisplay = paper.authors.slice(0, 3).join(', ') +
-    (paper.authors.length > 3 ? ` +${paper.authors.length - 3}` : '');
+  // Open full-screen PDF modal
+  const handleExpandPDF = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setPdfExpanded(true);
+  };
 
   return (
     <>
@@ -248,6 +235,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
         className="w-full bg-card border border-border shadow-xl overflow-hidden cursor-pointer transition-all duration-300"
         onClick={handleCardClick}
         style={{
+          height: 'calc(100vh - 140px)', // Fill screen height minus bottom bar
           minHeight: sp(500),
           borderRadius: sp(16),
         }}
@@ -256,314 +244,313 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
         <div
           className="flex flex-col lg:hidden overflow-y-auto transition-all duration-300"
           style={{
-            height: mobileExpanded ? "100%" : 'auto',
-            maxHeight: mobileExpanded ? "none" : sp(850),
+            height: 'auto',
+            maxHeight: sp(650),
           }}
         >
-          {/* Always Expand Toggle - At the very top */}
-          <div className="px-4 pt-3 pb-2 flex items-center justify-between bg-card">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={alwaysExpand}
-                onChange={(e) => {
-                  e.stopPropagation();
-                  toggleAlwaysExpand();
-                }}
-                className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-              />
-              <span className="text-muted-foreground" style={{ fontSize: fs(0.75) }}>Expand Paper</span>
-            </label>
-          </div>
-
-          {/* PDF First Page Preview - Full Width, Expandable on Mobile */}
-          {!pdfError && (
-            <div
-              className="bg-muted relative lg:hidden w-full"
-              style={{
-                height: mobileExpanded ? "100%" : sp( 300),
-                minHeight: sp(mobileExpanded ? 500 : 200),
-                marginLeft: 0,
-                marginRight: 0,
-                transition: 'none',
-              }}
-            >
-              {pdfLoading && (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <p className="text-muted-foreground" style={{ fontSize: fs(0.75) }}>Loading preview...</p>
-                </div>
-              )}
-              <canvas
-                ref={mobileCanvasRef}
-                className={`${pdfLoading ? 'hidden' : 'block'}`}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit:'cover',
-                  objectPosition: 'top'
-                }}
-              />
-              <div className="absolute bottom-2 right-2 flex gap-2">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setMobileExpanded(!mobileExpanded);
-                  }}
-                  className="bg-black/60 text-white rounded hover:bg-black/80 transition-colors"
-                  style={{ fontSize: fs(0.75), padding: `${sp(4)} ${sp(8)}` }}
-                >
-                  {mobileExpanded ? 'Collapse' : 'Expand'}
-                </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handlePdfClick(e);
-                  }}
-                  className="bg-black/60 text-white rounded hover:bg-black/80 transition-colors"
-                  style={{ fontSize: fs(0.75), padding: `${sp(4)} ${sp(8)}` }}
-                >
-                  Full Screen
-                </button>
-              </div>
-              {/* Page Navigation Controls for Mobile Preview */}
-              {totalPages > 1 && (
-                <div className="absolute bottom-2 left-2 flex items-center gap-1 bg-background/95 backdrop-blur-sm border border-border rounded-full px-2 py-1 shadow-lg">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 rounded-full"
-                    onClick={handlePrevPage}
-                    disabled={currentPage === 1}
-                  >
-                    <ChevronLeft className="h-3 w-3" />
-                  </Button>
-                  <span className="font-medium text-center" style={{ fontSize: fs(0.75), minWidth: sp(60) }}>
-                    {currentPage}/{totalPages}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 rounded-full"
-                    onClick={handleNextPage}
-                    disabled={currentPage === totalPages}
-                  >
-                    <ChevronRight className="h-3 w-3" />
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-
           {/* Content section with padding */}
           <div style={{ padding: sp(16) }}>
-            {/* Title - Now below PDF */}
-            <h2 className="font-bold leading-tight" style={{ fontSize: fs(1.125), marginBottom: sp(12) }}>
+            {/* Title First */}
+            <h2 className="font-bold leading-tight" style={{ fontSize: fs(1.25), marginBottom: sp(12) }}>
               {paper.title}
             </h2>
 
-            {/* Abstract */}
-            <div style={{ marginBottom: sp(12), maxHeight: mobileExpanded ? 'none' : sp(150), overflow: mobileExpanded ? 'visible' : 'hidden' }}>
-              <p className={`text-foreground leading-relaxed whitespace-pre-wrap ${!mobileExpanded ? 'line-clamp-6' : ''}`} style={{ fontSize: fs(0.875) }}>
-                {paper.abstract}
-              </p>
+            {/* One-line metadata row */}
+            <div className="flex items-center flex-wrap text-muted-foreground" style={{ gap: sp(8), marginBottom: sp(12), fontSize: fs(0.8), lineHeight: 1.4 }}>
+              {isNew() && (
+                <span className="bg-green-500/10 text-green-600 dark:text-green-400 px-2 py-0.5 rounded font-medium">
+                  NEW
+                </span>
+              )}
+              <span>{paper.categories[0]}</span>
+              <span>•</span>
+              <span>{totalPages}p</span>
+              <span>•</span>
+              <span>{timeAgo(paper.published_at)}</span>
             </div>
 
-            {/* Categories */}
-            <div className="flex flex-wrap" style={{ gap: sp(6), marginBottom: sp(8) }}>
-              {paper.categories.slice(0, 4).map(cat => (
+            {/* Topic tags */}
+            <div className="flex flex-wrap" style={{ gap: sp(8), marginBottom: sp(16) }}>
+              {paper.categories.slice(0, 5).map(cat => (
                 <span
                   key={cat}
                   className="bg-secondary text-secondary-foreground rounded-full"
-                  style={{ padding: `${sp(2)} ${sp(8)}`, fontSize: fs(0.75) }}
+                  style={{ padding: `${sp(3)} ${sp(10)}`, fontSize: fs(0.7) }}
                 >
                   {cat}
                 </span>
               ))}
             </div>
 
+            {/* TL;DR Block - TODO */}
+            <div style={{ marginBottom: sp(16) }}>
+              <h3 className="font-semibold text-muted-foreground flex items-center gap-1" style={{ fontSize: fs(0.8), marginBottom: sp(8) }}>
+                <span>💡</span> TL;DR
+              </h3>
+              <p className="text-muted-foreground italic" style={{ fontSize: fs(0.875), lineHeight: 1.5 }}>
+                TODO: Summary placeholder
+              </p>
+            </div>
+
+            {/* Abstract with Show More */}
+            <div style={{ marginBottom: sp(16) }}>
+              <h3 className="font-semibold text-muted-foreground flex items-center gap-1" style={{ fontSize: fs(0.8), marginBottom: sp(8) }}>
+                <span>📝</span> Abstract
+              </h3>
+              <div style={{ maxHeight: expanded ? 'none' : sp(120), overflow: 'hidden' }}>
+                <p className={`text-foreground leading-relaxed whitespace-pre-wrap ${!expanded ? 'line-clamp-5' : ''}`} style={{ fontSize: fs(0.875), lineHeight: 1.5 }}>
+                  {paper.abstract}
+                </p>
+              </div>
+              {!expanded && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setExpanded(true);
+                  }}
+                  className="text-primary hover:underline mt-2"
+                  style={{ fontSize: fs(0.875) }}
+                >
+                  Show full abstract ▼
+                </button>
+              )}
+              {expanded && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setExpanded(false);
+                  }}
+                  className="text-primary hover:underline mt-2"
+                  style={{ fontSize: fs(0.875) }}
+                >
+                  Show less ▲
+                </button>
+              )}
+            </div>
+
+            {/* PDF Preview with Pagination */}
+            {!pdfError && (
+              <div
+                className="bg-muted relative w-full rounded-lg overflow-hidden border border-border"
+                style={{
+                  height: sp(280),
+                  marginBottom: sp(12),
+                }}
+              >
+                {pdfLoading && (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <p className="text-muted-foreground" style={{ fontSize: fs(0.75) }}>Loading preview...</p>
+                  </div>
+                )}
+                <canvas
+                  ref={mobileCanvasRef}
+                  className={`${pdfLoading ? 'hidden' : 'block'}`}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'contain',
+                  }}
+                />
+
+                {/* Expand Button - Top Right */}
+                <button
+                  onClick={handleExpandPDF}
+                  className="absolute top-2 right-2 flex items-center justify-center w-9 h-9 rounded-full bg-white/90 hover:bg-white backdrop-blur-sm transition-all shadow-lg"
+                >
+                  <Maximize2 className="h-4 w-4 text-gray-900" />
+                </button>
+              </div>
+            )}
+
             {/* Authors */}
-            <p className="text-muted-foreground line-clamp-1" style={{ fontSize: fs(0.875), marginBottom: sp(4) }}>
-              {authorsDisplay}
+            <p className="text-muted-foreground line-clamp-1" style={{ fontSize: fs(0.8), marginBottom: sp(12) }}>
+              <span className="font-medium">👤 Authors:</span> {authorsDisplay}
             </p>
-
-            {/* Published date */}
-            <p className="text-muted-foreground" style={{ fontSize: fs(0.75), marginBottom: sp(12) }}>
-              Published {timeAgo(paper.published_at)}
-            </p>
-
-            {/* More Info Button */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleMoreInfo}
-              className="w-full flex items-center justify-center"
-              style={{ gap: sp(8), fontSize: fs(0.875) }}
-            >
-              <Info style={{ width: sp(16), height: sp(16) }} />
-              More Info
-            </Button>
           </div>
-
-          {/* Hint */}
-          {!expanded && (
-            <p className="text-primary text-center" style={{ fontSize: fs(0.75), padding: `0 ${sp(16)} ${sp(16)} ${sp(16)}` }}>
-              Tap to expand, swipe to decide
-            </p>
-          )}
         </div>
 
-        {/* Desktop Layout - Two Columns */}
-        <div className="hidden lg:flex" style={{}}>
-          {/* Left Column - Abstract and Metadata (1/3) */}
-          <div className="flex flex-col overflow-y-auto border-r border-border" style={{ padding: sp(24), flex:1 }}>
-            {/* Title */}
-            <h2 className="font-bold leading-tight" style={{ fontSize: fs(1.125), marginBottom: sp(12) }}>
+        {/* Desktop Layout - Metadata-first with side thumbnail */}
+        <div className="hidden lg:flex" style={{ padding: sp(24) }}>
+          {/* Left Side - PDF Preview with Pagination */}
+          <div className="flex-shrink-0" style={{ width: sp(240), marginRight: sp(24) }}>
+            {!pdfError && (
+              <div
+                className="bg-muted relative rounded-lg overflow-hidden border border-border"
+                style={{
+                  height: sp(340),
+                  marginBottom: sp(0),
+                }}
+              >
+                {pdfLoading && (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <p className="text-muted-foreground text-center px-2" style={{ fontSize: fs(0.75) }}>Loading...</p>
+                  </div>
+                )}
+                <canvas
+                  ref={canvasRef}
+                  className={`${pdfLoading ? 'hidden' : 'block'}`}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'contain',
+                  }}
+                />
+
+                {/* Expand Button - Top Right */}
+                <button
+                  onClick={handleExpandPDF}
+                  className="absolute top-2 right-2 flex items-center justify-center w-8 h-8 rounded-full bg-white/90 hover:bg-white backdrop-blur-sm transition-all shadow-lg"
+                >
+                  <Maximize2 className="h-4 w-4 text-gray-900" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Right Side - Metadata Content */}
+          <div className="flex-1 overflow-y-auto">
+            {/* Title First */}
+            <h2 className="font-bold leading-tight" style={{ fontSize: fs(1.5), marginBottom: sp(12) }}>
               {paper.title}
             </h2>
 
-            {/* Abstract */}
-            <div className="overflow-y-auto" style={{ marginBottom: sp(16), maxHeight: sp(400) }}>
-              <h3 className="font-semibold text-muted-foreground uppercase tracking-wide" style={{ fontSize: fs(0.75), marginBottom: sp(8) }}>Abstract</h3>
-              <p className="text-foreground leading-relaxed whitespace-pre-wrap" style={{ fontSize: fs(1.2) }}>
-                {paper.abstract}
+            {/* One-line metadata row */}
+            <div className="flex items-center flex-wrap text-muted-foreground" style={{ gap: sp(8), marginBottom: sp(16), fontSize: fs(0.875), lineHeight: 1.4 }}>
+              {isNew() && (
+                <span className="bg-green-500/10 text-green-600 dark:text-green-400 px-2 py-0.5 rounded font-medium">
+                  NEW
+                </span>
+              )}
+              <span>{paper.categories[0]}</span>
+              <span>•</span>
+              <span>{totalPages}p</span>
+              <span>•</span>
+              <span>{timeAgo(paper.published_at)}</span>
+            </div>
+
+            {/* Topic tags */}
+            <div className="flex flex-wrap" style={{ gap: sp(8), marginBottom: sp(16) }}>
+              {paper.categories.slice(0, 6).map(cat => (
+                <span
+                  key={cat}
+                  className="bg-secondary text-secondary-foreground rounded-full"
+                  style={{ padding: `${sp(3)} ${sp(10)}`, fontSize: fs(0.75) }}
+                >
+                  {cat}
+                </span>
+              ))}
+            </div>
+
+            {/* TL;DR Block - TODO */}
+            <div style={{ marginBottom: sp(16) }}>
+              <h3 className="font-semibold text-muted-foreground flex items-center gap-1" style={{ fontSize: fs(0.875), marginBottom: sp(8) }}>
+                <span>💡</span> TL;DR
+              </h3>
+              <p className="text-muted-foreground italic" style={{ fontSize: fs(0.95), lineHeight: 1.5 }}>
+                TODO: Summary placeholder
               </p>
             </div>
 
-            {/* Categories */}
-            <div style={{ marginBottom: sp(12) }}>
-              <h3 className="font-semibold text-muted-foreground uppercase tracking-wide" style={{ fontSize: fs(0.75), marginBottom: sp(8) }}>Categories</h3>
-              <div className="flex flex-wrap" style={{ gap: sp(6) }}>
-                {paper.categories.slice(0, 6).map(cat => (
-                  <span
-                    key={cat}
-                    className="bg-secondary text-secondary-foreground rounded-full"
-                    style={{ padding: `${sp(2)} ${sp(8)}`, fontSize: fs(0.75) }}
-                  >
-                    {cat}
-                  </span>
-                ))}
+            {/* Abstract with Show More */}
+            <div style={{ marginBottom: sp(16) }}>
+              <h3 className="font-semibold text-muted-foreground flex items-center gap-1" style={{ fontSize: fs(0.875), marginBottom: sp(8) }}>
+                <span>📝</span> Abstract
+              </h3>
+              <div style={{ maxHeight: expanded ? 'none' : sp(150), overflow: 'hidden' }}>
+                <p className={`text-foreground leading-relaxed whitespace-pre-wrap ${!expanded ? 'line-clamp-5' : ''}`} style={{ fontSize: fs(0.95), lineHeight: 1.5 }}>
+                  {paper.abstract}
+                </p>
               </div>
+              {!expanded && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setExpanded(true);
+                  }}
+                  className="text-primary hover:underline mt-2"
+                  style={{ fontSize: fs(0.875) }}
+                >
+                  Show full abstract ▼
+                </button>
+              )}
+              {expanded && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setExpanded(false);
+                  }}
+                  className="text-primary hover:underline mt-2"
+                  style={{ fontSize: fs(0.875) }}
+                >
+                  Show less ▲
+                </button>
+              )}
             </div>
 
             {/* Authors */}
-            <div style={{ marginBottom: sp(12) }}>
-              <h3 className="font-semibold text-muted-foreground uppercase tracking-wide" style={{ fontSize: fs(0.75), marginBottom: sp(4) }}>Authors</h3>
-              <p className="text-foreground" style={{ fontSize: fs(0.875) }}>
-                {authorsDisplay}
-              </p>
-            </div>
-
-            {/* Published date */}
-            <p className="text-muted-foreground" style={{ fontSize: fs(0.75), marginBottom: sp(12) }}>
-              Published {timeAgo(paper.published_at)}
+            <p className="text-muted-foreground" style={{ fontSize: fs(0.875), marginBottom: sp(12) }}>
+              <span className="font-medium">👤 Authors:</span> {authorsDisplay}
             </p>
-
-            {/* More Info Button */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleMoreInfo}
-              className="w-full flex items-center justify-center"
-              style={{ gap: sp(8), marginBottom: sp(12), fontSize: fs(1.1) }}
-            >
-              <Info style={{ width: sp(16), height: sp(16) }} />
-              More Info
-            </Button>
           </div>
-
-          {/* Right Column - PDF Preview (2/3, Full Height) */}
-          {!pdfError && (
-            <div className="bg-muted relative flex flex-col items-center justify-start" style={{flex:2}}>
-              {pdfLoading && (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <p className="text-muted-foreground" style={{ fontSize: fs(0.875) }}>Loading preview...</p>
-                </div>
-              )}
-              <div className="flex items-start justify-center overflow-hidden w-full p-0" style={{height:"100%",aspectRatio:"0.775"}}>
-                <canvas
-                  ref={canvasRef}
-                  className={`${pdfLoading ? 'hidden' : 'block'} max-w-full h-auto`}
-                  style={{
-                    maxHeight: '100%',
-                    objectFit: 'contain'
-                  }}
-                />
-              </div>
-              {/* Page Navigation Controls */}
-              {totalPages > 1 && (
-                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-background/95 backdrop-blur-sm border border-border rounded-full px-4 py-2 shadow-lg">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 rounded-full"
-                    onClick={handlePrevPage}
-                    disabled={currentPage === 1}
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <span className="font-medium text-center" style={{ fontSize: fs(0.875), minWidth: sp(80) }}>
-                    Page {currentPage} / {totalPages}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 rounded-full"
-                    onClick={handleNextPage}
-                    disabled={currentPage === totalPages}
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </div>
 
-      {/* Mobile PDF Expanded Modal */}
+      {/* Full-screen PDF Modal */}
       {pdfExpanded && (
-        <div
-          className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4 lg:hidden"
-          onClick={() => setPdfExpanded(false)}
-        >
+        <div className="fixed inset-0 z-[100] bg-black flex flex-col items-center justify-center">
+          {/* Close Button */}
           <button
-            className="absolute top-4 right-4 text-white bg-black/50 rounded-full p-2 hover:bg-black/70 transition-colors z-10"
-            onClick={() => setPdfExpanded(false)}
+            onClick={(e) => {
+              e.stopPropagation();
+              setPdfExpanded(false);
+            }}
+            className="absolute top-4 right-4 flex items-center justify-center w-10 h-10 rounded-full bg-white/90 hover:bg-white backdrop-blur-sm transition-all shadow-lg z-10"
           >
-            <X className="h-6 w-6" />
+            <X className="h-5 w-5 text-gray-900" />
           </button>
-          <div className="flex-1 flex items-center justify-center overflow-auto max-w-full max-h-full">
+
+          {/* PDF Canvas */}
+          <div className="relative w-full h-full flex items-center justify-center p-4">
+            {pdfLoading && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <p className="text-white text-lg">Loading PDF...</p>
+              </div>
+            )}
             <canvas
               ref={expandedCanvasRef}
-              className="max-w-full h-auto"
+              className={`${pdfLoading ? 'hidden' : 'block'} max-w-full max-h-full`}
+              style={{
+                objectFit: 'contain',
+              }}
             />
+
+            {/* Pagination Controls - Only visible in expanded mode */}
+            {totalPages > 1 && !pdfLoading && (
+              <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-4">
+                <button
+                  onClick={handlePrevPage}
+                  disabled={currentPage === 1}
+                  className="flex items-center justify-center w-12 h-12 rounded-full bg-white/90 hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg"
+                >
+                  <ChevronLeft className="h-6 w-6 text-gray-900" />
+                </button>
+
+                <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/90 backdrop-blur-sm shadow-lg">
+                  <span className="text-base font-medium text-gray-900">
+                    {currentPage} / {totalPages}
+                  </span>
+                </div>
+
+                <button
+                  onClick={handleNextPage}
+                  disabled={currentPage === totalPages}
+                  className="flex items-center justify-center w-12 h-12 rounded-full bg-white/90 hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg"
+                >
+                  <ChevronRight className="h-6 w-6 text-gray-900" />
+                </button>
+              </div>
+            )}
           </div>
-          {/* Page Navigation Controls for Mobile */}
-          {totalPages > 1 && (
-            <div className="flex items-center gap-3 bg-white/95 backdrop-blur-sm rounded-full px-4 py-3 shadow-lg mt-4">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 rounded-full"
-                onClick={handlePrevPage}
-                disabled={currentPage === 1}
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </Button>
-              <span className="font-medium text-center text-foreground" style={{ fontSize: fs(0.875), minWidth: sp(90) }}>
-                Page {currentPage} / {totalPages}
-              </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 rounded-full"
-                onClick={handleNextPage}
-                disabled={currentPage === totalPages}
-              >
-                <ChevronRight className="h-5 w-5" />
-              </Button>
-            </div>
-          )}
         </div>
       )}
     </>
