@@ -246,7 +246,7 @@ export default function SwipeCard({
       >
         {/* Title First */}
         <h2
-          className="font-bold leading-tight sticky p-2"
+          className="font-bold leading-tight sticky p-2 lg:hidden"
           style={{ fontSize: fs(1.25), marginBottom: sp(12) }}
         >
           {paper.title}
@@ -299,7 +299,7 @@ export default function SwipeCard({
             </div>
 
             {/* TL;DR Block - TODO */}
-            <div style={{ marginBottom: sp(16) }}>
+            {/* <div style={{ marginBottom: sp(16) }}>
               <h3
                 className="font-semibold text-muted-foreground flex items-center gap-1"
                 style={{ fontSize: fs(0.8), marginBottom: sp(8) }}
@@ -312,7 +312,7 @@ export default function SwipeCard({
               >
                 TODO: Summary placeholder
               </p>
-            </div>
+            </div> */}
 
             {/* Abstract with Show More */}
             <div style={{ marginBottom: sp(16) }}>
@@ -403,18 +403,15 @@ export default function SwipeCard({
         </div>
 
         {/* Desktop Layout - Metadata-first with side thumbnail */}
-        <div
-          className="hidden lg:flex h-full overflow-hidden"
-          style={{ padding: sp(24) }}
-        >
+        <div className="hidden lg:flex h-full overflow-hidden">
           {/* Left Side - PDF Preview with Pagination */}
           <div
-            className="flex-shrink-0 flex flex-col"
+            className="flex-shrink-0 flex flex-col lg:h-full lg:aspect-[3/4]"
             style={{ width: sp(280), marginRight: sp(24) }}
           >
             {!pdfError && (
               <div
-                className="bg-muted relative rounded-lg overflow-hidden border border-border flex-1"
+                className="relative rounded-lg overflow-hidden border border-border flex-1"
                 style={{
                   minHeight: sp(400),
                   maxHeight: "70vh",
