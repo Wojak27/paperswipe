@@ -232,20 +232,17 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
   return (
     <>
       <div
-        className="w-full bg-card border border-border shadow-xl overflow-hidden cursor-pointer transition-all duration-300"
+        className="w-full h-full bg-card border border-border shadow-xl overflow-hidden cursor-pointer transition-all duration-300"
         onClick={handleCardClick}
         style={{
-          height: 'calc(100vh - 140px)', // Fill screen height minus bottom bar
-          minHeight: sp(500),
           borderRadius: sp(16),
         }}
       >
         {/* Mobile Layout - Vertical Stack with Scroll Container */}
         <div
-          className="flex flex-col lg:hidden overflow-y-auto transition-all duration-300"
+          className="flex flex-col lg:hidden overflow-y-auto h-full"
           style={{
-            height: 'auto',
-            maxHeight: sp(650),
+            WebkitOverflowScrolling: 'touch',
           }}
         >
           {/* Content section with padding */}
@@ -370,7 +367,7 @@ export default function SwipeCard({ paper, onDetail, loadPdf = true, fontScale=1
         </div>
 
         {/* Desktop Layout - Metadata-first with side thumbnail */}
-        <div className="hidden lg:flex" style={{ padding: sp(24) }}>
+        <div className="hidden lg:flex h-full overflow-hidden" style={{ padding: sp(24) }}>
           {/* Left Side - PDF Preview with Pagination */}
           <div className="flex-shrink-0" style={{ width: sp(240), marginRight: sp(24) }}>
             {!pdfError && (

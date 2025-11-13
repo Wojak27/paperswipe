@@ -1,23 +1,23 @@
-'use client';
+"use client";
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import SimpleSwipeCard, { SimpleSwipeCardRef } from './SimpleSwipeCard';
-import SwipeCard from './SwipeCard';
-import BottomBar from './BottomBar';
-import SwipeMeter from './SwipeMeter';
-import AuthGateModal from './AuthGateModal';
-import DetailSheet from './DetailSheet';
-import PaywallCard from './PaywallCard';
-import BookmarkDialog from './BookmarkDialog';
-import DeckSettings, { DeckSettingsType } from './DeckSettings';
-import FeedModeToggle from './FeedModeToggle';
-import { ArxivPaper, ARXIV_CATEGORIES } from '@/lib/arxiv';
-import { useAuthStore, useQuotaStore } from '@/lib/store';
-import { useToast } from '@/components/ui/toast';
-import { PDFCacheProvider } from '@/lib/pdfCache';
-import { useFeedMode, FeedMode } from '@/hooks/useFeedMode';
-import { Button } from './ui/button';
-import { Filter } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef } from "react";
+import SimpleSwipeCard, { SimpleSwipeCardRef } from "./SimpleSwipeCard";
+import SwipeCard from "./SwipeCard";
+import BottomBar from "./BottomBar";
+import SwipeMeter from "./SwipeMeter";
+import AuthGateModal from "./AuthGateModal";
+import DetailSheet from "./DetailSheet";
+import PaywallCard from "./PaywallCard";
+import BookmarkDialog from "./BookmarkDialog";
+import DeckSettings, { DeckSettingsType } from "./DeckSettings";
+import FeedModeToggle from "./FeedModeToggle";
+import { ArxivPaper, ARXIV_CATEGORIES } from "@/lib/arxiv";
+import { useAuthStore, useQuotaStore } from "@/lib/store";
+import { useToast } from "@/components/ui/toast";
+import { PDFCacheProvider } from "@/lib/pdfCache";
+import { useFeedMode, FeedMode } from "@/hooks/useFeedMode";
+import { Button } from "./ui/button";
+import { Filter, X, Heart, Bookmark } from "lucide-react";
 
 interface DeckProps {
   initialPapers: ArxivPaper[];
@@ -31,7 +31,9 @@ export default function Deck({ initialPapers }: DeckProps) {
   const [selectedPaper, setSelectedPaper] = useState<ArxivPaper | null>(null);
   const [showPaywall, setShowPaywall] = useState(false);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
-  const [paperToBookmark, setPaperToBookmark] = useState<ArxivPaper | null>(null);
+  const [paperToBookmark, setPaperToBookmark] = useState<ArxivPaper | null>(
+    null
+  );
   const [isLoadingPapers, setIsLoadingPapers] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -58,21 +60,21 @@ export default function Deck({ initialPapers }: DeckProps) {
     }
 
     // Load categories from localStorage
-    const saved = localStorage.getItem('deckSettings');
+    const saved = localStorage.getItem("deckSettings");
     if (saved) {
       try {
         const settings = JSON.parse(saved) as DeckSettingsType;
         setCurrentCategories(settings.categories);
       } catch (e) {
-        console.error('Error loading deck settings:', e);
+        console.error("Error loading deck settings:", e);
       }
     }
 
     // Check for pending hot action from localStorage
-    const pendingHot = localStorage.getItem('pendingHot');
+    const pendingHot = localStorage.getItem("pendingHot");
     if (pendingHot && isAuthenticated) {
-      handleSwipe(pendingHot, 'hot', undefined, true);
-      localStorage.removeItem('pendingHot');
+      handleSwipe(pendingHot, "hot", undefined, true);
+      localStorage.removeItem("pendingHot");
     }
 
     return () => {
@@ -85,7 +87,12 @@ export default function Deck({ initialPapers }: DeckProps) {
     const remainingPapers = papers.length - currentIndex;
 
     // If less than 3 papers remaining and not already loading, fetch more
-    if (remainingPapers < 3 && !isLoadingMore && !showPaywall && hasMorePapers) {
+    if (
+      remainingPapers < 3 &&
+      !isLoadingMore &&
+      !showPaywall &&
+      hasMorePapers
+    ) {
       fetchMorePapers();
     }
   }, [currentIndex, papers.length, isLoadingMore, showPaywall, hasMorePapers]);
@@ -101,14 +108,17 @@ export default function Deck({ initialPapers }: DeckProps) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Don't trigger shortcuts when typing in input fields
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextArea) {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextArea
+      ) {
         return;
       }
 
       // Don't trigger if modals are open
       if (showAuthModal || showDetail || showBookmarkDialog || showPaywall) {
         // Allow Escape to close modals
-        if (e.key === 'Escape') {
+        if (e.key === "Escape") {
           setShowAuthModal(false);
           setShowDetail(false);
           setShowBookmarkDialog(false);
@@ -120,42 +130,50 @@ export default function Deck({ initialPapers }: DeckProps) {
       if (!currentPaper || !canInteract) return;
 
       switch (e.key.toLowerCase()) {
-        case 'x':
-        case 'arrowleft':
+        case "x":
+        case "arrowleft":
           e.preventDefault();
           handleSkip();
           break;
-        case 's':
-        case 'arrowdown':
+        case "s":
+        case "arrowdown":
           e.preventDefault();
           handleBookmark();
           break;
-        case 'i':
-        case 'arrowright':
+        case "i":
+        case "arrowright":
           e.preventDefault();
           handleHot();
           break;
-        case ' ':
+        case " ":
           e.preventDefault();
           // Open paper in new tab
-          window.open(currentPaper.pdf_url, '_blank');
+          window.open(currentPaper.pdf_url, "_blank");
           break;
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentIndex, papers, canInteract, showAuthModal, showDetail, showBookmarkDialog, showPaywall]);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    currentIndex,
+    papers,
+    canInteract,
+    showAuthModal,
+    showDetail,
+    showBookmarkDialog,
+    showPaywall,
+  ]);
 
   const fetchQuota = async (signal?: AbortSignal) => {
     try {
-      const response = await fetch('/api/quota', { signal });
+      const response = await fetch("/api/quota", { signal });
       if (signal?.aborted) return;
       const data = await response.json();
       setQuota(data.rights_used, data.bookmarks_used, data.subscription_tier);
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') return;
-      console.error('Error fetching quota:', error);
+      if (error instanceof Error && error.name === "AbortError") return;
+      console.error("Error fetching quota:", error);
     }
   };
 
@@ -167,14 +185,14 @@ export default function Deck({ initialPapers }: DeckProps) {
     try {
       const params = new URLSearchParams();
       if (currentCategories.length > 0) {
-        params.set('cats', currentCategories.join(','));
+        params.set("cats", currentCategories.join(","));
       }
       // Add feed mode parameter
-      params.set('mode', feedMode);
+      params.set("mode", feedMode);
 
       const response = await fetch(`/api/papers?${params.toString()}`);
       if (!response.ok) {
-        throw new Error('Failed to fetch more papers');
+        throw new Error("Failed to fetch more papers");
       }
 
       const data = await response.json();
@@ -182,13 +200,15 @@ export default function Deck({ initialPapers }: DeckProps) {
 
       if (newPapers.length > 0) {
         // Append new papers, filtering out any duplicates
-        setPapers(prev => {
-          const existingIds = new Set(prev.map(p => p.id));
-          const uniqueNew = newPapers.filter((p: ArxivPaper) => !existingIds.has(p.id));
+        setPapers((prev) => {
+          const existingIds = new Set(prev.map((p) => p.id));
+          const uniqueNew = newPapers.filter(
+            (p: ArxivPaper) => !existingIds.has(p.id)
+          );
 
           // If no new unique papers were added, stop fetching more
           if (uniqueNew.length === 0) {
-            console.log('[Deck] No new unique papers, stopping infinite load');
+            console.log("[Deck] No new unique papers, stopping infinite load");
             setHasMorePapers(false);
           }
 
@@ -196,11 +216,13 @@ export default function Deck({ initialPapers }: DeckProps) {
         });
       } else {
         // No papers returned, stop trying to fetch more
-        console.log('[Deck] No papers returned from API, stopping infinite load');
+        console.log(
+          "[Deck] No papers returned from API, stopping infinite load"
+        );
         setHasMorePapers(false);
       }
     } catch (error) {
-      console.error('Error fetching more papers:', error);
+      console.error("Error fetching more papers:", error);
       // On error, stop trying to fetch more to prevent infinite loop
       setHasMorePapers(false);
     } finally {
@@ -208,64 +230,86 @@ export default function Deck({ initialPapers }: DeckProps) {
     }
   };
 
-  const handleSwipe = useCallback(async (paperId: string, action: 'hot' | 'skip' | 'bookmark', paper?: ArxivPaper, skipAuth = false) => {
-    // Skip actions should still be tracked to avoid showing the same paper
-    if (!isAuthenticated && !skipAuth) {
-      // Anonymous user: save to localStorage and show auth modal
-      if (action === 'hot') {
-        localStorage.setItem('pendingHot', paperId);
-        showToast({ message: 'Saved locally — sign in to keep', type: 'info' });
-        setShowAuthModal(true);
-      }
-      return;
-    }
-
-    // Make API call
-    try {
-      const response = await fetch('/api/interactions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paperId, action, paper }),
-      });
-
-      if (response.status === 402) {
-        // Quota exceeded
-        const data = await response.json();
-        if (data.reason === 'quota') {
-          setShowPaywall(true);
-          showToast({ message: `You've hit your ${action === 'hot' ? 'hot' : 'bookmark'} limit for today`, type: 'error' });
+  const handleSwipe = useCallback(
+    async (
+      paperId: string,
+      action: "hot" | "skip" | "bookmark",
+      paper?: ArxivPaper,
+      skipAuth = false
+    ) => {
+      // Skip actions should still be tracked to avoid showing the same paper
+      if (!isAuthenticated && !skipAuth) {
+        // Anonymous user: save to localStorage and show auth modal
+        if (action === "hot") {
+          localStorage.setItem("pendingHot", paperId);
+          showToast({
+            message: "Saved locally — sign in to keep",
+            type: "info",
+          });
+          setShowAuthModal(true);
         }
         return;
       }
 
-      if (response.ok) {
-        const data = await response.json();
-        setQuota(data.quota.rights_used, data.quota.bookmarks_used, data.quota.subscription_tier);
+      // Make API call
+      try {
+        const response = await fetch("/api/interactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ paperId, action, paper }),
+        });
 
-        // Dispatch streak update event
-        if (data.streak) {
-          window.dispatchEvent(new CustomEvent('streak-updated', {
-            detail: { streak: data.streak }
-          }));
+        if (response.status === 402) {
+          // Quota exceeded
+          const data = await response.json();
+          if (data.reason === "quota") {
+            setShowPaywall(true);
+            showToast({
+              message: `You've hit your ${
+                action === "hot" ? "hot" : "bookmark"
+              } limit for today`,
+              type: "error",
+            });
+          }
+          return;
         }
 
-        // Dispatch hot-count increment event for Header
-        if (action === 'hot') {
-          window.dispatchEvent(new Event('hot-interaction-success'));
-        }
+        if (response.ok) {
+          const data = await response.json();
+          setQuota(
+            data.quota.rights_used,
+            data.quota.bookmarks_used,
+            data.quota.subscription_tier
+          );
 
-        if (action !== 'skip') {
-          showToast({
-            message: action === 'hot' ? 'Added to Hot' : 'Bookmarked',
-            type: 'success',
-          });
+          // Dispatch streak update event
+          if (data.streak) {
+            window.dispatchEvent(
+              new CustomEvent("streak-updated", {
+                detail: { streak: data.streak },
+              })
+            );
+          }
+
+          // Dispatch hot-count increment event for Header
+          if (action === "hot") {
+            window.dispatchEvent(new Event("hot-interaction-success"));
+          }
+
+          if (action !== "skip") {
+            showToast({
+              message: action === "hot" ? "Added to Hot" : "Bookmarked",
+              type: "success",
+            });
+          }
         }
+      } catch (error) {
+        console.error("Error saving interaction:", error);
+        showToast({ message: "Failed to save", type: "error" });
       }
-    } catch (error) {
-      console.error('Error saving interaction:', error);
-      showToast({ message: 'Failed to save', type: 'error' });
-    }
-  }, [isAuthenticated, setQuota, showToast]);
+    },
+    [isAuthenticated, setQuota, showToast]
+  );
 
   const handleSkip = () => {
     if (currentIndex < papers.length) {
@@ -302,38 +346,40 @@ export default function Deck({ initialPapers }: DeckProps) {
 
     try {
       // First save the bookmark interaction
-      await handleSwipe(paperToBookmark.id, 'bookmark', paperToBookmark);
+      await handleSwipe(paperToBookmark.id, "bookmark", paperToBookmark);
 
       // Then add to the selected project - pass full paper object
       const response = await fetch(`/api/projects/${projectId}/papers`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           paperId: paperToBookmark.id,
-          paper: paperToBookmark
+          paper: paperToBookmark,
         }),
       });
 
       if (response.ok) {
         // Advance to next card
-        setCurrentIndex(prev => prev + 1);
+        setCurrentIndex((prev) => prev + 1);
 
         showToast({
-          message: 'Paper saved to project',
-          type: 'success',
+          message: "Paper saved to project",
+          type: "success",
         });
       } else {
         // Handle error responses
-        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
-        console.error('Failed to save paper to project:', errorData);
+        const errorData = await response
+          .json()
+          .catch(() => ({ error: "Unknown error" }));
+        console.error("Failed to save paper to project:", errorData);
         showToast({
-          message: errorData.error || 'Failed to save to project',
-          type: 'error'
+          message: errorData.error || "Failed to save to project",
+          type: "error",
         });
       }
     } catch (error) {
-      console.error('Error bookmarking paper:', error);
-      showToast({ message: 'Failed to save to project', type: 'error' });
+      console.error("Error bookmarking paper:", error);
+      showToast({ message: "Failed to save to project", type: "error" });
     }
   };
 
@@ -351,13 +397,13 @@ export default function Deck({ initialPapers }: DeckProps) {
 
       // Build query params
       const params = new URLSearchParams();
-      params.set('cats', settings.categories.join(','));
-      params.set('mode', feedMode);
+      params.set("cats", settings.categories.join(","));
+      params.set("mode", feedMode);
 
       // Fetch new papers based on settings
       const response = await fetch(`/api/papers?${params.toString()}`);
       if (!response.ok) {
-        throw new Error('Failed to fetch papers');
+        throw new Error("Failed to fetch papers");
       }
 
       const data = await response.json();
@@ -369,13 +415,13 @@ export default function Deck({ initialPapers }: DeckProps) {
 
       showToast({
         message: `Loaded ${data.items?.length || 0} papers`,
-        type: 'success',
+        type: "success",
       });
     } catch (error) {
-      console.error('Error fetching papers:', error);
+      console.error("Error fetching papers:", error);
       showToast({
-        message: 'Failed to load papers',
-        type: 'error',
+        message: "Failed to load papers",
+        type: "error",
       });
     } finally {
       setIsLoadingPapers(false);
@@ -405,9 +451,9 @@ export default function Deck({ initialPapers }: DeckProps) {
         // Build query params with new mode
         const params = new URLSearchParams();
         if (currentCategories.length > 0) {
-          params.set('cats', currentCategories.join(','));
+          params.set("cats", currentCategories.join(","));
         }
-        params.set('mode', newMode);
+        params.set("mode", newMode);
 
         // Fetch new papers based on new mode
         const response = await fetch(`/api/papers?${params.toString()}`, {
@@ -415,7 +461,7 @@ export default function Deck({ initialPapers }: DeckProps) {
         });
 
         if (!response.ok) {
-          throw new Error('Failed to fetch papers');
+          throw new Error("Failed to fetch papers");
         }
 
         const data = await response.json();
@@ -427,19 +473,19 @@ export default function Deck({ initialPapers }: DeckProps) {
 
         showToast({
           message: `Switched to ${newMode} mode`,
-          type: 'success',
+          type: "success",
         });
       } catch (error) {
         // Don't show error if request was aborted (user switched modes again)
-        if (error instanceof Error && error.name === 'AbortError') {
-          console.log('[Deck] Feed mode change aborted (user switched again)');
+        if (error instanceof Error && error.name === "AbortError") {
+          console.log("[Deck] Feed mode change aborted (user switched again)");
           return;
         }
 
-        console.error('Error fetching papers:', error);
+        console.error("Error fetching papers:", error);
         showToast({
-          message: 'Failed to load papers',
-          type: 'error',
+          message: "Failed to load papers",
+          type: "error",
         });
       } finally {
         setIsLoadingPapers(false);
@@ -455,11 +501,12 @@ export default function Deck({ initialPapers }: DeckProps) {
         onApply={handleSettingsApply}
       />
 
-      <div className="relative w-full min-h-screen flex flex-col items-center px-2 sm:px-4 pt-20 md:pt-24 pb-32 overflow-y-auto">
-        {/* Feed Mode Toggle and Category Display - Sticky */}
+      {/* Main Flex Column Layout - A, B, C stacked vertically */}
+      <div className="flex flex-col h-full overflow-hidden">
+        {/* Component A: Feed Mode Toggle and Categories */}
         {isAuthenticated && (
-          <div className="fixed top-14 left-0 right-0 z-30 bg-background/95 backdrop-blur-sm border-b border-border">
-            <div className="w-full max-w-2xl md:max-w-6xl lg:max-w-7xl mx-auto py-3 px-2 sm:px-4 flex flex-col items-center gap-3">
+          <div className="flex-shrink-0 bg-background border-b border-border">
+            <div className="w-full max-w-2xl mx-auto py-3 px-2 sm:px-4 flex flex-col items-center gap-3">
               <FeedModeToggle onModeChange={handleFeedModeChange} />
 
               {/* Category Pills Display */}
@@ -476,8 +523,10 @@ export default function Deck({ initialPapers }: DeckProps) {
                   </Button>
                 ) : (
                   <>
-                    {currentCategories.slice(0, 5).map(cat => {
-                      const category = ARXIV_CATEGORIES.find(c => c.id === cat);
+                    {currentCategories.slice(0, 5).map((cat) => {
+                      const category = ARXIV_CATEGORIES.find(
+                        (c) => c.id === cat
+                      );
                       return (
                         <Button
                           key={cat}
@@ -485,7 +534,7 @@ export default function Deck({ initialPapers }: DeckProps) {
                           size="sm"
                           className="gap-1 text-xs h-7 px-2"
                         >
-                          {category?.name.split(' ')[0] || cat}
+                          {category?.name.split(" ")[0] || cat}
                         </Button>
                       );
                     })}
@@ -514,91 +563,154 @@ export default function Deck({ initialPapers }: DeckProps) {
           </div>
         )}
 
-        {isLoadingPapers && (
-          <div className="absolute inset-0 flex items-center justify-center bg-background/50 backdrop-blur-sm z-50">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-sm text-muted-foreground">Loading papers...</p>
+        {/* Component B: Card Stack - Flexible height, scrollable */}
+        <div className="flex-1 overflow-hidden flex items-center justify-center px-2 sm:px-4 relative">
+          {isLoadingPapers && (
+            <div className="absolute inset-0 flex items-center justify-center bg-background/50 backdrop-blur-sm z-50">
+              <div className="text-center">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+                <p className="text-sm text-muted-foreground">
+                  Loading papers...
+                </p>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {showPaywall && (
-          <PaywallCard />
-        )}
+          {showPaywall && <PaywallCard />}
 
-        {!showPaywall && currentIndex < papers.length ? (
-          <div className="relative w-full max-w-2xl md:max-w-6xl lg:max-w-7xl" style={{ minHeight: '600px' }}>
-            {/* Render stack of 3 cards (current + 2 behind) */}
-            {[2, 1, 0].map((offset) => {
-              const index = currentIndex + offset;
-              if (index >= papers.length) return null;
+          {!showPaywall && currentIndex < papers.length ? (
+            <div className="relative w-full max-w-2xl h-full py-4">
+              {/* Render stack of 3 cards (current + 2 behind) */}
+              {[2, 1, 0].map((offset) => {
+                const index = currentIndex + offset;
+                if (index >= papers.length) return null;
 
-              const isTopCard = offset === 0;
-              const zIndex = 30 - (offset * 10);
-              const scale = 1 - (offset * 0.03);
-              const translateY = offset * 12;
+                const isTopCard = offset === 0;
+                const zIndex = 30 - offset * 10;
+                const scale = 1 - offset * 0.03;
+                const translateY = offset * 12;
 
-              return (
-                <div
-                  key={papers[index].id}
-                  className={isTopCard ? "relative" : "absolute top-0 left-0 right-0"}
-                  style={{
-                    zIndex,
-                    transform: !isTopCard ? `scale(${scale}) translateY(${translateY}px)` : undefined,
-                    pointerEvents: isTopCard ? 'auto' : 'none',
-                    transition: 'transform 0.3s ease-out',
-                    minHeight: isTopCard ? 'auto' : '500px',
-                    maxHeight:  'none',
-                    overflow: !isTopCard ? 'hidden' : 'visible',
-                  }}
-                >
-                  {isTopCard ? (
-                    <SimpleSwipeCard
-                      ref={cardRef}
-                      key={papers[index].id}
-                      onSwipeLeft={() => {
-                        handleSwipe(papers[index].id, 'skip', papers[index]);
-                        setCurrentIndex(prev => prev + 1);
-                      }}
-                      onSwipeRight={() => {
-                        handleSwipe(papers[index].id, 'hot', papers[index]);
-                        setCurrentIndex(prev => prev + 1);
-                      }}
-                      scrollLocked={scrollLocked}
-                    >
+                return (
+                  <div
+                    key={papers[index].id}
+                    className={
+                      isTopCard
+                        ? "relative h-full"
+                        : "absolute top-0 left-0 right-0 h-full"
+                    }
+                    style={{
+                      zIndex,
+                      transform: !isTopCard
+                        ? `scale(${scale}) translateY(${translateY}px)`
+                        : undefined,
+                      pointerEvents: isTopCard ? "auto" : "none",
+                      transition: "transform 0.3s ease-out",
+                      overflow: !isTopCard ? "hidden" : "visible",
+                    }}
+                  >
+                    {isTopCard ? (
+                      <SimpleSwipeCard
+                        ref={cardRef}
+                        key={papers[index].id}
+                        onSwipeLeft={() => {
+                          handleSwipe(papers[index].id, "skip", papers[index]);
+                          setCurrentIndex((prev) => prev + 1);
+                        }}
+                        onSwipeRight={() => {
+                          handleSwipe(papers[index].id, "hot", papers[index]);
+                          setCurrentIndex((prev) => prev + 1);
+                        }}
+                        scrollLocked={scrollLocked}
+                      >
+                        <SwipeCard
+                          paper={papers[index]}
+                          onDetail={() => handleDetailOpen(papers[index])}
+                          loadPdf={true}
+                          onScrollLockChange={setScrollLocked}
+                        />
+                      </SimpleSwipeCard>
+                    ) : (
                       <SwipeCard
                         paper={papers[index]}
-                        onDetail={() => handleDetailOpen(papers[index])}
-                        loadPdf={true}
-                        onScrollLockChange={setScrollLocked}
+                        onDetail={() => {}}
+                        loadPdf={false}
                       />
-                    </SimpleSwipeCard>
-                  ) : (
-                    <SwipeCard
-                      paper={papers[index]}
-                      onDetail={() => {}}
-                      loadPdf={false}
-                    />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ) : !showPaywall ? (
-          <div className="text-center text-muted-foreground">
-            <p className="text-lg">No more papers</p>
-            <p className="text-sm mt-2">Come back tomorrow for fresh picks</p>
-          </div>
-        ) : null}
-      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : !showPaywall ? (
+            <div className="text-center text-muted-foreground">
+              <p className="text-lg">No more papers</p>
+              <p className="text-sm mt-2">Come back tomorrow for fresh picks</p>
+            </div>
+          ) : null}
+        </div>
 
-      <BottomBar
-        onSkip={handleSkip}
-        onHot={handleHot}
-        onBookmark={handleBookmark}
-        disabled={!canInteract}
-      />
+        {/* Component C: Bottom Bar - Fixed height at bottom */}
+        <div className="flex-shrink-0 pb-4 px-4">
+          <div className="w-full max-w-2xl mx-auto">
+            <div className="bg-background/95 backdrop-blur-sm border border-border rounded-2xl shadow-2xl p-4">
+              <div className="flex items-stretch justify-center gap-3">
+                {/* Skip Button */}
+                <Button
+                  variant="outline"
+                  className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] border-2 hover:bg-red-50 hover:border-red-500 hover:text-red-500 dark:hover:bg-red-950/30 transition-all rounded-xl"
+                  onClick={handleSkip}
+                  disabled={!canInteract}
+                >
+                  <X className="h-8 w-8" />
+                  <div className="flex flex-col items-center gap-0.5">
+                    <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
+                      SKIP
+                    </span>
+                    <span className="text-[10px] sm:text-xs text-muted-foreground">
+                      Press X
+                    </span>
+                  </div>
+                </Button>
+
+                {/* Save Button */}
+                <Button
+                  variant="outline"
+                  className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] border-2 hover:bg-blue-50 hover:border-blue-500 hover:text-blue-600 dark:hover:bg-blue-950/30 transition-all rounded-xl"
+                  onClick={handleBookmark}
+                  disabled={!canInteract}
+                >
+                  <Bookmark className="h-8 w-8" />
+                  <div className="flex flex-col items-center gap-0.5">
+                    <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
+                      SAVE
+                    </span>
+                    <span className="text-[10px] sm:text-xs text-muted-foreground">
+                      Press S
+                    </span>
+                  </div>
+                </Button>
+
+                {/* Interested Button */}
+                <Button
+                  variant="default"
+                  className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
+                  onClick={handleHot}
+                  disabled={!canInteract}
+                >
+                  <Heart className="h-8 w-8 fill-current" />
+                  <div className="flex flex-col items-center gap-0.5">
+                    <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
+                      INTERESTED
+                    </span>
+                    <span className="text-[10px] sm:text-xs text-white/80">
+                      Press I
+                    </span>
+                  </div>
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <AuthGateModal
         open={showAuthModal}
