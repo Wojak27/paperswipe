@@ -389,6 +389,40 @@ export default function SwipeCard({
                 >
                   <Maximize2 className="h-4 w-4 text-gray-900" />
                 </button>
+
+                {/* Pagination Controls - Mobile */}
+                {totalPages > 1 && !pdfLoading && (
+                  <>
+                    {/* Previous Page Button */}
+                    {currentPage > 1 && (
+                      <button
+                        onClick={handlePrevPage}
+                        className="absolute left-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-7 h-7 rounded-full bg-white/90 hover:bg-white backdrop-blur-sm transition-all shadow-lg"
+                      >
+                        <ChevronLeft className="h-4 w-4 text-gray-900" />
+                      </button>
+                    )}
+
+                    {/* Next Page Button */}
+                    {currentPage < totalPages && (
+                      <button
+                        onClick={handleNextPage}
+                        className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-7 h-7 rounded-full bg-white/90 hover:bg-white backdrop-blur-sm transition-all shadow-lg"
+                      >
+                        <ChevronRight className="h-4 w-4 text-gray-900" />
+                      </button>
+                    )}
+
+                    {/* Page Counter */}
+                    <div className="absolute bottom-1 left-1/2 -translate-x-1/2">
+                      <div className="bg-white/90 backdrop-blur-sm rounded-full px-2 py-0.5 shadow-lg">
+                        <span className="text-xs font-medium text-gray-900">
+                          {currentPage} / {totalPages}
+                        </span>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             )}
 
@@ -407,7 +441,7 @@ export default function SwipeCard({
           {/* Left Side - PDF Preview with Pagination */}
           <div
             className="flex-shrink-0 flex flex-col lg:h-full lg:aspect-[3/4]"
-            style={{ width: sp(280), marginRight: sp(24) }}
+            style={{ marginRight: sp(24) }}
           >
             {!pdfError && (
               <div
@@ -445,6 +479,40 @@ export default function SwipeCard({
                 >
                   <Maximize2 className="h-4 w-4 text-gray-900" />
                 </button>
+
+                {/* Pagination Controls - Desktop */}
+                {totalPages > 1 && !pdfLoading && (
+                  <>
+                    {/* Previous Page Button */}
+                    {currentPage > 1 && (
+                      <button
+                        onClick={handlePrevPage}
+                        className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center justify-center w-8 h-8 rounded-full bg-white/90 hover:bg-white backdrop-blur-sm transition-all shadow-lg"
+                      >
+                        <ChevronLeft className="h-4 w-4 text-gray-900" />
+                      </button>
+                    )}
+
+                    {/* Next Page Button */}
+                    {currentPage < totalPages && (
+                      <button
+                        onClick={handleNextPage}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center justify-center w-8 h-8 rounded-full bg-white/90 hover:bg-white backdrop-blur-sm transition-all shadow-lg"
+                      >
+                        <ChevronRight className="h-4 w-4 text-gray-900" />
+                      </button>
+                    )}
+
+                    {/* Page Counter */}
+                    <div className="absolute bottom-2 left-1/2 -translate-x-1/2">
+                      <div className="bg-white/90 backdrop-blur-sm rounded-full px-2 py-1 shadow-lg">
+                        <span className="text-xs font-medium text-gray-900">
+                          {currentPage} / {totalPages}
+                        </span>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>
