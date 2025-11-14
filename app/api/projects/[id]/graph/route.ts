@@ -95,25 +95,48 @@ export async function GET(
     });
 
     // Step 2: Process citations for each paper
+    // Build a map to store external citation metadata (id -> title)
+    const externalCitationMetadata = new Map<string, string | undefined>();
+
     for (const paper of papers) {
       const citedPapers = paper.cited_papers || [];
 
       for (const citation of citedPapers) {
-        if (!citation || citation.trim() === '') continue;
+        // Handle both old format (string) and new format (CitationMetadata object)
+        let citationId: string;
+        let citationTitle: string | undefined;
 
-        if (paperIdsSet.has(citation)) {
+        if (typeof citation === 'string') {
+          // Old format: simple string
+          if (!citation || citation.trim() === '') continue;
+          citationId = citation;
+          citationTitle = undefined;
+        } else if (citation && typeof citation === 'object') {
+          // New format: { id, title }
+          citationId = citation.id;
+          citationTitle = citation.title;
+          if (!citationId || citationId.trim() === '') continue;
+        } else {
+          continue;
+        }
+
+        if (paperIdsSet.has(citationId)) {
           // Internal citation: project paper → project paper
           links.push({
             source: paper.id,
-            target: citation,
+            target: citationId,
             value: 1
           });
         } else {
           // External citation: project paper → grey node
-          externalCitations.add(citation);
+          externalCitations.add(citationId);
+          // Store title if available
+          if (citationTitle && !externalCitationMetadata.has(citationId)) {
+            externalCitationMetadata.set(citationId, citationTitle);
+          }
           links.push({
             source: paper.id,
-            target: citation,
+            target: citationId,
             value: 1
           });
         }
@@ -121,27 +144,55 @@ export async function GET(
     }
 
     // Step 3: Create grey nodes for external citations
-    externalCitations.forEach((citation) => {
-      // Extract a display name from the citation
-      let displayName = citation;
+    // First, count how many times each external citation is referenced
+    const externalCitationCounts = new Map<string, number>();
+    externalCitations.forEach((citationId) => {
+      let count = 0;
+      for (const link of links) {
+        if (link.target === citationId) {
+          count++;
+        }
+      }
+      externalCitationCounts.set(citationId, count);
+    });
 
-      // If it's an arXiv ID, format it nicely
-      if (/^\d{4}\.\d{4,5}(v\d+)?$/.test(citation)) {
-        displayName = `arXiv:${citation}`;
+    externalCitations.forEach((citationId) => {
+      // Use title if available, otherwise format the ID nicely
+      let displayName: string;
+      const title = externalCitationMetadata.get(citationId);
+
+      if (title) {
+        // Use title (truncate if too long)
+        displayName = title.length > 60 ? title.substring(0, 57) + '...' : title;
+      } else {
+        // Fallback to formatted ID
+        displayName = citationId;
+
+        // If it's an arXiv ID, format it nicely
+        if (/^\d{4}\.\d{4,5}(v\d+)?$/.test(citationId)) {
+          displayName = `arXiv:${citationId}`;
+        }
+        // If it's a DOI, show shortened version
+        else if (citationId.startsWith('10.')) {
+          displayName = `DOI:${citationId.substring(0, 20)}...`;
+        }
+        // Otherwise, truncate if needed
+        else if (citationId.length > 50) {
+          displayName = citationId.substring(0, 47) + '...';
+        }
       }
-      // If it's a DOI, show shortened version
-      else if (citation.startsWith('10.')) {
-        displayName = `DOI:${citation.substring(0, 20)}...`;
-      }
-      // Otherwise, truncate if needed
-      else if (citation.length > 50) {
-        displayName = citation.substring(0, 47) + '...';
-      }
+
+      // Calculate node size using logarithmic scaling
+      const citationCount = externalCitationCounts.get(citationId) || 1;
+      // Logarithmic scaling: Math.log(count + 1) to handle count=0
+      // Base of ~3 to ensure meaningful size differences
+      const logSize = Math.log(citationCount + 1) / Math.log(3);
+      const nodeVal = 4 + (logSize * 2); // Ranges from 4 to ~8+ based on citation count
 
       nodes.push({
-        id: citation,
+        id: citationId,
         name: displayName,
-        val: 6, // Smaller size for external citations
+        val: nodeVal, // Now based on logarithmic citation count
         color: '#9ca3af', // Grey for external citations
         inProject: false
       });

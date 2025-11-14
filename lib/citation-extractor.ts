@@ -1,6 +1,6 @@
 import { ChatOpenAI } from "@langchain/openai";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
-import { fetchReferences } from "./semantic-scholar";
+import { fetchReferences, CitationMetadata } from "./semantic-scholar";
 
 /**
  * Extract citation information from a paper using Semantic Scholar API
@@ -10,14 +10,14 @@ import { fetchReferences } from "./semantic-scholar";
  * @param title - The paper's title
  * @param abstract - The paper's abstract
  * @param arxivId - Optional arXiv ID if known
- * @returns Array of citation identifiers (arXiv IDs, DOIs, or titles)
+ * @returns Citation metadata with IDs and titles, plus source
  */
 export async function extractCitationsWithFallback(
   paperId: string,
   title: string,
   abstract: string,
   arxivId?: string
-): Promise<{ citations: string[]; source: 'semantic_scholar' | 'llm' }> {
+): Promise<{ citations: CitationMetadata[]; source: 'semantic_scholar' | 'llm' }> {
   // Try Semantic Scholar first if we have an arXiv ID
   if (arxivId) {
     try {
@@ -37,8 +37,9 @@ export async function extractCitationsWithFallback(
     console.log(`[Citation Extractor] No arXiv ID available for ${paperId}, using LLM extraction`);
   }
 
-  // Fallback to LLM extraction
-  const citations = await extractCitationsLLM(title, abstract);
+  // Fallback to LLM extraction (returns simple strings, convert to metadata)
+  const citationIds = await extractCitationsLLM(title, abstract);
+  const citations: CitationMetadata[] = citationIds.map(id => ({ id, title: undefined }));
   return { citations, source: 'llm' };
 }
 
@@ -125,8 +126,8 @@ Extract any cited works, methods, or models from this paper.`;
 export async function extractCitationsBatch(
   papers: Array<{ id: string; title: string; abstract: string; abs_url?: string }>,
   supabase: any
-): Promise<{ successes: Map<string, string[]>; failures: Map<string, string> }> {
-  const successes = new Map<string, string[]>();
+): Promise<{ successes: Map<string, CitationMetadata[]>; failures: Map<string, string> }> {
+  const successes = new Map<string, CitationMetadata[]>();
   const failures = new Map<string, string>();
 
   // Process papers sequentially to avoid rate limits
@@ -165,10 +166,11 @@ export async function extractCitationsBatch(
 
 /**
  * Store extracted citations in database
+ * Now stores JSONB array with {id, title} objects
  */
 export async function storeCitations(
   paperId: string,
-  citations: string[],
+  citations: CitationMetadata[],
   source: 'semantic_scholar' | 'llm' | 'manual',
   supabase: any
 ): Promise<void> {
@@ -176,7 +178,7 @@ export async function storeCitations(
     const { error } = await supabase
       .from('papers')
       .update({
-        cited_papers: citations,
+        cited_papers: citations, // Store as JSONB array of {id, title} objects
         citations_extracted_at: new Date().toISOString(),
         citation_extraction_error: null, // Clear any previous errors
         citation_extraction_attempts: 0, // Reset attempts on success

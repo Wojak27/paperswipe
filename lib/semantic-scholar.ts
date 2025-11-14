@@ -119,12 +119,21 @@ export async function fetchPaperByArxivId(
 }
 
 /**
+ * Citation metadata structure
+ */
+export interface CitationMetadata {
+  id: string;
+  title?: string;
+}
+
+/**
  * Fetch references (papers cited by this paper) from Semantic Scholar
+ * Returns structured data with both ID and title
  */
 export async function fetchReferences(
   arxivId: string,
   limit: number = 1000
-): Promise<string[]> {
+): Promise<CitationMetadata[]> {
   try {
     const cleanId = arxivId.replace(/^arXiv:/i, '');
 
@@ -147,29 +156,38 @@ export async function fetchReferences(
     const data = await response.json();
     const references = data.data || [];
 
-    // Extract citation identifiers (prefer arXiv ID, then DOI, then title)
-    const citations: string[] = [];
+    // Extract citation metadata (ID + title)
+    const citations: CitationMetadata[] = [];
 
     for (const ref of references) {
       const citedPaper = ref.citedPaper;
       if (!citedPaper) continue;
 
+      let citationId: string | null = null;
+
       // Prefer arXiv ID
       if (citedPaper.externalIds?.ArXiv) {
-        citations.push(citedPaper.externalIds.ArXiv);
+        citationId = citedPaper.externalIds.ArXiv;
       }
       // Then DOI
       else if (citedPaper.externalIds?.DOI) {
-        citations.push(citedPaper.externalIds.DOI);
+        citationId = citedPaper.externalIds.DOI;
       }
       // Finally, use title if available
       else if (citedPaper.title) {
-        citations.push(citedPaper.title);
+        citationId = citedPaper.title;
+      }
+
+      if (citationId) {
+        citations.push({
+          id: citationId,
+          title: citedPaper.title || undefined
+        });
       }
     }
 
     // Deduplicate citations (e.g., same paper with both arXiv ID and DOI)
-    const deduplicated = deduplicateCitations(citations);
+    const deduplicated = deduplicateCitationsWithMetadata(citations);
 
     console.log(`[Semantic Scholar] Found ${citations.length} references (${deduplicated.length} unique) for arXiv:${cleanId}`);
     return deduplicated;
@@ -269,6 +287,26 @@ export function deduplicateCitations(citations: string[]): string[] {
   }
 
   return result;
+}
+
+/**
+ * Deduplicate citations with metadata by normalizing identifiers
+ * Preserves title information from the first occurrence
+ */
+export function deduplicateCitationsWithMetadata(citations: CitationMetadata[]): CitationMetadata[] {
+  const seen = new Map<string, CitationMetadata>();
+
+  for (const citation of citations) {
+    const normalized = normalizeCitationId(citation.id);
+    if (!seen.has(normalized)) {
+      seen.set(normalized, {
+        id: citation.id,
+        title: citation.title
+      });
+    }
+  }
+
+  return Array.from(seen.values());
 }
 
 /**

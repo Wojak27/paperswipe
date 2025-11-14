@@ -41,6 +41,17 @@ interface ProjectGraphViewProps {
   onNodeClick?: (paperId: string, isExternal: boolean) => void;
 }
 
+// Helper function to convert hex color to RGB values
+function hexToRgb(hex: string): [number, number, number] {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  if (!result) return [155, 163, 175]; // fallback grey
+  return [
+    parseInt(result[1], 16),
+    parseInt(result[2], 16),
+    parseInt(result[3], 16),
+  ];
+}
+
 export default function ProjectGraphView({ projectId, selectedPaperId, filterMode = 1, onNodeClick }: ProjectGraphViewProps) {
   const [rawGraphData, setRawGraphData] = useState<GraphData>({ nodes: [], links: [] });
   const [graphData, setGraphData] = useState<GraphData>({ nodes: [], links: [] });
@@ -49,9 +60,12 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
   const { showToast } = useToast();
   const graphRef = useRef<any>();
   const containerRef = useRef<HTMLDivElement>(null);
+  const hasZoomedRef = useRef(false); // Track if we've done initial zoom
+  const hoveredNodeRef = useRef<string | null>(null); // Track hovered node for transparency
 
   useEffect(() => {
     fetchGraphData();
+    hasZoomedRef.current = false; // Reset zoom flag when project changes
   }, [projectId]);
 
   // Filter graph data based on filterMode
@@ -102,6 +116,9 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
       // Mode 3: Show all references
       setGraphData(rawGraphData);
     }
+
+    // Reset zoom flag when filter changes so graph re-fits
+    hasZoomedRef.current = false;
   }, [filterMode, rawGraphData]);
 
   // Handle responsive sizing
@@ -196,13 +213,27 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
         linkDirectionalParticleSpeed={0.002}
         linkDirectionalParticleWidth={(link: any) => Math.max(link.value * 2, 2)}
         linkColor={() => 'rgba(100, 100, 100, 0.4)'}
+        onNodeHover={(node: any) => {
+          hoveredNodeRef.current = node ? node.id : null;
+        }}
         nodeCanvasObject={(node: any, ctx: CanvasRenderingContext2D, globalScale: number) => {
-          const label = node.name;
+          // Defensive: ensure label is always a string (in case node.name is an object)
+          let label: string;
+          if (typeof node.name === 'string') {
+            label = node.name;
+          } else if (node.name && typeof node.name === 'object' && 'id' in node.name) {
+            // If it's a CitationMetadata object, extract the title or use the id
+            label = (node.name as any).title || (node.name as any).id || 'Unknown';
+          } else {
+            label = String(node.name || 'Unknown');
+          }
+
           const fontSize = 12 / globalScale;
           ctx.font = `${fontSize}px Sans-Serif`;
-          const textWidth = ctx.measureText(label).width;
-          const bckgDimensions = [textWidth, fontSize].map(n => n + fontSize * 0.2);
+
+          const isProjectPaper = node.inProject;
           const isSelected = selectedPaperId && node.id === selectedPaperId;
+          const isHovered = hoveredNodeRef.current === node.id;
 
           // Draw selection ring if selected
           if (isSelected) {
@@ -213,30 +244,46 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
             ctx.stroke();
           }
 
-          // Draw node circle
-          ctx.fillStyle = node.color || '#3b82f6';
+          // Draw node circle with conditional transparency
+          let nodeOpacity = 1;
+          if (!isProjectPaper) {
+            // External nodes: default to transparent, opaque on hover
+            nodeOpacity = isHovered ? 1.0 : 0.3;
+          }
+
+          const color = node.color || '#3b82f6';
+          const [r, g, b] = hexToRgb(color);
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${nodeOpacity})`;
           ctx.beginPath();
           ctx.arc(node.x, node.y, 8, 0, 2 * Math.PI, false);
           ctx.fill();
 
-          // Draw label background
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-          ctx.fillRect(
-            node.x - bckgDimensions[0] / 2,
-            node.y + 12,
-            bckgDimensions[0],
-            bckgDimensions[1]
-          );
+          // Zoom-aware label display: show project papers always, external only when zoomed in
+          const shouldShowLabel = isProjectPaper || globalScale < 0.5;
 
-          // Draw label text
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = '#000';
-          ctx.fillText(
-            label,
-            node.x,
-            node.y + 12 + bckgDimensions[1] / 2
-          );
+          if (shouldShowLabel) {
+            const textWidth = ctx.measureText(label).width;
+            const bckgDimensions = [textWidth, fontSize].map(n => n + fontSize * 0.2);
+
+            // Draw label background
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+            ctx.fillRect(
+              node.x - bckgDimensions[0] / 2,
+              node.y + 12,
+              bckgDimensions[0],
+              bckgDimensions[1]
+            );
+
+            // Draw label text
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#000';
+            ctx.fillText(
+              label,
+              node.x,
+              node.y + 12 + bckgDimensions[1] / 2
+            );
+          }
         }}
         onNodeClick={(node: any) => {
           if (onNodeClick) {
@@ -252,9 +299,13 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
         }}
         cooldownTicks={100}
         onEngineStop={() => {
-          setTimeout(() => {
-            graphRef.current?.zoomToFit(400, 50);
-          }, 100);
+          // Only zoom to fit on initial load or filter change, not on selection
+          if (!hasZoomedRef.current) {
+            setTimeout(() => {
+              graphRef.current?.zoomToFit(400, 50);
+              hasZoomedRef.current = true;
+            }, 100);
+          }
         }}
         enableNodeDrag={true}
         enableZoomInteraction={true}
