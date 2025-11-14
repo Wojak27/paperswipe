@@ -40,13 +40,16 @@ export async function POST(
 
     // Extract citations for all papers in project
     console.log(`[Project Extract Citations API] Starting extraction for project ${projectId}`);
-    const extractedCount = await extractProjectCitations(projectId, supabase);
+    const result = await extractProjectCitations(projectId, supabase);
 
     return NextResponse.json({
       success: true,
       projectId,
-      extractedCount,
-      message: `Extracted citations for ${extractedCount} papers`,
+      extractedCount: result.successCount,
+      successCount: result.successCount,
+      failureCount: result.failureCount,
+      errors: result.errors,
+      message: `Extracted citations: ${result.successCount} successful, ${result.failureCount} failed`,
     });
   } catch (error) {
     console.error('[Project Extract Citations API] Error:', error);

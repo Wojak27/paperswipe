@@ -2,7 +2,14 @@
 
 import { useState } from 'react';
 import { Button } from './ui/button';
+import { Loader2, MoreVertical, RotateCw } from 'lucide-react';
 import ProjectGraphView from './ProjectGraphView';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 import PaperPdfViewer from './PaperPdfViewer';
 import PaperMetadataView from './PaperMetadataView';
 import { useLayoutPreference } from '@/hooks/useLayoutPreference';
@@ -43,6 +50,9 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   const [selectedPaper, setSelectedPaper] = useState<PaperListPaper | null>(papersWithSavedAt[0] || null);
   const [selectedExternalCitation, setSelectedExternalCitation] = useState<string | null>(null);
   const [showGraph, setShowGraph] = useState(false);
+  const [extractingCitations, setExtractingCitations] = useState(false);
+  const [extractionProgress, setExtractionProgress] = useState({ current: 0, total: 0 });
+  const [showDebugMenu, setShowDebugMenu] = useState(false);
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
   const [showTagSelector, setShowTagSelector] = useState(false);
@@ -51,6 +61,96 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   const { layout, swapLayout } = useLayoutPreference();
   const { showToast } = useToast();
   const { setQuota } = useQuotaStore();
+
+  // Handle force refresh of citations
+  const handleForceRefresh = async () => {
+    if (!confirm('Force refresh will clear all citation data and re-extract from scratch. This may take a few minutes. Continue?')) {
+      return;
+    }
+
+    setExtractingCitations(true);
+    setShowDebugMenu(false);
+
+    try {
+      const response = await fetch(`/api/projects/${projectId}/extract-citations/force`, {
+        method: 'POST',
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        console.log(`[Force Refresh] Result:`, data);
+
+        showToast({
+          message: `Force refreshed ${data.resetCount} papers: ${data.successCount} successful, ${data.failureCount} failed`,
+          type: data.failureCount > 0 ? 'error' : 'success'
+        });
+
+        // Refresh the page to show new data
+        window.location.reload();
+      } else {
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        showToast({
+          message: errorData.error || 'Failed to force refresh citations',
+          type: 'error'
+        });
+      }
+    } catch (error) {
+      console.error('[Force Refresh] Error:', error);
+      showToast({
+        message: 'Failed to force refresh citations',
+        type: 'error'
+      });
+    } finally {
+      setExtractingCitations(false);
+    }
+  };
+
+  // Handle graph toggle with automatic citation extraction
+  const handleGraphToggle = async () => {
+    if (!showGraph) {
+      // Switching to graph view - check if citations need extraction
+      setExtractingCitations(true);
+      setExtractionProgress({ current: 0, total: papers.length });
+
+      try {
+        const response = await fetch(`/api/projects/${projectId}/extract-citations`, {
+          method: 'POST',
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          console.log(`[Citation Extraction] Result:`, data);
+
+          if (data.successCount > 0 || data.failureCount > 0) {
+            const message = data.failureCount > 0
+              ? `Extracted citations: ${data.successCount} successful, ${data.failureCount} failed`
+              : `Extracted citations from ${data.successCount} papers`;
+
+            showToast({
+              message,
+              type: data.failureCount > 0 ? 'error' : 'success'
+            });
+          }
+        } else {
+          // If extraction fails, still show the graph with existing data
+          console.error('[Citation Extraction] Failed to extract citations');
+          showToast({
+            message: 'Citation extraction encountered errors. Showing graph with existing data.',
+            type: 'error'
+          });
+        }
+      } catch (error) {
+        console.error('[Citation Extraction] Error:', error);
+        // Continue to show graph even if extraction fails
+      } finally {
+        setExtractingCitations(false);
+        setShowGraph(true);
+      }
+    } else {
+      // Switching back to list view
+      setShowGraph(false);
+    }
+  };
 
   // Handler functions for paper actions
   const handleAddToProject = (paper: PaperListPaper) => {
@@ -212,22 +312,60 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
       <div className="flex items-center justify-between mb-3 pb-2 border-b">
         <div className="flex items-center gap-2">
           <Button
-            onClick={() => setShowGraph(!showGraph)}
+            onClick={handleGraphToggle}
             variant="ghost"
             size="sm"
             className="h-8 text-xs"
+            disabled={extractingCitations}
           >
-            {showGraph ? 'Papers' : 'Graph'}
+            {extractingCitations ? 'Loading...' : showGraph ? 'Papers' : 'Graph'}
           </Button>
           <span className="text-xs text-muted-foreground">
             {papers.length} {papers.length === 1 ? 'paper' : 'papers'}
           </span>
         </div>
+
+        {/* Debug menu */}
+        {showGraph && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 w-8 p-0"
+                disabled={extractingCitations}
+              >
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={handleForceRefresh} disabled={extractingCitations}>
+                <RotateCw className="h-4 w-4 mr-2" />
+                Force Refresh Citations
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
 
       {/* Content area */}
       <div className="flex-1 overflow-hidden">
-        {showGraph ? (
+        {extractingCitations ? (
+          <div className="flex items-center justify-center h-full">
+            <div className="text-center max-w-md px-6">
+              <div className="mb-4 flex justify-center">
+                <Loader2 className="h-12 w-12 animate-spin text-primary" />
+              </div>
+              <h3 className="text-lg font-semibold mb-2">Extracting Citations</h3>
+              <p className="text-sm text-muted-foreground mb-4">
+                Analyzing your papers to discover referenced works and build the citation network...
+              </p>
+              <p className="text-xs text-muted-foreground">
+                This may take a moment for the first time. Results will be cached for future use.
+              </p>
+            </div>
+          </div>
+        ) : showGraph ? (
           <ProjectGraphView
             projectId={projectId}
             papers={papers}
