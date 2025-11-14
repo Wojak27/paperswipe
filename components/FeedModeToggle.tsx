@@ -3,16 +3,28 @@
 import { useFeedMode, FeedMode } from '@/hooks/useFeedMode';
 import { Sparkles, TrendingUp, Clock } from 'lucide-react';
 import { Button } from './ui/button';
+import { useAuthStore } from '@/lib/store';
 
 interface FeedModeToggleProps {
   className?: string;
   onModeChange?: (mode: FeedMode) => void;
+  onRecommendedClick?: () => void;
 }
 
-export default function FeedModeToggle({ className, onModeChange }: FeedModeToggleProps) {
+export default function FeedModeToggle({ className, onModeChange, onRecommendedClick }: FeedModeToggleProps) {
   const { mode, setMode, loading, isPro } = useFeedMode();
+  const { isAuthenticated } = useAuthStore();
 
   const handleModeChange = async (newMode: FeedMode) => {
+    // Special handling for RECOMMENDED mode
+    if (newMode === 'relevant') {
+      // Trigger the modal flow (handled by parent component)
+      if (onRecommendedClick) {
+        onRecommendedClick();
+      }
+      return;
+    }
+
     const success = await setMode(newMode);
     if (success && onModeChange) {
       onModeChange(newMode);
@@ -37,18 +49,11 @@ export default function FeedModeToggle({ className, onModeChange }: FeedModeTogg
     },
     {
       value: 'relevant' as FeedMode,
-      label: 'Relevant',
+      label: 'Recommended',
       icon: TrendingUp,
-      description: 'Papers similar to your interests',
-      available: true,
-    },
-    {
-      value: 'smart' as FeedMode,
-      label: 'Smart',
-      icon: Sparkles,
-      description: 'AI-powered personalized feed',
-      available: isPro,
-      proOnly: true,
+      description: 'AI-powered recommendations from your projects',
+      available: isAuthenticated,
+      requiresAuth: true,
     },
   ];
 
@@ -84,7 +89,9 @@ export default function FeedModeToggle({ className, onModeChange }: FeedModeTogg
               `}
               title={
                 isDisabled
-                  ? `${modeConfig.description} (Pro only)`
+                  ? modeConfig.proOnly
+                    ? `${modeConfig.description} (Pro only)`
+                    : `${modeConfig.description} (Sign in required)`
                   : modeConfig.description
               }
             >

@@ -1,5 +1,5 @@
 import { OpenAIEmbeddings } from '@langchain/openai';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createServiceClient } from '@/lib/supabase/server';
 
 /**
  * Vector Search Service using LangChain + OpenAI embeddings
@@ -22,6 +22,7 @@ export class VectorSearchService {
 
   /**
    * Generate and store embedding for a single paper
+   * Uses service client to bypass RLS policies for system operations
    */
   async embedPaper(paperId: string, title: string, abstract: string): Promise<void> {
     const text = `${title}\n\n${abstract || ''}`;
@@ -29,7 +30,8 @@ export class VectorSearchService {
     try {
       const embedding = await this.embeddings.embedQuery(text);
 
-      const supabase = await createClient();
+      // Use service client to bypass RLS for system embedding operations
+      const supabase = await createServiceClient();
       const { error } = await supabase
         .from('paper_embeddings')
         .upsert({

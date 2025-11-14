@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchRecentByCategories } from '@/lib/arxiv';
+import { fetchRecentByCategories, fetchRecentByCategoriesPaginated } from '@/lib/arxiv';
 import { rankBySeeds, deduplicatePapers } from '@/lib/recs';
 import { createClient } from '@/lib/supabase/server';
 import { generateAndStoreSlates } from '@/lib/slate-generator';
@@ -29,6 +29,47 @@ export async function GET(request: NextRequest) {
 
     const categories = catsParam ? catsParam.split(',') : [];
 
+    // NEW mode: Allow anonymous users with infinite scroll
+    if (mode === 'new') {
+      const start = parseInt(cursor || '0', 10);
+      const cats = categories.length > 0 ? categories : ['cs.AI', 'cs.LG'];
+
+      // Note: arXiv API's date sorting is unreliable, so we fetch by relevance
+      // and pagination. This gives us diverse papers in the selected categories.
+      const papers = await fetchRecentByCategoriesPaginated(cats, 20, start, 14);
+
+      // Get authenticated user to filter out their saved papers (optional for NEW mode)
+      const supabase = await createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+
+      let filteredPapers = papers;
+
+      // If user is authenticated, filter out already-interacted papers
+      if (user) {
+        const { data: interactions } = await supabase
+          .from('interactions')
+          .select('paper_id')
+          .eq('user_id', user.id)
+          .in('action', ['hot', 'bookmark', 'skip']);
+
+        if (interactions && interactions.length > 0) {
+          const excludedPaperIds = new Set(interactions.map(i => i.paper_id));
+          filteredPapers = papers.filter(p => !excludedPaperIds.has(p.id));
+        }
+      }
+
+      return NextResponse.json({
+        items: filteredPapers,
+        nextCursor: papers.length === 20 ? (start + 20).toString() : null,
+        hasMore: papers.length === 20,
+        mode: 'new',
+      }, {
+        headers: {
+          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+        },
+      });
+    }
+
     // Get authenticated user to filter out their saved papers
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -48,9 +89,9 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // NEW: Check if using feed mode (new/relevant/smart)
-    if (mode && ['new', 'relevant', 'smart'].includes(mode) && user) {
-      return await getFeedModeResponse(mode, user.id, supabase, excludedPaperIds);
+    // Check if using feed mode (relevant/smart - requires authentication)
+    if (mode && ['relevant', 'smart'].includes(mode) && user) {
+      return await getFeedModeResponse(mode, user.id, supabase, excludedPaperIds, categories);
     }
 
     // Decode seeds if provided
@@ -168,7 +209,8 @@ async function getFeedModeResponse(
   mode: FeedMode,
   userId: string,
   supabase: any,
-  excludedPaperIds: Set<string>
+  excludedPaperIds: Set<string>,
+  categories: string[] = []
 ): Promise<NextResponse> {
   const today = new Date().toISOString().split('T')[0];
 
@@ -198,10 +240,13 @@ async function getFeedModeResponse(
     .single();
 
   if (slateError || !slate || !slate.paper_ids || slate.paper_ids.length === 0) {
-    console.log(`[Feed Mode] No slate found for user ${userId}, mode ${mode}, falling back to live generation`);
+    console.log(`[Feed Mode] No slate found for user ${userId}, mode ${mode}, date ${today}`);
+    console.log(`[Feed Mode] Error:`, slateError);
+    console.log(`[Feed Mode] Slate data:`, slate);
+    console.log(`[Feed Mode] Falling back to live generation`);
 
     // Fallback: generate on-the-fly (this should rarely happen)
-    return await generateFeedModeLive(mode, userId, supabase, excludedPaperIds);
+    return await generateFeedModeLive(mode, userId, supabase, excludedPaperIds, categories);
   }
 
   // Filter out papers user has interacted with since slate generation
@@ -211,7 +256,7 @@ async function getFeedModeResponse(
 
   if (filteredPaperIds.length === 0) {
     console.log(`[Feed Mode] All slate papers filtered out, generating live`);
-    return await generateFeedModeLive(mode, userId, supabase, excludedPaperIds);
+    return await generateFeedModeLive(mode, userId, supabase, excludedPaperIds, categories);
   }
 
   // Get full paper data
@@ -230,10 +275,18 @@ async function getFeedModeResponse(
 
   // Preserve slate order
   const paperMap = new Map(papers.map((p: any) => [p.id, p]));
-  const orderedPapers = filteredPaperIds
+  let orderedPapers = filteredPaperIds
     .slice(0, 20)
     .map((id: string) => paperMap.get(id))
     .filter(Boolean);
+
+  // Filter by categories if specified
+  if (categories.length > 0) {
+    orderedPapers = orderedPapers.filter((paper: any) =>
+      paper.categories.some((cat: string) => categories.includes(cat))
+    );
+    console.log(`[Feed Mode] Filtered by categories ${categories.join(',')}: ${orderedPapers.length} papers remain`);
+  }
 
   // Track impressions for these papers
   await trackImpressions(userId, orderedPapers.map((p: any) => p.id), supabase);
@@ -251,65 +304,100 @@ async function getFeedModeResponse(
 
 /**
  * Generate feed mode response live (fallback when slate doesn't exist)
- * Triggers on-demand slate generation in the background
+ * Actually generates the slate synchronously and returns the result
  */
 async function generateFeedModeLive(
   mode: FeedMode,
   userId: string,
   supabase: any,
-  excludedPaperIds: Set<string>
+  excludedPaperIds: Set<string>,
+  categories: string[] = []
 ): Promise<NextResponse> {
   console.log(`[On-Demand Generation] Generating slate for user ${userId}, mode ${mode}`);
 
   const today = new Date().toISOString().split('T')[0];
 
   try {
-    // Generate and store slates for this user (non-blocking)
-    // Don't await - let it run in the background to avoid timeout
-    generateAndStoreSlates(userId, today, supabase, excludedPaperIds).catch(error => {
-      console.error(`[On-Demand Generation] Background generation failed for user ${userId}:`, error);
-    });
+    // Generate slates synchronously (we need the result immediately)
+    await generateAndStoreSlates(userId, today, supabase, excludedPaperIds);
 
-    // Meanwhile, return a quick fallback response
-    // Get recent papers from popular categories
+    // Now fetch the generated slate
+    const { data: slate } = await supabase
+      .from('user_slates')
+      .select('paper_ids')
+      .eq('user_id', userId)
+      .eq('date', today)
+      .eq('mode', mode)
+      .single();
+
+    if (!slate || !slate.paper_ids || slate.paper_ids.length === 0) {
+      console.error('[On-Demand Generation] Slate generation succeeded but no paper IDs found');
+      throw new Error('No papers in generated slate');
+    }
+
+    // Get full paper data
     const { data: papers } = await supabase
       .from('papers')
       .select('*')
-      .gte('published_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
-      .order('published_at', { ascending: false })
-      .limit(20);
+      .in('id', slate.paper_ids.slice(0, 20));
 
-    const filtered = (papers || []).filter((p: any) => !excludedPaperIds.has(p.id));
+    if (!papers || papers.length === 0) {
+      console.error('[On-Demand Generation] No papers found for generated slate IDs');
+      throw new Error('No papers found for slate');
+    }
+
+    // Preserve slate order
+    const paperMap = new Map(papers.map((p: any) => [p.id, p]));
+    let orderedPapers = slate.paper_ids
+      .slice(0, 20)
+      .map((id: string) => paperMap.get(id))
+      .filter(Boolean);
+
+    // Filter by categories if specified
+    if (categories.length > 0) {
+      orderedPapers = orderedPapers.filter((paper: any) =>
+        paper.categories.some((cat: string) => categories.includes(cat))
+      );
+      console.log(`[On-Demand Generation] Filtered by categories: ${orderedPapers.length} papers remain`);
+    }
+
+    // Track impressions
+    await trackImpressions(userId, orderedPapers.map((p: any) => p.id), supabase);
 
     return NextResponse.json({
-      items: filtered,
+      items: orderedPapers,
       nextCursor: null,
       mode,
-      fallback: true,
-      message: 'Generating personalized recommendations in background. Refresh in a few moments for better results.',
+      generated: true, // Indicate this was generated on-demand
     }, {
       headers: {
-        'Cache-Control': 'private, s-maxage=10', // Short cache since slate will be ready soon
+        'Cache-Control': 'private, s-maxage=60, stale-while-revalidate=120',
       },
     });
   } catch (error) {
     console.error('[On-Demand Generation] Error:', error);
 
-    // Still return fallback papers even if generation fails
+    // Fallback: Get recent papers, but at least respect the mode intent
+    console.log('[On-Demand Generation] Using emergency fallback');
+
+    const cutoffDays = mode === 'new' ? 7 : 30;
     const { data: papers } = await supabase
       .from('papers')
       .select('*')
-      .gte('published_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
+      .gte('published_at', new Date(Date.now() - cutoffDays * 24 * 60 * 60 * 1000).toISOString())
       .order('published_at', { ascending: false })
-      .limit(20);
+      .limit(50);
 
-    const filtered = (papers || []).filter((p: any) => !excludedPaperIds.has(p.id));
+    const filtered = (papers || [])
+      .filter((p: any) => !excludedPaperIds.has(p.id))
+      .slice(0, 20);
 
     return NextResponse.json({
       items: filtered,
       nextCursor: null,
       mode,
       fallback: true,
+      message: 'Using fallback papers. Please try refreshing in a moment.',
     }, {
       headers: {
         'Cache-Control': 'private, s-maxage=30',

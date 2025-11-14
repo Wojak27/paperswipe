@@ -11,6 +11,8 @@ import PaywallCard from "./PaywallCard";
 import BookmarkDialog from "./BookmarkDialog";
 import DeckSettings, { DeckSettingsType } from "./DeckSettings";
 import FeedModeToggle from "./FeedModeToggle";
+import RecommendedFeedModal from "./RecommendedFeedModal";
+import ProjectRequiredModal from "./ProjectRequiredModal";
 import { ArxivPaper, ARXIV_CATEGORIES } from "@/lib/arxiv";
 import { useAuthStore, useQuotaStore } from "@/lib/store";
 import { useToast } from "@/components/ui/toast";
@@ -40,6 +42,13 @@ export default function Deck({ initialPapers }: DeckProps) {
   const [currentCategories, setCurrentCategories] = useState<string[]>([]);
   const [hasMorePapers, setHasMorePapers] = useState(true);
   const [scrollLocked, setScrollLocked] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [showRecommendedModal, setShowRecommendedModal] = useState(false);
+  const [showProjectRequiredModal, setShowProjectRequiredModal] = useState(false);
+  const [recommendedMode, setRecommendedMode] = useState<{
+    active: boolean;
+    projectId: string | null;
+  }>({ active: false, projectId: null });
   const cardRef = useRef<SimpleSwipeCardRef>(null);
 
   const { isAuthenticated } = useAuthStore();
@@ -87,15 +96,17 @@ export default function Deck({ initialPapers }: DeckProps) {
     const remainingPapers = papers.length - currentIndex;
 
     // If less than 3 papers remaining and not already loading, fetch more
+    // Don't trigger while papers are being loaded initially
     if (
       remainingPapers < 3 &&
       !isLoadingMore &&
+      !isLoadingPapers &&
       !showPaywall &&
       hasMorePapers
     ) {
       fetchMorePapers();
     }
-  }, [currentIndex, papers.length, isLoadingMore, showPaywall, hasMorePapers]);
+  }, [currentIndex, papers.length, isLoadingMore, isLoadingPapers, showPaywall, hasMorePapers]);
 
   // Reset scroll lock when card changes
   useEffect(() => {
@@ -187,16 +198,38 @@ export default function Deck({ initialPapers }: DeckProps) {
       if (currentCategories.length > 0) {
         params.set("cats", currentCategories.join(","));
       }
-      // Add feed mode parameter
-      params.set("mode", feedMode);
 
-      const response = await fetch(`/api/papers?${params.toString()}`);
+      // Add cursor for pagination
+      if (nextCursor) {
+        params.set("cursor", nextCursor);
+      }
+
+      let response;
+
+      // Check if we're in recommended mode
+      if (recommendedMode.active && recommendedMode.projectId) {
+        // Fetch more recommended papers
+        params.set("projectId", recommendedMode.projectId);
+        response = await fetch(`/api/papers/recommended?${params.toString()}`);
+      } else {
+        // Normal feed mode
+        params.set("mode", feedMode);
+        response = await fetch(`/api/papers?${params.toString()}`);
+      }
+
       if (!response.ok) {
         throw new Error("Failed to fetch more papers");
       }
 
       const data = await response.json();
       const newPapers = data.items || [];
+
+      // Update cursor for next fetch
+      if (data.nextCursor) {
+        setNextCursor(data.nextCursor);
+      } else {
+        setHasMorePapers(false);
+      }
 
       if (newPapers.length > 0) {
         // Append new papers, filtering out any duplicates
@@ -395,6 +428,9 @@ export default function Deck({ initialPapers }: DeckProps) {
       // Save categories for future fetches
       setCurrentCategories(settings.categories);
 
+      // Clear recommended mode when changing settings
+      setRecommendedMode({ active: false, projectId: null });
+
       // Build query params
       const params = new URLSearchParams();
       params.set("cats", settings.categories.join(","));
@@ -412,6 +448,7 @@ export default function Deck({ initialPapers }: DeckProps) {
       setPapers(data.items || []);
       setCurrentIndex(0);
       setHasMorePapers(true);
+      setNextCursor(data.nextCursor || null);
 
       showToast({
         message: `Loaded ${data.items?.length || 0} papers`,
@@ -438,6 +475,9 @@ export default function Deck({ initialPapers }: DeckProps) {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
+
+    // Clear recommended mode when switching feed modes
+    setRecommendedMode({ active: false, projectId: null });
 
     // Show loading state immediately
     setIsLoadingPapers(true);
@@ -470,6 +510,7 @@ export default function Deck({ initialPapers }: DeckProps) {
         setPapers(data.items || []);
         setCurrentIndex(0);
         setHasMorePapers(true);
+        setNextCursor(data.nextCursor || null);
 
         showToast({
           message: `Switched to ${newMode} mode`,
@@ -493,6 +534,86 @@ export default function Deck({ initialPapers }: DeckProps) {
     }, 300); // 300ms debounce delay
   };
 
+  const handleRecommendedClick = async () => {
+    // If not authenticated, show auth modal
+    if (!isAuthenticated) {
+      setShowAuthModal(true);
+      return;
+    }
+
+    // Check if user has projects
+    try {
+      const response = await fetch("/api/projects");
+      if (!response.ok) {
+        throw new Error("Failed to fetch projects");
+      }
+      const data = await response.json();
+      const projects = data.projects || [];
+
+      if (projects.length === 0) {
+        // No projects, show project required modal
+        setShowProjectRequiredModal(true);
+      } else {
+        // Has projects, show project selector modal
+        setShowRecommendedModal(true);
+      }
+    } catch (error) {
+      console.error("Error checking projects:", error);
+      showToast({
+        message: "Failed to check projects",
+        type: "error",
+      });
+    }
+  };
+
+  const handleProjectSelect = async (projectId: string) => {
+    console.log("[Deck] Selected project for recommendations:", projectId);
+    setIsLoadingPapers(true);
+
+    try {
+      // Fetch recommended papers for this project
+      const params = new URLSearchParams();
+      params.set("projectId", projectId);
+      if (currentCategories.length > 0) {
+        params.set("cats", currentCategories.join(","));
+      }
+
+      const response = await fetch(`/api/papers/recommended?${params.toString()}`);
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || "Failed to fetch recommended papers");
+      }
+
+      const data = await response.json();
+
+      // Enable recommended mode FIRST, before setting papers
+      // This ensures the infinite scroll effect sees the correct mode
+      setRecommendedMode({ active: true, projectId });
+
+      // Reset deck with recommended papers
+      // Use a microtask to ensure recommendedMode update is processed
+      setTimeout(() => {
+        setPapers(data.items || []);
+        setCurrentIndex(0);
+        setHasMorePapers(true);
+        setNextCursor(data.nextCursor || null);
+        setIsLoadingPapers(false);
+
+        showToast({
+          message: `Loaded recommendations from ${data.projectName}`,
+          type: "success",
+        });
+      }, 0);
+    } catch (error) {
+      console.error("Error fetching recommended papers:", error);
+      showToast({
+        message: error instanceof Error ? error.message : "Failed to load recommendations",
+        type: "error",
+      });
+      setIsLoadingPapers(false);
+    }
+  };
+
   return (
     <PDFCacheProvider>
       <DeckSettings
@@ -504,12 +625,15 @@ export default function Deck({ initialPapers }: DeckProps) {
       {/* Main Flex Column Layout - A, B, C stacked vertically */}
       <div className="flex flex-col h-full overflow-hidden">
         {/* Component A: Feed Mode Toggle and Categories */}
-        {isAuthenticated && (
-          <div className="flex-shrink-0 bg-background border-b border-border">
-            <div className="w-full max-w-2xl mx-auto py-3 px-2 sm:px-4 flex flex-row lg:flex-col justify-between lg:justify-normal items-center gap-3">
-              <FeedModeToggle onModeChange={handleFeedModeChange} />
+        <div className="flex-shrink-0 bg-background border-b border-border">
+          <div className="w-full max-w-2xl mx-auto py-3 px-2 sm:px-4 flex flex-row lg:flex-col justify-between lg:justify-normal items-center gap-3">
+            <FeedModeToggle
+              onModeChange={handleFeedModeChange}
+              onRecommendedClick={handleRecommendedClick}
+            />
 
-              {/* Category Pills Display */}
+            {/* Category Pills Display - only show for authenticated users */}
+            {isAuthenticated && (
               <div className="flex flex-wrap items-center justify-center gap-2">
                 {currentCategories.length === 0 ? (
                   <Button
@@ -559,9 +683,9 @@ export default function Deck({ initialPapers }: DeckProps) {
                   </>
                 )}
               </div>
-            </div>
+            )}
           </div>
-        )}
+        </div>
 
         {/* Component B: Card Stack - Flexible height, scrollable */}
         <div className="flex-1 overflow-hidden flex items-center justify-center px-2 sm:px-4 relative">
@@ -706,6 +830,17 @@ export default function Deck({ initialPapers }: DeckProps) {
       <AuthGateModal
         open={showAuthModal}
         onClose={() => setShowAuthModal(false)}
+      />
+
+      <RecommendedFeedModal
+        open={showRecommendedModal}
+        onClose={() => setShowRecommendedModal(false)}
+        onProjectSelect={handleProjectSelect}
+      />
+
+      <ProjectRequiredModal
+        open={showProjectRequiredModal}
+        onClose={() => setShowProjectRequiredModal(false)}
       />
 
       {paperToBookmark && (

@@ -6,6 +6,10 @@ async function getDeckPapers(searchParams: { cats?: string; seeds?: string }): P
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
   const params = new URLSearchParams();
+
+  // Always use NEW mode for /deck page
+  params.set('mode', 'new');
+
   if (searchParams.cats) params.set('cats', searchParams.cats);
   if (searchParams.seeds) params.set('seeds', searchParams.seeds);
 

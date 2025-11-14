@@ -12,7 +12,7 @@ import { getExplorationPapers, getUserExplorationWeight } from '@/lib/exploratio
 import { getVectorSearchService } from '@/lib/vectorSearch';
 
 const SLATE_SIZE = 100; // Papers per slate
-const NEW_MODE_DAYS = 2; // Last 48 hours
+const NEW_MODE_DAYS = 7; // Last 7 days (was 2, but ArXiv doesn't always have fresh papers)
 const RELEVANT_MODE_DAYS = 30; // Last 30 days
 
 export interface SlateGenerationResult {

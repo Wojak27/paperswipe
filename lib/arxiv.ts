@@ -73,6 +73,54 @@ async function fetchWithRetry(
 }
 
 /**
+ * Fetch papers from arXiv API by category with pagination support
+ */
+export async function fetchRecentByCategoriesPaginated(
+  categories: string[],
+  maxResults = 20,
+  start = 0,
+  daysBack = 14
+): Promise<ArxivPaper[]> {
+  // Build search query - use broad keyword searches that tend to surface recent papers
+  // Combined with category filtering
+  const catQuery = categories.map(cat => `cat:${cat}`).join(' OR ');
+
+  // Add popular recent keywords to encourage newer papers in results
+  const keywordBoosts = [
+    'transformer', 'diffusion', 'LLM', 'large language model',
+    'neural network', 'deep learning', 'reinforcement learning',
+    'computer vision', 'NLP', 'generative', 'attention'
+  ];
+
+  const keywordQuery = keywordBoosts.map(kw => `all:${kw}`).join(' OR ');
+  const combinedQuery = `(${catQuery}) AND (${keywordQuery})`;
+
+  const searchQuery = `search_query=${encodeURIComponent(combinedQuery)}&start=${start}&max_results=${maxResults}&sortBy=submittedDate&sortOrder=descending`;
+
+  const url = `https://export.arxiv.org/api/query?${searchQuery}`;
+
+  try {
+    const response = await fetchWithRetry(url, {
+      next: { revalidate: 300 }, // Cache for 5 minutes
+    });
+
+    if (!response.ok) {
+      throw new Error(`arXiv API error: ${response.status}`);
+    }
+
+    const xmlText = await response.text();
+    const papers = parseArxivXML(xmlText);
+
+    console.log(`[arXiv] Fetched ${papers.length} papers for categories ${categories.join(',')}`);
+
+    return papers;
+  } catch (error) {
+    console.error('Error fetching from arXiv:', error);
+    return [];
+  }
+}
+
+/**
  * Fetch papers from arXiv API by category
  */
 export async function fetchRecentByCategories(
@@ -82,7 +130,6 @@ export async function fetchRecentByCategories(
 ): Promise<ArxivPaper[]> {
   const pastDate = new Date();
   pastDate.setDate(pastDate.getDate() - daysBack);
-  const dateFilter = pastDate.toISOString().split('T')[0].replace(/-/g, '');
 
   // Build search query for categories
   const catQuery = categories.map(cat => `cat:${cat}`).join(' OR ');
@@ -100,7 +147,17 @@ export async function fetchRecentByCategories(
     }
 
     const xmlText = await response.text();
-    return parseArxivXML(xmlText);
+    const papers = parseArxivXML(xmlText);
+
+    // Filter papers by date (arXiv API doesn't support date filtering natively)
+    const filteredPapers = papers.filter(paper => {
+      const publishedDate = new Date(paper.published_at);
+      return publishedDate >= pastDate;
+    });
+
+    console.log(`[arXiv] Fetched ${papers.length} papers, ${filteredPapers.length} within last ${daysBack} days`);
+
+    return filteredPapers;
   } catch (error) {
     console.error('Error fetching from arXiv:', error);
     return [];
@@ -196,8 +253,8 @@ function parseArxivXML(xmlText: string): ArxivPaper[] {
       const authorMatches = entryXML.matchAll(/<author>[\s\S]*?<name>(.*?)<\/name>[\s\S]*?<\/author>/g);
       const authors = Array.from(authorMatches, m => cleanText(m[1]));
 
-      // Extract categories
-      const categoryMatches = entryXML.matchAll(/<category term="(.*?)"\/>/g);
+      // Extract categories (only the term attribute value)
+      const categoryMatches = entryXML.matchAll(/<category term="([^"]+)"/g);
       const categories = Array.from(categoryMatches, m => m[1]);
 
       // Extract published date
