@@ -37,10 +37,12 @@ interface ProjectGraphViewProps {
   projectId: string;
   papers?: any[];
   selectedPaperId?: string | null;
+  showExternalReferences?: boolean;
   onNodeClick?: (paperId: string, isExternal: boolean) => void;
 }
 
-export default function ProjectGraphView({ projectId, selectedPaperId, onNodeClick }: ProjectGraphViewProps) {
+export default function ProjectGraphView({ projectId, selectedPaperId, showExternalReferences = true, onNodeClick }: ProjectGraphViewProps) {
+  const [rawGraphData, setRawGraphData] = useState<GraphData>({ nodes: [], links: [] });
   const [graphData, setGraphData] = useState<GraphData>({ nodes: [], links: [] });
   const [loading, setLoading] = useState(true);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
@@ -51,6 +53,22 @@ export default function ProjectGraphView({ projectId, selectedPaperId, onNodeCli
   useEffect(() => {
     fetchGraphData();
   }, [projectId]);
+
+  // Filter graph data based on showExternalReferences
+  useEffect(() => {
+    if (showExternalReferences) {
+      setGraphData(rawGraphData);
+    } else {
+      // Only show nodes and links between project papers
+      const projectNodes = rawGraphData.nodes.filter(node => node.inProject);
+      const projectNodeIds = new Set(projectNodes.map(node => node.id));
+      const projectLinks = rawGraphData.links.filter(link =>
+        projectNodeIds.has(typeof link.source === 'string' ? link.source : (link.source as any).id) &&
+        projectNodeIds.has(typeof link.target === 'string' ? link.target : (link.target as any).id)
+      );
+      setGraphData({ nodes: projectNodes, links: projectLinks });
+    }
+  }, [showExternalReferences, rawGraphData]);
 
   // Handle responsive sizing
   useEffect(() => {
@@ -92,7 +110,7 @@ export default function ProjectGraphView({ projectId, selectedPaperId, onNodeCli
       }
 
       const data = await response.json();
-      setGraphData(data);
+      setRawGraphData(data);
     } catch (error) {
       console.error('Error fetching graph data:', error);
       showToast({
@@ -140,7 +158,8 @@ export default function ProjectGraphView({ projectId, selectedPaperId, onNodeCli
         linkWidth={(link: any) => Math.max(link.value, 1)}
         linkDirectionalArrowLength={6}
         linkDirectionalArrowRelPos={1}
-        linkDirectionalParticles={2}
+        linkDirectionalParticles={1}
+        linkDirectionalParticleSpeed={0.002}
         linkDirectionalParticleWidth={(link: any) => Math.max(link.value * 2, 2)}
         linkColor={() => 'rgba(100, 100, 100, 0.4)'}
         nodeCanvasObject={(node: any, ctx: CanvasRenderingContext2D, globalScale: number) => {

@@ -168,8 +168,11 @@ export async function fetchReferences(
       }
     }
 
-    console.log(`[Semantic Scholar] Found ${citations.length} references for arXiv:${cleanId}`);
-    return citations;
+    // Deduplicate citations (e.g., same paper with both arXiv ID and DOI)
+    const deduplicated = deduplicateCitations(citations);
+
+    console.log(`[Semantic Scholar] Found ${citations.length} references (${deduplicated.length} unique) for arXiv:${cleanId}`);
+    return deduplicated;
   } catch (error) {
     console.error(`[Semantic Scholar] Error fetching references for ${arxivId}:`, error);
     return [];
@@ -232,6 +235,40 @@ export async function fetchCitations(
     console.error(`[Semantic Scholar] Error fetching citations for ${arxivId}:`, error);
     return [];
   }
+}
+
+/**
+ * Normalize citation identifier to prefer arXiv ID
+ * If a paper has both DOI and arXiv ID, we want to use arXiv ID consistently
+ */
+export function normalizeCitationId(identifier: string): string {
+  // Already an arXiv ID - return as is
+  if (/^\d{4}\.\d{4,5}(v\d+)?$/.test(identifier)) {
+    return identifier;
+  }
+
+  // For now, return as-is for DOI and titles
+  // In the future, could add API calls to resolve DOI -> arXiv ID
+  return identifier;
+}
+
+/**
+ * Deduplicate citations by normalizing identifiers
+ * Merges multiple references to the same paper (e.g., both arXiv ID and DOI)
+ */
+export function deduplicateCitations(citations: string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const citation of citations) {
+    const normalized = normalizeCitationId(citation);
+    if (!seen.has(normalized)) {
+      seen.add(normalized);
+      result.push(normalized);
+    }
+  }
+
+  return result;
 }
 
 /**

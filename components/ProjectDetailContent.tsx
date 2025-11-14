@@ -50,6 +50,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   const [selectedPaper, setSelectedPaper] = useState<PaperListPaper | null>(papersWithSavedAt[0] || null);
   const [selectedExternalCitation, setSelectedExternalCitation] = useState<string | null>(null);
   const [showGraph, setShowGraph] = useState(false);
+  const [showExternalReferences, setShowExternalReferences] = useState(true);
   const [extractingCitations, setExtractingCitations] = useState(false);
   const [extractionProgress, setExtractionProgress] = useState({ current: 0, total: 0 });
   const [showDebugMenu, setShowDebugMenu] = useState(false);
@@ -339,6 +340,15 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => setShowExternalReferences(!showExternalReferences)}>
+                <input
+                  type="checkbox"
+                  checked={showExternalReferences}
+                  onChange={() => {}}
+                  className="h-4 w-4 mr-2"
+                />
+                Show External References
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={handleForceRefresh} disabled={extractingCitations}>
                 <RotateCw className="h-4 w-4 mr-2" />
                 Force Refresh Citations
@@ -370,6 +380,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
             projectId={projectId}
             papers={papers}
             selectedPaperId={selectedPaper?.id || selectedExternalCitation || null}
+            showExternalReferences={showExternalReferences}
             onNodeClick={(nodeId, isExternal) => {
               if (isExternal) {
                 // External citation clicked - show metadata view
