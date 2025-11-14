@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { extractCitations, storeCitations } from '@/lib/citation-extractor';
+import { extractCitationsWithFallback, storeCitations } from '@/lib/citation-extractor';
 
 export const runtime = 'edge';
 export const maxDuration = 60; // 60 seconds for citation extraction
@@ -50,18 +50,27 @@ export async function POST(
       }
     }
 
-    // Extract citations
-    console.log(`[Extract Citations API] Extracting citations for paper ${paperId}`);
-    const citations = await extractCitations(paper.title, paper.abstract);
+    // The paper ID is the arXiv ID in this schema
+    const arxivId = paperId;
 
-    // Store citations
-    await storeCitations(paperId, citations, supabase);
+    // Extract citations using Semantic Scholar first, then LLM fallback
+    console.log(`[Extract Citations API] Extracting citations for paper ${paperId}`);
+    const result = await extractCitationsWithFallback(
+      paperId,
+      paper.title,
+      paper.abstract,
+      arxivId
+    );
+
+    // Store citations with source
+    await storeCitations(paperId, result.citations, result.source, supabase);
 
     return NextResponse.json({
       success: true,
       paperId,
-      citationsCount: citations.length,
-      citations,
+      citationsCount: result.citations.length,
+      citations: result.citations,
+      source: result.source,
     });
   } catch (error) {
     console.error('[Extract Citations API] Error:', error);

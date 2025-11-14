@@ -1,11 +1,52 @@
 import { ChatOpenAI } from "@langchain/openai";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
+import { fetchReferences } from "./semantic-scholar";
 
 /**
- * Extract citation information from a paper's abstract and title
+ * Extract citation information from a paper using Semantic Scholar API
+ * Falls back to LLM extraction if Semantic Scholar doesn't have the paper
+ *
+ * @param paperId - The paper's ID (can be arXiv ID or other identifier)
+ * @param title - The paper's title
+ * @param abstract - The paper's abstract
+ * @param arxivId - Optional arXiv ID if known
+ * @returns Array of citation identifiers (arXiv IDs, DOIs, or titles)
+ */
+export async function extractCitationsWithFallback(
+  paperId: string,
+  title: string,
+  abstract: string,
+  arxivId?: string
+): Promise<{ citations: string[]; source: 'semantic_scholar' | 'llm' }> {
+  // Try Semantic Scholar first if we have an arXiv ID
+  if (arxivId) {
+    try {
+      console.log(`[Citation Extractor] Trying Semantic Scholar for arXiv:${arxivId}`);
+      const citations = await fetchReferences(arxivId);
+
+      if (citations.length > 0) {
+        console.log(`[Citation Extractor] ✅ Semantic Scholar found ${citations.length} references for ${arxivId}`);
+        return { citations, source: 'semantic_scholar' };
+      } else {
+        console.log(`[Citation Extractor] Semantic Scholar returned no references for ${arxivId}, falling back to LLM`);
+      }
+    } catch (error) {
+      console.error(`[Citation Extractor] Semantic Scholar error for ${arxivId}, falling back to LLM:`, error);
+    }
+  } else {
+    console.log(`[Citation Extractor] No arXiv ID available for ${paperId}, using LLM extraction`);
+  }
+
+  // Fallback to LLM extraction
+  const citations = await extractCitationsLLM(title, abstract);
+  return { citations, source: 'llm' };
+}
+
+/**
+ * Extract citation information from a paper's abstract and title using LLM
  * Returns array of arXiv IDs or titles that can be searched
  */
-export async function extractCitations(
+export async function extractCitationsLLM(
   title: string,
   abstract: string
 ): Promise<string[]> {
@@ -79,9 +120,10 @@ Extract any cited works, methods, or models from this paper.`;
 
 /**
  * Extract citations for multiple papers in batch with error handling
+ * Uses Semantic Scholar API first, falls back to LLM
  */
 export async function extractCitationsBatch(
-  papers: Array<{ id: string; title: string; abstract: string }>,
+  papers: Array<{ id: string; title: string; abstract: string; abs_url?: string }>,
   supabase: any
 ): Promise<{ successes: Map<string, string[]>; failures: Map<string, string> }> {
   const successes = new Map<string, string[]>();
@@ -90,11 +132,21 @@ export async function extractCitationsBatch(
   // Process papers sequentially to avoid rate limits
   for (const paper of papers) {
     try {
-      const citations = await extractCitations(paper.title, paper.abstract);
-      successes.set(paper.id, citations);
+      // The paper id IS the arXiv ID in this schema
+      const arxivId = paper.id;
 
-      // Store successful extraction
-      await storeCitations(paper.id, citations, supabase);
+      // Try Semantic Scholar first, then fall back to LLM
+      const result = await extractCitationsWithFallback(
+        paper.id,
+        paper.title,
+        paper.abstract,
+        arxivId
+      );
+
+      successes.set(paper.id, result.citations);
+
+      // Store successful extraction with source
+      await storeCitations(paper.id, result.citations, result.source, supabase);
     } catch (error: any) {
       const errorMsg = error?.message || 'Unknown error during extraction';
       console.error(`[Citation Extractor] Failed to extract citations for ${paper.id}:`, errorMsg);
@@ -117,6 +169,7 @@ export async function extractCitationsBatch(
 export async function storeCitations(
   paperId: string,
   citations: string[],
+  source: 'semantic_scholar' | 'llm' | 'manual',
   supabase: any
 ): Promise<void> {
   try {
@@ -127,13 +180,14 @@ export async function storeCitations(
         citations_extracted_at: new Date().toISOString(),
         citation_extraction_error: null, // Clear any previous errors
         citation_extraction_attempts: 0, // Reset attempts on success
+        citation_source: source, // Track extraction source
       })
       .eq('id', paperId);
 
     if (error) {
       console.error(`[Citation Extractor] Failed to store citations for ${paperId}:`, error);
     } else {
-      console.log(`[Citation Extractor] Stored ${citations.length} citations for ${paperId}`);
+      console.log(`[Citation Extractor] Stored ${citations.length} citations for ${paperId} (source: ${source})`);
     }
   } catch (error) {
     console.error(`[Citation Extractor] Error storing citations for ${paperId}:`, error);
@@ -183,8 +237,8 @@ export async function storeExtractionError(
 export async function getPapersNeedingExtraction(
   projectId: string,
   supabase: any,
-  limit: number = 10
-): Promise<Array<{ id: string; title: string; abstract: string }>> {
+  limit: number = 100
+): Promise<Array<{ id: string; title: string; abstract: string; abs_url?: string }>> {
   // Get papers in project
   const { data: projectPapers } = await supabase
     .from('project_papers')
@@ -205,29 +259,61 @@ export async function getPapersNeedingExtraction(
 
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
-  const { data: papers } = await supabase
+  // Query 1: Never extracted (citations_extracted_at IS NULL)
+  const { data: neverExtracted, error: error1 } = await supabase
     .from('papers')
-    .select('id, title, abstract, citations_extracted_at, citation_extraction_error, citation_extraction_attempts, cited_papers')
+    .select('id, title, abstract, abs_url')
     .in('id', paperIds)
-    .or(`citations_extracted_at.is.null,and(citation_extraction_error.not.is.null,citations_extracted_at.lt.${oneDayAgo})`)
-    .lt('citation_extraction_attempts', 3) // Don't retry more than 3 times
+    .is('citations_extracted_at', null)
     .limit(limit);
 
-  // Also include papers with empty cited_papers arrays that were marked as extracted
-  const { data: silentFailures } = await supabase
+  if (error1) {
+    console.error('[Citation Extractor] Error fetching never-extracted papers:', error1);
+  }
+
+  // Query 2: Failed extractions with cooldown (retry after 24 hours)
+  const { data: failedPapers, error: error2 } = await supabase
     .from('papers')
-    .select('id, title, abstract')
+    .select('id, title, abstract, abs_url')
+    .in('id', paperIds)
+    .not('citation_extraction_error', 'is', null)
+    .lt('citations_extracted_at', oneDayAgo)
+    .lt('citation_extraction_attempts', 3)
+    .limit(limit);
+
+  if (error2) {
+    console.error('[Citation Extractor] Error fetching failed papers:', error2);
+  }
+
+  // Query 3: Silent failures (marked as extracted but empty citations)
+  const { data: silentFailures, error: error3 } = await supabase
+    .from('papers')
+    .select('id, title, abstract, abs_url')
     .in('id', paperIds)
     .not('citations_extracted_at', 'is', null)
     .is('citation_extraction_error', null)
-    .eq('cited_papers', '{}') // Empty array
-    .limit(Math.max(limit - (papers?.length || 0), 0));
+    .eq('cited_papers', '{}')
+    .limit(limit);
 
-  const allPapers = [...(papers || []), ...(silentFailures || [])];
+  if (error3) {
+    console.error('[Citation Extractor] Error fetching silent failures:', error3);
+  }
 
-  console.log(`[Citation Extractor] Found ${allPapers.length} papers needing extraction (${papers?.length || 0} new/retry, ${silentFailures?.length || 0} silent failures)`);
+  // Combine and deduplicate
+  const allPapers = [
+    ...(neverExtracted || []),
+    ...(failedPapers || []),
+    ...(silentFailures || [])
+  ];
 
-  return allPapers.slice(0, limit);
+  // Remove duplicates based on id
+  const uniquePapers = Array.from(
+    new Map(allPapers.map(paper => [paper.id, paper])).values()
+  );
+
+  console.log(`[Citation Extractor] Found ${uniquePapers.length} papers needing extraction (${neverExtracted?.length || 0} never extracted, ${failedPapers?.length || 0} failed retries, ${silentFailures?.length || 0} silent failures)`);
+
+  return uniquePapers.slice(0, limit);
 }
 
 /**

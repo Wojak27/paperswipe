@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchPaperById } from '@/lib/arxiv';
+import { fetchById } from '@/lib/arxiv';
 
 export const runtime = 'edge';
 
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
       console.log(`[Resolve API] Detected arXiv ID: ${arxivId}`);
 
       try {
-        const paper = await fetchPaperById(arxivId);
+        const paper = await fetchById(arxivId);
         if (paper) {
           return NextResponse.json(paper, {
             headers: {
