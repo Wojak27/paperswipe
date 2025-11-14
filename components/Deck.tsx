@@ -486,7 +486,10 @@ export default function Deck({ initialPapers }: DeckProps) {
   };
 
   const handleFeedModeChange = async (newMode: FeedMode) => {
-    console.log(`[Deck] Switching feed mode to: ${newMode}`);
+    console.log(`[Deck] Switching feed mode to: ${newMode}, currently in recommended: ${recommendedMode.active}, feedMode: ${feedMode}`);
+
+    // No guard needed - let the user switch modes as they want
+    // The debounce timeout below will handle rapid repeated calls
 
     // Clear any pending timeout to debounce rapid mode changes
     if (feedModeChangeTimeoutRef.current) {

@@ -81,21 +81,13 @@ export async function fetchRecentByCategoriesPaginated(
   start = 0,
   daysBack = 14
 ): Promise<ArxivPaper[]> {
-  // Build search query - use broad keyword searches that tend to surface recent papers
-  // Combined with category filtering
+  // Build simple category query - arXiv's default relevance ranking tends to surface
+  // important and relatively recent papers. Date sorting is unreliable.
   const catQuery = categories.map(cat => `cat:${cat}`).join(' OR ');
 
-  // Add popular recent keywords to encourage newer papers in results
-  const keywordBoosts = [
-    'transformer', 'diffusion', 'LLM', 'large language model',
-    'neural network', 'deep learning', 'reinforcement learning',
-    'computer vision', 'NLP', 'generative', 'attention'
-  ];
-
-  const keywordQuery = keywordBoosts.map(kw => `all:${kw}`).join(' OR ');
-  const combinedQuery = `(${catQuery}) AND (${keywordQuery})`;
-
-  const searchQuery = `search_query=${encodeURIComponent(combinedQuery)}&start=${start}&max_results=${maxResults}&sortBy=submittedDate&sortOrder=descending`;
+  // Use default relevance sorting (no sortBy parameter)
+  // This gives better results than date sorting which returns old papers
+  const searchQuery = `search_query=${encodeURIComponent(catQuery)}&start=${start}&max_results=${maxResults}`;
 
   const url = `https://export.arxiv.org/api/query?${searchQuery}`;
 
