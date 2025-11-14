@@ -1,15 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import { ExternalLink, FlipHorizontal, Menu } from 'lucide-react';
-import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
+import { Button } from './ui/button';
 import ProjectGraphView from './ProjectGraphView';
 import PaperPdfViewer from './PaperPdfViewer';
-import { Button } from './ui/button';
 import { useLayoutPreference } from '@/hooks/useLayoutPreference';
 import { PDFCacheProvider } from '@/lib/pdfCache';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { Sheet, SheetContent } from './ui/sheet';
+import PaperList from './PaperList';
+import { Paper as PaperListPaper } from './PaperListItem';
+import BookmarkDialog from './BookmarkDialog';
+import TagSelector from './TagSelector';
+import { useToast } from './ui/toast';
+import { useQuotaStore } from '@/lib/store';
+import SwappableResizableLayout from './SwappableResizableLayout';
 
 interface Paper {
   id: string;
@@ -27,86 +30,140 @@ interface ProjectDetailContentProps {
   papers: Paper[];
 }
 
-export default function ProjectDetailContent({ projectId, papers }: ProjectDetailContentProps) {
-  const [selectedPaper, setSelectedPaper] = useState<Paper | null>(papers[0] || null);
+export default function ProjectDetailContent({ projectId, papers: initialPapers }: ProjectDetailContentProps) {
+  // Transform papers to match PaperListPaper format
+  const papersWithSavedAt: PaperListPaper[] = initialPapers.map(p => ({
+    ...p,
+    saved_at: p.published_at, // Use published_at as fallback for saved_at
+    tags: [],
+  }));
+
+  const [papers, setPapers] = useState<PaperListPaper[]>(papersWithSavedAt);
+  const [selectedPaper, setSelectedPaper] = useState<PaperListPaper | null>(papersWithSavedAt[0] || null);
   const [showGraph, setShowGraph] = useState(false);
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
+  const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
+  const [showTagSelector, setShowTagSelector] = useState(false);
+  const [selectedPaperForTags, setSelectedPaperForTags] = useState<PaperListPaper | null>(null);
+  const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
   const { layout, swapLayout } = useLayoutPreference();
-  const isMobile = useMediaQuery('(max-width: 768px)');
+  const { showToast } = useToast();
+  const { setQuota } = useQuotaStore();
 
-  const PapersList = () => {
-    if (papers.length === 0) {
-      return (
-        <div className="text-center py-12 bg-muted/50 rounded-lg">
-          <p className="text-muted-foreground mb-4">
-            No papers in this project yet
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Bookmark papers while swiping to add them to this project
-          </p>
-        </div>
-      );
+  // Handler functions for paper actions
+  const handleAddToProject = (paper: PaperListPaper) => {
+    setSelectedPaper(paper);
+    setShowBookmarkDialog(true);
+  };
+
+  const handleAddToBookmarks = async (paper: PaperListPaper) => {
+    try {
+      const response = await fetch('/api/interactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paperId: paper.id,
+          action: 'bookmark',
+        }),
+      });
+
+      if (response.ok) {
+        showToast({ message: 'Paper bookmarked', type: 'success' });
+      } else {
+        showToast({ message: 'Failed to bookmark paper', type: 'error' });
+      }
+    } catch (error) {
+      console.error('Error bookmarking paper:', error);
+      showToast({ message: 'Failed to bookmark paper', type: 'error' });
+    }
+  };
+
+  const handleShare = async (paper: PaperListPaper) => {
+    const shareText = `${paper.title}\n\nRead on PaperSwipe:\n${window.location.origin}/paper/${paper.id}`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: paper.title,
+          text: shareText,
+        });
+      } catch (error) {
+        console.error('Error sharing:', error);
+      }
+    } else {
+      // Fallback: copy to clipboard
+      try {
+        await navigator.clipboard.writeText(shareText);
+        showToast({ message: 'Link copied to clipboard', type: 'success' });
+      } catch (error) {
+        showToast({ message: 'Failed to copy link', type: 'error' });
+      }
+    }
+  };
+
+  const handleOpenTagSelector = (paper: PaperListPaper) => {
+    setSelectedPaperForTags(paper);
+    setShowTagSelector(true);
+  };
+
+  const handleDelete = async (paper: PaperListPaper) => {
+    if (!confirm('Remove this paper from the project? This cannot be undone.')) {
+      return;
     }
 
-    return (
-      <div className="space-y-3 h-full overflow-y-auto pr-2">
-        {papers.map((paper) => (
-          <div
-            key={paper.id}
-            onClick={() => {
-              setSelectedPaper(paper);
-              setShowMobilePaperList(false);
-            }}
-            className={`p-4 bg-card border rounded-lg cursor-pointer transition-all ${
-              selectedPaper?.id === paper.id
-                ? 'border-primary bg-primary/5'
-                : 'border-border hover:border-primary/50'
-            }`}
-          >
-            {/* Title */}
-            <div className="flex items-start justify-between gap-2 mb-2">
-              <h3 className="text-sm font-semibold flex-1 line-clamp-2">
-                {paper.title}
-              </h3>
-              <a
-                href={paper.abs_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="text-primary hover:text-primary/80 flex-shrink-0"
-                title="View on arXiv"
-              >
-                <ExternalLink className="w-4 h-4" />
-              </a>
-            </div>
+    setDeletingPaper(paper.id);
 
-            {/* Authors */}
-            <p className="text-xs text-muted-foreground mb-2">
-              {paper.authors.slice(0, 2).join(', ')}
-              {paper.authors.length > 2 && ` +${paper.authors.length - 2}`}
-            </p>
+    try {
+      const response = await fetch(`/api/projects/${projectId}/papers/${paper.id}`, {
+        method: 'DELETE',
+      });
 
-            {/* Categories */}
-            <div className="flex flex-wrap gap-1.5">
-              {paper.categories.slice(0, 3).map((cat) => (
-                <span
-                  key={cat}
-                  className="px-2 py-0.5 bg-secondary text-secondary-foreground text-xs rounded-full"
-                >
-                  {cat}
-                </span>
-              ))}
-              {paper.categories.length > 3 && (
-                <span className="px-2 py-0.5 text-xs text-muted-foreground">
-                  +{paper.categories.length - 3}
-                </span>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-    );
+      if (response.ok) {
+        // Remove paper from UI
+        setPapers(prev => {
+          const updated = prev.filter(p => p.id !== paper.id);
+          // Select the first paper if available
+          setSelectedPaper(updated[0] || null);
+          return updated;
+        });
+
+        showToast({ message: 'Paper removed from project', type: 'success' });
+      } else {
+        showToast({ message: 'Failed to remove paper', type: 'error' });
+      }
+    } catch (error) {
+      console.error('Error removing paper:', error);
+      showToast({ message: 'Failed to remove paper', type: 'error' });
+    } finally {
+      setDeletingPaper(null);
+    }
   };
+
+  const handleProjectConfirm = async (targetProjectId: string) => {
+    if (!selectedPaper) return;
+
+    try {
+      const response = await fetch(`/api/projects/${targetProjectId}/papers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paperId: selectedPaper.id,
+          paper: selectedPaper
+        }),
+      });
+
+      if (response.ok) {
+        showToast({ message: 'Paper added to project', type: 'success' });
+      } else {
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        showToast({ message: errorData.error || 'Failed to add to project', type: 'error' });
+      }
+    } catch (error) {
+      console.error('Error adding paper to project:', error);
+      showToast({ message: 'Failed to add to project', type: 'error' });
+    }
+  };
+
 
   const PdfViewerPanel = () => {
     if (!selectedPaper) {
@@ -140,132 +197,91 @@ export default function ProjectDetailContent({ projectId, papers }: ProjectDetai
 
   return (
     <div className="w-full">
-      {/* Mobile: Full-screen PDF with Sheet for papers list */}
-      {isMobile ? (
-        <>
-          <div className="mb-4">
-            <GraphToggleButton />
-          </div>
+      {/* Graph toggle button and paper count */}
+      <div className="mb-4 flex items-center gap-3">
+        <GraphToggleButton />
+        <span className="text-sm text-muted-foreground">
+          {papers.length} {papers.length === 1 ? 'paper' : 'papers'}
+        </span>
+      </div>
 
-          {showGraph ? (
-            <ProjectGraphView projectId={projectId} />
+      {/* Unified view using reusable layout component */}
+      <SwappableResizableLayout
+        variant="fixed-height"
+        height="calc(100vh-250px)"
+        layout={layout}
+        onLayoutSwap={swapLayout}
+        leftContent={
+          showGraph ? (
+            <ProjectGraphView
+              projectId={projectId}
+              papers={papers}
+              onNodeClick={(paperId) => {
+                const paper = papers.find(p => p.id === paperId);
+                if (paper) {
+                  setSelectedPaper(paper);
+                }
+              }}
+            />
           ) : (
-            <>
-              {/* PDF Viewer - Full screen */}
-              <div className="relative h-[calc(100vh-200px)]">
-                {selectedPaper ? (
-                  <PDFCacheProvider key={selectedPaper.id}>
-                    <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper} />
-                  </PDFCacheProvider>
-                ) : (
-                  <div className="flex items-center justify-center h-full text-muted-foreground">
-                    Select a paper to view PDF
-                  </div>
-                )}
+            <PaperList
+              papers={papers}
+              selectedPaperId={selectedPaper?.id || null}
+              onSelectPaper={setSelectedPaper}
+              onAddToProject={handleAddToProject}
+              onAddToBookmarks={handleAddToBookmarks}
+              onShare={handleShare}
+              onOpenTagSelector={handleOpenTagSelector}
+              onDelete={handleDelete}
+              deletingPaper={deletingPaper}
+            />
+          )
+        }
+        rightContent={<PdfViewerPanel />}
+        showMobileSheet={showMobilePaperList}
+        onMobileSheetChange={setShowMobilePaperList}
+        mobileSheetContent={
+          <PaperList
+            papers={papers}
+            selectedPaperId={selectedPaper?.id || null}
+            onSelectPaper={(paper) => {
+              setSelectedPaper(paper);
+              setShowMobilePaperList(false);
+            }}
+            onAddToProject={handleAddToProject}
+            onAddToBookmarks={handleAddToBookmarks}
+            onShare={handleShare}
+            onOpenTagSelector={handleOpenTagSelector}
+            onDelete={handleDelete}
+            deletingPaper={deletingPaper}
+          />
+        }
+        mobileButtonLabel="Papers"
+        mobileButtonCount={papers.length}
+      />
 
-                {/* Floating "Papers" button */}
-                <Button
-                  onClick={() => setShowMobilePaperList(true)}
-                  className="fixed top-20 left-4 z-40 shadow-lg"
-                  size="sm"
-                >
-                  <Menu className="h-4 w-4 mr-2" />
-                  Papers ({papers.length})
-                </Button>
-              </div>
+      {/* Dialogs */}
+      <BookmarkDialog
+        open={showBookmarkDialog}
+        onOpenChange={setShowBookmarkDialog}
+        onConfirm={handleProjectConfirm}
+      />
 
-              {/* Sheet with paper list */}
-              <Sheet open={showMobilePaperList} onOpenChange={setShowMobilePaperList}>
-                <SheetContent side="left" className="w-[85vw] p-0">
-                  <div className="p-4">
-                    <PapersList />
-                  </div>
-                </SheetContent>
-              </Sheet>
-            </>
-          )}
-        </>
-      ) : (
-        // Desktop: Resizable split layout with swap button
-        <div className="hidden md:block">
-          <div className="mb-4 flex items-center gap-3">
-            <GraphToggleButton />
-            <span className="text-sm text-muted-foreground">
-              {papers.length} {papers.length === 1 ? 'paper' : 'papers'}
-            </span>
-          </div>
-
-          {showGraph ? (
-            <ProjectGraphView projectId={projectId} />
-          ) : (
-            <PanelGroup direction="horizontal" autoSaveId="project-papers-layout">
-              {layout === 'list-left' ? (
-                <>
-                  {/* Papers list on left */}
-                  <Panel defaultSize={35} minSize={25} maxSize={50}>
-                    <div className="h-full pr-3">
-                      <PapersList />
-                    </div>
-                  </Panel>
-
-                  {/* Swap button on resize handle */}
-                  <PanelResizeHandle className="relative w-1 bg-border hover:bg-primary/50 transition-colors cursor-col-resize group">
-                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
-                      <Button
-                        onClick={swapLayout}
-                        size="icon"
-                        variant="secondary"
-                        className="h-8 w-8 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="Swap layout"
-                      >
-                        <FlipHorizontal className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </PanelResizeHandle>
-
-                  {/* PDF viewer on right */}
-                  <Panel defaultSize={65} minSize={50}>
-                    <div className="h-full pl-3 max-h-[calc(100vh-250px)]" key={selectedPaper?.id}>
-                      <PdfViewerPanel />
-                    </div>
-                  </Panel>
-                </>
-              ) : (
-                <>
-                  {/* PDF viewer on left */}
-                  <Panel defaultSize={65} minSize={50}>
-                    <div className="h-full pr-3 max-h-[calc(100vh-250px)]" key={selectedPaper?.id}>
-                      <PdfViewerPanel />
-                    </div>
-                  </Panel>
-
-                  {/* Swap button on resize handle */}
-                  <PanelResizeHandle className="relative w-1 bg-border hover:bg-primary/50 transition-colors cursor-col-resize group">
-                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
-                      <Button
-                        onClick={swapLayout}
-                        size="icon"
-                        variant="secondary"
-                        className="h-8 w-8 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="Swap layout"
-                      >
-                        <FlipHorizontal className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </PanelResizeHandle>
-
-                  {/* Papers list on right */}
-                  <Panel defaultSize={35} minSize={25} maxSize={50}>
-                    <div className="h-full pl-3">
-                      <PapersList />
-                    </div>
-                  </Panel>
-                </>
-              )}
-            </PanelGroup>
-          )}
-        </div>
-      )}
+      <TagSelector
+        open={showTagSelector}
+        onOpenChange={setShowTagSelector}
+        paperId={selectedPaperForTags?.id || ''}
+        existingTags={selectedPaperForTags?.tags || []}
+        onTagsUpdate={(newTags) => {
+          if (selectedPaperForTags) {
+            setPapers(prev =>
+              prev.map(p =>
+                p.id === selectedPaperForTags.id ? { ...p, tags: newTags } : p
+              )
+            );
+          }
+        }}
+      />
     </div>
   );
 }

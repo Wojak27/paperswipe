@@ -34,9 +34,11 @@ interface GraphData {
 
 interface ProjectGraphViewProps {
   projectId: string;
+  papers?: any[];
+  onNodeClick?: (paperId: string) => void;
 }
 
-export default function ProjectGraphView({ projectId }: ProjectGraphViewProps) {
+export default function ProjectGraphView({ projectId, onNodeClick }: ProjectGraphViewProps) {
   const [graphData, setGraphData] = useState<GraphData>({ nodes: [], links: [] });
   const [loading, setLoading] = useState(true);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
@@ -172,8 +174,13 @@ export default function ProjectGraphView({ projectId }: ProjectGraphViewProps) {
           );
         }}
         onNodeClick={(node: any) => {
-          // Navigate to paper detail page
-          window.location.href = `/paper/${node.id}`;
+          if (onNodeClick) {
+            // Use callback to update paper preview
+            onNodeClick(node.id);
+          } else {
+            // Fallback: Navigate to paper detail page
+            window.location.href = `/paper/${node.id}`;
+          }
         }}
         cooldownTicks={100}
         onEngineStop={() => {

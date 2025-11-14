@@ -2,20 +2,17 @@
 
 import { useState } from 'react';
 import { Button } from './ui/button';
-import { FlipHorizontal, Menu } from 'lucide-react';
 import BookmarkDialog from './BookmarkDialog';
 import TagSelector from './TagSelector';
 import { useToast } from './ui/toast';
 import { useQuotaStore } from '@/lib/store';
-import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable';
 import PaperPdfViewer from './PaperPdfViewer';
 import { useLayoutPreference } from '@/hooks/useLayoutPreference';
 import { PDFCacheProvider } from '@/lib/pdfCache';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { Sheet, SheetContent } from './ui/sheet';
 import PaperList from './PaperList';
 import { Paper } from './PaperListItem';
 import { UserTag } from '@/lib/types/tags';
+import SwappableResizableLayout from './SwappableResizableLayout';
 
 interface HotPapersDetailViewProps {
   papers: Paper[];
@@ -32,7 +29,6 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
   const { showToast} = useToast();
   const { setQuota } = useQuotaStore();
   const { layout, swapLayout } = useLayoutPreference();
-  const isMobile = useMediaQuery('(max-width: 768px)');
 
   const handleAddToProject = (paper: Paper) => {
     setSelectedPaper(paper);
@@ -262,13 +258,31 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
     );
   }
 
-  // Mobile view with Sheet for paper list
-  if (isMobile) {
-    return (
-      <>
-        {/* PDF Viewer - Full screen */}
-        <div className="relative h-[calc(100vh-120px)]">
-          {selectedPaper ? (
+  // Unified view using reusable layout component
+  return (
+    <>
+      <SwappableResizableLayout
+        variant="sticky"
+        stickyTop="120px"
+        minHeight="600px"
+        maxHeight="calc(100vh-140px)"
+        layout={layout}
+        onLayoutSwap={swapLayout}
+        leftContent={
+          <PaperList
+            papers={papers}
+            selectedPaperId={selectedPaper?.id || null}
+            onSelectPaper={setSelectedPaper}
+            onAddToProject={handleAddToProject}
+            onAddToBookmarks={handleAddToBookmarks}
+            onShare={handleShare}
+            onOpenTagSelector={handleOpenTagSelector}
+            onDelete={handleDelete}
+            deletingPaper={deletingPaper}
+          />
+        }
+        rightContent={
+          selectedPaper ? (
             <PDFCacheProvider key={selectedPaper.id}>
               <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper} />
             </PDFCacheProvider>
@@ -276,166 +290,31 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
             <div className="flex items-center justify-center h-full text-muted-foreground">
               Select a paper to view PDF
             </div>
-          )}
-
-          {/* Floating "Papers" button */}
-          <Button
-            onClick={() => setShowMobilePaperList(true)}
-            className="fixed top-20 left-4 z-40 shadow-lg"
-            size="sm"
-          >
-            <Menu className="h-4 w-4 mr-2" />
-            Papers ({papers.length})
-          </Button>
-        </div>
-
-        {/* Sheet with paper list */}
-        <Sheet open={showMobilePaperList} onOpenChange={setShowMobilePaperList}>
-          <SheetContent side="left" className="w-[85vw] p-0">
-            <PaperList
-              papers={papers}
-              selectedPaperId={selectedPaper?.id || null}
-              onSelectPaper={(paper) => {
-                setSelectedPaper(paper);
-                setShowMobilePaperList(false);
-              }}
-              onAddToProject={handleAddToProject}
-              onAddToBookmarks={handleAddToBookmarks}
-              onShare={handleShare}
-              onOpenTagSelector={handleOpenTagSelector}
-              onDelete={handleDelete}
-              deletingPaper={deletingPaper}
-            />
-          </SheetContent>
-        </Sheet>
-
-        {/* Dialogs */}
-        {selectedPaper && (
-          <BookmarkDialog
-            open={showBookmarkDialog}
-            onClose={() => setShowBookmarkDialog(false)}
-            onConfirm={handleProjectConfirm}
-            paperTitle={selectedPaper.title}
-          />
-        )}
-
-        {selectedPaperForTags && (
-          <TagSelector
-            open={showTagSelector}
-            onClose={() => {
-              setShowTagSelector(false);
-              setSelectedPaperForTags(null);
+          )
+        }
+        showMobileSheet={showMobilePaperList}
+        onMobileSheetChange={setShowMobilePaperList}
+        mobileSheetContent={
+          <PaperList
+            papers={papers}
+            selectedPaperId={selectedPaper?.id || null}
+            onSelectPaper={(paper) => {
+              setSelectedPaper(paper);
+              setShowMobilePaperList(false);
             }}
-            onTagsSaved={handleTagsSaved}
-            paperId={selectedPaperForTags.id}
-            paperTitle={selectedPaperForTags.title}
+            onAddToProject={handleAddToProject}
+            onAddToBookmarks={handleAddToBookmarks}
+            onShare={handleShare}
+            onOpenTagSelector={handleOpenTagSelector}
+            onDelete={handleDelete}
+            deletingPaper={deletingPaper}
           />
-        )}
-      </>
-    );
-  }
+        }
+        mobileButtonLabel="Papers"
+        mobileButtonCount={papers.length}
+      />
 
-  // Desktop view with resizable panels and swap button
-  return (
-    <>
-      <ResizablePanelGroup direction="horizontal" className="hidden md:flex sticky top-[120px] min-h-[600px] max-h-[calc(100vh-140px)] rounded-lg border">
-        {layout === 'list-left' ? (
-          <>
-            {/* Left panel - Papers list */}
-            <ResizablePanel defaultSize={35} minSize={25} maxSize={50}>
-              <PaperList
-                papers={papers}
-                selectedPaperId={selectedPaper?.id || null}
-                onSelectPaper={setSelectedPaper}
-                onAddToProject={handleAddToProject}
-                onAddToBookmarks={handleAddToBookmarks}
-                onShare={handleShare}
-                onOpenTagSelector={handleOpenTagSelector}
-                onDelete={handleDelete}
-                deletingPaper={deletingPaper}
-              />
-            </ResizablePanel>
-
-            {/* Swap button on resize handle */}
-            <ResizableHandle withHandle className="relative group">
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
-                <Button
-                  onClick={swapLayout}
-                  size="icon"
-                  variant="secondary"
-                  className="h-8 w-8 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
-                  title="Swap layout"
-                >
-                  <FlipHorizontal className="h-4 w-4" />
-                </Button>
-              </div>
-            </ResizableHandle>
-
-            {/* Right panel - PDF viewer */}
-            <ResizablePanel defaultSize={65} minSize={50}>
-              <div className="h-full">
-                {selectedPaper ? (
-                  <PDFCacheProvider key={selectedPaper.id}>
-                    <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper} />
-                  </PDFCacheProvider>
-                ) : (
-                  <div className="flex items-center justify-center h-full text-muted-foreground">
-                    Select a paper to view PDF
-                  </div>
-                )}
-              </div>
-            </ResizablePanel>
-          </>
-        ) : (
-          <>
-            {/* Left panel - PDF viewer */}
-            <ResizablePanel defaultSize={65} minSize={50}>
-              <div className="h-full">
-                {selectedPaper ? (
-                  <PDFCacheProvider key={selectedPaper.id}>
-                    <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper} />
-                  </PDFCacheProvider>
-                ) : (
-                  <div className="flex items-center justify-center h-full text-muted-foreground">
-                    Select a paper to view PDF
-                  </div>
-                )}
-              </div>
-            </ResizablePanel>
-
-            {/* Swap button on resize handle */}
-            <ResizableHandle withHandle className="relative group">
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
-                <Button
-                  onClick={swapLayout}
-                  size="icon"
-                  variant="secondary"
-                  className="h-8 w-8 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
-                  title="Swap layout"
-                >
-                  <FlipHorizontal className="h-4 w-4" />
-                </Button>
-              </div>
-            </ResizableHandle>
-
-            {/* Right panel - Papers list */}
-            <ResizablePanel defaultSize={35} minSize={25} maxSize={50}>
-              <PaperList
-                papers={papers}
-                selectedPaperId={selectedPaper?.id || null}
-                onSelectPaper={setSelectedPaper}
-                onAddToProject={handleAddToProject}
-                onAddToBookmarks={handleAddToBookmarks}
-                onShare={handleShare}
-                onOpenTagSelector={handleOpenTagSelector}
-                onDelete={handleDelete}
-                deletingPaper={deletingPaper}
-              />
-            </ResizablePanel>
-          </>
-        )}
-      </ResizablePanelGroup>
-
+      {/* Dialogs */}
       {selectedPaper && (
         <BookmarkDialog
           open={showBookmarkDialog}
