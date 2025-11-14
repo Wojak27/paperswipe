@@ -95,8 +95,11 @@ export default function Deck({ initialPapers }: DeckProps) {
   useEffect(() => {
     const remainingPapers = papers.length - currentIndex;
 
+    console.log(`[Infinite Scroll Effect] Triggered - remaining: ${remainingPapers}, isLoadingMore: ${isLoadingMore}, isLoadingPapers: ${isLoadingPapers}, recommendedMode.active: ${recommendedMode.active}`);
+
     // If less than 3 papers remaining and not already loading, fetch more
     // Don't trigger while papers are being loaded initially
+    // Also don't trigger if we just switched to recommended mode (let it settle first)
     if (
       remainingPapers < 3 &&
       !isLoadingMore &&
@@ -104,9 +107,21 @@ export default function Deck({ initialPapers }: DeckProps) {
       !showPaywall &&
       hasMorePapers
     ) {
+      console.log(`[Infinite Scroll Effect] Condition met, calling fetchMorePapers()`);
       fetchMorePapers();
+    } else {
+      console.log(`[Infinite Scroll Effect] Condition NOT met, skipping fetch`);
     }
-  }, [currentIndex, papers.length, isLoadingMore, isLoadingPapers, showPaywall, hasMorePapers]);
+  }, [currentIndex, papers.length, isLoadingMore, isLoadingPapers, showPaywall, hasMorePapers, recommendedMode]);
+
+  // Debug: Log papers changes
+  useEffect(() => {
+    console.log(`[Papers State Changed] Length: ${papers.length}, currentIndex: ${currentIndex}`);
+    if (papers.length > 0) {
+      console.log(`[Papers State Changed] First paper: ${papers[0]?.title}`);
+      console.log(`[Papers State Changed] Current paper: ${papers[currentIndex]?.title}`);
+    }
+  }, [papers]);
 
   // Reset scroll lock when card changes
   useEffect(() => {
@@ -207,12 +222,17 @@ export default function Deck({ initialPapers }: DeckProps) {
       let response;
 
       // Check if we're in recommended mode
+      console.log(`[fetchMorePapers] recommendedMode:`, recommendedMode);
+      console.log(`[fetchMorePapers] feedMode:`, feedMode);
+
       if (recommendedMode.active && recommendedMode.projectId) {
         // Fetch more recommended papers
+        console.log(`[fetchMorePapers] Fetching MORE recommended papers`);
         params.set("projectId", recommendedMode.projectId);
         response = await fetch(`/api/papers/recommended?${params.toString()}`);
       } else {
         // Normal feed mode
+        console.log(`[fetchMorePapers] Fetching MORE papers in ${feedMode} mode`);
         params.set("mode", feedMode);
         response = await fetch(`/api/papers?${params.toString()}`);
       }
@@ -466,6 +486,8 @@ export default function Deck({ initialPapers }: DeckProps) {
   };
 
   const handleFeedModeChange = async (newMode: FeedMode) => {
+    console.log(`[Deck] Switching feed mode to: ${newMode}`);
+
     // Clear any pending timeout to debounce rapid mode changes
     if (feedModeChangeTimeoutRef.current) {
       clearTimeout(feedModeChangeTimeoutRef.current);
@@ -477,6 +499,7 @@ export default function Deck({ initialPapers }: DeckProps) {
     }
 
     // Clear recommended mode when switching feed modes
+    console.log(`[Deck] Clearing recommended mode (was: ${recommendedMode.active})`);
     setRecommendedMode({ active: false, projectId: null });
 
     // Show loading state immediately
@@ -586,24 +609,27 @@ export default function Deck({ initialPapers }: DeckProps) {
 
       const data = await response.json();
 
+      console.log(`[Deck] Loaded ${data.items?.length || 0} recommended papers`);
+      console.log(`[Deck] First paper:`, data.items?.[0]?.title);
+
       // Enable recommended mode FIRST, before setting papers
       // This ensures the infinite scroll effect sees the correct mode
       setRecommendedMode({ active: true, projectId });
 
-      // Reset deck with recommended papers
-      // Use a microtask to ensure recommendedMode update is processed
-      setTimeout(() => {
-        setPapers(data.items || []);
-        setCurrentIndex(0);
-        setHasMorePapers(true);
-        setNextCursor(data.nextCursor || null);
-        setIsLoadingPapers(false);
+      // Reset deck with recommended papers synchronously
+      // All state updates happen together to prevent race condition
+      setPapers(data.items || []);
+      setCurrentIndex(0);
+      setHasMorePapers(true);
+      setNextCursor(data.nextCursor || null);
+      setIsLoadingPapers(false);
 
-        showToast({
-          message: `Loaded recommendations from ${data.projectName}`,
-          type: "success",
-        });
-      }, 0);
+      console.log(`[Deck] Recommended mode active, papers updated`);
+
+      showToast({
+        message: `Loaded recommendations from ${data.projectName}`,
+        type: "success",
+      });
     } catch (error) {
       console.error("Error fetching recommended papers:", error);
       showToast({
@@ -630,6 +656,7 @@ export default function Deck({ initialPapers }: DeckProps) {
             <FeedModeToggle
               onModeChange={handleFeedModeChange}
               onRecommendedClick={handleRecommendedClick}
+              isRecommendedActive={recommendedMode.active}
             />
 
             {/* Category Pills Display - only show for authenticated users */}
@@ -703,7 +730,10 @@ export default function Deck({ initialPapers }: DeckProps) {
           {showPaywall && <PaywallCard />}
 
           {!showPaywall && currentIndex < papers.length ? (
-            <div className="relative w-full max-w-5xl h-full py-4">
+            <div
+              key={`deck-${recommendedMode.active ? 'recommended-' + recommendedMode.projectId : 'normal'}`}
+              className="relative w-full max-w-5xl h-full py-4"
+            >
               {/* Render stack of 3 cards (current + 2 behind) */}
               {[2, 1, 0].map((offset) => {
                 const index = currentIndex + offset;

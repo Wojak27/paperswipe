@@ -9,9 +9,10 @@ interface FeedModeToggleProps {
   className?: string;
   onModeChange?: (mode: FeedMode) => void;
   onRecommendedClick?: () => void;
+  isRecommendedActive?: boolean;
 }
 
-export default function FeedModeToggle({ className, onModeChange, onRecommendedClick }: FeedModeToggleProps) {
+export default function FeedModeToggle({ className, onModeChange, onRecommendedClick, isRecommendedActive = false }: FeedModeToggleProps) {
   const { mode, setMode, loading, isPro } = useFeedMode();
   const { isAuthenticated } = useAuthStore();
 
@@ -63,7 +64,10 @@ export default function FeedModeToggle({ className, onModeChange, onRecommendedC
       <div className="flex items-center bg-muted/20 rounded-lg p-1">
         {modes.map((modeConfig) => {
           const Icon = modeConfig.icon;
-          const isActive = mode === modeConfig.value;
+          // Show "Recommended" as active if isRecommendedActive is true, otherwise use mode
+          const isActive = modeConfig.value === 'relevant'
+            ? isRecommendedActive
+            : !isRecommendedActive && mode === modeConfig.value;
           const isDisabled = !modeConfig.available;
 
           return (
