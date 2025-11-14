@@ -216,7 +216,7 @@ export async function fetchByIds(arxivIds: string[]): Promise<ArxivPaper[]> {
 /**
  * Parse arXiv API XML response
  */
-function parseArxivXML(xmlText: string): ArxivPaper[] {
+export function parseArxivXML(xmlText: string): ArxivPaper[] {
   const papers: ArxivPaper[] = [];
 
   // Simple XML parsing without external dependencies

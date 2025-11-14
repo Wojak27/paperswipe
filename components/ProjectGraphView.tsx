@@ -19,6 +19,7 @@ interface GraphNode {
   name: string;
   val: number;
   color: string;
+  inProject: boolean;
 }
 
 interface GraphLink {
@@ -35,10 +36,11 @@ interface GraphData {
 interface ProjectGraphViewProps {
   projectId: string;
   papers?: any[];
-  onNodeClick?: (paperId: string) => void;
+  selectedPaperId?: string | null;
+  onNodeClick?: (paperId: string, isExternal: boolean) => void;
 }
 
-export default function ProjectGraphView({ projectId, onNodeClick }: ProjectGraphViewProps) {
+export default function ProjectGraphView({ projectId, selectedPaperId, onNodeClick }: ProjectGraphViewProps) {
   const [graphData, setGraphData] = useState<GraphData>({ nodes: [], links: [] });
   const [loading, setLoading] = useState(true);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
@@ -147,6 +149,16 @@ export default function ProjectGraphView({ projectId, onNodeClick }: ProjectGrap
           ctx.font = `${fontSize}px Sans-Serif`;
           const textWidth = ctx.measureText(label).width;
           const bckgDimensions = [textWidth, fontSize].map(n => n + fontSize * 0.2);
+          const isSelected = selectedPaperId && node.id === selectedPaperId;
+
+          // Draw selection ring if selected
+          if (isSelected) {
+            ctx.strokeStyle = 'hsl(var(--primary))';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(node.x, node.y, 11, 0, 2 * Math.PI, false);
+            ctx.stroke();
+          }
 
           // Draw node circle
           ctx.fillStyle = node.color || '#3b82f6';
@@ -176,10 +188,13 @@ export default function ProjectGraphView({ projectId, onNodeClick }: ProjectGrap
         onNodeClick={(node: any) => {
           if (onNodeClick) {
             // Use callback to update paper preview
-            onNodeClick(node.id);
+            // Pass whether this is an external citation (not in project)
+            onNodeClick(node.id, !node.inProject);
           } else {
-            // Fallback: Navigate to paper detail page
-            window.location.href = `/paper/${node.id}`;
+            // Fallback: Navigate to paper detail page only for project papers
+            if (node.inProject) {
+              window.location.href = `/paper/${node.id}`;
+            }
           }
         }}
         cooldownTicks={100}

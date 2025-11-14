@@ -69,30 +69,28 @@ export default async function ProjectDetailPage({
   const papers = (projectPapers as ProjectPaper[] | null)?.map(pp => pp.papers) || [];
 
   return (
-    <div className="mx-auto px-4 py-8 max-w-full w-full">
-      {/* Header */}
-      <div className="mb-8">
-        <Link
-          href="/me/projects"
-          className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground mb-4"
-        >
-          <ArrowLeft className="w-4 h-4 mr-2" />
-          Back to Projects
-        </Link>
-
+    <div className="mx-auto px-4 py-6 max-w-full w-full">
+      {/* Compact Header */}
+      <div className="mb-4">
         <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold">
-              {project.name}
+          <div className="flex items-center gap-4">
+            <Link
+              href="/me/projects"
+              className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="w-4 h-4 mr-1" />
+              Back
+            </Link>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-bold">
+                {project.name}
+              </h1>
               {project.is_default && (
-                <span className="ml-3 text-sm font-normal text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   (Default)
                 </span>
               )}
-            </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              {papers.length} {papers.length === 1 ? 'paper' : 'papers'}
-            </p>
+            </div>
           </div>
         </div>
       </div>

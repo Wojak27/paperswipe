@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button } from './ui/button';
 import ProjectGraphView from './ProjectGraphView';
 import PaperPdfViewer from './PaperPdfViewer';
+import PaperMetadataView from './PaperMetadataView';
 import { useLayoutPreference } from '@/hooks/useLayoutPreference';
 import { PDFCacheProvider } from '@/lib/pdfCache';
 import PaperList from './PaperList';
@@ -40,6 +41,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
 
   const [papers, setPapers] = useState<PaperListPaper[]>(papersWithSavedAt);
   const [selectedPaper, setSelectedPaper] = useState<PaperListPaper | null>(papersWithSavedAt[0] || null);
+  const [selectedExternalCitation, setSelectedExternalCitation] = useState<string | null>(null);
   const [showGraph, setShowGraph] = useState(false);
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
@@ -166,17 +168,36 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
 
 
   const PdfViewerPanel = () => {
+    // Show metadata view for external citations
+    if (selectedExternalCitation) {
+      return (
+        <PaperMetadataView
+          citationId={selectedExternalCitation}
+          projectId={projectId}
+          onClose={() => {
+            setSelectedExternalCitation(null);
+            // Restore previous paper selection if available
+            if (papers.length > 0 && !selectedPaper) {
+              setSelectedPaper(papers[0]);
+            }
+          }}
+        />
+      );
+    }
+
+    // Show empty state
     if (!selectedPaper) {
       return (
         <div className="flex items-center justify-center h-full text-muted-foreground">
           <div className="text-center">
             <p className="mb-2">Select a paper to view</p>
-            <p className="text-sm">Click on a paper from the list</p>
+            <p className="text-sm">Click on a paper from the list or graph</p>
           </div>
         </div>
       );
     }
 
+    // Show PDF viewer for project papers
     return (
       <PDFCacheProvider>
         <PaperPdfViewer paper={selectedPaper} />
@@ -184,59 +205,74 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     );
   };
 
-  const GraphToggleButton = () => (
-    <Button
-      onClick={() => setShowGraph(!showGraph)}
-      variant="outline"
-      size="sm"
-      className="mb-4"
-    >
-      {showGraph ? 'Show Papers' : 'Show Citation Graph'}
-    </Button>
+  // Left panel with integrated controls
+  const LeftPanelContent = () => (
+    <div className="h-full flex flex-col">
+      {/* Integrated controls bar */}
+      <div className="flex items-center justify-between mb-3 pb-2 border-b">
+        <div className="flex items-center gap-2">
+          <Button
+            onClick={() => setShowGraph(!showGraph)}
+            variant="ghost"
+            size="sm"
+            className="h-8 text-xs"
+          >
+            {showGraph ? 'Papers' : 'Graph'}
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            {papers.length} {papers.length === 1 ? 'paper' : 'papers'}
+          </span>
+        </div>
+      </div>
+
+      {/* Content area */}
+      <div className="flex-1 overflow-hidden">
+        {showGraph ? (
+          <ProjectGraphView
+            projectId={projectId}
+            papers={papers}
+            selectedPaperId={selectedPaper?.id || selectedExternalCitation || null}
+            onNodeClick={(nodeId, isExternal) => {
+              if (isExternal) {
+                // External citation clicked - show metadata view
+                setSelectedExternalCitation(nodeId);
+                setSelectedPaper(null);
+              } else {
+                // Project paper clicked - show PDF viewer
+                const paper = papers.find(p => p.id === nodeId);
+                if (paper) {
+                  setSelectedPaper(paper);
+                  setSelectedExternalCitation(null);
+                }
+              }
+            }}
+          />
+        ) : (
+          <PaperList
+            papers={papers}
+            selectedPaperId={selectedPaper?.id || null}
+            onSelectPaper={setSelectedPaper}
+            onAddToProject={handleAddToProject}
+            onAddToBookmarks={handleAddToBookmarks}
+            onShare={handleShare}
+            onOpenTagSelector={handleOpenTagSelector}
+            onDelete={handleDelete}
+            deletingPaper={deletingPaper}
+          />
+        )}
+      </div>
+    </div>
   );
 
   return (
     <div className="w-full">
-      {/* Graph toggle button and paper count */}
-      <div className="mb-4 flex items-center gap-3">
-        <GraphToggleButton />
-        <span className="text-sm text-muted-foreground">
-          {papers.length} {papers.length === 1 ? 'paper' : 'papers'}
-        </span>
-      </div>
-
       {/* Unified view using reusable layout component */}
       <SwappableResizableLayout
         variant="fixed-height"
-        height="calc(100vh-250px)"
+        height="calc(100vh-180px)"
         layout={layout}
         onLayoutSwap={swapLayout}
-        leftContent={
-          showGraph ? (
-            <ProjectGraphView
-              projectId={projectId}
-              papers={papers}
-              onNodeClick={(paperId) => {
-                const paper = papers.find(p => p.id === paperId);
-                if (paper) {
-                  setSelectedPaper(paper);
-                }
-              }}
-            />
-          ) : (
-            <PaperList
-              papers={papers}
-              selectedPaperId={selectedPaper?.id || null}
-              onSelectPaper={setSelectedPaper}
-              onAddToProject={handleAddToProject}
-              onAddToBookmarks={handleAddToBookmarks}
-              onShare={handleShare}
-              onOpenTagSelector={handleOpenTagSelector}
-              onDelete={handleDelete}
-              deletingPaper={deletingPaper}
-            />
-          )
-        }
+        leftContent={<LeftPanelContent />}
         rightContent={<PdfViewerPanel />}
         showMobileSheet={showMobilePaperList}
         onMobileSheetChange={setShowMobilePaperList}

@@ -8,6 +8,7 @@ interface GraphNode {
   name: string;
   val: number;
   color: string;
+  inProject: boolean; // Flag to indicate if this is a project paper or external citation
 }
 
 interface GraphLink {
@@ -76,33 +77,77 @@ export async function GET(
       .map((pp: any) => pp.papers)
       .filter((p: any) => p !== null);
 
-    // Create nodes for papers
-    const nodes: GraphNode[] = papers.map((paper: any) => ({
-      id: paper.id,
-      name: paper.title.length > 50 ? paper.title.substring(0, 50) + '...' : paper.title,
-      val: 10, // Node size
-      color: '#3b82f6' // Blue color for paper nodes
-    }));
-
-    // Create links based on citations/references
+    // Build complete citation network with grey nodes for external citations
+    const nodes: GraphNode[] = [];
     const links: GraphLink[] = [];
     const paperIdsSet = new Set(papers.map((p: any) => p.id));
+    const externalCitations = new Set<string>();
 
-    // Check each paper's cited_papers to see if they cite other papers in the project
+    // Step 1: Create nodes for project papers (blue)
+    papers.forEach((paper: any) => {
+      nodes.push({
+        id: paper.id,
+        name: paper.title.length > 50 ? paper.title.substring(0, 50) + '...' : paper.title,
+        val: 10,
+        color: '#3b82f6', // Blue for project papers
+        inProject: true
+      });
+    });
+
+    // Step 2: Process citations for each paper
     for (const paper of papers) {
       const citedPapers = paper.cited_papers || [];
 
-      for (const refId of citedPapers) {
-        // If this paper cites another paper in the project, create a link
-        if (paperIdsSet.has(refId)) {
+      for (const citation of citedPapers) {
+        if (!citation || citation.trim() === '') continue;
+
+        if (paperIdsSet.has(citation)) {
+          // Internal citation: project paper → project paper
           links.push({
             source: paper.id,
-            target: refId,
-            value: 1 // Citation strength (could be weighted in the future)
+            target: citation,
+            value: 1
+          });
+        } else {
+          // External citation: project paper → grey node
+          externalCitations.add(citation);
+          links.push({
+            source: paper.id,
+            target: citation,
+            value: 1
           });
         }
       }
     }
+
+    // Step 3: Create grey nodes for external citations
+    externalCitations.forEach((citation) => {
+      // Extract a display name from the citation
+      let displayName = citation;
+
+      // If it's an arXiv ID, format it nicely
+      if (/^\d{4}\.\d{4,5}(v\d+)?$/.test(citation)) {
+        displayName = `arXiv:${citation}`;
+      }
+      // If it's a DOI, show shortened version
+      else if (citation.startsWith('10.')) {
+        displayName = `DOI:${citation.substring(0, 20)}...`;
+      }
+      // Otherwise, truncate if needed
+      else if (citation.length > 50) {
+        displayName = citation.substring(0, 47) + '...';
+      }
+
+      nodes.push({
+        id: citation,
+        name: displayName,
+        val: 6, // Smaller size for external citations
+        color: '#9ca3af', // Grey for external citations
+        inProject: false
+      });
+    });
+
+    console.log(`[Graph API] Generated graph with ${nodes.length} nodes (${papers.length} project, ${externalCitations.size} external) and ${links.length} links`);
 
     return NextResponse.json({
       nodes,
