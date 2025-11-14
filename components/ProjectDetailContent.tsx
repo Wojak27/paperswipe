@@ -50,7 +50,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   const [selectedPaper, setSelectedPaper] = useState<PaperListPaper | null>(papersWithSavedAt[0] || null);
   const [selectedExternalCitation, setSelectedExternalCitation] = useState<string | null>(null);
   const [showGraph, setShowGraph] = useState(false);
-  const [showExternalReferences, setShowExternalReferences] = useState(true);
+  const [graphFilterMode, setGraphFilterMode] = useState<1 | 2 | 3>(1);
   const [extractingCitations, setExtractingCitations] = useState(false);
   const [extractionProgress, setExtractionProgress] = useState({ current: 0, total: 0 });
   const [showDebugMenu, setShowDebugMenu] = useState(false);
@@ -339,16 +339,47 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => setShowExternalReferences(!showExternalReferences)}>
+            <DropdownMenuContent align="end" className="w-64">
+              <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
+                Graph Filter
+              </div>
+              <DropdownMenuItem onClick={() => setGraphFilterMode(1)}>
                 <input
-                  type="checkbox"
-                  checked={showExternalReferences}
+                  type="radio"
+                  checked={graphFilterMode === 1}
                   onChange={() => {}}
                   className="h-4 w-4 mr-2"
                 />
-                Show External References
+                <div className="flex flex-col">
+                  <span>Project Papers Only</span>
+                  <span className="text-xs text-muted-foreground">Direct connections only</span>
+                </div>
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setGraphFilterMode(2)}>
+                <input
+                  type="radio"
+                  checked={graphFilterMode === 2}
+                  onChange={() => {}}
+                  className="h-4 w-4 mr-2"
+                />
+                <div className="flex flex-col">
+                  <span>Connecting References</span>
+                  <span className="text-xs text-muted-foreground">References cited by 2+ papers</span>
+                </div>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setGraphFilterMode(3)}>
+                <input
+                  type="radio"
+                  checked={graphFilterMode === 3}
+                  onChange={() => {}}
+                  className="h-4 w-4 mr-2"
+                />
+                <div className="flex flex-col">
+                  <span>All References</span>
+                  <span className="text-xs text-muted-foreground">Show all cited papers</span>
+                </div>
+              </DropdownMenuItem>
+              <div className="border-t my-1"></div>
               <DropdownMenuItem onClick={handleForceRefresh} disabled={extractingCitations}>
                 <RotateCw className="h-4 w-4 mr-2" />
                 Force Refresh Citations
@@ -380,7 +411,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
             projectId={projectId}
             papers={papers}
             selectedPaperId={selectedPaper?.id || selectedExternalCitation || null}
-            showExternalReferences={showExternalReferences}
+            filterMode={graphFilterMode}
             onNodeClick={(nodeId, isExternal) => {
               if (isExternal) {
                 // External citation clicked - show metadata view

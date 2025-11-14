@@ -37,11 +37,11 @@ interface ProjectGraphViewProps {
   projectId: string;
   papers?: any[];
   selectedPaperId?: string | null;
-  showExternalReferences?: boolean;
+  filterMode?: 1 | 2 | 3;
   onNodeClick?: (paperId: string, isExternal: boolean) => void;
 }
 
-export default function ProjectGraphView({ projectId, selectedPaperId, showExternalReferences = true, onNodeClick }: ProjectGraphViewProps) {
+export default function ProjectGraphView({ projectId, selectedPaperId, filterMode = 1, onNodeClick }: ProjectGraphViewProps) {
   const [rawGraphData, setRawGraphData] = useState<GraphData>({ nodes: [], links: [] });
   const [graphData, setGraphData] = useState<GraphData>({ nodes: [], links: [] });
   const [loading, setLoading] = useState(true);
@@ -54,21 +54,55 @@ export default function ProjectGraphView({ projectId, selectedPaperId, showExter
     fetchGraphData();
   }, [projectId]);
 
-  // Filter graph data based on showExternalReferences
+  // Filter graph data based on filterMode
   useEffect(() => {
-    if (showExternalReferences) {
-      setGraphData(rawGraphData);
-    } else {
-      // Only show nodes and links between project papers
-      const projectNodes = rawGraphData.nodes.filter(node => node.inProject);
-      const projectNodeIds = new Set(projectNodes.map(node => node.id));
+    const projectNodes = rawGraphData.nodes.filter(node => node.inProject);
+    const projectNodeIds = new Set(projectNodes.map(node => node.id));
+
+    if (filterMode === 1) {
+      // Mode 1: Only show project papers and their direct connections
       const projectLinks = rawGraphData.links.filter(link =>
         projectNodeIds.has(typeof link.source === 'string' ? link.source : (link.source as any).id) &&
         projectNodeIds.has(typeof link.target === 'string' ? link.target : (link.target as any).id)
       );
       setGraphData({ nodes: projectNodes, links: projectLinks });
+    } else if (filterMode === 2) {
+      // Mode 2: Show external references that connect at least 2 project papers
+      // Count how many project papers cite each external reference
+      const externalCitationCounts = new Map<string, number>();
+
+      rawGraphData.links.forEach(link => {
+        const sourceId = typeof link.source === 'string' ? link.source : (link.source as any).id;
+        const targetId = typeof link.target === 'string' ? link.target : (link.target as any).id;
+
+        // If source is a project paper and target is external
+        if (projectNodeIds.has(sourceId) && !projectNodeIds.has(targetId)) {
+          externalCitationCounts.set(targetId, (externalCitationCounts.get(targetId) || 0) + 1);
+        }
+      });
+
+      // Filter external nodes: only keep those cited by 2+ papers
+      const connectingExternalNodes = rawGraphData.nodes.filter(node =>
+        !node.inProject && (externalCitationCounts.get(node.id) || 0) >= 2
+      );
+
+      // Combine project nodes with connecting external nodes
+      const filteredNodes = [...projectNodes, ...connectingExternalNodes];
+      const filteredNodeIds = new Set(filteredNodes.map(node => node.id));
+
+      // Filter links: include internal links and links to/from connecting external nodes
+      const filteredLinks = rawGraphData.links.filter(link => {
+        const sourceId = typeof link.source === 'string' ? link.source : (link.source as any).id;
+        const targetId = typeof link.target === 'string' ? link.target : (link.target as any).id;
+        return filteredNodeIds.has(sourceId) && filteredNodeIds.has(targetId);
+      });
+
+      setGraphData({ nodes: filteredNodes, links: filteredLinks });
+    } else {
+      // Mode 3: Show all references
+      setGraphData(rawGraphData);
     }
-  }, [showExternalReferences, rawGraphData]);
+  }, [filterMode, rawGraphData]);
 
   // Handle responsive sizing
   useEffect(() => {
