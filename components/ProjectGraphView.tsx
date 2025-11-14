@@ -203,7 +203,28 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
         graphData={graphData}
         width={dimensions.width}
         height={dimensions.height}
-        nodeLabel="name"
+        nodeLabel={(node: any) => {
+          // Format label for hover tooltip - handle all formats defensively
+          const name = node.name;
+
+          // Already a string - return as is
+          if (typeof name === 'string') {
+            return name;
+          }
+
+          // CitationMetadata object - extract title or id
+          if (name && typeof name === 'object') {
+            if ('title' in name && name.title) {
+              return name.title;
+            }
+            if ('id' in name) {
+              return name.id;
+            }
+          }
+
+          // Fallback for any other case
+          return 'Unknown';
+        }}
         nodeRelSize={8}
         nodeColor={(node: any) => node.color}
         linkWidth={(link: any) => Math.max(link.value, 1)}

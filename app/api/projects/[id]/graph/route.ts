@@ -107,10 +107,25 @@ export async function GET(
         let citationTitle: string | undefined;
 
         if (typeof citation === 'string') {
-          // Old format: simple string
-          if (!citation || citation.trim() === '') continue;
-          citationId = citation;
-          citationTitle = undefined;
+          // Check if it's a stringified JSON object (e.g., '{"id":"...","title":"..."}')
+          if (citation.startsWith('{') && citation.includes('"id"')) {
+            try {
+              const parsed = JSON.parse(citation);
+              citationId = parsed.id;
+              citationTitle = parsed.title;
+              if (!citationId || citationId.trim() === '') continue;
+            } catch (e) {
+              // If parsing fails, treat as a simple string
+              if (!citation || citation.trim() === '') continue;
+              citationId = citation;
+              citationTitle = undefined;
+            }
+          } else {
+            // Old format: simple string
+            if (!citation || citation.trim() === '') continue;
+            citationId = citation;
+            citationTitle = undefined;
+          }
         } else if (citation && typeof citation === 'object') {
           // New format: { id, title }
           citationId = citation.id;
