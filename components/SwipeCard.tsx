@@ -561,7 +561,7 @@ export default function SwipeCard({
                 className="font-semibold text-muted-foreground flex items-center gap-1"
                 style={{ marginBottom: sp(8) }}
               >
-                <span>📝</span> Abstract
+                Abstract
               </h3>
               <div
                 style={{
