@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchRecentByCategories, fetchRecentByCategoriesPaginated } from '@/lib/arxiv';
+import { fetchRecentByCategories, fetchRecentByCategoriesPaginated, searchByKeyword } from '@/lib/arxiv';
 import { rankBySeeds, deduplicatePapers } from '@/lib/recs';
 import { createClient } from '@/lib/supabase/server';
 import { generateAndStoreSlates } from '@/lib/slate-generator';
+import { generateQueriesFromSeeds } from '@/lib/seed-query-generator';
 
 export const runtime = 'edge';
 
@@ -130,23 +131,45 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ items: [], nextCursor: null });
       }
 
-      // Build candidates from overlapping categories
+      // Generate search queries from seed papers using AI
+      console.log(`[Seed Papers] Generating queries from ${seeds.length} seed papers`);
+      const queries = await generateQueriesFromSeeds(seeds);
+      console.log(`[Seed Papers] Generated ${queries.length} queries:`, queries);
+
+      // Execute queries and collect results
+      let candidatesFromQueries: any[] = [];
+      for (const query of queries) {
+        try {
+          const results = await searchByKeyword(query, undefined, 15, 0);
+          candidatesFromQueries.push(...results);
+        } catch (error) {
+          console.error(`[Seed Papers] Error searching for "${query}":`, error);
+        }
+      }
+
+      // Also fetch from overlapping categories as fallback
       const seedCats = Array.from(new Set(seeds.flatMap(s => s.categories)));
-      const candidatesFromArxiv = await fetchRecentByCategories(
+      const candidatesFromCategories = await fetchRecentByCategories(
         seedCats.length > 0 ? seedCats : ['cs.AI', 'cs.LG'],
-        100,
+        50,
         14
       );
 
-      // Filter out already-saved papers
-      const filteredCandidates = candidatesFromArxiv.filter(
-        paper => !excludedPaperIds.has(paper.id)
+      // Combine all candidates
+      const allCandidates = [...candidatesFromQueries, ...candidatesFromCategories];
+
+      // Filter out already-saved papers and seed papers themselves
+      const seedIdSet = new Set(seeds.map(s => s.id));
+      const filteredCandidates = allCandidates.filter(
+        paper => !excludedPaperIds.has(paper.id) && !seedIdSet.has(paper.id)
       );
 
-      // Rank by seeds
+      // Rank by similarity to seeds
       const ranked = rankBySeeds(seeds, filteredCandidates);
       const deduplicated = deduplicatePapers(ranked);
       const items = deduplicated.slice(0, 20);
+
+      console.log(`[Seed Papers] Returning ${items.length} papers`);
 
       return NextResponse.json({
         items,

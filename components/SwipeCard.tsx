@@ -246,7 +246,7 @@ export default function SwipeCard({
       >
         {/* Title First */}
         <h2
-          className="font-bold leading-tight sticky p-2 lg:hidden"
+          className="font-bold leading-tight  sticky p-2 lg:hidden"
           style={{ fontSize: fs(1.25), marginBottom: sp(12) }}
         >
           {paper.title}
@@ -283,7 +283,7 @@ export default function SwipeCard({
             </div>
 
             {/* Topic tags */}
-            <div
+            {/* <div
               className="flex flex-wrap"
               style={{ gap: sp(8), marginBottom: sp(16) }}
             >
@@ -296,7 +296,7 @@ export default function SwipeCard({
                   {cat}
                 </span>
               ))}
-            </div>
+            </div> */}
 
             {/* TL;DR Block - TODO */}
             {/* <div style={{ marginBottom: sp(16) }}>
@@ -318,9 +318,9 @@ export default function SwipeCard({
             <div style={{ marginBottom: sp(16) }}>
               <h3
                 className="font-semibold text-muted-foreground flex items-center gap-1"
-                style={{ fontSize: fs(0.8), marginBottom: sp(8) }}
+                style={{ fontSize: fs(1), marginBottom: sp(8) }}
               >
-                <span>📝</span> Abstract
+                Abstract
               </h3>
               <div
                 style={{
@@ -332,7 +332,7 @@ export default function SwipeCard({
                   className={`text-foreground leading-relaxed whitespace-pre-wrap ${
                     !expanded ? "line-clamp-5" : ""
                   }`}
-                  style={{ fontSize: fs(0.875), lineHeight: 1.5 }}
+                  style={{ fontSize: fs(1.1), lineHeight: 1.5 }}
                 >
                   {paper.abstract}
                 </p>
@@ -448,7 +448,6 @@ export default function SwipeCard({
                 className="relative rounded-lg overflow-hidden border border-border flex-1"
                 style={{
                   minHeight: sp(400),
-                  maxHeight: "70vh",
                   marginBottom: sp(0),
                 }}
               >
@@ -518,11 +517,11 @@ export default function SwipeCard({
           </div>
 
           {/* Right Side - Metadata Content */}
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto flex flex-col">
             {/* Title First */}
             <h2
-              className="font-bold leading-tight"
-              style={{ fontSize: fs(1.5), marginBottom: sp(12) }}
+              className="font-bold leading-tight  pt-4"
+              style={{ marginBottom: sp(12) }}
             >
               {paper.title}
             </h2>
@@ -533,7 +532,6 @@ export default function SwipeCard({
               style={{
                 gap: sp(8),
                 marginBottom: sp(16),
-                fontSize: fs(0.875),
                 lineHeight: 1.4,
               }}
             >
@@ -549,67 +547,31 @@ export default function SwipeCard({
               <span>{timeAgo(paper.published_at)}</span>
             </div>
 
-            {/* Topic tags */}
-            <div
-              className="flex flex-wrap"
-              style={{ gap: sp(8), marginBottom: sp(16) }}
-            >
-              {paper.categories.slice(0, 6).map((cat) => (
-                <span
-                  key={cat}
-                  className="bg-secondary text-secondary-foreground rounded-full"
-                  style={{ padding: `${sp(3)} ${sp(10)}`, fontSize: fs(0.75) }}
-                >
-                  {cat}
-                </span>
-              ))}
-            </div>
-
-            {/* TL;DR Block - TODO */}
-            <div style={{ marginBottom: sp(16) }}>
-              <h3
-                className="font-semibold text-muted-foreground flex items-center gap-1"
-                style={{ fontSize: fs(0.875), marginBottom: sp(8) }}
-              >
-                <span>💡</span> TL;DR
-              </h3>
-              <p
-                className="text-muted-foreground italic"
-                style={{ fontSize: fs(0.95), lineHeight: 1.5 }}
-              >
-                TODO: Summary placeholder
-              </p>
-            </div>
-
             {/* Abstract with Show More */}
             <div
-              className={`transition-all duration-300 ${
-                expanded ? "scale-[1.01] shadow-lg" : ""
-              }`}
+              className={`transition-all flex-1 duration-300 flex flex-col ${""}`}
               style={{
                 marginBottom: sp(16),
-                padding: expanded ? sp(16) : 0,
+                padding: 0,
                 backgroundColor: expanded ? "var(--background)" : "transparent",
-                borderRadius: expanded ? sp(12) : 0,
+                borderRadius: 0,
               }}
             >
               <h3
                 className="font-semibold text-muted-foreground flex items-center gap-1"
-                style={{ fontSize: fs(0.875), marginBottom: sp(8) }}
+                style={{ marginBottom: sp(8) }}
               >
                 <span>📝</span> Abstract
               </h3>
               <div
                 style={{
-                  maxHeight: expanded ? "none" : sp(150),
+                  maxHeight: expanded ? "none" : "none",
                   overflow: "hidden",
                 }}
               >
                 <p
-                  className={`text-foreground leading-relaxed whitespace-pre-wrap ${
-                    !expanded ? "line-clamp-5" : ""
-                  }`}
-                  style={{ fontSize: fs(0.95), lineHeight: 1.6 }}
+                  className={` text-foreground leading-relaxed whitespace-pre-wrap ${""}`}
+                  style={{ fontSize: fs(1.15) }}
                 >
                   {paper.abstract}
                 </p>
@@ -648,6 +610,21 @@ export default function SwipeCard({
             >
               <span className="font-medium">👤 Authors:</span> {authorsDisplay}
             </p>
+            {/* Topic tags */}
+            <div
+              className="flex flex-wrap"
+              style={{ gap: sp(8), marginBottom: sp(16) }}
+            >
+              {paper.categories.slice(0, 6).map((cat) => (
+                <span
+                  key={cat}
+                  className="bg-secondary text-secondary-foreground rounded-full"
+                  style={{ padding: `${sp(3)} ${sp(10)}`, fontSize: fs(0.75) }}
+                >
+                  {cat}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
       </div>

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import { Flame } from 'lucide-react';
+import { Flame, Sparkles } from 'lucide-react';
+import { isDebugMode } from '@/lib/debug';
 
 interface StreakData {
   current: number;
@@ -12,7 +13,18 @@ interface StreakData {
 export default function StreakDisplay() {
   const [streak, setStreak] = useState<StreakData | null>(null);
   const [showTooltip, setShowTooltip] = useState(false);
+  const [debugMode, setDebugMode] = useState(false);
   const hasFetchedStreakRef = useRef(false);
+
+  // Check debug mode on mount and when storage changes
+  useEffect(() => {
+    const checkDebugMode = () => setDebugMode(isDebugMode());
+    checkDebugMode();
+
+    // Listen for storage changes (in case debug mode is toggled elsewhere)
+    window.addEventListener('storage', checkDebugMode);
+    return () => window.removeEventListener('storage', checkDebugMode);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,15 +69,35 @@ export default function StreakDisplay() {
 
   if (!streak) return null;
 
+  const handleDebugConfetti = () => {
+    // Call the global confetti function from Deck component
+    if ((window as any).triggerStreakConfetti) {
+      (window as any).triggerStreakConfetti();
+    }
+  };
+
   return (
     <div
       className="relative"
       onMouseEnter={() => setShowTooltip(true)}
       onMouseLeave={() => setShowTooltip(false)}
     >
-      <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-gradient-to-r from-orange-100 to-red-100 text-orange-700 text-xs font-medium cursor-pointer">
-        <Flame className="h-3 w-3" />
-        <span>{streak.current} day{streak.current !== 1 ? 's' : ''}</span>
+      <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-gradient-to-r from-orange-100 to-red-100 text-orange-700 text-xs font-medium cursor-pointer">
+          <Flame className="h-3 w-3" />
+          <span>{streak.current} day{streak.current !== 1 ? 's' : ''}</span>
+        </div>
+
+        {debugMode && (
+          <button
+            onClick={handleDebugConfetti}
+            className="px-2 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium hover:bg-purple-200 transition-colors flex items-center gap-1"
+            title="Test confetti effect"
+          >
+            <Sparkles className="h-3 w-3" />
+            <span>Test</span>
+          </button>
+        )}
       </div>
 
       {showTooltip && (

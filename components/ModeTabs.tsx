@@ -3,6 +3,7 @@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import CategoryPicker from './CategoryPicker';
 import SeedInput from './SeedInput';
+import QueryChatbot from './QueryChatbot';
 import { useRouter } from 'next/navigation';
 
 export default function ModeTabs() {
@@ -23,9 +24,10 @@ export default function ModeTabs() {
 
   return (
     <Tabs defaultValue="categories" className="w-full">
-      <TabsList className="grid w-full grid-cols-2">
+      <TabsList className="grid w-full grid-cols-3">
         <TabsTrigger value="categories">Categories</TabsTrigger>
         <TabsTrigger value="seeds">Seed papers</TabsTrigger>
+        <TabsTrigger value="ai-assistant">AI Assistant</TabsTrigger>
       </TabsList>
 
       <TabsContent value="categories">
@@ -34,6 +36,12 @@ export default function ModeTabs() {
 
       <TabsContent value="seeds">
         <SeedInput onStart={handleSeedStart} />
+      </TabsContent>
+
+      <TabsContent value="ai-assistant">
+        <div className="mt-4">
+          <QueryChatbot />
+        </div>
       </TabsContent>
     </Tabs>
   );

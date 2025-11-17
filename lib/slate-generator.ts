@@ -10,8 +10,10 @@
 import { rankNewMode, rankRelevantMode, rankSmartMode, interleaveExploration } from '@/lib/ranking';
 import { getExplorationPapers, getUserExplorationWeight } from '@/lib/exploration';
 import { getVectorSearchService } from '@/lib/vectorSearch';
+import { getAlertPapersForUser, markAlertPapersAsPresented } from '@/lib/alert-papers';
 
 const SLATE_SIZE = 100; // Papers per slate
+const MAX_ALERT_PAPERS_PER_SLATE = 20; // Max alert papers to inject per slate
 const NEW_MODE_DAYS = 7; // Last 7 days (was 2, but ArXiv doesn't always have fresh papers)
 const RELEVANT_MODE_DAYS = 30; // Last 30 days
 
@@ -45,6 +47,13 @@ export async function generateSlatesForUser(
     );
   }
 
+  // Get alert papers for this user (these have priority)
+  const alertPapers = await getAlertPapersForUser(userId, MAX_ALERT_PAPERS_PER_SLATE);
+  const alertPaperIds = alertPapers.map(ap => ap.paper_id);
+
+  // Add alert papers to exclusion set so they don't appear in regular recommendations
+  alertPaperIds.forEach(id => excludeSet.add(id));
+
   // Get user's profile for tier checking
   const { data: profile } = await supabase
     .from('profiles')
@@ -61,10 +70,23 @@ export async function generateSlatesForUser(
     ? await generateSmartModeSlate(userId, excludeSet, supabase)
     : undefined; // Smart mode is Pro-only
 
+  // Inject alert papers at the beginning of each slate
+  // Alert papers appear first because they're explicitly requested by user
+  const newWithAlerts = [...alertPaperIds, ...newSlate].slice(0, SLATE_SIZE);
+  const relevantWithAlerts = [...alertPaperIds, ...relevantSlate].slice(0, SLATE_SIZE);
+  const smartWithAlerts = smartSlate
+    ? [...alertPaperIds, ...smartSlate].slice(0, SLATE_SIZE)
+    : undefined;
+
+  // Mark alert papers as presented (they're now in the slate)
+  if (alertPaperIds.length > 0) {
+    await markAlertPapersAsPresented(userId, alertPaperIds);
+  }
+
   return {
-    new: newSlate,
-    relevant: relevantSlate,
-    smart: smartSlate,
+    new: newWithAlerts,
+    relevant: relevantWithAlerts,
+    smart: smartWithAlerts,
   };
 }
 

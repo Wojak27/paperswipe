@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import confetti from "canvas-confetti";
 import SimpleSwipeCard, { SimpleSwipeCardRef } from "./SimpleSwipeCard";
 import SwipeCard from "./SwipeCard";
 import BottomBar from "./BottomBar";
@@ -44,7 +45,8 @@ export default function Deck({ initialPapers }: DeckProps) {
   const [scrollLocked, setScrollLocked] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [showRecommendedModal, setShowRecommendedModal] = useState(false);
-  const [showProjectRequiredModal, setShowProjectRequiredModal] = useState(false);
+  const [showProjectRequiredModal, setShowProjectRequiredModal] =
+    useState(false);
   const [recommendedMode, setRecommendedMode] = useState<{
     active: boolean;
     projectId: string | null;
@@ -58,6 +60,29 @@ export default function Deck({ initialPapers }: DeckProps) {
   const hasFetchedQuotaRef = useRef(false);
   const feedModeChangeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const previousStreakRef = useRef<number>(0);
+
+  // Confetti effect for streak milestones
+  const triggerStreakConfetti = useCallback(() => {
+    confetti({
+      particleCount: 100,
+      spread: 70,
+      origin: { y: 0.9 }, // From bottom of screen
+      colors: ['#FF6B35', '#FF8C42', '#FFA64D', '#FFB84D'], // Flame colors (orange/red gradient)
+      ticks: 200,
+      gravity: 1,
+      decay: 0.94,
+      startVelocity: 30,
+    });
+  }, []);
+
+  // Make confetti function globally accessible for debug button
+  useEffect(() => {
+    (window as any).triggerStreakConfetti = triggerStreakConfetti;
+    return () => {
+      delete (window as any).triggerStreakConfetti;
+    };
+  }, [triggerStreakConfetti]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -95,7 +120,9 @@ export default function Deck({ initialPapers }: DeckProps) {
   useEffect(() => {
     const remainingPapers = papers.length - currentIndex;
 
-    console.log(`[Infinite Scroll Effect] Triggered - remaining: ${remainingPapers}, isLoadingMore: ${isLoadingMore}, isLoadingPapers: ${isLoadingPapers}, recommendedMode.active: ${recommendedMode.active}`);
+    console.log(
+      `[Infinite Scroll Effect] Triggered - remaining: ${remainingPapers}, isLoadingMore: ${isLoadingMore}, isLoadingPapers: ${isLoadingPapers}, recommendedMode.active: ${recommendedMode.active}`
+    );
 
     // If less than 3 papers remaining and not already loading, fetch more
     // Don't trigger while papers are being loaded initially
@@ -107,19 +134,33 @@ export default function Deck({ initialPapers }: DeckProps) {
       !showPaywall &&
       hasMorePapers
     ) {
-      console.log(`[Infinite Scroll Effect] Condition met, calling fetchMorePapers()`);
+      console.log(
+        `[Infinite Scroll Effect] Condition met, calling fetchMorePapers()`
+      );
       fetchMorePapers();
     } else {
       console.log(`[Infinite Scroll Effect] Condition NOT met, skipping fetch`);
     }
-  }, [currentIndex, papers.length, isLoadingMore, isLoadingPapers, showPaywall, hasMorePapers, recommendedMode]);
+  }, [
+    currentIndex,
+    papers.length,
+    isLoadingMore,
+    isLoadingPapers,
+    showPaywall,
+    hasMorePapers,
+    recommendedMode,
+  ]);
 
   // Debug: Log papers changes
   useEffect(() => {
-    console.log(`[Papers State Changed] Length: ${papers.length}, currentIndex: ${currentIndex}`);
+    console.log(
+      `[Papers State Changed] Length: ${papers.length}, currentIndex: ${currentIndex}`
+    );
     if (papers.length > 0) {
       console.log(`[Papers State Changed] First paper: ${papers[0]?.title}`);
-      console.log(`[Papers State Changed] Current paper: ${papers[currentIndex]?.title}`);
+      console.log(
+        `[Papers State Changed] Current paper: ${papers[currentIndex]?.title}`
+      );
     }
   }, [papers]);
 
@@ -232,7 +273,9 @@ export default function Deck({ initialPapers }: DeckProps) {
         response = await fetch(`/api/papers/recommended?${params.toString()}`);
       } else {
         // Normal feed mode
-        console.log(`[fetchMorePapers] Fetching MORE papers in ${feedMode} mode`);
+        console.log(
+          `[fetchMorePapers] Fetching MORE papers in ${feedMode} mode`
+        );
         params.set("mode", feedMode);
         response = await fetch(`/api/papers?${params.toString()}`);
       }
@@ -337,6 +380,18 @@ export default function Deck({ initialPapers }: DeckProps) {
 
           // Dispatch streak update event
           if (data.streak) {
+            // Check if streak increased (user added a day to their streak)
+            const newStreak = data.streak.current_streak;
+            const previousStreak = previousStreakRef.current;
+
+            if (newStreak > previousStreak && previousStreak > 0) {
+              // Streak increased! Trigger confetti
+              triggerStreakConfetti();
+            }
+
+            // Update previous streak
+            previousStreakRef.current = newStreak;
+
             window.dispatchEvent(
               new CustomEvent("streak-updated", {
                 detail: { streak: data.streak },
@@ -486,7 +541,9 @@ export default function Deck({ initialPapers }: DeckProps) {
   };
 
   const handleFeedModeChange = async (newMode: FeedMode) => {
-    console.log(`[Deck] Switching feed mode to: ${newMode}, currently in recommended: ${recommendedMode.active}, feedMode: ${feedMode}`);
+    console.log(
+      `[Deck] Switching feed mode to: ${newMode}, currently in recommended: ${recommendedMode.active}, feedMode: ${feedMode}`
+    );
 
     // No guard needed - let the user switch modes as they want
     // The debounce timeout below will handle rapid repeated calls
@@ -502,7 +559,9 @@ export default function Deck({ initialPapers }: DeckProps) {
     }
 
     // Clear recommended mode when switching feed modes
-    console.log(`[Deck] Clearing recommended mode (was: ${recommendedMode.active})`);
+    console.log(
+      `[Deck] Clearing recommended mode (was: ${recommendedMode.active})`
+    );
     setRecommendedMode({ active: false, projectId: null });
 
     // Show loading state immediately
@@ -604,7 +663,9 @@ export default function Deck({ initialPapers }: DeckProps) {
         params.set("cats", currentCategories.join(","));
       }
 
-      const response = await fetch(`/api/papers/recommended?${params.toString()}`);
+      const response = await fetch(
+        `/api/papers/recommended?${params.toString()}`
+      );
       if (!response.ok) {
         const error = await response.json();
         throw new Error(error.error || "Failed to fetch recommended papers");
@@ -612,7 +673,9 @@ export default function Deck({ initialPapers }: DeckProps) {
 
       const data = await response.json();
 
-      console.log(`[Deck] Loaded ${data.items?.length || 0} recommended papers`);
+      console.log(
+        `[Deck] Loaded ${data.items?.length || 0} recommended papers`
+      );
       console.log(`[Deck] First paper:`, data.items?.[0]?.title);
 
       // Enable recommended mode FIRST, before setting papers
@@ -636,7 +699,10 @@ export default function Deck({ initialPapers }: DeckProps) {
     } catch (error) {
       console.error("Error fetching recommended papers:", error);
       showToast({
-        message: error instanceof Error ? error.message : "Failed to load recommendations",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Failed to load recommendations",
         type: "error",
       });
       setIsLoadingPapers(false);
@@ -734,8 +800,12 @@ export default function Deck({ initialPapers }: DeckProps) {
 
           {!showPaywall && currentIndex < papers.length ? (
             <div
-              key={`deck-${recommendedMode.active ? 'recommended-' + recommendedMode.projectId : 'normal'}`}
-              className="relative w-full max-w-5xl h-full py-4"
+              key={`deck-${
+                recommendedMode.active
+                  ? "recommended-" + recommendedMode.projectId
+                  : "normal"
+              }`}
+              className="relative w-full max-w-7xl h-full py-4"
             >
               {/* Render stack of 3 cards (current + 2 behind) */}
               {[2, 1, 0].map((offset) => {

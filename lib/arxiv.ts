@@ -286,6 +286,176 @@ function cleanText(text: string): string {
 }
 
 /**
+ * Search arXiv by keyword query
+ * Supports title, abstract, and full-text search
+ */
+export async function searchByKeyword(
+  query: string,
+  categories?: string[],
+  maxResults = 50,
+  start = 0,
+  sinceDate?: Date
+): Promise<ArxivPaper[]> {
+  // Build search query
+  let searchQuery = `all:${encodeURIComponent(query)}`;
+
+  // Add category filter if provided
+  if (categories && categories.length > 0) {
+    const catQuery = categories.map(cat => `cat:${cat}`).join(' OR ');
+    searchQuery = `(${searchQuery}) AND (${catQuery})`;
+  }
+
+  const url = `https://export.arxiv.org/api/query?search_query=${searchQuery}&sortBy=relevance&sortOrder=descending&start=${start}&max_results=${maxResults}`;
+
+  try {
+    const response = await fetchWithRetry(url, {
+      next: { revalidate: 300 }, // Cache for 5 minutes
+    });
+
+    if (!response.ok) {
+      throw new Error(`arXiv API error: ${response.status}`);
+    }
+
+    const xmlText = await response.text();
+    let papers = parseArxivXML(xmlText);
+
+    // Filter by date if provided
+    if (sinceDate) {
+      papers = papers.filter(paper => {
+        const publishedDate = new Date(paper.published_at);
+        return publishedDate >= sinceDate;
+      });
+    }
+
+    console.log(`[arXiv] Keyword search "${query}" found ${papers.length} papers`);
+
+    return papers;
+  } catch (error) {
+    console.error(`Error searching arXiv for "${query}":`, error);
+    return [];
+  }
+}
+
+/**
+ * Search arXiv by author name
+ * Searches in author field only
+ */
+export async function searchByAuthor(
+  authorName: string,
+  maxResults = 50,
+  start = 0,
+  sinceDate?: Date
+): Promise<ArxivPaper[]> {
+  // Build author search query
+  const searchQuery = `au:${encodeURIComponent(authorName)}`;
+  const url = `https://export.arxiv.org/api/query?search_query=${searchQuery}&sortBy=submittedDate&sortOrder=descending&start=${start}&max_results=${maxResults}`;
+
+  try {
+    const response = await fetchWithRetry(url, {
+      next: { revalidate: 300 }, // Cache for 5 minutes
+    });
+
+    if (!response.ok) {
+      throw new Error(`arXiv API error: ${response.status}`);
+    }
+
+    const xmlText = await response.text();
+    let papers = parseArxivXML(xmlText);
+
+    // Filter by date if provided
+    if (sinceDate) {
+      papers = papers.filter(paper => {
+        const publishedDate = new Date(paper.published_at);
+        return publishedDate >= sinceDate;
+      });
+    }
+
+    console.log(`[arXiv] Author search "${authorName}" found ${papers.length} papers`);
+
+    return papers;
+  } catch (error) {
+    console.error(`Error searching arXiv for author "${authorName}":`, error);
+    return [];
+  }
+}
+
+/**
+ * Search arXiv by multiple criteria (advanced search)
+ * Useful for combining keywords, authors, and categories
+ */
+export interface ArxivSearchParams {
+  keywords?: string;
+  author?: string;
+  categories?: string[];
+  sinceDate?: Date;
+  maxResults?: number;
+  start?: number;
+}
+
+export async function advancedSearch(params: ArxivSearchParams): Promise<ArxivPaper[]> {
+  const {
+    keywords,
+    author,
+    categories,
+    sinceDate,
+    maxResults = 50,
+    start = 0
+  } = params;
+
+  // Build complex search query
+  const queryParts: string[] = [];
+
+  if (keywords) {
+    queryParts.push(`all:${encodeURIComponent(keywords)}`);
+  }
+
+  if (author) {
+    queryParts.push(`au:${encodeURIComponent(author)}`);
+  }
+
+  if (categories && categories.length > 0) {
+    const catQuery = categories.map(cat => `cat:${cat}`).join(' OR ');
+    queryParts.push(`(${catQuery})`);
+  }
+
+  if (queryParts.length === 0) {
+    console.warn('[arXiv] No search criteria provided');
+    return [];
+  }
+
+  const searchQuery = queryParts.join(' AND ');
+  const url = `https://export.arxiv.org/api/query?search_query=${searchQuery}&sortBy=submittedDate&sortOrder=descending&start=${start}&max_results=${maxResults}`;
+
+  try {
+    const response = await fetchWithRetry(url, {
+      next: { revalidate: 300 }, // Cache for 5 minutes
+    });
+
+    if (!response.ok) {
+      throw new Error(`arXiv API error: ${response.status}`);
+    }
+
+    const xmlText = await response.text();
+    let papers = parseArxivXML(xmlText);
+
+    // Filter by date if provided
+    if (sinceDate) {
+      papers = papers.filter(paper => {
+        const publishedDate = new Date(paper.published_at);
+        return publishedDate >= sinceDate;
+      });
+    }
+
+    console.log(`[arXiv] Advanced search found ${papers.length} papers`);
+
+    return papers;
+  } catch (error) {
+    console.error('[arXiv] Error in advanced search:', error);
+    return [];
+  }
+}
+
+/**
  * Complete arXiv categories organized by discipline
  */
 export const ARXIV_CATEGORIES = [

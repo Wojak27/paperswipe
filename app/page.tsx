@@ -71,6 +71,7 @@ const DEMO_PAPERS: ArxivPaper[] = [
 
 export default function LandingPage() {
   const [currentCard, setCurrentCard] = useState(0);
+  const [showFinalCTA, setShowFinalCTA] = useState(false);
   const cardRef = useRef<SimpleSwipeCardRef>(null);
 
   const handleSkip = () => {
@@ -81,10 +82,20 @@ export default function LandingPage() {
     cardRef.current?.swipeRight();
   };
 
+  const handleCardSwipe = () => {
+    const nextCard = (currentCard + 1) % DEMO_PAPERS.length;
+    setCurrentCard(nextCard);
+
+    // Show CTA after completing one full cycle (all 3 papers swiped)
+    if (nextCard === 0 && currentCard === DEMO_PAPERS.length - 1) {
+      setShowFinalCTA(true);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
       {/* Hero with Interactive Demo */}
-      <section className="relative overflow-hidden min-h-[90vh] flex items-center">
+      <section className="relative overflow-hidden min-h-[90vh] flex items-center overflow-visible">
         {/* Background decoration */}
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
           <div className="absolute top-1/4 right-[-10%] h-96 w-96 rounded-full bg-fuchsia-400/10 blur-3xl" />
@@ -149,7 +160,7 @@ export default function LandingPage() {
             </div>
 
             {/* Right: Interactive card demo */}
-            <div className="relative max-w-5xl h-[90vh] flex flex-col">
+            <div className="relative max-w-7xl h-[70vh] flex flex-col overflow-visible">
               <PDFCacheProvider>
                 {/* Card stack - 3 cards like /deck */}
                 <div className="relative w-full h-full" style={{}}>
@@ -166,8 +177,8 @@ export default function LandingPage() {
                         key={index}
                         className={
                           isTopCard
-                            ? "relative"
-                            : "absolute top-0 left-0 right-0"
+                            ? "relative h-full"
+                            : "absolute top-0 left-0 right-0 h-full"
                         }
                         style={{
                           zIndex,
@@ -183,24 +194,8 @@ export default function LandingPage() {
                       >
                         <SimpleSwipeCard
                           ref={isTopCard ? cardRef : null}
-                          onSwipeLeft={
-                            isTopCard
-                              ? () => {
-                                  setCurrentCard(
-                                    (prev) => (prev + 1) % DEMO_PAPERS.length
-                                  );
-                                }
-                              : undefined
-                          }
-                          onSwipeRight={
-                            isTopCard
-                              ? () => {
-                                  setCurrentCard(
-                                    (prev) => (prev + 1) % DEMO_PAPERS.length
-                                  );
-                                }
-                              : undefined
-                          }
+                          onSwipeLeft={isTopCard ? handleCardSwipe : undefined}
+                          onSwipeRight={isTopCard ? handleCardSwipe : undefined}
                         >
                           <SwipeCard
                             paper={DEMO_PAPERS[index]}
@@ -211,52 +206,56 @@ export default function LandingPage() {
                       </div>
                     );
                   })}
-                  <div className="absolute top-[50%] left-0 right-0 w-full  flex flex-col items-center gap-4 justify-center ">
-                    <b>You Catch the Gist!</b>
-                    <span>Start swiping with PaperSwipe for free!</span>
-                    <Link
-                      href="/try"
-                      className="group inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-6 py-3 text-white font-semibold shadow-lg hover:shadow-xl hover:scale-105 transition-all"
-                    >
-                      <Flame className="h-5 w-5" />
-                      Show me the NEWEST papers!
-                      <ChevronRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
-                    </Link>
-                  </div>
+                  {showFinalCTA && (
+                    <div className="absolute top-[50%] left-0 right-0 w-full flex flex-col items-center gap-4 justify-center z-50 pointer-events-none">
+                      <b className="pointer-events-auto">You Catch the Gist!</b>
+                      <span className="pointer-events-auto">Start swiping with PaperSwipe for free!</span>
+                      <Link
+                        href="/try"
+                        className="group inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-6 py-3 text-white font-semibold shadow-lg hover:shadow-xl hover:scale-105 transition-all pointer-events-auto"
+                      >
+                        <Flame className="h-5 w-5" />
+                        Show me the NEWEST papers!
+                        <ChevronRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                      </Link>
+                    </div>
+                  )}
                 </div>
               </PDFCacheProvider>
 
-              {/* Manual swipe controls - matching /deck style */}
-              <div className="sticky bottom-2 left-0 right-0 z-50 px-4">
-                <div className="bg-white/95 backdrop-blur-sm border-2 border-slate-200 rounded-2xl">
-                  <div className="flex items-stretch justify-center gap-3">
-                    {/* Skip Button */}
-                    <button
-                      onClick={handleSkip}
-                      className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] border-2 border-slate-300 hover:bg-red-50 hover:border-red-500 hover:text-red-500 transition-all rounded-xl bg-white"
-                      aria-label="Skip paper"
-                    >
-                      <X className="h-8 w-8" />
-                      <div className="flex-col items-center gap-0.5 hidden md:flex">
-                        <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
-                          SKIP
-                        </span>
-                      </div>
-                    </button>
+              <div className="relative">
+                {/* Manual swipe controls - matching /deck style */}
+                <div className="sticky bottom-2 right-0 z-50 px-4 max-w-2xl m-auto">
+                  <div className="bg-white/95 backdrop-blur-sm border-2 border-slate-200 rounded-2xl">
+                    <div className="flex items-stretch justify-center gap-3">
+                      {/* Skip Button */}
+                      <button
+                        onClick={handleSkip}
+                        className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] border-2 border-slate-300 hover:bg-red-50 hover:border-red-500 hover:text-red-500 transition-all rounded-xl bg-white"
+                        aria-label="Skip paper"
+                      >
+                        <X className="h-8 w-8" />
+                        <div className="flex-col items-center gap-0.5 hidden md:flex">
+                          <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
+                            SKIP
+                          </span>
+                        </div>
+                      </button>
 
-                    {/* Interested Button */}
-                    <button
-                      onClick={handleHot}
-                      className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
-                      aria-label="Interested in paper"
-                    >
-                      <Heart className="h-8 w-8 fill-current" />
-                      <div className="flex-col items-center gap-0.5 hidden md:flex">
-                        <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
-                          INTERESTED
-                        </span>
-                      </div>
-                    </button>
+                      {/* Interested Button */}
+                      <button
+                        onClick={handleHot}
+                        className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
+                        aria-label="Interested in paper"
+                      >
+                        <Heart className="h-8 w-8 fill-current" />
+                        <div className="flex-col items-center gap-0.5 hidden md:flex">
+                          <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
+                            INTERESTED
+                          </span>
+                        </div>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

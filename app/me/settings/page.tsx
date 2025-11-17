@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import PromoCodeInput from '@/components/PromoCodeInput';
 import TagManagementSection from '@/components/TagManagementSection';
+import AlertManagementSection from '@/components/AlertManagementSection';
 import UpgradeToProSection from '@/components/UpgradeToProSection';
 import StripeStatusBanner from '@/components/StripeStatusBanner';
 import { Crown } from 'lucide-react';
@@ -86,6 +87,11 @@ export default async function SettingsPage() {
       {/* Upgrade to Pro Section */}
       <div className="mb-8">
         <UpgradeToProSection currentTier={tier} />
+      </div>
+
+      {/* Alert Management */}
+      <div className="mb-8">
+        <AlertManagementSection currentTier={tier} />
       </div>
 
       {/* Tag Management */}

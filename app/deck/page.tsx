@@ -7,8 +7,11 @@ async function getDeckPapers(searchParams: { cats?: string; seeds?: string }): P
 
   const params = new URLSearchParams();
 
-  // Always use NEW mode for /deck page
-  params.set('mode', 'new');
+  // Use NEW mode unless seeds are provided
+  // When seeds are provided, the API will generate queries from them
+  if (!searchParams.seeds) {
+    params.set('mode', 'new');
+  }
 
   if (searchParams.cats) params.set('cats', searchParams.cats);
   if (searchParams.seeds) params.set('seeds', searchParams.seeds);
