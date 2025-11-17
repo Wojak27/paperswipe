@@ -11,7 +11,8 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { ArxivPaper } from './arxiv';
 
 const model = new ChatOpenAI({
-  modelName: 'gpt-5-nano',
+  modelName: 'gpt-4o-mini',
+  temperature: 0.7,
   maxTokens: 500,
 });
 

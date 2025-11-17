@@ -440,7 +440,7 @@ export default function SwipeCard({
         <div className="hidden lg:flex h-full overflow-hidden">
           {/* Left Side - PDF Preview with Pagination */}
           <div
-            className="flex-shrink-0 flex flex-col lg:h-full lg:aspect-[3/4]"
+            className="flex-shrink-0 flex flex-col lg:h-full lg:aspect-[3/4] hover:bg-muted/50 transition-colors rounded-lg"
             style={{ marginRight: sp(24) }}
           >
             {!pdfError && (
@@ -517,7 +517,7 @@ export default function SwipeCard({
           </div>
 
           {/* Right Side - Metadata Content */}
-          <div className="flex-1 overflow-y-auto flex flex-col">
+          <div className="flex-1 overflow-y-auto flex flex-col hover:bg-muted/30 transition-colors rounded-lg p-2">
             {/* Title First */}
             <h2
               className="font-bold leading-tight  pt-4"

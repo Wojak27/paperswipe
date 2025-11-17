@@ -32,7 +32,11 @@ export default function QueryChatbot() {
     const newMessages: Message[] = [...messages, { role: 'user', content: userMessage }];
     setMessages(newMessages);
 
+    console.log('[QueryChatbot] Sending message:', userMessage);
+    console.log('[QueryChatbot] Conversation history:', messages.slice(1));
+
     try {
+      console.log('[QueryChatbot] Making API request...');
       const response = await fetch('/api/generate-query', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -42,30 +46,45 @@ export default function QueryChatbot() {
         }),
       });
 
+      console.log('[QueryChatbot] Response status:', response.status);
+
       const data = await response.json();
 
+      console.log('[QueryChatbot] API Response data:', data);
+      console.log('[QueryChatbot] Message content:', data.message);
+      console.log('[QueryChatbot] Has queries:', data.hasQueries);
+      console.log('[QueryChatbot] Queries:', data.queries);
+
       if (!response.ok) {
+        console.error('[QueryChatbot] API error:', data);
         throw new Error(data.error || 'Failed to generate response');
       }
 
       // Add assistant message
-      setMessages([...newMessages, {
+      const updatedMessages = [...newMessages, {
         role: 'assistant',
         content: data.message
-      }]);
+      }];
+      console.log('[QueryChatbot] Updating messages with assistant response');
+      setMessages(updatedMessages);
 
       // If queries were generated, store them
       if (data.hasQueries && data.queries && data.queries.length > 0) {
+        console.log('[QueryChatbot] Setting queries:', data.queries);
         setGeneratedQueries(data.queries);
+      } else {
+        console.log('[QueryChatbot] No queries detected in response');
+        console.log('[QueryChatbot] Message includes QUERIES?:', data.message?.includes('QUERIES:'));
       }
 
     } catch (error) {
-      console.error('Error:', error);
+      console.error('[QueryChatbot] Error caught:', error);
       setMessages([...newMessages, {
         role: 'assistant',
         content: 'Sorry, I encountered an error. Please try again.'
       }]);
     } finally {
+      console.log('[QueryChatbot] Setting loading to false');
       setIsLoading(false);
     }
   };
@@ -73,10 +92,10 @@ export default function QueryChatbot() {
   const handleStartSwiping = () => {
     if (!generatedQueries || generatedQueries.length === 0) return;
 
-    // Navigate to deck with the first query
-    // In the future, we could combine multiple queries
-    const primaryQuery = generatedQueries[0];
-    router.push(`/deck?q=${encodeURIComponent(primaryQuery)}`);
+    // Combine all queries with OR operator for broader search
+    const combinedQuery = generatedQueries.join(' OR ');
+    console.log('[QueryChatbot] Navigating to deck with query:', combinedQuery);
+    router.push(`/deck?q=${encodeURIComponent(combinedQuery)}`);
   };
 
   return (
@@ -111,24 +130,24 @@ export default function QueryChatbot() {
 
       {/* Generated queries display */}
       {generatedQueries && generatedQueries.length > 0 && (
-        <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg">
-          <p className="text-sm font-medium text-green-900 mb-2">
-            <Sparkles className="w-4 h-4 inline mr-1" />
-            Generated search queries:
+        <div className="mt-4 p-4 bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-300 rounded-lg shadow-sm">
+          <p className="text-sm font-bold text-green-900 mb-3 flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-green-600" />
+            Generated {generatedQueries.length} search {generatedQueries.length === 1 ? 'query' : 'queries'}:
           </p>
-          <ul className="text-sm text-green-800 space-y-1 mb-3">
+          <ul className="text-sm text-green-900 space-y-2 mb-4 bg-white/50 p-3 rounded">
             {generatedQueries.map((query, idx) => (
               <li key={idx} className="flex items-start gap-2">
-                <span className="text-green-600">•</span>
-                <span>{query}</span>
+                <span className="text-green-600 font-bold">{idx + 1}.</span>
+                <span className="font-medium">{query}</span>
               </li>
             ))}
           </ul>
           <button
             onClick={handleStartSwiping}
-            className="w-full py-2 px-4 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors font-medium text-sm"
+            className="w-full py-3 px-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg hover:from-indigo-700 hover:to-purple-700 transition-all font-bold text-base shadow-lg hover:shadow-xl transform hover:scale-[1.02]"
           >
-            Start Swiping Papers
+            🔥 Start Swiping Papers
           </button>
         </div>
       )}
