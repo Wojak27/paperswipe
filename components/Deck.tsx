@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import confetti from "canvas-confetti";
 import SimpleSwipeCard, { SimpleSwipeCardRef } from "./SimpleSwipeCard";
 import SwipeCard from "./SwipeCard";
@@ -24,11 +25,19 @@ import { Filter, X, Heart, Bookmark } from "lucide-react";
 
 interface DeckProps {
   initialPapers: ArxivPaper[];
+  onLowPapers?: () => void;
 }
 
-export default function Deck({ initialPapers }: DeckProps) {
+export default function Deck({ initialPapers, onLowPapers }: DeckProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [papers, setPapers] = useState(initialPapers);
   const [currentIndex, setCurrentIndex] = useState(0);
+
+  // Update papers when initialPapers changes (for streaming loader)
+  useEffect(() => {
+    setPapers(initialPapers);
+  }, [initialPapers]);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
   const [selectedPaper, setSelectedPaper] = useState<ArxivPaper | null>(null);
@@ -58,8 +67,6 @@ export default function Deck({ initialPapers }: DeckProps) {
   const { showToast } = useToast();
   const { mode: feedMode } = useFeedMode();
   const hasFetchedQuotaRef = useRef(false);
-  const feedModeChangeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
   const previousStreakRef = useRef<number>(0);
 
   // Confetti effect for streak milestones
@@ -541,82 +548,31 @@ export default function Deck({ initialPapers }: DeckProps) {
   };
 
   const handleFeedModeChange = async (newMode: FeedMode) => {
-    console.log(
-      `[Deck] Switching feed mode to: ${newMode}, currently in recommended: ${recommendedMode.active}, feedMode: ${feedMode}`
-    );
-
-    // No guard needed - let the user switch modes as they want
-    // The debounce timeout below will handle rapid repeated calls
-
-    // Clear any pending timeout to debounce rapid mode changes
-    if (feedModeChangeTimeoutRef.current) {
-      clearTimeout(feedModeChangeTimeoutRef.current);
-    }
-
-    // Cancel any in-flight request
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
+    console.log(`[Deck] Switching feed mode to: ${newMode}`);
 
     // Clear recommended mode when switching feed modes
-    console.log(
-      `[Deck] Clearing recommended mode (was: ${recommendedMode.active})`
-    );
     setRecommendedMode({ active: false, projectId: null });
 
-    // Show loading state immediately
-    setIsLoadingPapers(true);
+    // Get current URL parameters
+    const queries = searchParams.get('queries');
+    const query = searchParams.get('query');
 
-    // Debounce: wait 300ms before actually fetching
-    feedModeChangeTimeoutRef.current = setTimeout(async () => {
-      try {
-        // Create new abort controller for this request
-        abortControllerRef.current = new AbortController();
+    // Build new URL with updated mode
+    const params = new URLSearchParams();
+    if (queries) {
+      params.set('queries', queries);
+    } else if (query) {
+      params.set('query', query);
+    }
+    params.set('mode', newMode);
 
-        // Build query params with new mode
-        const params = new URLSearchParams();
-        if (currentCategories.length > 0) {
-          params.set("cats", currentCategories.join(","));
-        }
-        params.set("mode", newMode);
+    // Navigate to update the URL and trigger a re-fetch with the new sortBy
+    router.push(`/deck?${params.toString()}`);
 
-        // Fetch new papers based on new mode
-        const response = await fetch(`/api/papers?${params.toString()}`, {
-          signal: abortControllerRef.current.signal,
-        });
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch papers");
-        }
-
-        const data = await response.json();
-
-        // Reset deck with new papers and re-enable infinite loading
-        setPapers(data.items || []);
-        setCurrentIndex(0);
-        setHasMorePapers(true);
-        setNextCursor(data.nextCursor || null);
-
-        showToast({
-          message: `Switched to ${newMode} mode`,
-          type: "success",
-        });
-      } catch (error) {
-        // Don't show error if request was aborted (user switched modes again)
-        if (error instanceof Error && error.name === "AbortError") {
-          console.log("[Deck] Feed mode change aborted (user switched again)");
-          return;
-        }
-
-        console.error("Error fetching papers:", error);
-        showToast({
-          message: "Failed to load papers",
-          type: "error",
-        });
-      } finally {
-        setIsLoadingPapers(false);
-      }
-    }, 300); // 300ms debounce delay
+    showToast({
+      message: `Switched to ${newMode === 'new' ? 'latest papers' : 'related papers'}`,
+      type: "success",
+    });
   };
 
   const handleRecommendedClick = async () => {
@@ -842,11 +798,25 @@ export default function Deck({ initialPapers }: DeckProps) {
                         key={papers[index].id}
                         onSwipeLeft={() => {
                           handleSwipe(papers[index].id, "skip", papers[index]);
-                          setCurrentIndex((prev) => prev + 1);
+                          setCurrentIndex((prev) => {
+                            const newIndex = prev + 1;
+                            // Trigger fetch when we have 5 or fewer papers left
+                            if (papers.length - newIndex <= 5 && onLowPapers) {
+                              onLowPapers();
+                            }
+                            return newIndex;
+                          });
                         }}
                         onSwipeRight={() => {
                           handleSwipe(papers[index].id, "hot", papers[index]);
-                          setCurrentIndex((prev) => prev + 1);
+                          setCurrentIndex((prev) => {
+                            const newIndex = prev + 1;
+                            // Trigger fetch when we have 5 or fewer papers left
+                            if (papers.length - newIndex <= 5 && onLowPapers) {
+                              onLowPapers();
+                            }
+                            return newIndex;
+                          });
                         }}
                         scrollLocked={scrollLocked}
                       >

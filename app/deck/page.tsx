@@ -1,18 +1,18 @@
 import DeckTabs from "@/components/DeckTabs";
-import DeckLoader from "@/components/DeckLoader";
-import { ArxivPaper, searchByKeyword } from "@/lib/arxiv";
-import { deduplicatePapers } from "@/lib/recs";
+import DeckSmartLoader from "@/components/DeckSmartLoader";
+import { ArxivPaper } from "@/lib/arxiv";
 
-async function getDeckPapers(searchParams: {
+async function getDeckQueries(searchParams: {
   cats?: string;
   seeds?: string;
   query?: string;
   queries?: string;
   sortBy?: "relevance" | "date";
-}): Promise<ArxivPaper[]> {
-  const { query, queries, sortBy = "relevance" } = searchParams;
+  mode?: "new" | "relevant";
+}): Promise<{ queries: string[]; sortBy?: "relevance" | "date" } | { papers: ArxivPaper[] }> {
+  const { query, queries, mode } = searchParams;
 
-  // If queries are provided, use them to fetch papers
+  // If queries are provided, return them for client-side smart loading
   if (query || queries) {
     let queryList: string[] = [];
 
@@ -27,73 +27,16 @@ async function getDeckPapers(searchParams: {
       queryList = [decodeURIComponent(query)];
     }
 
-    console.log("[Deck] Fetching papers for queries:", queryList);
+    // Determine sortBy based on mode
+    const sortBy = mode === "relevant" ? "relevance" : "date";
 
-    // Fetch 5 papers per query
-    const allPapers: ArxivPaper[] = [];
-    for (const q of queryList) {
-      try {
-        const papers = await searchByKeyword(q, undefined, 5, 0);
-        allPapers.push(...papers);
-      } catch (error) {
-        console.error(`Error fetching papers for query "${q}":`, error);
-      }
-    }
+    console.log("[Deck] Using smart loader with queries:", queryList, "sortBy:", sortBy);
 
-    // Deduplicate papers
-    let dedupedPapers = deduplicatePapers(allPapers);
-
-    // Sort by date if requested
-    if (sortBy === "date") {
-      dedupedPapers = dedupedPapers.sort((a, b) => {
-        return (
-          new Date(b.published_at).getTime() -
-          new Date(a.published_at).getTime()
-        );
-      });
-    }
-
-    console.log(
-      "[Deck] Fetched",
-      dedupedPapers.length,
-      "papers from",
-      queryList.length,
-      "queries"
-    );
-
-    return dedupedPapers;
+    return { queries: queryList, sortBy };
   }
 
-  // Fallback to existing category/seed-based fetching
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-
-  const params = new URLSearchParams();
-
-  // Use NEW mode unless seeds are provided
-  // When seeds are provided, the API will generate queries from them
-  if (!searchParams.seeds) {
-    params.set("mode", "new");
-  }
-
-  if (searchParams.cats) params.set("cats", searchParams.cats);
-  if (searchParams.seeds) params.set("seeds", searchParams.seeds);
-
-  try {
-    const response = await fetch(`${baseUrl}/api/papers?${params.toString()}`, {
-      next: { revalidate: 120 },
-    });
-
-    if (!response.ok) {
-      console.error("Failed to fetch papers:", response.status);
-      return [];
-    }
-
-    const data = await response.json();
-    return data.items || [];
-  } catch (error) {
-    console.error("Error fetching papers:", error);
-    return [];
-  }
+  // Fallback: return empty papers array for non-query mode
+  return { papers: [] };
 }
 
 export default async function DeckPage({
@@ -105,10 +48,11 @@ export default async function DeckPage({
     query?: string;
     queries?: string;
     sortBy?: "relevance" | "date";
+    mode?: "new" | "relevant";
   }>;
 }) {
   const params = await searchParams;
-  const papers = await getDeckPapers(params);
+  const result = await getDeckQueries(params);
 
   const hasQueries = !!(params.query || params.queries);
 
@@ -117,10 +61,15 @@ export default async function DeckPage({
       {/* Deck Tabs Header */}
       <DeckTabs hasQueries={hasQueries} />
 
-      {/* Deck Content - only show if we have papers */}
+      {/* Deck Content - only show if we have queries */}
       {hasQueries && (
         <>
-          {papers.length === 0 ? (
+          {'queries' in result && result.queries.length > 0 ? (
+            <DeckSmartLoader
+              queries={result.queries}
+              sortBy={result.sortBy || 'relevance'}
+            />
+          ) : (
             <div className="flex-1 overflow-hidden">
               <div className="container mx-auto px-4 py-12 text-center">
                 <h1 className="text-2xl font-bold mb-4">No papers found</h1>
@@ -130,8 +79,6 @@ export default async function DeckPage({
                 </p>
               </div>
             </div>
-          ) : (
-            <DeckLoader papers={papers} />
           )}
         </>
       )}

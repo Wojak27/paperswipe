@@ -1,0 +1,151 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import Deck from './Deck';
+import { ArxivPaper } from '@/lib/arxiv';
+import { Sparkles } from 'lucide-react';
+
+interface DeckSmartLoaderProps {
+  queries: string[];
+  sortBy?: 'relevance' | 'date';
+}
+
+export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckSmartLoaderProps) {
+  const [papers, setPapers] = useState<ArxivPaper[]>([]);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isFetchingMore, setIsFetchingMore] = useState(false);
+  const [usedQueries, setUsedQueries] = useState<Set<string>>(new Set());
+  const [seenPaperIds, setSeenPaperIds] = useState<Set<string>>(new Set());
+
+  // Fetch papers for a random query
+  const fetchNextBatch = useCallback(async () => {
+    if (isFetchingMore) return;
+
+    // Get queries we haven't used yet
+    const availableQueries = queries.filter(q => !usedQueries.has(q));
+
+    // If we've used all queries, reset and start over
+    const queriesToUse = availableQueries.length > 0 ? availableQueries : queries;
+
+    // Pick a random query
+    const randomQuery = queriesToUse[Math.floor(Math.random() * queriesToUse.length)];
+
+    console.log(`[DeckSmartLoader] Fetching 10 papers for random query: "${randomQuery}"`);
+
+    setIsFetchingMore(true);
+
+    try {
+      const response = await fetch('/api/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: randomQuery,
+          maxResults: 10,
+          sortBy,
+        }),
+      });
+
+      if (!response.ok) {
+        console.error(`Failed to fetch papers for query "${randomQuery}"`);
+        return;
+      }
+
+      const data = await response.json();
+      const newPapers = data.papers || [];
+
+      // Deduplicate: only add papers we haven't seen
+      const uniqueNewPapers = newPapers.filter((p: ArxivPaper) => !seenPaperIds.has(p.id));
+
+      if (uniqueNewPapers.length > 0) {
+        setPapers(prev => [...prev, ...uniqueNewPapers]);
+        setSeenPaperIds(prev => {
+          const newSet = new Set(prev);
+          uniqueNewPapers.forEach((p: ArxivPaper) => newSet.add(p.id));
+          return newSet;
+        });
+      }
+
+      // Mark this query as used
+      setUsedQueries(prev => new Set(prev).add(randomQuery));
+
+      console.log(`[DeckSmartLoader] Added ${uniqueNewPapers.length} new papers, total: ${papers.length + uniqueNewPapers.length}`);
+    } catch (error) {
+      console.error(`Error fetching papers for query "${randomQuery}":`, error);
+    } finally {
+      setIsFetchingMore(false);
+      setIsInitialLoading(false);
+    }
+  }, [queries, usedQueries, seenPaperIds, papers.length, isFetchingMore, sortBy]);
+
+  // Fetch initial batch on mount
+  useEffect(() => {
+    fetchNextBatch();
+  }, []); // Only run once on mount
+
+  // Custom Deck component that fetches more when running low
+  const DeckWithAutoFetch = useCallback(() => {
+    return (
+      <Deck
+        initialPapers={papers}
+        onLowPapers={() => {
+          // Fetch more when we have fewer than 5 papers left
+          if (papers.length < 5 && !isFetchingMore) {
+            console.log('[DeckSmartLoader] Running low on papers, fetching more...');
+            fetchNextBatch();
+          }
+        }}
+      />
+    );
+  }, [papers, isFetchingMore, fetchNextBatch]);
+
+  if (isInitialLoading) {
+    return (
+      <div className="flex-1 overflow-hidden flex items-center justify-center bg-gradient-to-br from-pink-50 via-purple-50 to-blue-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
+        <div className="text-center space-y-6 px-4">
+          {/* Animated Icon */}
+          <div className="relative inline-block">
+            <div className="absolute inset-0 bg-gradient-to-r from-pink-500 via-purple-500 to-blue-500 rounded-full blur-xl opacity-50 animate-pulse"></div>
+            <div className="relative w-20 h-20 bg-gradient-to-br from-pink-500 via-purple-500 to-blue-500 rounded-full flex items-center justify-center animate-bounce">
+              <Sparkles className="w-10 h-10 text-white animate-spin" style={{ animationDuration: '3s' }} />
+            </div>
+          </div>
+
+          {/* Loading Message */}
+          <div className="space-y-2">
+            <h2 className="text-2xl font-bold bg-gradient-to-r from-pink-600 via-purple-600 to-blue-600 bg-clip-text text-transparent">
+              Curating your first papers...
+            </h2>
+            <div className="flex items-center justify-center gap-1.5">
+              <div className="w-2 h-2 bg-pink-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+              <div className="w-2 h-2 bg-purple-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+              <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+            </div>
+          </div>
+
+          {/* Progress Indicator */}
+          <div className="w-64 h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden mx-auto">
+            <div className="h-full bg-gradient-to-r from-pink-500 via-purple-500 to-blue-500 animate-loadingBar"></div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 overflow-hidden animate-slideUpFadeIn relative">
+      <DeckWithAutoFetch />
+
+      {/* Fetching indicator */}
+      {isFetchingMore && (
+        <div className="absolute top-4 right-4 z-50 bg-white dark:bg-gray-800 rounded-full px-4 py-2 shadow-lg border border-gray-200 dark:border-gray-700">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-purple-500 animate-spin" style={{ animationDuration: '2s' }} />
+            <span className="text-sm text-gray-600 dark:text-gray-300">
+              Finding more papers...
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

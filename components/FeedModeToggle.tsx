@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import { useFeedMode, FeedMode } from '@/hooks/useFeedMode';
-import { Sparkles, TrendingUp, Clock } from 'lucide-react';
-import { Button } from './ui/button';
-import { useAuthStore } from '@/lib/store';
+import { useFeedMode, FeedMode } from "@/hooks/useFeedMode";
+import { Sparkles, TrendingUp, Clock } from "lucide-react";
+import { Button } from "./ui/button";
+import { useAuthStore } from "@/lib/store";
 
 interface FeedModeToggleProps {
   className?: string;
@@ -12,13 +12,18 @@ interface FeedModeToggleProps {
   isRecommendedActive?: boolean;
 }
 
-export default function FeedModeToggle({ className, onModeChange, onRecommendedClick, isRecommendedActive = false }: FeedModeToggleProps) {
+export default function FeedModeToggle({
+  className,
+  onModeChange,
+  onRecommendedClick,
+  isRecommendedActive = false,
+}: FeedModeToggleProps) {
   const { mode, setMode, loading, isPro } = useFeedMode();
   const { isAuthenticated } = useAuthStore();
 
   const handleModeChange = async (newMode: FeedMode) => {
     // Special handling for RECOMMENDED mode
-    if (newMode === 'relevant') {
+    if (newMode === "relevant") {
       // Trigger the modal flow (handled by parent component)
       if (onRecommendedClick) {
         onRecommendedClick();
@@ -34,7 +39,7 @@ export default function FeedModeToggle({ className, onModeChange, onRecommendedC
 
   if (loading) {
     return (
-      <div className={`flex items-center gap-2 ${className || ''}`}>
+      <div className={`flex items-center gap-2 ${className || ""}`}>
         <div className="h-8 w-48 bg-muted/20 animate-pulse rounded-lg" />
       </div>
     );
@@ -42,32 +47,32 @@ export default function FeedModeToggle({ className, onModeChange, onRecommendedC
 
   const modes = [
     {
-      value: 'new' as FeedMode,
-      label: 'New',
+      value: "new" as FeedMode,
+      label: "New",
       icon: Clock,
-      description: 'Latest papers from arXiv',
+      description: "Latest submissions from arXiv",
       available: true,
     },
     {
-      value: 'relevant' as FeedMode,
-      label: 'Recommended',
+      value: "relevant" as FeedMode,
+      label: "Related",
       icon: TrendingUp,
-      description: 'AI-powered recommendations from your projects',
+      description: "Papers related to your research interests",
       available: isAuthenticated,
       requiresAuth: true,
     },
   ];
 
   return (
-    <div className={`flex items-center gap-2 ${className || ''}`}>
-      <span className="text-xs text-muted-foreground hidden sm:inline">Feed:</span>
+    <div className={`flex items-center gap-2 ${className || ""}`}>
       <div className="flex items-center bg-muted/20 rounded-lg p-1">
         {modes.map((modeConfig) => {
           const Icon = modeConfig.icon;
           // Show "Recommended" as active if isRecommendedActive is true, otherwise use mode
-          const isActive = modeConfig.value === 'relevant'
-            ? isRecommendedActive
-            : !isRecommendedActive && mode === modeConfig.value;
+          const isActive =
+            modeConfig.value === "relevant"
+              ? isRecommendedActive
+              : !isRecommendedActive && mode === modeConfig.value;
           const isDisabled = !modeConfig.available;
 
           return (
@@ -82,13 +87,15 @@ export default function FeedModeToggle({ className, onModeChange, onRecommendedC
               className={`
                 relative px-3 py-1.5 rounded-md text-xs font-semibold transition-all
                 flex items-center gap-1.5
-                ${isActive
-                  ? 'bg-background shadow-md text-foreground border-2 border-primary/20 ring-1 ring-primary/10'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-background/50'
+                ${
+                  isActive
+                    ? "bg-background shadow-md text-foreground border-2 border-primary/20 ring-1 ring-primary/10"
+                    : "text-muted-foreground hover:text-foreground hover:bg-background/50"
                 }
-                ${isDisabled
-                  ? 'opacity-50 cursor-not-allowed'
-                  : 'cursor-pointer'
+                ${
+                  isDisabled
+                    ? "opacity-50 cursor-not-allowed"
+                    : "cursor-pointer"
                 }
               `}
               title={

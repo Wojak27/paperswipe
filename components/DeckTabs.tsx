@@ -154,9 +154,9 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
       );
       setDecks(updatedDecks);
 
-      // Navigate to deck page with queries
+      // Navigate to deck page with queries and default mode
       router.push(
-        `/deck?queries=${encodeURIComponent(JSON.stringify(queries))}`
+        `/deck?queries=${encodeURIComponent(JSON.stringify(queries))}&mode=new`
       );
     };
 
@@ -172,7 +172,16 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
             {decks.map((deck) => (
               <button
                 key={deck.id}
-                onClick={() => setActiveTab(deck.id)}
+                onClick={() => {
+                  setActiveTab(deck.id);
+                  // If deck has queries, navigate to show them
+                  if (deck.queries && deck.queries.length > 0) {
+                    router.push(`/deck?queries=${encodeURIComponent(JSON.stringify(deck.queries))}&mode=new`);
+                  } else {
+                    // If no queries, just go to deck page (will show chatbot)
+                    router.push('/deck');
+                  }
+                }}
                 className={`
                   relative group flex items-center gap-2 px-4 py-3 text-sm font-medium whitespace-nowrap
                   transition-all duration-200
@@ -195,14 +204,16 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
               </button>
             ))}
 
-            {/* Add New Deck Button */}
-            <button
-              onClick={addNewDeck}
-              className="flex items-center gap-1.5 px-3 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-pink-600 dark:hover:text-pink-400 hover:bg-pink-50 dark:hover:bg-pink-900/20 rounded-lg transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              <span>New Deck</span>
-            </button>
+            {/* Add New Deck Button - only show if there's no new deck already */}
+            {!decks.some((d) => d.isNew) && (
+              <button
+                onClick={addNewDeck}
+                className="flex items-center gap-1.5 px-3 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-pink-600 dark:hover:text-pink-400 hover:bg-pink-50 dark:hover:bg-pink-900/20 rounded-lg transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                <span>New Deck</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

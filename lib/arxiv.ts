@@ -81,13 +81,11 @@ export async function fetchRecentByCategoriesPaginated(
   start = 0,
   daysBack = 14
 ): Promise<ArxivPaper[]> {
-  // Build simple category query - arXiv's default relevance ranking tends to surface
-  // important and relatively recent papers. Date sorting is unreliable.
+  // Build simple category query
   const catQuery = categories.map(cat => `cat:${cat}`).join(' OR ');
 
-  // Use default relevance sorting (no sortBy parameter)
-  // This gives better results than date sorting which returns old papers
-  const searchQuery = `search_query=${encodeURIComponent(catQuery)}&start=${start}&max_results=${maxResults}`;
+  // Sort by submittedDate descending to get the latest papers
+  const searchQuery = `search_query=${encodeURIComponent(catQuery)}&sortBy=submittedDate&sortOrder=descending&start=${start}&max_results=${maxResults}`;
 
   const url = `https://export.arxiv.org/api/query?${searchQuery}`;
 
@@ -103,7 +101,7 @@ export async function fetchRecentByCategoriesPaginated(
     const xmlText = await response.text();
     const papers = parseArxivXML(xmlText);
 
-    console.log(`[arXiv] Fetched ${papers.length} papers for categories ${categories.join(',')}`);
+    console.log(`[arXiv] Fetched ${papers.length} latest papers for categories ${categories.join(',')}`);
 
     return papers;
   } catch (error) {

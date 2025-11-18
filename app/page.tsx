@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import {
   Flame,
   Bookmark,
   Sparkles,
   Zap,
-  ChevronRight,
   CheckCircle,
   Brain,
   X,
@@ -18,6 +17,7 @@ import SimpleSwipeCard, {
   SimpleSwipeCardRef,
 } from "@/components/SimpleSwipeCard";
 import AnimatedText from "@/components/AnimatedText";
+import LandingChatbot from "@/components/LandingChatbot";
 import { ArxivPaper } from "@/lib/arxiv";
 import { PDFCacheProvider } from "@/lib/pdfCache";
 
@@ -129,15 +129,8 @@ export default function LandingPage() {
                 faster.
               </p>
 
-              <div className="flex flex-col sm:flex-row items-center gap-4 justify-center ">
-                <Link
-                  href="/try"
-                  className="group inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-6 py-3 text-white font-semibold shadow-lg hover:shadow-xl hover:scale-105 transition-all"
-                >
-                  <Flame className="h-5 w-5" />
-                  Start swiping now
-                  <ChevronRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
-                </Link>
+              <div className="pt-4">
+                <LandingChatbot />
               </div>
 
               {/* Stats */}
@@ -413,14 +406,10 @@ export default function LandingPage() {
             Join researchers who've already discovered thousands of papers with
             PaperSwipe.
           </p>
-          <Link
-            href="/try"
-            className="inline-flex items-center gap-2 rounded-2xl bg-white text-slate-900 px-8 py-4 text-lg font-semibold shadow-2xl hover:scale-105 transition-transform"
-          >
-            <Flame className="h-6 w-6" />
-            Start swiping now
-          </Link>
-          <p className="mt-4 text-sm text-white/80">
+          <div className="max-w-3xl mx-auto">
+            <LandingChatbot />
+          </div>
+          <p className="mt-6 text-sm text-white/80">
             No credit card required • Free forever tier
           </p>
         </div>

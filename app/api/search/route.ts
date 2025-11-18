@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { fetchById, ArxivPaper } from '@/lib/arxiv';
+import { fetchById, ArxivPaper, searchByKeyword } from '@/lib/arxiv';
 
 export const runtime = 'nodejs';
 
@@ -88,6 +88,53 @@ function parseArxivXML(xmlText: string): ArxivPaper[] {
 
 function cleanText(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
+}
+
+// POST /api/search - Fast search for streaming deck loader (no auth required for deck)
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { query, maxResults = 5, sortBy = 'relevance' } = body;
+
+    if (!query || query.trim().length < 2) {
+      return NextResponse.json({
+        papers: [],
+        message: 'Query too short'
+      });
+    }
+
+    let papers;
+
+    // Use different search methods based on sortBy parameter
+    if (sortBy === 'date' || sortBy === 'submittedDate') {
+      // For date sorting, we need to use a different approach
+      // Parse the query to extract categories if it's a category-based search
+      const categoryMatch = query.match(/^cat:(.+)$/);
+      if (categoryMatch) {
+        const categories = categoryMatch[1].split(' OR ').map((c: string) => c.replace('cat:', '').trim());
+        const { fetchRecentByCategoriesPaginated } = await import('@/lib/arxiv');
+        papers = await fetchRecentByCategoriesPaginated(categories, maxResults, 0);
+      } else {
+        // For keyword queries with date sorting, still use searchByKeyword
+        // but arXiv API will handle the sorting
+        papers = await searchByKeyword(query, undefined, maxResults, 0);
+      }
+    } else {
+      // Default to relevance sorting
+      papers = await searchByKeyword(query, undefined, maxResults, 0);
+    }
+
+    return NextResponse.json({
+      papers: papers || [],
+      count: papers?.length || 0
+    });
+  } catch (error: any) {
+    console.error('Error searching papers:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to search papers' },
+      { status: 500 }
+    );
+  }
 }
 
 // GET /api/search?q=query - Search for papers on arXiv
