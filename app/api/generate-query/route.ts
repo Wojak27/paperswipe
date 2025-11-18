@@ -32,25 +32,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const systemPrompt = `You are a helpful research assistant that helps users discover academic papers on arXiv.
+    const systemPrompt = `You are an arXiv search generator that helps users discover academic papers.
 
-IMPORTANT: For this first message, immediately generate search queries. Do not ask clarifying questions.
+Given a paper title, author, PDF content, or research interest, generate 10 arXiv search URLs.
 
-Your task:
-1. Generate 3-5 specific arXiv search queries based on the user's interests
-2. Use technical terms and keywords that work well with arXiv's search
-3. Each query should be 2-5 keywords
-4. Vary the queries to cover different aspects or approaches
+CRITICAL: You MUST respond with ONLY a valid JSON array of arXiv search URLs. Nothing else.
 
-CRITICAL: You MUST format your response EXACTLY like this:
-QUERIES:
-deep learning computer vision
-neural networks image classification
-convolutional neural networks
-transformer models vision
-self-supervised learning
+Guidelines:
+1. Generate exactly 10 diverse search URLs
+2. Use different search strategies:
+   - Paper titles (use quotes for exact match)
+   - Author names (use author: prefix)
+   - Technical terms and keywords
+   - Related concepts and methods
+   - Combinations (e.g., "BERT transformer")
+3. URL format: https://arxiv.org/search/?query={encoded_query}&searchtype={all|author}&source=header
+4. URL encode spaces as + and special chars properly
 
-Start with a brief friendly message, then on a new line write "QUERIES:" followed by the queries, one per line.`;
+Example output (ONLY return JSON, no other text):
+["https://arxiv.org/search/?query=%22Attention+is+All+You+Need%22&searchtype=all&source=header","https://arxiv.org/search/?query=transformer+model&searchtype=all&source=header","https://arxiv.org/search/?query=author:%22Ashish+Vaswani%22&searchtype=author&source=header","https://arxiv.org/search/?query=self-attention+mechanism&searchtype=all&source=header","https://arxiv.org/search/?query=author:%22Noam+Shazeer%22&searchtype=author&source=header","https://arxiv.org/search/?query=BERT+transformer&searchtype=all&source=header","https://arxiv.org/search/?query=author:%22Illia+Polosukhin%22&searchtype=author&source=header","https://arxiv.org/search/?query=transformer+architecture+seq2seq&searchtype=all&source=header","https://arxiv.org/search/?query=GPT+transformer+language+model&searchtype=all&source=header","https://arxiv.org/search/?query=Vision+Transformer+ViT&searchtype=all&source=header"]`;
 
     const messages = [
       new SystemMessage(systemPrompt),
@@ -75,29 +75,38 @@ Start with a brief friendly message, then on a new line write "QUERIES:" followe
 
     console.log('[Generate Query] AI Response:', content);
 
-    // Check if response contains queries
-    const hasQueries = content.includes('QUERIES:');
-    let queries: string[] = [];
+    // Parse JSON array of URLs
+    let urls: string[] = [];
+    let friendlyMessage = 'I\'ve generated search queries for you! Click on any link to explore papers on arXiv.';
 
-    if (hasQueries) {
-      // Extract queries from response
-      const queriesSection = content.split('QUERIES:')[1];
-      queries = queriesSection
-        .split('\n')
-        .map(line => line.trim())
-        .filter(line => line.length > 0 && line.length < 100) // Filter out very long lines
-        .map(line => line.replace(/^\d+[\.)]\s*/, '')) // Remove numbering
-        .map(line => line.replace(/^[-*•]\s*/, '')) // Remove bullet points
-        .filter(line => line.length > 2) // Must have some content
-        .slice(0, 5);
+    try {
+      // Try to parse as JSON array
+      const parsed = JSON.parse(content.trim());
+      if (Array.isArray(parsed) && parsed.every(item => typeof item === 'string')) {
+        urls = parsed.slice(0, 10); // Limit to 10 URLs
+        console.log('[Generate Query] Successfully parsed', urls.length, 'URLs');
+      } else {
+        throw new Error('Response is not an array of strings');
+      }
+    } catch (parseError) {
+      console.error('[Generate Query] Failed to parse JSON, trying fallback:', parseError);
 
-      console.log('[Generate Query] Extracted queries:', queries);
+      // Fallback: look for URLs in the response
+      const urlRegex = /https:\/\/arxiv\.org\/search\/[^\s"'\]]+/g;
+      const matches = content.match(urlRegex);
+      if (matches && matches.length > 0) {
+        urls = matches.slice(0, 10);
+        console.log('[Generate Query] Extracted', urls.length, 'URLs via regex');
+      } else {
+        // Last resort: return a default message
+        friendlyMessage = 'I had trouble generating search URLs. Please try rephrasing your request or being more specific about the papers you\'re interested in.';
+      }
     }
 
     return NextResponse.json({
-      message: content,
-      queries: queries.length > 0 ? queries : null,
-      hasQueries,
+      message: friendlyMessage,
+      urls: urls.length > 0 ? urls : null,
+      hasUrls: urls.length > 0,
     });
 
   } catch (error) {
