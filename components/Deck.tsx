@@ -813,6 +813,7 @@ export default function Deck({ initialPapers }: DeckProps) {
                 if (index >= papers.length) return null;
 
                 const isTopCard = offset === 0;
+                const isNextCard = offset === 1; // The card directly behind the current one
                 const zIndex = 30 - offset * 10;
                 const scale = 1 - offset * 0.03;
                 const translateY = offset * 12;
@@ -860,7 +861,7 @@ export default function Deck({ initialPapers }: DeckProps) {
                       <SwipeCard
                         paper={papers[index]}
                         onDetail={() => {}}
-                        loadPdf={false}
+                        loadPdf={isNextCard} // Preload the next card's PDF
                       />
                     )}
                   </div>

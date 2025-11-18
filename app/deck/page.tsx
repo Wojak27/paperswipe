@@ -1,5 +1,5 @@
-import Deck from "@/components/Deck";
 import DeckTabs from "@/components/DeckTabs";
+import DeckLoader from "@/components/DeckLoader";
 import { ArxivPaper, searchByKeyword } from "@/lib/arxiv";
 import { deduplicatePapers } from "@/lib/recs";
 
@@ -119,19 +119,21 @@ export default async function DeckPage({
 
       {/* Deck Content - only show if we have papers */}
       {hasQueries && (
-        <div className="flex-1 overflow-hidden animate-slideUpFadeIn">
+        <>
           {papers.length === 0 ? (
-            <div className="container mx-auto px-4 py-12 text-center">
-              <h1 className="text-2xl font-bold mb-4">No papers found</h1>
-              <p className="text-muted-foreground">
-                Try using the chatbot to create a deck with papers you're
-                interested in.
-              </p>
+            <div className="flex-1 overflow-hidden">
+              <div className="container mx-auto px-4 py-12 text-center">
+                <h1 className="text-2xl font-bold mb-4">No papers found</h1>
+                <p className="text-muted-foreground">
+                  Try using the chatbot to create a deck with papers you're
+                  interested in.
+                </p>
+              </div>
             </div>
           ) : (
-            <Deck initialPapers={papers} />
+            <DeckLoader papers={papers} />
           )}
-        </div>
+        </>
       )}
     </div>
   );

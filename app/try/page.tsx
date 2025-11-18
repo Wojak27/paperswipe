@@ -6,10 +6,10 @@ export default function TryPage() {
       <div className="space-y-6">
         <div className="text-center space-y-2">
           <h1 className="text-3xl font-bold">
-            Choose your Paper Discovery mode
+            Create Your first Deck and Start Swiping!
           </h1>
           <p className="text-muted-foreground">
-            Browse by category or get personalized recommendations
+            Get personalized recommendations
           </p>
         </div>
 
