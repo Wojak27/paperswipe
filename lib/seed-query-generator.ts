@@ -11,9 +11,12 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { ArxivPaper } from './arxiv';
 
 const model = new ChatOpenAI({
-  modelName: 'gpt-4o-mini',
+  modelName: 'openrouter/sherlock-dash-alpha',
   temperature: 0.7,
   maxTokens: 500,
+  configuration: {
+    baseURL: 'https://openrouter.ai/api/v1',
+  },
 });
 
 /**

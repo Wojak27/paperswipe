@@ -53,8 +53,11 @@ export async function extractCitationsLLM(
 ): Promise<string[]> {
   try {
     const model = new ChatOpenAI({
-      modelName: "gpt-5-nano",
-      temperature: 1, // Low temperature for accurate extraction
+      modelName: "openrouter/sherlock-dash-alpha",
+      temperature: 0.1, // Low temperature for accurate extraction
+      configuration: {
+        baseURL: 'https://openrouter.ai/api/v1',
+      },
     });
 
     const systemPrompt = `You are an expert at extracting academic paper citations from text.

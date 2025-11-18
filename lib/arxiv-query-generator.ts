@@ -46,8 +46,11 @@ export async function generateArxivQueries(
   // Call OpenAI to generate queries
   try {
     const model = new ChatOpenAI({
-      modelName: "gpt-5-nano",
-      temperature: 1, // Higher temperature for more diverse queries
+      modelName: "openrouter/sherlock-dash-alpha",
+      temperature: 0.7, // Higher temperature for more diverse queries
+      configuration: {
+        baseURL: 'https://openrouter.ai/api/v1',
+      },
     });
 
     const systemPrompt = `You are an expert research assistant helping to find relevant academic papers on arXiv.

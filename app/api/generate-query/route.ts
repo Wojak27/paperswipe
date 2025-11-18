@@ -12,9 +12,12 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 export const runtime = 'edge';
 
 const model = new ChatOpenAI({
-  modelName: 'gpt-4o-mini',
+  modelName: 'openrouter/sherlock-dash-alpha',
   temperature: 0.7,
   maxTokens: 300,
+  configuration: {
+    baseURL: 'https://openrouter.ai/api/v1',
+  },
 });
 
 export async function POST(request: NextRequest) {
