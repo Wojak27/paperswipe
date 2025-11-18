@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { Send, Loader2, Sparkles, Paperclip, X, FileText, ExternalLink, Bot, User } from 'lucide-react';
+import { Send, Loader2, Sparkles, Paperclip, X, FileText, ExternalLink, User } from 'lucide-react';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -195,14 +195,34 @@ export default function QueryChatbot() {
       )}
 
       {/* Header section */}
-      <div className="border-b border-gray-200 dark:border-gray-700 px-6 py-4 bg-gradient-to-r from-white to-gray-50 dark:from-gray-900 dark:to-gray-800">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">
-          Discover Your Next Research Paper
-        </h3>
-        <p className="text-sm text-gray-600 dark:text-gray-400">
-          Describe the papers you'd like to swipe through, upload a PDF you're interested in, or mention specific research topics. We'll generate personalized search queries to help you find relevant papers.
-        </p>
+      <div className="relative px-6 py-8 overflow-hidden">
+        {/* Subtle background pattern */}
+        <div className="absolute inset-0 opacity-[0.03] dark:opacity-[0.05]">
+          <div className="absolute inset-0" style={{
+            backgroundImage: 'radial-gradient(circle at 2px 2px, currentColor 1px, transparent 0)',
+            backgroundSize: '32px 32px'
+          }}></div>
+        </div>
+
+        <div className="relative">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="relative">
+              <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg blur-md opacity-40"></div>
+              <div className="relative w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
+                <Sparkles className="w-5 h-5 text-white" />
+              </div>
+            </div>
+            <h3 className="text-xl font-semibold bg-gradient-to-r from-gray-900 to-gray-700 dark:from-gray-100 dark:to-gray-300 bg-clip-text text-transparent">
+              Discover Your Next Research Paper
+            </h3>
+          </div>
+          <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed ml-[52px]">
+            Describe the papers you'd like to swipe through, upload a PDF you're interested in, or mention specific research topics.
+          </p>
+        </div>
       </div>
+
+      <div className="h-px bg-gradient-to-r from-transparent via-gray-200 dark:via-gray-700 to-transparent"></div>
 
       {/* Chat messages */}
       <div className="flex-1 overflow-y-auto">
@@ -219,12 +239,18 @@ export default function QueryChatbot() {
               {/* Avatar */}
               <div className="flex-shrink-0">
                 {msg.role === 'user' ? (
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-md">
-                    <User className="w-5 h-5 text-white" />
+                  <div className="relative group">
+                    <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg blur opacity-25 group-hover:opacity-40 transition-opacity"></div>
+                    <div className="relative w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-sm">
+                      <User className="w-4 h-4 text-white" />
+                    </div>
                   </div>
                 ) : (
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-md">
-                    <Bot className="w-5 h-5 text-white" />
+                  <div className="relative group">
+                    <div className="absolute inset-0 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-lg blur opacity-25 group-hover:opacity-40 transition-opacity"></div>
+                    <div className="relative w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-sm">
+                      <Sparkles className="w-4 h-4 text-white" />
+                    </div>
                   </div>
                 )}
               </div>
@@ -235,10 +261,10 @@ export default function QueryChatbot() {
 
                 {/* Display URLs if present */}
                 {msg.urls && msg.urls.length > 0 && (
-                  <div className="mt-4 space-y-3">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                      <Sparkles className="w-4 h-4" />
-                      {msg.urls.length} search queries
+                  <div className="mt-5 space-y-3">
+                    <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                      <div className="w-1 h-4 bg-gradient-to-b from-emerald-500 to-teal-500 rounded-full"></div>
+                      {msg.urls.length} search queries generated
                     </div>
                     <div className="space-y-2">
                       {msg.urls.map((url, urlIdx) => {
@@ -253,12 +279,16 @@ export default function QueryChatbot() {
                             href={url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 transition-all duration-200 text-sm group hover:shadow-md hover:border-blue-300 dark:hover:border-blue-600"
+                            className="group relative flex items-center gap-3 p-3 rounded-xl bg-white dark:bg-gray-800/50 hover:bg-gray-50 dark:hover:bg-gray-800 border border-gray-200/60 dark:border-gray-700/60 transition-all duration-200 text-sm hover:shadow-lg hover:shadow-blue-500/5 dark:hover:shadow-blue-400/5 hover:border-blue-200 dark:hover:border-blue-800 hover:-translate-y-0.5"
                           >
-                            <span className="font-mono text-gray-700 dark:text-gray-300 flex-1">
-                              {urlIdx + 1}. {decodedQuery.substring(0, 80)}{decodedQuery.length > 80 ? '...' : ''}
+                            <div className="absolute inset-0 bg-gradient-to-r from-blue-500/0 via-purple-500/0 to-blue-500/0 group-hover:from-blue-500/5 group-hover:via-purple-500/5 group-hover:to-blue-500/5 rounded-xl transition-all duration-300"></div>
+                            <div className="relative w-6 h-6 rounded-md bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-600 flex items-center justify-center flex-shrink-0">
+                              <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">{urlIdx + 1}</span>
+                            </div>
+                            <span className="relative flex-1 text-gray-700 dark:text-gray-300 group-hover:text-gray-900 dark:group-hover:text-gray-100 transition-colors">
+                              {decodedQuery.substring(0, 80)}{decodedQuery.length > 80 ? '...' : ''}
                             </span>
-                            <ExternalLink className="w-4 h-4 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-all group-hover:translate-x-0.5" />
+                            <ExternalLink className="relative w-4 h-4 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-all group-hover:translate-x-0.5 flex-shrink-0" />
                           </a>
                         );
                       })}
@@ -269,10 +299,11 @@ export default function QueryChatbot() {
                           setTimeout(() => window.open(url, '_blank'), i * 100);
                         });
                       }}
-                      className="mt-3 w-full py-2.5 px-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-700 hover:to-purple-700 transition-all duration-300 font-medium text-sm shadow-md hover:shadow-xl hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2"
+                      className="group relative mt-4 w-full py-3 px-4 bg-gradient-to-r from-blue-600 via-purple-600 to-blue-600 text-white rounded-xl hover:shadow-lg hover:shadow-blue-500/30 dark:hover:shadow-blue-400/20 transition-all duration-300 font-medium text-sm flex items-center justify-center gap-2 overflow-hidden"
                     >
-                      <ExternalLink className="w-4 h-4" />
-                      Open All Searches in New Tabs
+                      <div className="absolute inset-0 bg-gradient-to-r from-blue-600 via-purple-600 to-blue-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" style={{ backgroundSize: '200% 100%', animation: 'shimmer 3s infinite' }}></div>
+                      <ExternalLink className="relative w-4 h-4 group-hover:rotate-12 transition-transform" />
+                      <span className="relative">Open All Searches</span>
                     </button>
                   </div>
                 )}
@@ -285,12 +316,19 @@ export default function QueryChatbot() {
           <div className="group w-full border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900">
             <div className="max-w-3xl mx-auto px-4 py-6 md:px-6 flex gap-4 md:gap-6">
               <div className="flex-shrink-0">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-md">
-                  <Bot className="w-5 h-5 text-white" />
+                <div className="relative group">
+                  <div className="absolute inset-0 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-lg blur opacity-25 animate-pulse"></div>
+                  <div className="relative w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-sm">
+                    <Sparkles className="w-4 h-4 text-white" />
+                  </div>
                 </div>
               </div>
-              <div className="flex-1">
-                <Loader2 className="w-5 h-5 animate-spin text-gray-600 dark:text-gray-400" />
+              <div className="flex-1 flex items-center gap-2">
+                <div className="flex gap-1">
+                  <div className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                  <div className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                  <div className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                </div>
               </div>
             </div>
           </div>
@@ -300,18 +338,21 @@ export default function QueryChatbot() {
       </div>
 
       {/* Input area */}
-      <div className="border-t border-gray-200 dark:border-gray-700 p-4">
+      <div className="relative border-t border-gray-200 dark:border-gray-700 p-5 bg-gradient-to-b from-white to-gray-50/50 dark:from-gray-900 dark:to-gray-900/50">
         {/* File upload preview */}
         {uploadedFile && (
-          <div className="mb-3 animate-fadeIn">
-            <div className="flex items-center gap-3 px-3 py-2 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg">
-              <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <span className="flex-1 text-sm text-blue-900 dark:text-blue-100 truncate font-medium">
+          <div className="mb-3 animate-fadeIn max-w-4xl mx-auto">
+            <div className="relative group flex items-center gap-3 px-3 py-2.5 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/20 dark:to-purple-900/20 border border-blue-200/60 dark:border-blue-700/60 rounded-xl">
+              <div className="absolute inset-0 bg-gradient-to-r from-blue-500/5 to-purple-500/5 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+              <div className="relative w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center flex-shrink-0">
+                <FileText className="w-4 h-4 text-white" />
+              </div>
+              <span className="relative flex-1 text-sm text-blue-900 dark:text-blue-100 truncate font-medium">
                 {uploadedFile.name}
               </span>
               <button
                 onClick={removeFile}
-                className="p-1 hover:bg-blue-100 dark:hover:bg-blue-800 rounded transition-all hover:scale-110"
+                className="relative p-1.5 hover:bg-blue-100 dark:hover:bg-blue-800 rounded-lg transition-all hover:scale-110"
               >
                 <X className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               </button>
@@ -319,7 +360,7 @@ export default function QueryChatbot() {
           </div>
         )}
 
-        <div className="flex items-end gap-3 max-w-4xl mx-auto">
+        <div className="flex items-end gap-2 max-w-4xl mx-auto">
           <input
             ref={fileInputRef}
             type="file"
@@ -332,10 +373,10 @@ export default function QueryChatbot() {
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={isLoading}
-            className="p-3 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed group"
+            className="group relative p-3.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-md"
             title="Upload PDF"
           >
-            <Paperclip className="w-5 h-5 text-gray-500 dark:text-gray-400 transition-transform group-hover:rotate-12 group-hover:text-gray-700 dark:group-hover:text-gray-200" />
+            <Paperclip className="w-5 h-5 text-gray-600 dark:text-gray-400 transition-transform group-hover:rotate-12 group-hover:text-blue-600 dark:group-hover:text-blue-400" />
           </button>
 
           {/* Input field */}
@@ -346,7 +387,7 @@ export default function QueryChatbot() {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={placeholders[placeholderIndex]}
-              className="w-full px-4 py-3.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 transition-all duration-200 shadow-sm"
+              className="w-full px-5 py-3.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/50 dark:focus:ring-blue-400/50 focus:border-blue-300 dark:focus:border-blue-600 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 transition-all duration-200 shadow-sm hover:shadow-md focus:shadow-lg"
               disabled={isLoading}
             />
           </div>
@@ -355,12 +396,13 @@ export default function QueryChatbot() {
           <button
             onClick={handleSend}
             disabled={(!input.trim() && !uploadedFile) || isLoading}
-            className="p-3.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-blue-600 shadow-sm hover:shadow-md group"
+            className="group relative p-3.5 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:from-blue-700 hover:to-purple-700 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed shadow-md hover:shadow-lg disabled:hover:from-blue-600 disabled:hover:to-purple-600 overflow-hidden"
           >
+            <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/20 to-white/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700"></div>
             {isLoading ? (
-              <Loader2 className="w-5 h-5 animate-spin" />
+              <Loader2 className="relative w-5 h-5 animate-spin" />
             ) : (
-              <Send className="w-5 h-5" />
+              <Send className="relative w-5 h-5 group-hover:translate-x-0.5 transition-transform" />
             )}
           </button>
         </div>
