@@ -125,3 +125,19 @@ input::placeholder {
 .animate-fadeOut {
   animation: fadeOut 0.4s ease-out forwards;
 }
+
+/* Slide up and fade in animation for deck */
+@keyframes slideUpFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slideUpFadeIn {
+  animation: slideUpFadeIn 0.5s ease-out forwards;
+}

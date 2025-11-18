@@ -10,8 +10,13 @@ interface Message {
   urls?: string[];
 }
 
-export default function QueryChatbot() {
+interface QueryChatbotProps {
+  onDeckCreated?: (queries: string[], name?: string) => void;
+}
+
+export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) {
   const router = useRouter();
+  const isInDeckTab = !!onDeckCreated;
   const [messages, setMessages] = useState<Message[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [input, setInput] = useState('');
@@ -179,7 +184,13 @@ export default function QueryChatbot() {
 
   return (
     <div
-      className="flex flex-col h-full max-h-[700px] bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-lg transition-all duration-300 relative"
+      className={`flex flex-col bg-white dark:bg-gray-900 transition-all duration-500 ease-out relative ${
+        isInDeckTab
+          ? messages.length === 0
+            ? 'h-auto' // Centered initially
+            : 'h-full' // Full height after first message
+          : 'max-h-[700px] rounded-xl border border-gray-200 dark:border-gray-700 shadow-lg h-full'
+      }`}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
@@ -220,7 +231,7 @@ export default function QueryChatbot() {
               </h3>
             </div>
             <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed ml-[52px]">
-              Describe the papers you'd like to swipe through, upload a PDF you're interested in, or mention specific research topics.
+              Describe the papers you'd like to add to your deck, upload a PDF you're interested in, or mention specific research topics.
             </p>
           </div>
         </div>
@@ -306,14 +317,19 @@ export default function QueryChatbot() {
                           return decodeURIComponent(query).replace(/\+/g, ' ');
                         }) || [];
 
-                        // Navigate to deck with all queries as a JSON array in the URL
-                        router.push(`/deck?queries=${encodeURIComponent(JSON.stringify(queries))}`);
+                        if (onDeckCreated) {
+                          // If we're in modal mode, use the callback
+                          onDeckCreated(queries);
+                        } else {
+                          // Otherwise navigate to deck page
+                          router.push(`/deck?queries=${encodeURIComponent(JSON.stringify(queries))}`);
+                        }
                       }}
                       className="group relative mt-4 w-full py-3 px-4 bg-gradient-to-r from-blue-600 via-purple-600 to-blue-600 text-white rounded-xl hover:shadow-lg hover:shadow-blue-500/30 dark:hover:shadow-blue-400/20 transition-all duration-300 font-medium text-sm flex items-center justify-center gap-2 overflow-hidden"
                     >
                       <div className="absolute inset-0 bg-gradient-to-r from-blue-600 via-purple-600 to-blue-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" style={{ backgroundSize: '200% 100%', animation: 'shimmer 3s infinite' }}></div>
                       <Sparkles className="relative w-4 h-4 group-hover:rotate-12 transition-transform" />
-                      <span className="relative">Swipe Some Papers</span>
+                      <span className="relative">{onDeckCreated ? 'Create Deck' : 'View in Deck'}</span>
                     </button>
                   </div>
                 )}

@@ -113,7 +113,7 @@ export default function Header() {
                 <Button asChild size="sm" className={`bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-md hover:shadow-lg transition-all ${pathname === '/deck' ? 'ring-2 ring-white ring-offset-2' : ''}`}>
                   <Link href="/deck" className="flex items-center gap-1.5">
                     <Layers className="h-4 w-4" />
-                    Swipe
+                    Deck
                   </Link>
                 </Button>
                 <Link href="/me/saved" className={`text-sm hover:underline flex items-center gap-1.5 ${pathname === '/me/saved' ? 'underline font-semibold' : ''}`}>
@@ -218,7 +218,7 @@ export default function Header() {
                   <Button asChild size="sm" className="bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-md hover:shadow-lg transition-all w-full" onClick={closeMobileMenu}>
                     <Link href="/deck" className="flex items-center gap-1.5">
                       <Layers className="h-4 w-4" />
-                      Swipe
+                      Deck
                     </Link>
                   </Button>
                   <Link href="/me/saved" className={`text-sm py-2 hover:text-primary flex items-center gap-1.5 ${pathname === '/me/saved' ? 'font-semibold text-primary' : ''}`} onClick={closeMobileMenu}>
