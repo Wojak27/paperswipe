@@ -195,34 +195,38 @@ export default function QueryChatbot() {
       )}
 
       {/* Header section */}
-      <div className="relative px-6 py-8 overflow-hidden">
-        {/* Subtle background pattern */}
-        <div className="absolute inset-0 opacity-[0.03] dark:opacity-[0.05]">
-          <div className="absolute inset-0" style={{
-            backgroundImage: 'radial-gradient(circle at 2px 2px, currentColor 1px, transparent 0)',
-            backgroundSize: '32px 32px'
-          }}></div>
-        </div>
-
-        <div className="relative">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="relative">
-              <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg blur-md opacity-40"></div>
-              <div className="relative w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
-                <Sparkles className="w-5 h-5 text-white" />
-              </div>
-            </div>
-            <h3 className="text-xl font-semibold bg-gradient-to-r from-gray-900 to-gray-700 dark:from-gray-100 dark:to-gray-300 bg-clip-text text-transparent">
-              Discover Your Next Research Paper
-            </h3>
+      {messages.length === 0 && (
+        <div className="relative px-6 py-8 overflow-hidden animate-fadeIn">
+          {/* Subtle background pattern */}
+          <div className="absolute inset-0 opacity-[0.03] dark:opacity-[0.05]">
+            <div className="absolute inset-0" style={{
+              backgroundImage: 'radial-gradient(circle at 2px 2px, currentColor 1px, transparent 0)',
+              backgroundSize: '32px 32px'
+            }}></div>
           </div>
-          <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed ml-[52px]">
-            Describe the papers you'd like to swipe through, upload a PDF you're interested in, or mention specific research topics.
-          </p>
-        </div>
-      </div>
 
-      <div className="h-px bg-gradient-to-r from-transparent via-gray-200 dark:via-gray-700 to-transparent"></div>
+          <div className="relative">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="relative">
+                <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg blur-md opacity-40"></div>
+                <div className="relative w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
+                  <Sparkles className="w-5 h-5 text-white" />
+                </div>
+              </div>
+              <h3 className="text-xl font-semibold bg-gradient-to-r from-gray-900 to-gray-700 dark:from-gray-100 dark:to-gray-300 bg-clip-text text-transparent">
+                Discover Your Next Research Paper
+              </h3>
+            </div>
+            <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed ml-[52px]">
+              Describe the papers you'd like to swipe through, upload a PDF you're interested in, or mention specific research topics.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {messages.length === 0 && (
+        <div className="h-px bg-gradient-to-r from-transparent via-gray-200 dark:via-gray-700 to-transparent"></div>
+      )}
 
       {/* Chat messages */}
       <div className="flex-1 overflow-y-auto">
@@ -303,7 +307,7 @@ export default function QueryChatbot() {
                     >
                       <div className="absolute inset-0 bg-gradient-to-r from-blue-600 via-purple-600 to-blue-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" style={{ backgroundSize: '200% 100%', animation: 'shimmer 3s infinite' }}></div>
                       <ExternalLink className="relative w-4 h-4 group-hover:rotate-12 transition-transform" />
-                      <span className="relative">Open All Searches</span>
+                      <span className="relative">Swipe Some Papers</span>
                     </button>
                   </div>
                 )}
