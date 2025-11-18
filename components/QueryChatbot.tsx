@@ -10,12 +10,7 @@ interface Message {
 }
 
 export default function QueryChatbot() {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      role: 'assistant',
-      content: 'What papers are you interested in? Tell me about a topic, upload a PDF, or mention a paper you like.'
-    }
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -198,6 +193,16 @@ export default function QueryChatbot() {
           </div>
         </div>
       )}
+
+      {/* Header section */}
+      <div className="border-b border-gray-200 dark:border-gray-700 px-6 py-4 bg-gradient-to-r from-white to-gray-50 dark:from-gray-900 dark:to-gray-800">
+        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">
+          Discover Your Next Research Paper
+        </h3>
+        <p className="text-sm text-gray-600 dark:text-gray-400">
+          Describe the papers you'd like to swipe through, upload a PDF you're interested in, or mention specific research topics. We'll generate personalized search queries to help you find relevant papers.
+        </p>
+      </div>
 
       {/* Chat messages */}
       <div className="flex-1 overflow-y-auto">
