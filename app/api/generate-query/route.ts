@@ -77,7 +77,7 @@ Example output (ONLY return JSON, no other text):
 
     // Parse JSON array of URLs
     let urls: string[] = [];
-    let friendlyMessage = 'I\'ve generated search queries for you! Click on any link to explore papers on arXiv.';
+    let friendlyMessage = 'Here are some papers you might like:';
 
     try {
       // Try to parse as JSON array
