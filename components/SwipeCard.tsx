@@ -363,18 +363,29 @@ export default function SwipeCard({
                 }}
               >
                 {pdfLoading && (
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <p
-                      className="text-muted-foreground"
-                      style={{ fontSize: fs(0.75) }}
-                    >
-                      Loading preview...
-                    </p>
+                  <div className="absolute inset-0 bg-gradient-to-br from-slate-100 via-slate-50 to-slate-100 animate-pulse min-h-[300px]">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4">
+                      <div className="w-10 h-10 border-4 border-slate-300 border-t-indigo-600 rounded-full animate-spin"></div>
+                      <p
+                        className="text-slate-600 text-center font-medium"
+                        style={{ fontSize: fs(0.875) }}
+                      >
+                        Loading preview...
+                      </p>
+                    </div>
+                    {/* Skeleton pattern */}
+                    <div className="absolute inset-0 p-6 flex flex-col gap-2 opacity-20">
+                      <div className="h-3 bg-slate-300 rounded w-3/4"></div>
+                      <div className="h-3 bg-slate-300 rounded w-full"></div>
+                      <div className="h-3 bg-slate-300 rounded w-5/6"></div>
+                      <div className="h-3 bg-slate-300 rounded w-full"></div>
+                      <div className="h-3 bg-slate-300 rounded w-2/3"></div>
+                    </div>
                   </div>
                 )}
                 <canvas
                   ref={mobileCanvasRef}
-                  className={`${pdfLoading ? "hidden" : "block"}`}
+                  className={`${pdfLoading ? "hidden" : "block animate-fadeIn"}`}
                   style={{
                     width: "100%",
                     height: "100%",
@@ -452,18 +463,29 @@ export default function SwipeCard({
                 }}
               >
                 {pdfLoading && (
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <p
-                      className="text-muted-foreground text-center px-2"
-                      style={{ fontSize: fs(0.75) }}
-                    >
-                      Loading...
-                    </p>
+                  <div className="absolute inset-0 bg-gradient-to-br from-slate-100 via-slate-50 to-slate-100 animate-pulse">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4">
+                      <div className="w-12 h-12 border-4 border-slate-300 border-t-indigo-600 rounded-full animate-spin"></div>
+                      <p
+                        className="text-slate-600 text-center font-medium"
+                        style={{ fontSize: fs(0.875) }}
+                      >
+                        Loading paper preview...
+                      </p>
+                    </div>
+                    {/* Skeleton lines */}
+                    <div className="absolute inset-0 p-8 flex flex-col gap-3 opacity-20">
+                      <div className="h-4 bg-slate-300 rounded w-3/4"></div>
+                      <div className="h-4 bg-slate-300 rounded w-full"></div>
+                      <div className="h-4 bg-slate-300 rounded w-5/6"></div>
+                      <div className="h-4 bg-slate-300 rounded w-full"></div>
+                      <div className="h-4 bg-slate-300 rounded w-2/3"></div>
+                    </div>
                   </div>
                 )}
                 <canvas
                   ref={canvasRef}
-                  className={`${pdfLoading ? "hidden" : "block"}`}
+                  className={`${pdfLoading ? "hidden" : "block animate-fadeIn"}`}
                   style={{
                     width: "100%",
                     height: "100%",
