@@ -21,6 +21,7 @@ export default function QueryChatbot() {
   const [isLoading, setIsLoading] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const placeholders = [
@@ -64,6 +65,39 @@ export default function QueryChatbot() {
     setUploadedFile(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
+    }
+  };
+
+  const handleDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+
+    const files = e.dataTransfer.files;
+    if (files && files[0]) {
+      const file = files[0];
+      if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
+        setUploadedFile(file);
+      } else {
+        alert('Please upload a PDF file');
+      }
     }
   };
 
@@ -147,7 +181,24 @@ export default function QueryChatbot() {
   };
 
   return (
-    <div className="flex flex-col h-full max-h-[700px] bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-lg transition-all duration-300">
+    <div
+      className="flex flex-col h-full max-h-[700px] bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-lg transition-all duration-300 relative"
+      onDragEnter={handleDragEnter}
+      onDragLeave={handleDragLeave}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+    >
+      {/* Drag overlay */}
+      {isDragging && (
+        <div className="absolute inset-0 bg-blue-500/10 dark:bg-blue-400/10 backdrop-blur-sm z-50 flex items-center justify-center rounded-xl border-2 border-dashed border-blue-500 dark:border-blue-400">
+          <div className="text-center">
+            <FileText className="w-16 h-16 text-blue-600 dark:text-blue-400 mx-auto mb-3 animate-bounce" />
+            <p className="text-lg font-semibold text-blue-700 dark:text-blue-300">Drop your PDF here</p>
+            <p className="text-sm text-blue-600 dark:text-blue-400 mt-1">We'll analyze it and find similar papers</p>
+          </div>
+        </div>
+      )}
+
       {/* Chat messages */}
       <div className="flex-1 overflow-y-auto">
         {messages.map((msg, idx) => (

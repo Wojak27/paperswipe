@@ -83,3 +83,17 @@ body {
 .animate-fadeIn {
   animation: fadeIn 0.3s ease-in;
 }
+
+/* Placeholder transition animation */
+input::placeholder {
+  transition: opacity 0.5s ease-in-out;
+}
+
+@keyframes placeholderFade {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
