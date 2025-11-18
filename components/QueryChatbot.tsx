@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { Send, Loader2, Sparkles, Paperclip, X, FileText, ExternalLink, User } from 'lucide-react';
 
 interface Message {
@@ -10,6 +11,7 @@ interface Message {
 }
 
 export default function QueryChatbot() {
+  const router = useRouter();
   const [messages, setMessages] = useState<Message[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [input, setInput] = useState('');
@@ -278,12 +280,10 @@ export default function QueryChatbot() {
                         const decodedQuery = decodeURIComponent(query).replace(/\+/g, ' ');
 
                         return (
-                          <a
+                          <button
                             key={urlIdx}
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group relative flex items-center gap-3 p-3 rounded-xl bg-white dark:bg-gray-800/50 hover:bg-gray-50 dark:hover:bg-gray-800 border border-gray-200/60 dark:border-gray-700/60 transition-all duration-200 text-sm hover:shadow-lg hover:shadow-blue-500/5 dark:hover:shadow-blue-400/5 hover:border-blue-200 dark:hover:border-blue-800 hover:-translate-y-0.5"
+                            onClick={() => router.push(`/deck?query=${encodeURIComponent(decodedQuery)}`)}
+                            className="group relative flex items-center gap-3 p-3 rounded-xl bg-white dark:bg-gray-800/50 hover:bg-gray-50 dark:hover:bg-gray-800 border border-gray-200/60 dark:border-gray-700/60 transition-all duration-200 text-sm hover:shadow-lg hover:shadow-blue-500/5 dark:hover:shadow-blue-400/5 hover:border-blue-200 dark:hover:border-blue-800 hover:-translate-y-0.5 w-full text-left"
                           >
                             <div className="absolute inset-0 bg-gradient-to-r from-blue-500/0 via-purple-500/0 to-blue-500/0 group-hover:from-blue-500/5 group-hover:via-purple-500/5 group-hover:to-blue-500/5 rounded-xl transition-all duration-300"></div>
                             <div className="relative w-6 h-6 rounded-md bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-600 flex items-center justify-center flex-shrink-0">
@@ -293,20 +293,26 @@ export default function QueryChatbot() {
                               {decodedQuery.substring(0, 80)}{decodedQuery.length > 80 ? '...' : ''}
                             </span>
                             <ExternalLink className="relative w-4 h-4 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-all group-hover:translate-x-0.5 flex-shrink-0" />
-                          </a>
+                          </button>
                         );
                       })}
                     </div>
                     <button
                       onClick={() => {
-                        msg.urls?.forEach((url, i) => {
-                          setTimeout(() => window.open(url, '_blank'), i * 100);
-                        });
+                        // Extract all queries and navigate to deck with all of them
+                        const queries = msg.urls?.map(url => {
+                          const urlObj = new URL(url);
+                          const query = urlObj.searchParams.get('query') || '';
+                          return decodeURIComponent(query).replace(/\+/g, ' ');
+                        }) || [];
+
+                        // Navigate to deck with all queries as a JSON array in the URL
+                        router.push(`/deck?queries=${encodeURIComponent(JSON.stringify(queries))}`);
                       }}
                       className="group relative mt-4 w-full py-3 px-4 bg-gradient-to-r from-blue-600 via-purple-600 to-blue-600 text-white rounded-xl hover:shadow-lg hover:shadow-blue-500/30 dark:hover:shadow-blue-400/20 transition-all duration-300 font-medium text-sm flex items-center justify-center gap-2 overflow-hidden"
                     >
                       <div className="absolute inset-0 bg-gradient-to-r from-blue-600 via-purple-600 to-blue-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" style={{ backgroundSize: '200% 100%', animation: 'shimmer 3s infinite' }}></div>
-                      <ExternalLink className="relative w-4 h-4 group-hover:rotate-12 transition-transform" />
+                      <Sparkles className="relative w-4 h-4 group-hover:rotate-12 transition-transform" />
                       <span className="relative">Swipe Some Papers</span>
                     </button>
                   </div>
