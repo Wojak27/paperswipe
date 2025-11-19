@@ -33,6 +33,30 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  // Check user's subscription tier
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('subscription_tier')
+    .eq('user_id', user.id)
+    .single();
+
+  const tier = profile?.subscription_tier || 'free';
+
+  // Check current deck count
+  const { count } = await supabase
+    .from('decks')
+    .select('*', { count: 'exact', head: true })
+    .eq('user_id', user.id);
+
+  // Enforce deck limit: free users can have max 2 decks, pro users unlimited
+  const MAX_FREE_DECKS = 2;
+  if (tier === 'free' && (count || 0) >= MAX_FREE_DECKS) {
+    return NextResponse.json(
+      { error: 'Free users can have a maximum of 2 decks. Upgrade to Pro for unlimited decks.' },
+      { status: 403 }
+    );
+  }
+
   const body = await request.json();
   const { name, queries, position } = body;
 

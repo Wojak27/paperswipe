@@ -794,48 +794,40 @@ export default function Deck({ initialPapers, onLowPapers }: DeckProps) {
                       overflow: !isTopCard ? "hidden" : "visible",
                     }}
                   >
-                    {isTopCard ? (
-                      <SimpleSwipeCard
-                        ref={cardRef}
-                        key={papers[index].id}
-                        onSwipeLeft={() => {
-                          handleSwipe(papers[index].id, "skip", papers[index]);
-                          setCurrentIndex((prev) => {
-                            const newIndex = prev + 1;
-                            // Trigger fetch when we have 5 or fewer papers left
-                            if (papers.length - newIndex <= 5 && onLowPapers) {
-                              onLowPapers();
-                            }
-                            return newIndex;
-                          });
-                        }}
-                        onSwipeRight={() => {
-                          handleSwipe(papers[index].id, "hot", papers[index]);
-                          setCurrentIndex((prev) => {
-                            const newIndex = prev + 1;
-                            // Trigger fetch when we have 5 or fewer papers left
-                            if (papers.length - newIndex <= 5 && onLowPapers) {
-                              onLowPapers();
-                            }
-                            return newIndex;
-                          });
-                        }}
-                        scrollLocked={scrollLocked}
-                      >
-                        <SwipeCard
-                          paper={papers[index]}
-                          onDetail={() => handleDetailOpen(papers[index])}
-                          loadPdf={true}
-                          onScrollLockChange={setScrollLocked}
-                        />
-                      </SimpleSwipeCard>
-                    ) : (
+                    <SimpleSwipeCard
+                      ref={isTopCard ? cardRef : null}
+                      key={papers[index].id}
+                      onSwipeLeft={isTopCard ? () => {
+                        handleSwipe(papers[index].id, "skip", papers[index]);
+                        setCurrentIndex((prev) => {
+                          const newIndex = prev + 1;
+                          // Trigger fetch when we have 5 or fewer papers left
+                          if (papers.length - newIndex <= 5 && onLowPapers) {
+                            onLowPapers();
+                          }
+                          return newIndex;
+                        });
+                      } : undefined}
+                      onSwipeRight={isTopCard ? () => {
+                        handleSwipe(papers[index].id, "hot", papers[index]);
+                        setCurrentIndex((prev) => {
+                          const newIndex = prev + 1;
+                          // Trigger fetch when we have 5 or fewer papers left
+                          if (papers.length - newIndex <= 5 && onLowPapers) {
+                            onLowPapers();
+                          }
+                          return newIndex;
+                        });
+                      } : undefined}
+                      scrollLocked={scrollLocked}
+                    >
                       <SwipeCard
                         paper={papers[index]}
-                        onDetail={() => {}}
-                        loadPdf={isNextCard} // Preload the next card's PDF
+                        onDetail={isTopCard ? () => handleDetailOpen(papers[index]) : () => {}}
+                        loadPdf={isTopCard || isNextCard} // Load PDF for current and next card
+                        onScrollLockChange={isTopCard ? setScrollLocked : undefined}
                       />
-                    )}
+                    </SimpleSwipeCard>
                   </div>
                 );
               })}

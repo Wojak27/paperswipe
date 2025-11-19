@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Plus, X } from "lucide-react";
 import QueryChatbot from "./QueryChatbot";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 interface DeckTab {
   id: string;
@@ -19,6 +19,7 @@ interface DeckTabsProps {
 
 export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [decks, setDecks] = useState<DeckTab[]>([
     { id: "default", name: "Deck 1", queries: [], isNew: !hasQueries },
   ]);
@@ -32,21 +33,31 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
         if (response.ok) {
           const { decks: savedDecks } = await response.json();
           if (savedDecks && savedDecks.length > 0) {
-            const formattedDecks = savedDecks.map((deck: any) => ({
+            const isCreatingNewDeck = searchParams.get("new") === "true";
+
+            const formattedDecks = savedDecks.map((deck: any, index: number) => ({
               id: deck.id,
               name: deck.name,
               queries: deck.queries || [],
-              isNew: false,
+              // Mark the last deck as new if we're creating a new deck
+              isNew: isCreatingNewDeck && index === savedDecks.length - 1 && (!deck.queries || deck.queries.length === 0),
               position: deck.position,
             }));
             setDecks(formattedDecks);
-            setActiveTab(formattedDecks[0].id);
 
-            // If no queries in URL yet but first deck has queries, navigate to show them
-            if (!hasQueries) {
-              const firstDeck = formattedDecks[0];
-              if (firstDeck.queries && firstDeck.queries.length > 0) {
-                router.push(`/deck?queries=${encodeURIComponent(JSON.stringify(firstDeck.queries))}&mode=new`);
+            // If creating a new deck, set active tab to the last (newest) deck
+            // Otherwise, set to first deck
+            if (isCreatingNewDeck) {
+              setActiveTab(formattedDecks[formattedDecks.length - 1].id);
+            } else {
+              setActiveTab(formattedDecks[0].id);
+
+              // If no queries in URL yet but first deck has queries, navigate to show them
+              if (!hasQueries) {
+                const firstDeck = formattedDecks[0];
+                if (firstDeck.queries && firstDeck.queries.length > 0) {
+                  router.push(`/deck?queries=${encodeURIComponent(JSON.stringify(firstDeck.queries))}&mode=new`);
+                }
               }
             }
           }
@@ -57,7 +68,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
     };
 
     loadDecks();
-  }, [hasQueries, router]);
+  }, [hasQueries, router, searchParams]);
 
   const addNewDeck = async () => {
     const newDeck: DeckTab = {
@@ -84,16 +95,24 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
         const { deck } = await response.json();
         // Use the database ID
         newDeck.id = deck.id;
+
+        setDecks([...decks, newDeck]);
+        setActiveTab(newDeck.id);
+
+        // Navigate to deck with "new" flag to prevent auto-loading first deck's queries
+        router.push("/deck?new=true");
+      } else if (response.status === 403) {
+        // Hit deck limit for free users
+        const { error } = await response.json();
+        alert(error || "You've reached the maximum number of decks for free users. Upgrade to Pro for unlimited decks.");
+      } else {
+        console.error("Error creating deck:", await response.text());
+        alert("Failed to create deck. Please try again.");
       }
     } catch (error) {
       console.error("Error creating deck:", error);
+      alert("Failed to create deck. Please try again.");
     }
-
-    setDecks([...decks, newDeck]);
-    setActiveTab(newDeck.id);
-
-    // Clear URL queries to show the chatbot
-    router.push("/deck");
   };
 
   const removeDeck = async (deckId: string, e: React.MouseEvent) => {
