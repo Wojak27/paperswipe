@@ -77,10 +77,18 @@ export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckS
     }
   }, [queries, usedQueries, seenPaperIds, papers.length, isFetchingMore, sortBy]);
 
-  // Fetch initial batch on mount
+  // Reset and fetch when queries change
   useEffect(() => {
+    // Reset state when queries change
+    setPapers([]);
+    setUsedQueries(new Set());
+    setSeenPaperIds(new Set());
+    setIsInitialLoading(true);
+
+    // Fetch initial batch
     fetchNextBatch();
-  }, []); // Only run once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(queries)]); // Re-run when queries change (stringify for deep comparison)
 
   // Custom Deck component that fetches more when running low
   const DeckWithAutoFetch = useCallback(() => {

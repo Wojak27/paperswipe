@@ -75,7 +75,7 @@ export default function Deck({ initialPapers, onLowPapers }: DeckProps) {
       particleCount: 100,
       spread: 70,
       origin: { y: 0.9 }, // From bottom of screen
-      colors: ['#FF6B35', '#FF8C42', '#FFA64D', '#FFB84D'], // Flame colors (orange/red gradient)
+      colors: ["#FF6B35", "#FF8C42", "#FFA64D", "#FFB84D"], // Flame colors (orange/red gradient)
       ticks: 200,
       gravity: 1,
       decay: 0.94,
@@ -554,23 +554,25 @@ export default function Deck({ initialPapers, onLowPapers }: DeckProps) {
     setRecommendedMode({ active: false, projectId: null });
 
     // Get current URL parameters
-    const queries = searchParams.get('queries');
-    const query = searchParams.get('query');
+    const queries = searchParams.get("queries");
+    const query = searchParams.get("query");
 
     // Build new URL with updated mode
     const params = new URLSearchParams();
     if (queries) {
-      params.set('queries', queries);
+      params.set("queries", queries);
     } else if (query) {
-      params.set('query', query);
+      params.set("query", query);
     }
-    params.set('mode', newMode);
+    params.set("mode", newMode);
 
     // Navigate to update the URL and trigger a re-fetch with the new sortBy
     router.push(`/deck?${params.toString()}`);
 
     showToast({
-      message: `Switched to ${newMode === 'new' ? 'latest papers' : 'related papers'}`,
+      message: `Switched to ${
+        newMode === "new" ? "latest papers" : "related papers"
+      }`,
       type: "success",
     });
   };
@@ -685,7 +687,7 @@ export default function Deck({ initialPapers, onLowPapers }: DeckProps) {
             />
 
             {/* Category Pills Display - only show for authenticated users */}
-            {isAuthenticated && (
+            {/* {isAuthenticated && (
               <div className="flex flex-wrap items-center justify-center gap-2">
                 {currentCategories.length === 0 ? (
                   <Button
@@ -735,7 +737,7 @@ export default function Deck({ initialPapers, onLowPapers }: DeckProps) {
                   </>
                 )}
               </div>
-            )}
+            )} */}
           </div>
         </div>
 

@@ -41,6 +41,14 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
             }));
             setDecks(formattedDecks);
             setActiveTab(formattedDecks[0].id);
+
+            // If no queries in URL yet but first deck has queries, navigate to show them
+            if (!hasQueries) {
+              const firstDeck = formattedDecks[0];
+              if (firstDeck.queries && firstDeck.queries.length > 0) {
+                router.push(`/deck?queries=${encodeURIComponent(JSON.stringify(firstDeck.queries))}&mode=new`);
+              }
+            }
           }
         }
       } catch (error) {
@@ -49,7 +57,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
     };
 
     loadDecks();
-  }, []);
+  }, [hasQueries, router]);
 
   const addNewDeck = async () => {
     const newDeck: DeckTab = {

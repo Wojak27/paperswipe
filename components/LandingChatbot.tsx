@@ -1,21 +1,21 @@
-'use client';
+"use client";
 
-import { useState, useRef, KeyboardEvent } from 'react';
-import { Send, Sparkles, Loader2 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useState, useRef, KeyboardEvent } from "react";
+import { Send, Sparkles, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 const placeholders = [
-  'quantum computing...',
-  'neural networks...',
-  'climate change...',
-  'machine learning...',
-  'neuroscience...',
-  'AI safety...',
+  "quantum computing...",
+  "neural networks...",
+  "climate change...",
+  "machine learning...",
+  "neuroscience...",
+  "AI safety...",
 ];
 
 export default function LandingChatbot() {
   const router = useRouter();
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -41,41 +41,46 @@ export default function LandingChatbot() {
 
     try {
       // Call the API to generate queries
-      const response = await fetch('/api/generate-query', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const response = await fetch("/api/generate-query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userMessage: input }),
       });
 
       if (!response.ok) {
-        throw new Error('Failed to generate queries');
+        throw new Error("Failed to generate queries");
       }
 
       const data = await response.json();
 
       // Extract queries from URLs
-      const queries = data.urls?.map((url: string) => {
-        const urlObj = new URL(url);
-        const query = urlObj.searchParams.get('query') || '';
-        return decodeURIComponent(query).replace(/\+/g, ' ');
-      }) || [];
+      const queries =
+        data.urls?.map((url: string) => {
+          const urlObj = new URL(url);
+          const query = urlObj.searchParams.get("query") || "";
+          return decodeURIComponent(query).replace(/\+/g, " ");
+        }) || [];
 
       // Navigate to deck with queries and default mode
       if (queries.length > 0) {
-        router.push(`/deck?queries=${encodeURIComponent(JSON.stringify(queries))}&mode=new`);
+        router.push(
+          `/deck?queries=${encodeURIComponent(
+            JSON.stringify(queries)
+          )}&mode=new`
+        );
       } else {
         // Fallback to just using the user's input
         router.push(`/deck?query=${encodeURIComponent(input)}&mode=new`);
       }
     } catch (error) {
-      console.error('Error generating queries:', error);
+      console.error("Error generating queries:", error);
       // Fallback: just use the user's input directly
       router.push(`/deck?query=${encodeURIComponent(input)}&mode=new`);
     }
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSubmit();
     }
@@ -108,7 +113,7 @@ export default function LandingChatbot() {
               onKeyDown={handleKeyDown}
               onFocus={handleFocus}
               onBlur={handleBlur}
-              placeholder={`What research interests you? e.g. ${placeholders[placeholderIndex]}`}
+              placeholder={`I'm into ${placeholders[placeholderIndex]}`}
               className="flex-1 bg-transparent border-none outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 text-lg font-medium"
               disabled={isLoading}
             />
@@ -140,16 +145,18 @@ export default function LandingChatbot() {
 
       {/* Quick suggestions */}
       <div className="mt-4 flex flex-wrap gap-2 justify-center">
-        {['LLMs', 'Computer Vision', 'Robotics', 'Quantum Computing'].map((topic) => (
-          <button
-            key={topic}
-            onClick={() => setInput(topic)}
-            disabled={isLoading}
-            className="px-4 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-pink-300 dark:hover:border-pink-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {topic}
-          </button>
-        ))}
+        {["LLMs", "Computer Vision", "Robotics", "Quantum Computing"].map(
+          (topic) => (
+            <button
+              key={topic}
+              onClick={() => setInput(topic)}
+              disabled={isLoading}
+              className="px-4 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-pink-300 dark:hover:border-pink-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {topic}
+            </button>
+          )
+        )}
       </div>
     </div>
   );
