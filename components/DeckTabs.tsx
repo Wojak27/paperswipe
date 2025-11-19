@@ -33,25 +33,21 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
         if (response.ok) {
           const { decks: savedDecks } = await response.json();
           if (savedDecks && savedDecks.length > 0) {
-            const isCreatingNewDeck = searchParams.get("new") === "true";
             const tabParam = searchParams.get("tab");
 
-            const formattedDecks = savedDecks.map((deck: any, index: number) => ({
+            const formattedDecks = savedDecks.map((deck: any) => ({
               id: deck.id,
               name: deck.name,
               queries: deck.queries || [],
-              // Mark the last deck as new if we're creating a new deck
-              isNew: isCreatingNewDeck && index === savedDecks.length - 1 && (!deck.queries || deck.queries.length === 0),
+              // Mark deck as new if it has no queries
+              isNew: !deck.queries || deck.queries.length === 0,
               position: deck.position,
             }));
             setDecks(formattedDecks);
 
-            // Determine which tab should be active
+            // Determine which tab should be active based on URL parameter
             let targetTab: string;
-            if (isCreatingNewDeck) {
-              // New deck - use the last (newest) deck
-              targetTab = formattedDecks[formattedDecks.length - 1].id;
-            } else if (tabParam && formattedDecks.find((d: DeckTab) => d.id === tabParam)) {
+            if (tabParam && formattedDecks.find((d: DeckTab) => d.id === tabParam)) {
               // Tab parameter in URL - use that deck
               targetTab = tabParam;
             } else {
@@ -99,8 +95,8 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
         setDecks([...decks, newDeck]);
         setActiveTab(newDeck.id);
 
-        // Navigate to deck with "new" and "tab" parameters
-        router.push(`/deck?new=true&tab=${newDeck.id}`);
+        // Navigate to deck with only "tab" parameter - no redirect
+        router.push(`/deck?tab=${newDeck.id}`);
       } else if (response.status === 403) {
         // Hit deck limit for free users
         const { error } = await response.json();
