@@ -50,12 +50,22 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
             if (tabParam && formattedDecks.find((d: DeckTab) => d.id === tabParam)) {
               // Tab parameter in URL - use that deck
               targetTab = tabParam;
+              setActiveTab(targetTab);
             } else {
-              // Default to first deck
+              // Default to first deck and update URL
               targetTab = formattedDecks[0].id;
-            }
+              setActiveTab(targetTab);
 
-            setActiveTab(targetTab);
+              // Update URL to include tab parameter
+              const targetDeck = formattedDecks[0];
+              if (targetDeck.queries && targetDeck.queries.length > 0) {
+                // Navigate with queries
+                router.push(`/deck?tab=${targetTab}&queries=${encodeURIComponent(JSON.stringify(targetDeck.queries))}&mode=new`);
+              } else {
+                // Navigate without queries (will show chatbot)
+                router.push(`/deck?tab=${targetTab}`);
+              }
+            }
           }
         }
       } catch (error) {
@@ -67,12 +77,16 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   }, [hasQueries, router, searchParams]);
 
   const addNewDeck = async () => {
+    // Find the highest position to ensure new deck is added at the end
+    const positions = decks.map(d => d.position || 0);
+    const maxPosition = positions.length > 0 ? Math.max(...positions) : -1;
+
     const newDeck: DeckTab = {
       id: `deck-${Date.now()}`,
-      name: `Deck ${decks.length + 1}`,
+      name: "New Deck", // Keep as "New Deck" until user creates queries
       queries: [],
       isNew: true, // Show chatbot in new tabs
-      position: decks.length,
+      position: maxPosition + 1,
     };
 
     // Save to database
@@ -89,14 +103,10 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
 
       if (response.ok) {
         const { deck } = await response.json();
-        // Use the database ID
-        newDeck.id = deck.id;
 
-        setDecks([...decks, newDeck]);
-        setActiveTab(newDeck.id);
-
-        // Navigate to deck with only "tab" parameter - no redirect
-        router.push(`/deck?tab=${newDeck.id}`);
+        // Navigate to deck with only "tab" parameter
+        // The useEffect will reload decks and set the active tab
+        router.push(`/deck?tab=${deck.id}`);
       } else if (response.status === 403) {
         // Hit deck limit for free users
         const { error } = await response.json();
