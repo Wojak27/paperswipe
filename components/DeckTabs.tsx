@@ -34,6 +34,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
           const { decks: savedDecks } = await response.json();
           if (savedDecks && savedDecks.length > 0) {
             const isCreatingNewDeck = searchParams.get("new") === "true";
+            const tabParam = searchParams.get("tab");
 
             const formattedDecks = savedDecks.map((deck: any, index: number) => ({
               id: deck.id,
@@ -45,21 +46,20 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
             }));
             setDecks(formattedDecks);
 
-            // If creating a new deck, set active tab to the last (newest) deck
-            // Otherwise, set to first deck
+            // Determine which tab should be active
+            let targetTab: string;
             if (isCreatingNewDeck) {
-              setActiveTab(formattedDecks[formattedDecks.length - 1].id);
+              // New deck - use the last (newest) deck
+              targetTab = formattedDecks[formattedDecks.length - 1].id;
+            } else if (tabParam && formattedDecks.find((d: DeckTab) => d.id === tabParam)) {
+              // Tab parameter in URL - use that deck
+              targetTab = tabParam;
             } else {
-              setActiveTab(formattedDecks[0].id);
-
-              // If no queries in URL yet but first deck has queries, navigate to show them
-              if (!hasQueries) {
-                const firstDeck = formattedDecks[0];
-                if (firstDeck.queries && firstDeck.queries.length > 0) {
-                  router.push(`/deck?queries=${encodeURIComponent(JSON.stringify(firstDeck.queries))}&mode=new`);
-                }
-              }
+              // Default to first deck
+              targetTab = formattedDecks[0].id;
             }
+
+            setActiveTab(targetTab);
           }
         }
       } catch (error) {
@@ -99,8 +99,8 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
         setDecks([...decks, newDeck]);
         setActiveTab(newDeck.id);
 
-        // Navigate to deck with "new" flag to prevent auto-loading first deck's queries
-        router.push("/deck?new=true");
+        // Navigate to deck with "new" and "tab" parameters
+        router.push(`/deck?new=true&tab=${newDeck.id}`);
       } else if (response.status === 403) {
         // Hit deck limit for free users
         const { error } = await response.json();
@@ -181,9 +181,9 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
       );
       setDecks(updatedDecks);
 
-      // Navigate to deck page with queries and default mode
+      // Navigate to deck page with tab, queries, and mode parameters
       router.push(
-        `/deck?queries=${encodeURIComponent(JSON.stringify(queries))}&mode=new`
+        `/deck?tab=${deckId}&queries=${encodeURIComponent(JSON.stringify(queries))}&mode=new`
       );
     };
 
@@ -201,12 +201,12 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                 key={deck.id}
                 onClick={() => {
                   setActiveTab(deck.id);
-                  // If deck has queries, navigate to show them
+                  // If deck has queries, navigate to show them with tab parameter
                   if (deck.queries && deck.queries.length > 0) {
-                    router.push(`/deck?queries=${encodeURIComponent(JSON.stringify(deck.queries))}&mode=new`);
+                    router.push(`/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify(deck.queries))}&mode=new`);
                   } else {
-                    // If no queries, just go to deck page (will show chatbot)
-                    router.push('/deck');
+                    // If no queries, just go to deck page with tab parameter (will show chatbot)
+                    router.push(`/deck?tab=${deck.id}`);
                   }
                 }}
                 className={`
