@@ -1,7 +1,49 @@
 import { NextRequest, NextResponse } from 'next/server';
-const pdfParse = require('pdf-parse');
 
 export const runtime = 'nodejs'; // PDF parsing requires Node runtime
+
+// Extract text from PDF using pdf.js with absolute path
+async function parsePdf(buffer: Buffer): Promise<string> {
+  try {
+    // Use absolute path from project root for pnpm compatibility
+    const projectRoot = process.cwd();
+    const pdfjsPath = `${projectRoot}/node_modules/.pnpm/pdfjs-dist@5.4.296/node_modules/pdfjs-dist/build/pdf.mjs`;
+
+    console.log('[parsePdf] Loading pdfjs from:', pdfjsPath);
+    const pdfjsLib = await eval(`import('${pdfjsPath}')`);
+
+    // Load the PDF document
+    const loadingTask = pdfjsLib.getDocument({
+      data: new Uint8Array(buffer),
+      useSystemFonts: true,
+    });
+
+    const pdfDocument = await loadingTask.promise;
+    const numPages = pdfDocument.numPages;
+
+    console.log('[parsePdf] PDF has', numPages, 'pages');
+
+    let fullText = '';
+
+    // Extract text from each page
+    for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+      const page = await pdfDocument.getPage(pageNum);
+      const textContent = await page.getTextContent();
+
+      // Combine text items into a single string
+      const pageText = textContent.items
+        .map((item: any) => item.str)
+        .join(' ');
+
+      fullText += pageText + '\n\n';
+    }
+
+    return fullText.trim();
+  } catch (error) {
+    console.error('[parsePdf] Error:', error);
+    throw error;
+  }
+}
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const MAX_FILES = 5;
@@ -91,31 +133,44 @@ export async function POST(request: NextRequest) {
         const arrayBuffer = await file.arrayBuffer();
         const buffer = Buffer.from(arrayBuffer);
 
-        // Parse PDF
-        const data = await pdfParse(buffer);
+        console.log(`[extract-pdf] Processing ${file.name}, size: ${buffer.length} bytes`);
 
-        // Extract title
-        const title = extractTitle(data.text);
+        // Parse PDF using pdf.js
+        const extractedText = await parsePdf(buffer);
 
-        if (!title) {
+        console.log(`[extract-pdf] Extracted text length: ${extractedText?.length || 0} chars`);
+
+        if (!extractedText || extractedText.trim().length === 0) {
+          console.error(`[extract-pdf] No text extracted from ${file.name}`);
           results.push({
             filename: file.name,
-            error: 'Could not extract title from PDF',
-            extractedText: data.text.substring(0, 500), // Return first 500 chars for debugging
+            error: 'No text content found in PDF',
           });
           continue;
         }
 
+        // Extract title
+        const title = extractTitle(extractedText);
+        console.log(`[extract-pdf] Extracted title: ${title || 'Unknown'}`);
+
+        // Return the full text (limited to first 8000 chars for LLM processing)
+        // This gives enough context for abstract, introduction, and key content
+        const MAX_TEXT_LENGTH = 8000;
+        const truncatedText = extractedText.substring(0, MAX_TEXT_LENGTH);
+
         results.push({
           filename: file.name,
-          title,
+          title: title || 'Unknown',
+          text: truncatedText,
           success: true,
         });
+
+        console.log(`[extract-pdf] Successfully processed ${file.name}`);
       } catch (error) {
-        console.error(`Error parsing PDF ${file.name}:`, error);
+        console.error(`[extract-pdf] Error parsing PDF ${file.name}:`, error);
         results.push({
           filename: file.name,
-          error: 'Failed to parse PDF',
+          error: `Failed to parse PDF: ${error instanceof Error ? error.message : 'Unknown error'}`,
         });
       }
     }

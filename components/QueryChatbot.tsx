@@ -50,9 +50,65 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
   }, [placeholders.length]);
 
   const extractPdfText = async (file: File): Promise<string> => {
-    // For now, just return filename and basic info
-    // In production, you'd use pdf.js or a backend service
-    return `PDF: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`;
+    try {
+      console.log('[QueryChatbot] Starting PDF extraction for:', file.name);
+
+      // Extract PDF text directly in the browser using pdfjs-dist
+      const pdfjsLib = await import('pdfjs-dist');
+
+      // Set worker path
+      pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+
+      // Read file as ArrayBuffer
+      const arrayBuffer = await file.arrayBuffer();
+
+      // Load PDF
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+      const pdf = await loadingTask.promise;
+
+      console.log('[QueryChatbot] PDF loaded, pages:', pdf.numPages);
+
+      let fullText = '';
+      const maxPages = Math.min(20, pdf.numPages); // Limit to first 20 pages for performance
+
+      // Extract text from each page
+      for (let pageNum = 1; pageNum <= maxPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+
+        const pageText = textContent.items
+          .map((item: any) => item.str)
+          .join(' ');
+
+        fullText += pageText + '\n\n';
+      }
+
+      console.log('[QueryChatbot] Extracted text length:', fullText.length);
+
+      // Extract title from first 2000 characters
+      const firstPart = fullText.substring(0, 2000);
+      const lines = firstPart.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+      let title = file.name;
+
+      for (let i = 0; i < Math.min(10, lines.length); i++) {
+        const line = lines[i];
+        if (line.length >= 10 && line.length <= 200 && !line.toLowerCase().startsWith('abstract')) {
+          title = line;
+          break;
+        }
+      }
+
+      console.log('[QueryChatbot] Extracted title:', title);
+
+      // Limit to 8000 chars for LLM
+      const truncatedText = fullText.substring(0, 8000);
+
+      return `I have a research paper titled: "${title}". Here is the content:\n\n${truncatedText}\n\nBased on this paper, please generate search queries to find similar papers on arXiv.`;
+    } catch (error) {
+      console.error('[QueryChatbot] Error extracting PDF text:', error);
+      // Fallback to filename on error
+      return `PDF: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`;
+    }
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
