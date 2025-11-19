@@ -80,8 +80,16 @@ export async function markAlertPapersAsPresented(
 
   const supabase = await createClient();
 
+  // First get all alert IDs for this user
+  const { data: alertData } = await supabase
+    .from('scholar_alerts')
+    .select('id')
+    .eq('user_id', userId);
+
+  const alertIds = alertData?.map(a => a.id) || [];
+
   // Update alert_papers table to mark as presented
-  const { error: updateError } = await supabase
+  const { error: updateError } = alertIds.length > 0 ? await supabase
     .from('alert_papers')
     .update({
       presented_to_user: true,
@@ -89,12 +97,7 @@ export async function markAlertPapersAsPresented(
     })
     .in('paper_id', paperIds)
     .eq('presented_to_user', false)
-    .in('alert_id',
-      supabase
-        .from('scholar_alerts')
-        .select('id')
-        .eq('user_id', userId)
-    );
+    .in('alert_id', alertIds) : { error: null };
 
   if (updateError) {
     console.error('[Alert Papers] Error marking papers as presented:', updateError);

@@ -221,7 +221,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
       {/* Tab Content */}
       {activeDeck?.isNew && !hasQueries ? (
         <div className="flex-1 overflow-hidden">
-          // Show chatbot for new tabs - centered initially, then full height
+          {/* Show chatbot for new tabs - centered initially, then full height */}
           <div className="h-full w-full flex items-center justify-center">
             <div className="w-full max-w-4xl">
               <QueryChatbot

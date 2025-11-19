@@ -18,6 +18,7 @@ type AlertType = 'keyword' | 'author' | 'category' | 'related_papers';
 interface AlertConfig {
   query?: string;
   author_name?: string;
+  author_id?: string;
   categories?: string[];
   seed_paper_id?: string;
   seed_paper_title?: string;

@@ -11,6 +11,7 @@ import {
   Brain,
   X,
   Heart,
+  ChevronRight,
 } from "lucide-react";
 import SwipeCard from "@/components/SwipeCard";
 import SimpleSwipeCard, {

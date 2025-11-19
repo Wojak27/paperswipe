@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import * as pdfParse from 'pdf-parse';
+const pdfParse = require('pdf-parse');
 
 export const runtime = 'nodejs'; // PDF parsing requires Node runtime
 
@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
         const buffer = Buffer.from(arrayBuffer);
 
         // Parse PDF
-        const data = await (pdfParse as any).default(buffer);
+        const data = await pdfParse(buffer);
 
         // Extract title
         const title = extractTitle(data.text);

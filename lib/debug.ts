@@ -69,13 +69,13 @@ export function toggleDebugMode(): boolean {
  * Hook to use debug mode state in React components
  */
 export function useDebugMode(): [boolean, () => void] {
-  if (typeof window === 'undefined') {
-    return [false, () => {}];
-  }
-
-  const [debugMode, setDebugMode] = useState(isDebugMode());
+  const [debugMode, setDebugMode] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return isDebugMode();
+  });
 
   const toggle = useCallback(() => {
+    if (typeof window === 'undefined') return;
     const newState = toggleDebugMode();
     setDebugMode(newState);
   }, []);

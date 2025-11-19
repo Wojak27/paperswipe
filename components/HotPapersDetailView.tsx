@@ -258,6 +258,9 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
     );
   }
 
+  // Map layout preference to component layout
+  const componentLayout: 'list-left' | 'pdf-left' = layout === 'list-left' ? 'list-left' : 'pdf-left';
+
   // Unified view using reusable layout component
   return (
     <>
@@ -266,7 +269,7 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
         stickyTop="120px"
         minHeight="600px"
         maxHeight="calc(100vh-140px)"
-        layout={layout}
+        layout={componentLayout}
         onLayoutSwap={swapLayout}
         leftContent={
           <PaperList

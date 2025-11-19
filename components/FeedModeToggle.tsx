@@ -52,6 +52,7 @@ export default function FeedModeToggle({
       icon: Clock,
       description: "Latest submissions from arXiv",
       available: true,
+      proOnly: false,
     },
     {
       value: "relevant" as FeedMode,
@@ -60,6 +61,7 @@ export default function FeedModeToggle({
       description: "Papers related to your research interests",
       available: isAuthenticated,
       requiresAuth: true,
+      proOnly: false,
     },
   ];
 

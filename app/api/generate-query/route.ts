@@ -7,7 +7,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { ChatOpenAI } from '@langchain/openai';
-import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import { HumanMessage, SystemMessage, AIMessage } from '@langchain/core/messages';
 
 export const runtime = 'edge';
 
@@ -52,7 +52,7 @@ Guidelines:
 Example output (ONLY return JSON, no other text):
 ["https://arxiv.org/search/?query=%22Attention+is+All+You+Need%22&searchtype=all&source=header","https://arxiv.org/search/?query=transformer+model&searchtype=all&source=header","https://arxiv.org/search/?query=author:%22Ashish+Vaswani%22&searchtype=author&source=header","https://arxiv.org/search/?query=self-attention+mechanism&searchtype=all&source=header","https://arxiv.org/search/?query=author:%22Noam+Shazeer%22&searchtype=author&source=header","https://arxiv.org/search/?query=BERT+transformer&searchtype=all&source=header","https://arxiv.org/search/?query=author:%22Illia+Polosukhin%22&searchtype=author&source=header","https://arxiv.org/search/?query=transformer+architecture+seq2seq&searchtype=all&source=header","https://arxiv.org/search/?query=GPT+transformer+language+model&searchtype=all&source=header","https://arxiv.org/search/?query=Vision+Transformer+ViT&searchtype=all&source=header"]`;
 
-    const messages = [
+    const messages: (SystemMessage | HumanMessage | AIMessage)[] = [
       new SystemMessage(systemPrompt),
     ];
 
@@ -62,7 +62,7 @@ Example output (ONLY return JSON, no other text):
         if (msg.role === 'user') {
           messages.push(new HumanMessage(msg.content));
         } else if (msg.role === 'assistant') {
-          messages.push(new SystemMessage(msg.content));
+          messages.push(new AIMessage(msg.content));
         }
       });
     }

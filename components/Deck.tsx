@@ -184,7 +184,7 @@ export default function Deck({ initialPapers, onLowPapers }: DeckProps) {
       // Don't trigger shortcuts when typing in input fields
       if (
         e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextArea
+        e.target instanceof HTMLTextAreaElement
       ) {
         return;
       }

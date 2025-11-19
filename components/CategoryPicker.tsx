@@ -80,7 +80,7 @@ export default function CategoryPicker({ onSelect }: CategoryPickerProps) {
 
   // Group filtered categories
   const groupedCategories = CATEGORY_GROUPS.map((group) => {
-    const prefixes = 'prefixes' in group ? group.prefixes : [group.prefix];
+    const prefixes: string[] = 'prefixes' in group && group.prefixes ? group.prefixes : [group.prefix];
     const categories = filteredCategories.filter((cat) =>
       prefixes.some((prefix) => cat.id.startsWith(prefix))
     );

@@ -444,13 +444,16 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     </div>
   );
 
+  // Map layout preference to component layout
+  const componentLayout: 'list-left' | 'pdf-left' = layout === 'list-left' ? 'list-left' : 'pdf-left';
+
   return (
     <div className="w-full">
       {/* Unified view using reusable layout component */}
       <SwappableResizableLayout
         variant="fixed-height"
         height="calc(100vh-180px)"
-        layout={layout}
+        layout={componentLayout}
         onLayoutSwap={swapLayout}
         leftContent={<LeftPanelContent />}
         rightContent={<PdfViewerPanel />}
@@ -479,16 +482,17 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
       {/* Dialogs */}
       <BookmarkDialog
         open={showBookmarkDialog}
-        onOpenChange={setShowBookmarkDialog}
+        onClose={() => setShowBookmarkDialog(false)}
         onConfirm={handleProjectConfirm}
+        paperTitle={selectedPaper?.title || ''}
       />
 
       <TagSelector
         open={showTagSelector}
-        onOpenChange={setShowTagSelector}
+        onClose={() => setShowTagSelector(false)}
         paperId={selectedPaperForTags?.id || ''}
-        existingTags={selectedPaperForTags?.tags || []}
-        onTagsUpdate={(newTags) => {
+        paperTitle={selectedPaperForTags?.title || ''}
+        onTagsSaved={(newTags) => {
           if (selectedPaperForTags) {
             setPapers(prev =>
               prev.map(p =>
