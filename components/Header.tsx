@@ -169,6 +169,9 @@ export default function Header() {
                 <Link href="/pricing" className="text-sm hover:underline">
                   Pricing
                 </Link>
+                <Link href="/about" className={`text-sm hover:underline ${pathname === '/about' ? 'underline font-semibold' : ''}`}>
+                  About
+                </Link>
                 <Button
                   variant="default"
                   size="sm"
@@ -264,6 +267,9 @@ export default function Header() {
                   </Link>
                   <Link href="/pricing" className="text-sm py-2 hover:text-primary" onClick={closeMobileMenu}>
                     Pricing
+                  </Link>
+                  <Link href="/about" className={`text-sm py-2 hover:text-primary ${pathname === '/about' ? 'font-semibold text-primary' : ''}`} onClick={closeMobileMenu}>
+                    About
                   </Link>
                   <Button
                     variant="default"

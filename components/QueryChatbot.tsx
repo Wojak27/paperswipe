@@ -1,11 +1,20 @@
-'use client';
+"use client";
 
-import { useState, useRef, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { Send, Loader2, Sparkles, Paperclip, X, FileText, ExternalLink, User } from 'lucide-react';
+import { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Send,
+  Loader2,
+  Sparkles,
+  Paperclip,
+  X,
+  FileText,
+  ExternalLink,
+  User,
+} from "lucide-react";
 
 interface Message {
-  role: 'user' | 'assistant';
+  role: "user" | "assistant";
   content: string;
   urls?: string[];
 }
@@ -14,12 +23,14 @@ interface QueryChatbotProps {
   onDeckCreated?: (queries: string[], name?: string) => void;
 }
 
-export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) {
+export default function QueryChatbot({
+  onDeckCreated,
+}: QueryChatbotProps = {}) {
   const router = useRouter();
   const isInDeckTab = !!onDeckCreated;
   const [messages, setMessages] = useState<Message[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -28,17 +39,17 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
 
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const placeholders = [
-    'Papers on quantum computing...',
-    'Research about neural networks...',
-    'Studies on climate change...',
-    'Machine learning papers...',
-    'Neuroscience research...',
-    'Papers about AI safety...',
+    "Papers on quantum computing...",
+    "Research about neural networks...",
+    "Studies on climate change...",
+    "Machine learning papers...",
+    "Neuroscience research...",
+    "Papers about AI safety...",
   ];
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
 
   // Rotate placeholder text
@@ -52,7 +63,7 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
   const extractPdfText = async (file: File): Promise<string> => {
     try {
       // Extract PDF text directly in the browser using pdfjs-dist
-      const pdfjsLib = await import('pdfjs-dist');
+      const pdfjsLib = await import("pdfjs-dist");
 
       // Set worker path
       pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
@@ -64,7 +75,7 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
       const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
       const pdf = await loadingTask.promise;
 
-      let fullText = '';
+      let fullText = "";
       const maxPages = Math.min(20, pdf.numPages); // Limit to first 20 pages for performance
 
       // Extract text from each page
@@ -74,23 +85,30 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
 
         const pageText = textContent.items
           .map((item: any) => item.str)
-          .join(' ');
+          .join(" ");
 
-        fullText += pageText + '\n\n';
+        fullText += pageText + "\n\n";
       }
 
       // Extract title, authors, and abstract from the PDF
       const firstPart = fullText.substring(0, 3000);
-      const lines = firstPart.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+      const lines = firstPart
+        .split("\n")
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0);
 
       let title = file.name;
-      let authors = '';
-      let abstract = '';
+      let authors = "";
+      let abstract = "";
 
       // Find title (first substantial line that's not too long)
       for (let i = 0; i < Math.min(10, lines.length); i++) {
         const line = lines[i];
-        if (line.length >= 10 && line.length <= 200 && !line.toLowerCase().startsWith('abstract')) {
+        if (
+          line.length >= 10 &&
+          line.length <= 200 &&
+          !line.toLowerCase().startsWith("abstract")
+        ) {
           title = line;
 
           // Try to find authors in the next few lines
@@ -98,11 +116,15 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
           for (let j = i + 1; j < Math.min(i + 5, lines.length); j++) {
             const nextLine = lines[j];
             // Skip if it looks like an email or institution
-            if (nextLine.includes('@') || nextLine.includes('University') || nextLine.includes('Institute')) {
+            if (
+              nextLine.includes("@") ||
+              nextLine.includes("University") ||
+              nextLine.includes("Institute")
+            ) {
               continue;
             }
             // If we hit "Abstract", stop looking for authors
-            if (nextLine.toLowerCase().startsWith('abstract')) {
+            if (nextLine.toLowerCase().startsWith("abstract")) {
               break;
             }
             // If it's a reasonable length and contains typical author patterns
@@ -116,14 +138,18 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
       }
 
       // Find abstract
-      const abstractIndex = fullText.toLowerCase().indexOf('abstract');
+      const abstractIndex = fullText.toLowerCase().indexOf("abstract");
       if (abstractIndex !== -1) {
         // Get text after "Abstract" keyword
         const afterAbstract = fullText.substring(abstractIndex + 8).trim();
         // Take up to 500 chars or until we hit "Introduction" or similar
-        const introIndex = afterAbstract.toLowerCase().search(/introduction|1\s+introduction|background/);
+        const introIndex = afterAbstract
+          .toLowerCase()
+          .search(/introduction|1\s+introduction|background/);
         if (introIndex !== -1) {
-          abstract = afterAbstract.substring(0, Math.min(500, introIndex)).trim();
+          abstract = afterAbstract
+            .substring(0, Math.min(500, introIndex))
+            .trim();
         } else {
           abstract = afterAbstract.substring(0, 500).trim();
         }
@@ -151,7 +177,7 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
 
       return prompt;
     } catch (error) {
-      console.error('[QueryChatbot] Error extracting PDF text:', error);
+      console.error("[QueryChatbot] Error extracting PDF text:", error);
       // Fallback to filename on error
       return `PDF: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`;
     }
@@ -159,8 +185,8 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !file.type.includes('pdf')) {
-      alert('Please upload a PDF file');
+    if (!file || !file.type.includes("pdf")) {
+      alert("Please upload a PDF file");
       return;
     }
     setUploadedFile(file);
@@ -169,7 +195,7 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
   const removeFile = () => {
     setUploadedFile(null);
     if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+      fileInputRef.current.value = "";
     }
   };
 
@@ -205,10 +231,10 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
     const files = e.dataTransfer.files;
     if (files && files[0]) {
       const file = files[0];
-      if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
+      if (file.type === "application/pdf" || file.name.endsWith(".pdf")) {
         setUploadedFile(file);
       } else {
-        alert('Please upload a PDF file');
+        alert("Please upload a PDF file");
       }
     }
   };
@@ -225,68 +251,77 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
       messageContent = userMessage ? `${userMessage}\n\n${pdfText}` : pdfText;
     }
 
-    setInput('');
+    setInput("");
     const fileToRemove = uploadedFile;
     setUploadedFile(null);
     if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+      fileInputRef.current.value = "";
     }
     setIsLoading(true);
 
     // Add user message to chat
-    const newMessages: Message[] = [...messages, {
-      role: 'user' as const,
-      content: userMessage + (fileToRemove ? ` [PDF: ${fileToRemove.name}]` : '')
-    }];
+    const newMessages: Message[] = [
+      ...messages,
+      {
+        role: "user" as const,
+        content:
+          userMessage + (fileToRemove ? ` [PDF: ${fileToRemove.name}]` : ""),
+      },
+    ];
     setMessages(newMessages);
 
-    console.log('[QueryChatbot] Sending message:', messageContent);
+    console.log("[QueryChatbot] Sending message:", messageContent);
 
     try {
-      console.log('[QueryChatbot] Making API request...');
-      const response = await fetch('/api/generate-query', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      console.log("[QueryChatbot] Making API request...");
+      const response = await fetch("/api/generate-query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: messageContent,
           conversationHistory: messages.slice(1),
         }),
       });
 
-      console.log('[QueryChatbot] Response status:', response.status);
+      console.log("[QueryChatbot] Response status:", response.status);
 
       const data = await response.json();
 
-      console.log('[QueryChatbot] API Response data:', data);
+      console.log("[QueryChatbot] API Response data:", data);
 
       if (!response.ok) {
-        console.error('[QueryChatbot] API error:', data);
-        throw new Error(data.error || 'Failed to generate response');
+        console.error("[QueryChatbot] API error:", data);
+        throw new Error(data.error || "Failed to generate response");
       }
 
       // Add assistant message with URLs
-      const updatedMessages: Message[] = [...newMessages, {
-        role: 'assistant' as const,
-        content: data.message,
-        urls: data.urls || []
-      }];
-      console.log('[QueryChatbot] Updating messages with assistant response');
+      const updatedMessages: Message[] = [
+        ...newMessages,
+        {
+          role: "assistant" as const,
+          content: data.message,
+          urls: data.urls || [],
+        },
+      ];
+      console.log("[QueryChatbot] Updating messages with assistant response");
       setMessages(updatedMessages);
-
     } catch (error) {
-      console.error('[QueryChatbot] Error caught:', error);
-      setMessages([...newMessages, {
-        role: 'assistant' as const,
-        content: 'Sorry, I encountered an error. Please try again.'
-      }]);
+      console.error("[QueryChatbot] Error caught:", error);
+      setMessages([
+        ...newMessages,
+        {
+          role: "assistant" as const,
+          content: "Sorry, I encountered an error. Please try again.",
+        },
+      ]);
     } finally {
-      console.log('[QueryChatbot] Setting loading to false');
+      console.log("[QueryChatbot] Setting loading to false");
       setIsLoading(false);
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSend();
     }
@@ -297,9 +332,9 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
       className={`flex flex-col bg-white dark:bg-gray-900 transition-all duration-500 ease-out relative ${
         isInDeckTab
           ? messages.length === 0
-            ? 'h-auto' // Centered initially
-            : 'h-full' // Full height after first message
-          : 'max-h-[700px] rounded-xl border border-gray-200 dark:border-gray-700 shadow-lg h-full'
+            ? "h-auto" // Centered initially
+            : "h-full" // Full height after first message
+          : "max-h-[700px] rounded-xl border border-gray-200 dark:border-gray-700 shadow-lg h-full"
       }`}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
@@ -311,8 +346,12 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
         <div className="absolute inset-0 bg-blue-500/10 dark:bg-blue-400/10 backdrop-blur-sm z-50 flex items-center justify-center rounded-xl border-2 border-dashed border-blue-500 dark:border-blue-400">
           <div className="text-center">
             <FileText className="w-16 h-16 text-blue-600 dark:text-blue-400 mx-auto mb-3 animate-bounce" />
-            <p className="text-lg font-semibold text-blue-700 dark:text-blue-300">Drop your PDF here</p>
-            <p className="text-sm text-blue-600 dark:text-blue-400 mt-1">We'll analyze it and find similar papers</p>
+            <p className="text-lg font-semibold text-blue-700 dark:text-blue-300">
+              Drop your PDF here
+            </p>
+            <p className="text-sm text-blue-600 dark:text-blue-400 mt-1">
+              We'll analyze it and find similar papers
+            </p>
           </div>
         </div>
       )}
@@ -322,10 +361,14 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
         <div className="relative px-6 py-8 overflow-hidden animate-fadeIn">
           {/* Subtle background pattern */}
           <div className="absolute inset-0 opacity-[0.03] dark:opacity-[0.05]">
-            <div className="absolute inset-0" style={{
-              backgroundImage: 'radial-gradient(circle at 2px 2px, currentColor 1px, transparent 0)',
-              backgroundSize: '32px 32px'
-            }}></div>
+            <div
+              className="absolute inset-0"
+              style={{
+                backgroundImage:
+                  "radial-gradient(circle at 2px 2px, currentColor 1px, transparent 0)",
+                backgroundSize: "32px 32px",
+              }}
+            ></div>
           </div>
 
           <div className="relative">
@@ -341,7 +384,8 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
               </h3>
             </div>
             <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed ml-[52px]">
-              Describe the papers you'd like to add to your deck, upload a PDF you're interested in, or mention specific research topics.
+              Describe the papers you'd like to add to your deck, upload a PDF
+              you're interested in, or mention specific research topics.
             </p>
           </div>
         </div>
@@ -357,15 +401,15 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
           <div
             key={idx}
             className={`group w-full border-b border-gray-100 dark:border-gray-800 ${
-              msg.role === 'assistant'
-                ? 'bg-white dark:bg-gray-900'
-                : 'bg-gray-50 dark:bg-gray-800/50'
+              msg.role === "assistant"
+                ? "bg-white dark:bg-gray-900"
+                : "bg-gray-50 dark:bg-gray-800/50"
             }`}
           >
             <div className="max-w-3xl mx-auto px-4 py-6 md:px-6 flex gap-4 md:gap-6 animate-fadeIn">
               {/* Avatar */}
               <div className="flex-shrink-0">
-                {msg.role === 'user' ? (
+                {msg.role === "user" ? (
                   <div className="relative group">
                     <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg blur opacity-25 group-hover:opacity-40 transition-opacity"></div>
                     <div className="relative w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-sm">
@@ -384,7 +428,9 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
 
               {/* Message content */}
               <div className="flex-1 space-y-2 overflow-hidden">
-                <p className="text-[15px] leading-7 text-gray-800 dark:text-gray-100 whitespace-pre-wrap">{msg.content}</p>
+                <p className="text-[15px] leading-7 text-gray-800 dark:text-gray-100 whitespace-pre-wrap">
+                  {msg.content}
+                </p>
 
                 {/* Display URLs if present */}
                 {msg.urls && msg.urls.length > 0 && (
@@ -397,21 +443,34 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
                       {msg.urls.map((url, urlIdx) => {
                         // Extract query from URL for display
                         const urlObj = new URL(url);
-                        const query = urlObj.searchParams.get('query') || 'Search';
-                        const decodedQuery = decodeURIComponent(query).replace(/\+/g, ' ');
+                        const query =
+                          urlObj.searchParams.get("query") || "Search";
+                        const decodedQuery = decodeURIComponent(query).replace(
+                          /\+/g,
+                          " "
+                        );
 
                         return (
                           <button
                             key={urlIdx}
-                            onClick={() => router.push(`/deck?query=${encodeURIComponent(decodedQuery)}`)}
+                            onClick={() =>
+                              router.push(
+                                `/deck?query=${encodeURIComponent(
+                                  decodedQuery
+                                )}`
+                              )
+                            }
                             className="group relative flex items-center gap-3 p-3 rounded-xl bg-white dark:bg-gray-800/50 hover:bg-gray-50 dark:hover:bg-gray-800 border border-gray-200/60 dark:border-gray-700/60 transition-all duration-200 text-sm hover:shadow-lg hover:shadow-blue-500/5 dark:hover:shadow-blue-400/5 hover:border-blue-200 dark:hover:border-blue-800 hover:-translate-y-0.5 w-full text-left"
                           >
                             <div className="absolute inset-0 bg-gradient-to-r from-blue-500/0 via-purple-500/0 to-blue-500/0 group-hover:from-blue-500/5 group-hover:via-purple-500/5 group-hover:to-blue-500/5 rounded-xl transition-all duration-300"></div>
                             <div className="relative w-6 h-6 rounded-md bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-600 flex items-center justify-center flex-shrink-0">
-                              <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">{urlIdx + 1}</span>
+                              <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                {urlIdx + 1}
+                              </span>
                             </div>
                             <span className="relative flex-1 text-gray-700 dark:text-gray-300 group-hover:text-gray-900 dark:group-hover:text-gray-100 transition-colors">
-                              {decodedQuery.substring(0, 80)}{decodedQuery.length > 80 ? '...' : ''}
+                              {decodedQuery.substring(0, 80)}
+                              {decodedQuery.length > 80 ? "..." : ""}
                             </span>
                             <ExternalLink className="relative w-4 h-4 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-all group-hover:translate-x-0.5 flex-shrink-0" />
                           </button>
@@ -421,25 +480,42 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
                     <button
                       onClick={() => {
                         // Extract all queries and navigate to deck with all of them
-                        const queries = msg.urls?.map(url => {
-                          const urlObj = new URL(url);
-                          const query = urlObj.searchParams.get('query') || '';
-                          return decodeURIComponent(query).replace(/\+/g, ' ');
-                        }) || [];
+                        const queries =
+                          msg.urls?.map((url) => {
+                            const urlObj = new URL(url);
+                            const query =
+                              urlObj.searchParams.get("query") || "";
+                            return decodeURIComponent(query).replace(
+                              /\+/g,
+                              " "
+                            );
+                          }) || [];
 
                         if (onDeckCreated) {
                           // If we're in modal mode, use the callback
                           onDeckCreated(queries);
                         } else {
                           // Otherwise navigate to deck page
-                          router.push(`/deck?queries=${encodeURIComponent(JSON.stringify(queries))}`);
+                          router.push(
+                            `/deck?queries=${encodeURIComponent(
+                              JSON.stringify(queries)
+                            )}`
+                          );
                         }
                       }}
                       className="group relative mt-4 w-full py-3 px-4 bg-gradient-to-r from-blue-600 via-purple-600 to-blue-600 text-white rounded-xl hover:shadow-lg hover:shadow-blue-500/30 dark:hover:shadow-blue-400/20 transition-all duration-300 font-medium text-sm flex items-center justify-center gap-2 overflow-hidden"
                     >
-                      <div className="absolute inset-0 bg-gradient-to-r from-blue-600 via-purple-600 to-blue-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" style={{ backgroundSize: '200% 100%', animation: 'shimmer 3s infinite' }}></div>
+                      <div
+                        className="absolute inset-0 bg-gradient-to-r from-blue-600 via-purple-600 to-blue-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                        style={{
+                          backgroundSize: "200% 100%",
+                          animation: "shimmer 3s infinite",
+                        }}
+                      ></div>
                       <Sparkles className="relative w-4 h-4 group-hover:rotate-12 transition-transform" />
-                      <span className="relative">{onDeckCreated ? 'Create Deck' : 'View in Deck'}</span>
+                      <span className="relative">
+                        {onDeckCreated ? "Create Deck" : "View in Deck"}
+                      </span>
                     </button>
                   </div>
                 )}
@@ -461,9 +537,18 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
               </div>
               <div className="flex-1 flex items-center gap-2">
                 <div className="flex gap-1">
-                  <div className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                  <div className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                  <div className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                  <div
+                    className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce"
+                    style={{ animationDelay: "0ms" }}
+                  ></div>
+                  <div
+                    className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce"
+                    style={{ animationDelay: "150ms" }}
+                  ></div>
+                  <div
+                    className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce"
+                    style={{ animationDelay: "300ms" }}
+                  ></div>
                 </div>
               </div>
             </div>
