@@ -35,6 +35,7 @@ export default function SwipeCard({
   const [pdfExpanded, setPdfExpanded] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [fastFontEnabled, setFastFontEnabled] = useState(true);
   const pdfCache = usePDFCache();
   const [cacheReady, setCacheReady] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
@@ -231,6 +232,62 @@ export default function SwipeCard({
 
   const abstractUrls = extractUrls(paper.abstract);
 
+  // Parse markdown in abstract (bold and italic)
+  const parseMarkdown = (text: string) => {
+    const parts: React.ReactNode[] = [];
+    let lastIndex = 0;
+    let key = 0;
+
+    // Match **bold** and *italic*
+    const regex = /(\*\*(.+?)\*\*)|(\*(.+?)\*)/g;
+    let match;
+
+    while ((match = regex.exec(text)) !== null) {
+      // Add text before match
+      if (match.index > lastIndex) {
+        parts.push(text.substring(lastIndex, match.index));
+      }
+
+      // Add formatted text - bold and italic should NOT use Fast-Font
+      if (match[1]) {
+        // **bold** - explicitly use default font, not Fast-Font
+        parts.push(
+          <strong
+            key={key++}
+            style={{
+              fontFamily: 'inherit',
+              fontFeatureSettings: 'normal'
+            }}
+          >
+            {match[2]}
+          </strong>
+        );
+      } else if (match[3]) {
+        // *italic* - explicitly use default font, not Fast-Font
+        parts.push(
+          <em
+            key={key++}
+            style={{
+              fontFamily: 'inherit',
+              fontFeatureSettings: 'normal'
+            }}
+          >
+            {match[4]}
+          </em>
+        );
+      }
+
+      lastIndex = regex.lastIndex;
+    }
+
+    // Add remaining text
+    if (lastIndex < text.length) {
+      parts.push(text.substring(lastIndex));
+    }
+
+    return parts.length > 0 ? parts : text;
+  };
+
   // Pagination handlers
   const handlePrevPage = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -333,17 +390,47 @@ export default function SwipeCard({
 
             {/* Abstract */}
             <div style={{ marginBottom: sp(16) }}>
-              <h3
-                className="font-semibold text-muted-foreground flex items-center gap-1"
-                style={{ fontSize: fs(1), marginBottom: sp(8) }}
-              >
-                Abstract
-              </h3>
+              <div className="flex items-center justify-between" style={{ marginBottom: sp(8) }}>
+                <h3
+                  className="font-semibold text-muted-foreground flex items-center gap-1"
+                  style={{ fontSize: fs(1) }}
+                >
+                  Abstract
+                </h3>
+                <label
+                  className="flex items-center gap-2 cursor-pointer select-none"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFastFontEnabled(!fastFontEnabled);
+                  }}
+                >
+                  <span className="text-xs text-muted-foreground" style={{ fontSize: fs(0.75) }}>
+                    Fast-Font
+                  </span>
+                  <div className="relative inline-block w-11 h-6">
+                    <div
+                      className={`w-full h-full rounded-full transition-colors ${
+                        fastFontEnabled ? 'bg-slate-400 dark:bg-slate-500' : 'bg-slate-200 dark:bg-slate-700'
+                      }`}
+                    ></div>
+                    <div
+                      className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-slate-100 rounded-full shadow-sm transition-transform ${
+                        fastFontEnabled ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    ></div>
+                  </div>
+                </label>
+              </div>
               <p
                 className="text-foreground leading-relaxed whitespace-pre-wrap"
-                style={{ fontSize: fs(1.1), lineHeight: 1.5 }}
+                style={{
+                  fontSize: fs(1.1),
+                  lineHeight: 1.5,
+                  fontFamily: fastFontEnabled ? "'Fast-Font', sans-serif" : "inherit",
+                  fontFeatureSettings: fastFontEnabled ? "'calt' 1" : "normal"
+                }}
               >
-                {paper.abstract}
+                {parseMarkdown(paper.abstract)}
               </p>
 
               {/* Links from abstract */}
@@ -650,17 +737,46 @@ export default function SwipeCard({
               className="flex-1"
               style={{ marginBottom: sp(16) }}
             >
-              <h3
-                className="font-semibold text-muted-foreground flex items-center gap-1"
-                style={{ marginBottom: sp(8) }}
-              >
-                Abstract
-              </h3>
+              <div className="flex items-center justify-between" style={{ marginBottom: sp(8) }}>
+                <h3
+                  className="font-semibold text-muted-foreground flex items-center gap-1"
+                >
+                  Abstract
+                </h3>
+                <label
+                  className="flex items-center gap-2 cursor-pointer select-none"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFastFontEnabled(!fastFontEnabled);
+                  }}
+                >
+                  <span className="text-xs text-muted-foreground" style={{ fontSize: fs(0.75) }}>
+                    Fast-Font
+                  </span>
+                  <div className="relative inline-block w-11 h-6">
+                    <div
+                      className={`w-full h-full rounded-full transition-colors ${
+                        fastFontEnabled ? 'bg-slate-400 dark:bg-slate-500' : 'bg-slate-200 dark:bg-slate-700'
+                      }`}
+                    ></div>
+                    <div
+                      className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-slate-100 rounded-full shadow-sm transition-transform ${
+                        fastFontEnabled ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    ></div>
+                  </div>
+                </label>
+              </div>
               <p
                 className="text-foreground leading-relaxed whitespace-pre-wrap"
-                style={{ fontSize: fs(1.15), lineHeight: 1.5 }}
+                style={{
+                  fontSize: fs(1.15),
+                  lineHeight: 1.5,
+                  fontFamily: fastFontEnabled ? "'Fast-Font', sans-serif" : "inherit",
+                  fontFeatureSettings: fastFontEnabled ? "'calt' 1" : "normal"
+                }}
               >
-                {paper.abstract}
+                {parseMarkdown(paper.abstract)}
               </p>
 
               {/* Links from abstract */}

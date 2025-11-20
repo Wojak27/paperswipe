@@ -27,14 +27,14 @@ const DEMO_PAPERS: ArxivPaper[] = [
   {
     id: "demo-how-to-read",
     version: 1,
-    title: "How to Read a Research Compendium",
-    authors: ["Ben Marwick", "Carl Boettiger", "Lincoln Mullen"],
+    title: "How to Read Research Papers",
+    authors: ["S. Keshav"],
     abstract:
-      "Researchers spend a great deal of time reading research papers. However, this skill is rarely taught, leading to much wasted effort. This article outlines a practical and efficient three-pass method for reading research papers. I also describe how to use this method to do a literature survey.",
-    categories: ["cs.GL", "cs.DL"],
-    published_at: "2018-06-25T17:14:32Z",
+      "Researchers spend a great deal of time reading research papers, but this skill is rarely taught. This article outlines a practical three-pass method for reading research papers.\n\n**THE THREE-PASS APPROACH**\n\n**The First Pass** gives you a general idea about the paper. Scan the title, abstract, and section headings to decide if it's worth reading further (5-10 minutes).\n\n*PaperSwipe's **Deck** makes the first pass instant—swipe through papers in seconds.*\n\n**The Second Pass** lets you grasp the paper's content. Read with care, examine figures and diagrams (up to 1 hour).\n\n*Use **Today's Hot** to review papers you liked with more attention.*\n\n**The Third Pass** helps you understand the paper in depth. Virtually re-implement it and challenge every assumption (4-5 hours).\n\n*Organize deep-dive papers in **Projects** to manage your research.*",
+    categories: ["cs.DL"],
+    published_at: "2013-07-03T05:33:36Z",
     pdf_url: "/HowtoReadPaper.pdf",
-    abs_url: "https://arxiv.org/abs/1806.09525",
+    abs_url: "https://web.stanford.edu/class/ee384m/Handouts/HowtoReadPaper.pdf",
   },
   {
     id: "demo-attention",

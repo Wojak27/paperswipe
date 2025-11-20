@@ -17,6 +17,7 @@ export default function LandingChatbot() {
   const router = useRouter();
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [thinkingMessage, setThinkingMessage] = useState("");
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -38,9 +39,11 @@ export default function LandingChatbot() {
     if (!input.trim() || isLoading) return;
 
     setIsLoading(true);
+    setThinkingMessage("Analyzing your interests...");
 
     try {
       // Call the API to generate queries
+      setThinkingMessage("Crafting search queries...");
       const response = await fetch("/api/generate-query", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -54,6 +57,7 @@ export default function LandingChatbot() {
       const data = await response.json();
 
       // Extract queries from URLs
+      setThinkingMessage("Finding relevant papers...");
       const queries =
         data.urls?.map((url: string) => {
           const urlObj = new URL(url);
@@ -62,6 +66,7 @@ export default function LandingChatbot() {
         }) || [];
 
       // Navigate to deck with queries and default mode
+      setThinkingMessage("Preparing your deck...");
       if (queries.length > 0) {
         router.push(
           `/deck?queries=${encodeURIComponent(
@@ -75,6 +80,7 @@ export default function LandingChatbot() {
     } catch (error) {
       console.error("Error generating queries:", error);
       // Fallback: just use the user's input directly
+      setThinkingMessage("Preparing your deck...");
       router.push(`/deck?query=${encodeURIComponent(input)}&mode=new`);
     }
   };
@@ -133,12 +139,19 @@ export default function LandingChatbot() {
             </button>
           </div>
 
-          {/* Helper text */}
+          {/* Helper text / Thinking message */}
           <div className="px-4 pb-4 pt-0">
-            <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2">
-              <Sparkles className="w-3 h-3" />
-              AI will curate a personalized deck of papers for you
-            </p>
+            {isLoading && thinkingMessage ? (
+              <p className="text-xs text-purple-600 dark:text-purple-400 flex items-center gap-2 font-medium animate-pulse">
+                <Loader2 className="w-3 h-3 animate-spin" />
+                {thinkingMessage}
+              </p>
+            ) : (
+              <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2">
+                <Sparkles className="w-3 h-3" />
+                AI will curate a personalized deck of papers for you
+              </p>
+            )}
           </div>
         </div>
       </div>
