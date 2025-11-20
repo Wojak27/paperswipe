@@ -25,7 +25,7 @@ interface PaperListItemProps {
   isSelected: boolean;
   onClick: () => void;
   onAddToProject: (paper: Paper) => void;
-  onAddToBookmarks: (paper: Paper) => void;
+  onAddToBookmarks?: (paper: Paper) => void;
   onShare: (paper: Paper) => void;
   onOpenTagSelector: (paper: Paper) => void;
   onDelete: (paper: Paper) => void;
@@ -96,16 +96,18 @@ export default function PaperListItem({
           <FolderPlus className="h-3 w-3" />
           <span className="text-xs">Project</span>
         </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => onAddToBookmarks(paper)}
-          className="h-7 px-2 gap-1"
-          title="Add to Bookmarks"
-        >
-          <Bookmark className="h-3 w-3" />
-          <span className="text-xs">Bookmark</span>
-        </Button>
+        {onAddToBookmarks && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onAddToBookmarks(paper)}
+            className="h-7 px-2 gap-1"
+            title="Add to Bookmarks"
+          >
+            <Bookmark className="h-3 w-3" />
+            <span className="text-xs">Bookmark</span>
+          </Button>
+        )}
         <Button
           size="sm"
           variant="outline"

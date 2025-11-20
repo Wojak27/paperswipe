@@ -7,7 +7,7 @@ interface PaperListProps {
   selectedPaperId: string | null;
   onSelectPaper: (paper: Paper) => void;
   onAddToProject: (paper: Paper) => void;
-  onAddToBookmarks: (paper: Paper) => void;
+  onAddToBookmarks?: (paper: Paper) => void;
   onShare: (paper: Paper) => void;
   onOpenTagSelector: (paper: Paper) => void;
   onDelete: (paper: Paper) => void;
