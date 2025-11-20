@@ -7,7 +7,7 @@ import { useAuthStore } from '@/lib/store';
 import AuthGateModal from './AuthGateModal';
 import { Button } from './ui/button';
 import { createClient } from '@/lib/supabase/client';
-import { LogOut, Menu, X, Layers, Flame, ChevronDown, Settings } from 'lucide-react';
+import { LogOut, Menu, X, Layers, Flame, ChevronDown, Settings, Trophy } from 'lucide-react';
 import StreakDisplay from './StreakDisplay';
 import SearchBar from './SearchBar';
 
@@ -128,6 +128,10 @@ export default function Header() {
                 <Link href="/me/projects" className={`text-sm hover:underline ${pathname?.startsWith('/me/projects') ? 'underline font-semibold' : ''}`}>
                   Projects
                 </Link>
+                <Link href="/leaderboard" className={`text-sm hover:underline flex items-center gap-1.5 ${pathname === '/leaderboard' ? 'underline font-semibold' : ''}`}>
+                  <Trophy className="h-4 w-4" />
+                  Leaderboard
+                </Link>
                 <div className="relative" ref={userMenuRef}>
                   <button
                     onClick={() => setShowUserMenu(!showUserMenu)}
@@ -165,6 +169,9 @@ export default function Header() {
               <>
                 <Link href="/try" className="text-sm hover:underline">
                   Try now
+                </Link>
+                <Link href="/leaderboard" className={`text-sm hover:underline ${pathname === '/leaderboard' ? 'underline font-semibold' : ''}`}>
+                  Leaderboard
                 </Link>
                 <Link href="/pricing" className="text-sm hover:underline">
                   Pricing
@@ -236,6 +243,10 @@ export default function Header() {
                   <Link href="/me/projects" className={`text-sm py-2 hover:text-primary ${pathname?.startsWith('/me/projects') ? 'font-semibold text-primary' : ''}`} onClick={closeMobileMenu}>
                     Projects
                   </Link>
+                  <Link href="/leaderboard" className={`text-sm py-2 hover:text-primary flex items-center gap-1.5 ${pathname === '/leaderboard' ? 'font-semibold text-primary' : ''}`} onClick={closeMobileMenu}>
+                    <Trophy className="h-4 w-4" />
+                    Leaderboard
+                  </Link>
                   <div className="border-t border-border pt-3 mt-2">
                     <p className="text-xs text-muted-foreground mb-3">{user?.email}</p>
                     <Link
@@ -264,6 +275,9 @@ export default function Header() {
                 <>
                   <Link href="/try" className="text-sm py-2 hover:text-primary" onClick={closeMobileMenu}>
                     Try now
+                  </Link>
+                  <Link href="/leaderboard" className={`text-sm py-2 hover:text-primary ${pathname === '/leaderboard' ? 'font-semibold text-primary' : ''}`} onClick={closeMobileMenu}>
+                    Leaderboard
                   </Link>
                   <Link href="/pricing" className="text-sm py-2 hover:text-primary" onClick={closeMobileMenu}>
                     Pricing

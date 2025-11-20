@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import BookmarkedPapersList from '@/components/BookmarkedPapersList';
-import HotPapersDetailView from '@/components/HotPapersDetailView';
+import SavedPapersView from '@/components/SavedPapersView';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { createClient } from '@/lib/supabase/client';
 import { UserTag } from '@/lib/types/tags';
@@ -66,11 +65,15 @@ export default function SavedPage() {
 
         const papersMap = new Map(papers?.map((p) => [p.id, p]) || []);
 
-        // Filter hot papers to last 24 hours only
+        // Filter hot papers to last 24 hours only and sort by expiry time (least time remaining first)
         const hotPapers = interactions
           .filter((i) => i.action === 'hot' && i.created_at >= twentyFourHoursAgo)
           .map((i) => ({ ...papersMap.get(i.paper_id), saved_at: i.created_at }))
-          .filter((p) => p.id);
+          .filter((p) => p.id)
+          .sort((a, b) => {
+            // Sort by saved_at ascending (oldest first = least time remaining)
+            return new Date(a.saved_at).getTime() - new Date(b.saved_at).getTime();
+          });
 
         const bookmarkedPapers = interactions
           .filter((i) => i.action === 'bookmark')
@@ -147,7 +150,7 @@ export default function SavedPage() {
             value="hot"
             className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
           >
-            <span className="text-red-500 mr-2">❤️</span> Today's Hot
+            Today's Hot
             {hot.length > 0 && (
               <span className="ml-2 text-xs text-muted-foreground">
                 ({hot.length})
@@ -158,7 +161,7 @@ export default function SavedPage() {
             value="bookmarks"
             className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
           >
-            <span className="text-blue-500 mr-2">🔖</span> Bookmarks
+            Bookmarks
             {bookmarked.length > 0 && (
               <span className="ml-2 text-xs text-muted-foreground">
                 ({bookmarked.length})
@@ -168,11 +171,11 @@ export default function SavedPage() {
         </TabsList>
 
         <TabsContent value="hot" className="mt-0">
-          <HotPapersDetailView papers={hot} />
+          <SavedPapersView papers={hot} type="hot" />
         </TabsContent>
 
-        <TabsContent value="bookmarks" className="mt-6">
-          <BookmarkedPapersList papers={bookmarked} />
+        <TabsContent value="bookmarks" className="mt-0">
+          <SavedPapersView papers={bookmarked} type="bookmark" />
         </TabsContent>
       </Tabs>
     </div>

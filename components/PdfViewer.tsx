@@ -32,6 +32,7 @@ export default function PdfViewer({
   const [currentPage, setCurrentPage] = useState(initialPage);
   const [totalPages, setTotalPages] = useState(1);
   const [isHovered, setIsHovered] = useState(false);
+  const [isModifierKeyPressed, setIsModifierKeyPressed] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pdfDocRef = useRef<any>(null);
   const renderTaskRef = useRef<any>(null);
@@ -39,6 +40,36 @@ export default function PdfViewer({
 
   // Adjust scale for mobile devices
   const effectiveScale = isMobile ? 1.0 : scale;
+
+  // Track modifier keys (Cmd on Mac, Ctrl on Windows/Linux)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey) {
+        setIsModifierKeyPressed(true);
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (!e.metaKey && !e.ctrlKey) {
+        setIsModifierKeyPressed(false);
+      }
+    };
+
+    // Reset on blur (when user switches window/tab)
+    const handleBlur = () => {
+      setIsModifierKeyPressed(false);
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', handleBlur);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleBlur);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -240,7 +271,10 @@ export default function PdfViewer({
         centerOnInit={false}
         limitToBounds={true}
         pinch={{ step: 0.1 }}
-        wheel={{ step: 0.1 }}
+        wheel={{
+          step: 0.1,
+          disabled: !isModifierKeyPressed
+        }}
         panning={{ disabled: false }}
         doubleClick={{ disabled: false, mode: "zoomIn", step: 0.5 }}
       >

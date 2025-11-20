@@ -31,7 +31,26 @@ export default function SwipeCard({
   const fs = (remSize: number) => `${remSize * fontScale}rem`;
   const sp = (pxSize: number) => `${pxSize * fontScale}px`;
 
+  // Check if mobile on mount
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 1024); // lg breakpoint
+    };
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
+
   const [expanded, setExpanded] = useState(false);
+
+  // Set expanded to true by default on mobile
+  useEffect(() => {
+    if (isMobile) {
+      setExpanded(true);
+    }
+  }, [isMobile]);
   const [pdfExpanded, setPdfExpanded] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -54,12 +73,13 @@ export default function SwipeCard({
   }, [pdfCache.isReady, cacheReady]);
 
   // Notify parent when scroll lock should be enabled/disabled (mobile only)
-  useEffect(() => {
-    if (typeof window !== "undefined" && window.innerWidth < 1024) {
-      // lg breakpoint
-      onScrollLockChange?.(expanded);
-    }
-  }, [expanded, onScrollLockChange]);
+  // DISABLED: We want natural scroll-through behavior on mobile now
+  // useEffect(() => {
+  //   if (typeof window !== "undefined" && window.innerWidth < 1024) {
+  //     // lg breakpoint
+  //     onScrollLockChange?.(expanded);
+  //   }
+  // }, [expanded, onScrollLockChange]);
 
   // Reset pagination when paper changes
   useEffect(() => {
@@ -320,8 +340,8 @@ export default function SwipeCard({
       >
         {/* Title First */}
         <h2
-          className="font-bold leading-tight  sticky p-2 lg:hidden"
-          style={{ fontSize: fs(1.25), marginBottom: sp(12) }}
+          className="font-bold leading-tight sticky top-0 bg-card z-10 p-2 lg:hidden text-base sm:text-lg"
+          style={{ marginBottom: sp(12) }}
         >
           {paper.title}
         </h2>
@@ -336,11 +356,10 @@ export default function SwipeCard({
           <div style={{ padding: sp(16), position: "relative" }}>
             {/* One-line metadata row */}
             <div
-              className="flex items-center flex-wrap text-muted-foreground"
+              className="flex items-center flex-wrap text-muted-foreground text-xs sm:text-sm"
               style={{
                 gap: sp(8),
                 marginBottom: sp(12),
-                fontSize: fs(0.8),
                 lineHeight: 1.4,
               }}
             >
@@ -392,8 +411,7 @@ export default function SwipeCard({
             <div style={{ marginBottom: sp(16) }}>
               <div className="flex items-center justify-between" style={{ marginBottom: sp(8) }}>
                 <h3
-                  className="font-semibold text-muted-foreground flex items-center gap-1"
-                  style={{ fontSize: fs(1) }}
+                  className="font-semibold text-muted-foreground flex items-center gap-1 text-sm sm:text-base"
                 >
                   Abstract
                 </h3>
@@ -404,7 +422,7 @@ export default function SwipeCard({
                     setFastFontEnabled(!fastFontEnabled);
                   }}
                 >
-                  <span className="text-xs text-muted-foreground" style={{ fontSize: fs(0.75) }}>
+                  <span className="text-xs text-muted-foreground">
                     Fast-Font
                   </span>
                   <div className="relative inline-block w-11 h-6">
@@ -422,10 +440,9 @@ export default function SwipeCard({
                 </label>
               </div>
               <p
-                className="text-foreground leading-relaxed whitespace-pre-wrap"
+                className="text-foreground leading-relaxed whitespace-pre-wrap text-sm sm:text-base md:text-lg"
                 style={{
-                  fontSize: fs(1.1),
-                  lineHeight: 1.5,
+                  lineHeight: 1.6,
                   fontFamily: fastFontEnabled ? "'Fast-Font', sans-serif" : "inherit",
                   fontFeatureSettings: fastFontEnabled ? "'calt' 1" : "normal"
                 }}
@@ -549,14 +566,14 @@ export default function SwipeCard({
             {/* Authors */}
             <div style={{ marginBottom: sp(16) }}>
               <h3
-                className="font-semibold text-muted-foreground flex items-center gap-1"
-                style={{ fontSize: fs(0.9), marginBottom: sp(6) }}
+                className="font-semibold text-muted-foreground flex items-center gap-1 text-xs sm:text-sm"
+                style={{ marginBottom: sp(6) }}
               >
                 👤 Authors
               </h3>
               <p
-                className="text-foreground"
-                style={{ fontSize: fs(0.9), lineHeight: 1.4 }}
+                className="text-foreground text-xs sm:text-sm"
+                style={{ lineHeight: 1.4 }}
               >
                 {authorsDisplay}
               </p>
@@ -567,9 +584,9 @@ export default function SwipeCard({
               className="bg-secondary/30 rounded-lg"
               style={{ padding: sp(12), marginBottom: sp(12) }}
             >
-              <div className="space-y-1">
+              <div className="space-y-1 text-xs sm:text-sm">
                 <div className="flex items-start gap-2">
-                  <span className="text-muted-foreground font-medium" style={{ fontSize: fs(0.8) }}>
+                  <span className="text-muted-foreground font-medium">
                     arXiv ID:
                   </span>
                   <a
@@ -578,16 +595,15 @@ export default function SwipeCard({
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
                     className="text-primary hover:underline"
-                    style={{ fontSize: fs(0.8) }}
                   >
                     {paper.id}
                   </a>
                 </div>
                 <div className="flex items-start gap-2">
-                  <span className="text-muted-foreground font-medium" style={{ fontSize: fs(0.8) }}>
+                  <span className="text-muted-foreground font-medium">
                     Published:
                   </span>
-                  <span className="text-foreground" style={{ fontSize: fs(0.8) }}>
+                  <span className="text-foreground">
                     {new Date(paper.published_at).toLocaleDateString('en-US', {
                       year: 'numeric',
                       month: 'long',
@@ -596,10 +612,10 @@ export default function SwipeCard({
                   </span>
                 </div>
                 <div className="flex items-start gap-2">
-                  <span className="text-muted-foreground font-medium" style={{ fontSize: fs(0.8) }}>
+                  <span className="text-muted-foreground font-medium">
                     Categories:
                   </span>
-                  <span className="text-foreground" style={{ fontSize: fs(0.8) }}>
+                  <span className="text-foreground">
                     {paper.categories.join(', ')}
                   </span>
                 </div>
@@ -705,7 +721,7 @@ export default function SwipeCard({
           <div className="flex-1 overflow-y-auto flex flex-col hover:bg-muted/30 transition-colors rounded-lg p-2">
             {/* Title First */}
             <h2
-              className="font-bold leading-tight  pt-4"
+              className="font-bold leading-tight pt-4 text-lg xl:text-xl 2xl:text-2xl"
               style={{ marginBottom: sp(12) }}
             >
               {paper.title}
@@ -713,7 +729,7 @@ export default function SwipeCard({
 
             {/* One-line metadata row */}
             <div
-              className="flex items-center flex-wrap text-muted-foreground"
+              className="flex items-center flex-wrap text-muted-foreground text-sm"
               style={{
                 gap: sp(8),
                 marginBottom: sp(16),
@@ -739,7 +755,7 @@ export default function SwipeCard({
             >
               <div className="flex items-center justify-between" style={{ marginBottom: sp(8) }}>
                 <h3
-                  className="font-semibold text-muted-foreground flex items-center gap-1"
+                  className="font-semibold text-muted-foreground flex items-center gap-1 text-base"
                 >
                   Abstract
                 </h3>
@@ -750,7 +766,7 @@ export default function SwipeCard({
                     setFastFontEnabled(!fastFontEnabled);
                   }}
                 >
-                  <span className="text-xs text-muted-foreground" style={{ fontSize: fs(0.75) }}>
+                  <span className="text-xs text-muted-foreground">
                     Fast-Font
                   </span>
                   <div className="relative inline-block w-11 h-6">
@@ -768,10 +784,9 @@ export default function SwipeCard({
                 </label>
               </div>
               <p
-                className="text-foreground leading-relaxed whitespace-pre-wrap"
+                className="text-foreground leading-relaxed whitespace-pre-wrap text-base xl:text-lg"
                 style={{
-                  fontSize: fs(1.15),
-                  lineHeight: 1.5,
+                  lineHeight: 1.6,
                   fontFamily: fastFontEnabled ? "'Fast-Font', sans-serif" : "inherit",
                   fontFeatureSettings: fastFontEnabled ? "'calt' 1" : "normal"
                 }}
@@ -806,14 +821,14 @@ export default function SwipeCard({
             {/* Authors */}
             <div style={{ marginBottom: sp(16) }}>
               <h3
-                className="font-semibold text-muted-foreground flex items-center gap-1"
-                style={{ fontSize: fs(0.9), marginBottom: sp(6) }}
+                className="font-semibold text-muted-foreground flex items-center gap-1 text-xs sm:text-sm"
+                style={{ marginBottom: sp(6) }}
               >
                 👤 Authors
               </h3>
               <p
-                className="text-foreground"
-                style={{ fontSize: fs(0.9), lineHeight: 1.4 }}
+                className="text-foreground text-xs sm:text-sm"
+                style={{ lineHeight: 1.4 }}
               >
                 {authorsDisplay}
               </p>
@@ -824,9 +839,9 @@ export default function SwipeCard({
               className="bg-secondary/30 rounded-lg"
               style={{ padding: sp(12), marginBottom: sp(12) }}
             >
-              <div className="space-y-1">
+              <div className="space-y-1 text-xs sm:text-sm">
                 <div className="flex items-start gap-2">
-                  <span className="text-muted-foreground font-medium" style={{ fontSize: fs(0.8) }}>
+                  <span className="text-muted-foreground font-medium">
                     arXiv ID:
                   </span>
                   <a
@@ -835,16 +850,15 @@ export default function SwipeCard({
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
                     className="text-primary hover:underline"
-                    style={{ fontSize: fs(0.8) }}
                   >
                     {paper.id}
                   </a>
                 </div>
                 <div className="flex items-start gap-2">
-                  <span className="text-muted-foreground font-medium" style={{ fontSize: fs(0.8) }}>
+                  <span className="text-muted-foreground font-medium">
                     Published:
                   </span>
-                  <span className="text-foreground" style={{ fontSize: fs(0.8) }}>
+                  <span className="text-foreground">
                     {new Date(paper.published_at).toLocaleDateString('en-US', {
                       year: 'numeric',
                       month: 'long',
@@ -853,10 +867,10 @@ export default function SwipeCard({
                   </span>
                 </div>
                 <div className="flex items-start gap-2">
-                  <span className="text-muted-foreground font-medium" style={{ fontSize: fs(0.8) }}>
+                  <span className="text-muted-foreground font-medium">
                     Categories:
                   </span>
-                  <span className="text-foreground" style={{ fontSize: fs(0.8) }}>
+                  <span className="text-foreground">
                     {paper.categories.join(', ')}
                   </span>
                 </div>

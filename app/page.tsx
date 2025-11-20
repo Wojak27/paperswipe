@@ -97,7 +97,7 @@ export default function LandingPage() {
   return (
     <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
       {/* Hero with Interactive Demo */}
-      <section className="relative overflow-hidden min-h-[90vh] flex items-center overflow-visible">
+      <section className="relative overflow-visible min-h-[90vh] flex items-center">
         {/* Background decoration */}
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
           <div className="absolute top-1/4 right-[-10%] h-96 w-96 rounded-full bg-fuchsia-400/10 blur-3xl" />
@@ -157,7 +157,7 @@ export default function LandingPage() {
             {/* Right: Interactive card demo */}
             <div
               id="demo-section"
-              className="relative max-w-7xl h-[70vh] flex flex-col overflow-visible"
+              className="relative max-w-7xl h-[600px] lg:h-[70vh] flex flex-col overflow-visible"
             >
               <PDFCacheProvider>
                 {/* Card stack - 3 cards like /deck */}

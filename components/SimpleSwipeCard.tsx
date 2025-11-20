@@ -25,22 +25,33 @@ const SimpleSwipeCard = forwardRef<SimpleSwipeCardRef, SimpleSwipeCardProps>(({
   const [startX, setStartX] = useState(0);
   const [currentX, setCurrentX] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
+  // Check if mobile on mount
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 1024); // lg breakpoint
+    };
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
+
   const handleStart = (clientX: number) => {
-    if (scrollLocked) return; // Don't allow swiping when locked
+    if (scrollLocked || isMobile) return; // Don't allow swiping when locked or on mobile
     setStartX(clientX);
     setCurrentX(0);
     setIsDragging(true);
   };
 
   const handleMove = (clientX: number) => {
-    if (!isDragging || scrollLocked) return; // Don't move when locked
+    if (!isDragging || scrollLocked || isMobile) return; // Don't move when locked or on mobile
     setCurrentX(clientX - startX);
   };
 
   const handleEnd = () => {
-    if (!isDragging || scrollLocked) return; // Don't end when locked
+    if (!isDragging || scrollLocked || isMobile) return; // Don't end when locked or on mobile
     setIsDragging(false);
 
     const threshold = 100;
@@ -99,8 +110,8 @@ const SimpleSwipeCard = forwardRef<SimpleSwipeCardRef, SimpleSwipeCardProps>(({
         transform: `translateX(${currentX}px) rotate(${rotation}deg)`,
         opacity,
         transition: isDragging ? 'none' : 'all 0.3s ease-out',
-        cursor: scrollLocked ? 'default' : (isDragging ? 'grabbing' : 'grab'),
-        touchAction: scrollLocked ? 'pan-y' : 'none', // Allow vertical scroll when locked
+        cursor: (scrollLocked || isMobile) ? 'default' : (isDragging ? 'grabbing' : 'grab'),
+        touchAction: (scrollLocked || isMobile) ? 'pan-y' : 'none', // Allow vertical scroll when locked or on mobile
       }}
       className="select-none relative w-full h-full"
     >

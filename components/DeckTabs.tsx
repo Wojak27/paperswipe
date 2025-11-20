@@ -35,35 +35,44 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
           if (savedDecks && savedDecks.length > 0) {
             const tabParam = searchParams.get("tab");
 
-            const formattedDecks = savedDecks.map((deck: any) => ({
-              id: deck.id,
-              name: deck.name,
-              queries: deck.queries || [],
-              // Mark deck as new if it has no queries
-              isNew: !deck.queries || deck.queries.length === 0,
-              position: deck.position,
-            }));
+            const formattedDecks = savedDecks.map(
+              (deck: any) => ({
+                id: deck.id,
+                name: deck.name,
+                queries: deck.queries || [],
+                // Mark deck as new if it's the tab we're navigating to and has no queries
+                isNew:
+                  tabParam === deck.id &&
+                  (!deck.queries || deck.queries.length === 0),
+                position: deck.position,
+              })
+            );
             setDecks(formattedDecks);
 
-            // Determine which tab should be active based on URL parameter
+            // Determine which tab should be active
             let targetTab: string;
-            if (tabParam && formattedDecks.find((d: DeckTab) => d.id === tabParam)) {
+            if (
+              tabParam &&
+              formattedDecks.find((d: DeckTab) => d.id === tabParam)
+            ) {
               // Tab parameter in URL - use that deck
               targetTab = tabParam;
-              setActiveTab(targetTab);
             } else {
-              // Default to first deck and update URL
+              // Default to first deck
               targetTab = formattedDecks[0].id;
-              setActiveTab(targetTab);
+            }
 
-              // Update URL to include tab parameter
-              const targetDeck = formattedDecks[0];
-              if (targetDeck.queries && targetDeck.queries.length > 0) {
-                // Navigate with queries
-                router.push(`/deck?tab=${targetTab}&queries=${encodeURIComponent(JSON.stringify(targetDeck.queries))}&mode=new`);
-              } else {
-                // Navigate without queries (will show chatbot)
-                router.push(`/deck?tab=${targetTab}`);
+            setActiveTab(targetTab);
+
+            // Auto-navigate to show queries if needed
+            if (!hasQueries && !tabParam) {
+              const firstDeck = formattedDecks[0];
+              if (firstDeck.queries && firstDeck.queries.length > 0) {
+                router.push(
+                  `/deck?tab=${firstDeck.id}&queries=${encodeURIComponent(
+                    JSON.stringify(firstDeck.queries)
+                  )}&mode=new`
+                );
               }
             }
           }
@@ -77,16 +86,12 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   }, [hasQueries, router, searchParams]);
 
   const addNewDeck = async () => {
-    // Find the highest position to ensure new deck is added at the end
-    const positions = decks.map(d => d.position || 0);
-    const maxPosition = positions.length > 0 ? Math.max(...positions) : -1;
-
     const newDeck: DeckTab = {
       id: `deck-${Date.now()}`,
-      name: "New Deck", // Keep as "New Deck" until user creates queries
+      name: `Deck ${decks.length + 1}`,
       queries: [],
       isNew: true, // Show chatbot in new tabs
-      position: maxPosition + 1,
+      position: decks.length,
     };
 
     // Save to database
@@ -103,14 +108,21 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
 
       if (response.ok) {
         const { deck } = await response.json();
+        // Use the database ID
+        newDeck.id = deck.id;
 
-        // Navigate to deck with only "tab" parameter
-        // The useEffect will reload decks and set the active tab
-        router.push(`/deck?tab=${deck.id}`);
+        setDecks([...decks, newDeck]);
+        setActiveTab(newDeck.id);
+
+        // Navigate to deck with "tab" parameter
+        router.push(`/deck?tab=${newDeck.id}`);
       } else if (response.status === 403) {
         // Hit deck limit for free users
         const { error } = await response.json();
-        alert(error || "You've reached the maximum number of decks for free users. Upgrade to Pro for unlimited decks.");
+        alert(
+          error ||
+            "You've reached the maximum number of decks for free users. Upgrade to Pro for unlimited decks."
+        );
       } else {
         console.error("Error creating deck:", await response.text());
         alert("Failed to create deck. Please try again.");
@@ -148,11 +160,12 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
     // Take the first query and extract key terms
     const firstQuery = queries[0];
 
-    // Remove common words and clean up
+    // Remove common words, citation marks, and clean up
     const cleanQuery = firstQuery
       .replace(/papers?\s+(on|about|related to)\s+/gi, "")
       .replace(/research\s+(on|about|in)\s+/gi, "")
       .replace(/studies?\s+(on|about|in)\s+/gi, "")
+      .replace(/["""'''`]/g, "") // Remove all types of quotation marks
       .trim();
 
     // Capitalize first letter and limit length
@@ -187,9 +200,9 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
       );
       setDecks(updatedDecks);
 
-      // Navigate to deck page with tab, queries, and mode parameters
+      // Navigate to deck page with queries and default mode
       router.push(
-        `/deck?tab=${deckId}&queries=${encodeURIComponent(JSON.stringify(queries))}&mode=new`
+        `/deck?queries=${encodeURIComponent(JSON.stringify(queries))}&mode=new`
       );
     };
 
@@ -207,16 +220,20 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                 key={deck.id}
                 onClick={() => {
                   setActiveTab(deck.id);
-                  // If deck has queries, navigate to show them with tab parameter
+                  // If deck has queries, navigate to show them
                   if (deck.queries && deck.queries.length > 0) {
-                    router.push(`/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify(deck.queries))}&mode=new`);
+                    router.push(
+                      `/deck?queries=${encodeURIComponent(
+                        JSON.stringify(deck.queries)
+                      )}&mode=new`
+                    );
                   } else {
-                    // If no queries, just go to deck page with tab parameter (will show chatbot)
-                    router.push(`/deck?tab=${deck.id}`);
+                    // If no queries, just go to deck page (will show chatbot)
+                    router.push("/deck");
                   }
                 }}
                 className={`
-                  relative group flex items-center gap-2 px-4 py-3 text-sm font-medium whitespace-nowrap
+                  relative group flex items-center gap-2 px-4 py-3 text-sm font-medium
                   transition-all duration-200
                   ${
                     activeTab === deck.id
@@ -225,11 +242,11 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                   }
                 `}
               >
-                <span>{deck.name}</span>
+                <span className="truncate max-w-[150px]">{deck.name}</span>
                 {decks.length > 1 && (
                   <button
                     onClick={(e) => removeDeck(deck.id, e)}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded"
+                    className="opacity-0 group-hover:opacity-100 transition-opacity p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded flex-shrink-0"
                   >
                     <X className="w-3 h-3" />
                   </button>
