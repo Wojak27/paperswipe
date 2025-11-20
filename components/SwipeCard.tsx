@@ -35,7 +35,7 @@ export default function SwipeCard({
   const [pdfExpanded, setPdfExpanded] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [fastFontEnabled, setFastFontEnabled] = useState(true);
+  const [fastFontEnabled, setFastFontEnabled] = useState(false);
   const pdfCache = usePDFCache();
   const [cacheReady, setCacheReady] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);

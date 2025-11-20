@@ -288,9 +288,9 @@ export default function LandingPage() {
               title="AI-Powered Discovery"
               gradient="from-purple-500 to-indigo-500"
             >
-              Advanced vector search and smart algorithms surface papers
-              tailored to your research interests—including hidden gems you
-              might have missed.
+              Smart algorithms learn from your swipes to surface papers that match
+              your research interests—helping you discover relevant work you might
+              otherwise miss.
             </FeatureCard>
 
             <FeatureCard
@@ -298,18 +298,17 @@ export default function LandingPage() {
               title="Save Hours Every Week"
               gradient="from-amber-500 to-orange-500"
             >
-              Quickly triage 50+ papers in just minutes. Say goodbye to endless
-              scrolling through dense arXiv feeds.
+              Triage 50+ papers in minutes instead of hours. Swipe, save, and move on—
+              no more drowning in endless arXiv feeds.
             </FeatureCard>
 
             <FeatureCard
               icon={<Bookmark className="h-6 w-6" />}
-              title="Stay Organized"
+              title="Stay Up to Date"
               gradient="from-blue-500 to-cyan-500"
             >
-              Organize saved papers into projects, preview PDFs instantly, and
-              build your personal research library. Free tier includes 20 papers
-              per project.
+              Never miss important papers in your field. Get daily feeds tailored to
+              your interests and build your personal research library as you swipe.
             </FeatureCard>
           </div>
         </div>
@@ -352,12 +351,14 @@ export default function LandingPage() {
       <section id="pricing" className="py-20 bg-white">
         <div className="container mx-auto px-4">
           <div className="text-center mb-12">
+            <div className="inline-block px-4 py-2 bg-gradient-to-r from-purple-100 to-pink-100 rounded-full text-purple-700 text-sm font-semibold mb-4">
+              🎉 Alpha Launch Special
+            </div>
             <h2 className="text-3xl sm:text-4xl font-bold mb-4">
-              Simple, transparent pricing
+              Get Lifetime Access for €19
             </h2>
             <p className="text-lg text-slate-600 max-w-2xl mx-auto">
-              Start free forever. Upgrade to Plus for unlimited saves and AI
-              features.
+              Start free forever. Upgrade to Alpha Lifetime for unlimited saves and AI features.
             </p>
           </div>
 
@@ -380,7 +381,7 @@ export default function LandingPage() {
                     <li className="flex items-start gap-3">
                       <CheckCircle className="h-5 w-5 text-green-500 flex-shrink-0 mt-0.5" />
                       <span>
-                        <strong>Plus ($9.99/mo):</strong> Unlimited saves and
+                        <strong>Alpha Lifetime (€19):</strong> Unlimited saves and
                         bookmarks, Smart AI recommendations, advanced vector
                         search, 5GB PDF storage
                       </span>
@@ -389,21 +390,21 @@ export default function LandingPage() {
                 </div>
 
                 <div className="text-center md:text-left">
-                  <div className="inline-block rounded-2xl bg-slate-900 p-8 text-white shadow-2xl">
-                    <p className="text-sm uppercase tracking-wide text-slate-400 mb-2">
-                      Plus tier
+                  <div className="inline-block rounded-2xl bg-gradient-to-br from-purple-600 to-pink-600 p-8 text-white shadow-2xl">
+                    <p className="text-sm uppercase tracking-wide text-purple-200 mb-2">
+                      🚀 Alpha Special
                     </p>
                     <p className="text-4xl font-bold mb-1">
-                      $9.99<span className="text-xl font-normal">/mo</span>
+                      €19<span className="text-xl font-normal ml-2 line-through opacity-60">€99</span>
                     </p>
-                    <p className="text-sm text-slate-400 mb-6">
-                      Unlock all features
+                    <p className="text-sm text-purple-100 mb-6">
+                      One-time • Lifetime access
                     </p>
                     <Link
                       href="/pricing"
-                      className="inline-block w-full px-6 py-3 bg-white text-slate-900 font-semibold rounded-xl hover:bg-slate-100 transition-colors"
+                      className="inline-block w-full px-6 py-3 bg-white text-purple-600 font-semibold rounded-xl hover:bg-purple-50 transition-colors"
                     >
-                      View all plans
+                      Grab Lifetime Access
                     </Link>
                   </div>
                 </div>
@@ -515,8 +516,12 @@ function StepCard({
   return (
     <div className="relative">
       <div className="flex flex-col items-center text-center">
-        <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-white text-xl font-bold mb-4 shadow-lg">
-          {number}
+        <div className="w-24 h-24 mb-4 flex items-center justify-center">
+          <img
+            src={`/how${number}.png`}
+            alt={`Step ${number}`}
+            className="w-full h-full object-contain"
+          />
         </div>
         <h3 className="text-xl font-bold mb-2">{title}</h3>
         <p className="text-slate-600">{description}</p>

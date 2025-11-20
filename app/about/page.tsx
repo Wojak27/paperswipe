@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Sparkles, BookOpen, Target } from "lucide-react";
+import ProfilePhoto from "@/components/ProfilePhoto";
 
 export const metadata: Metadata = {
   title: "About",
@@ -90,42 +91,56 @@ export default function AboutPage() {
         </div>
 
         {/* About Me Section */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-8 shadow-lg border border-gray-200 dark:border-gray-700 mb-12">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6">About the Creator</h2>
-          <div className="flex flex-col md:flex-row gap-8">
-            <div className="flex-1">
-              <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2">Karol Wojtulewicz</h3>
-              <p className="text-purple-600 dark:text-purple-400 font-medium mb-4">PhD Researcher @ WASP</p>
-              <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
-                I'm a PhD researcher in the Wallenberg AI, Autonomous Systems and Software Program (WASP), based at
-                Linköping University in Sweden. My research focuses on AI and Machine Learning, particularly computer
-                vision and neural networks for real-world applications.
-              </p>
-              <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
-                With a background in developing segmentation networks for large-scale data classification, I'm passionate
-                about applying AI to solve practical problems—whether that's in computer vision or helping researchers
-                navigate the ever-growing sea of academic papers.
-              </p>
-              <div className="flex flex-wrap gap-2 mb-4">
-                <span className="px-3 py-1 bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded-full text-sm font-medium">
-                  Machine Learning
-                </span>
-                <span className="px-3 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-full text-sm font-medium">
-                  Computer Vision
-                </span>
-                <span className="px-3 py-1 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded-full text-sm font-medium">
-                  AI Research
-                </span>
+        <div className="bg-gradient-to-br from-white to-purple-50 dark:from-slate-800 dark:to-slate-900 rounded-2xl p-8 shadow-lg border border-gray-200 dark:border-gray-700 mb-12 overflow-hidden relative">
+          {/* Decorative background elements */}
+          <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-purple-200/20 to-blue-200/20 dark:from-purple-500/10 dark:to-blue-500/10 rounded-full blur-3xl -z-0"></div>
+          <div className="absolute bottom-0 left-0 w-48 h-48 bg-gradient-to-tr from-pink-200/20 to-purple-200/20 dark:from-pink-500/10 dark:to-purple-500/10 rounded-full blur-3xl -z-0"></div>
+
+          <div className="relative z-10">
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6">About the Creator</h2>
+            <div className="flex flex-col md:flex-row gap-8 items-start">
+              {/* Photo */}
+              <ProfilePhoto />
+
+              {/* Text content */}
+              <div className="flex-1">
+                <h3 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-2">Karol Wojtulewicz</h3>
+                <p className="text-purple-600 dark:text-purple-400 font-semibold mb-1">PhD Researcher @ WASP</p>
+                <p className="text-gray-600 dark:text-gray-400 text-sm mb-6">Linköping University, Sweden</p>
+
+                <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                  I'm a PhD researcher in the Wallenberg AI, Autonomous Systems and Software Program (WASP), based at
+                  Linköping University in Sweden. My research focuses on AI and Machine Learning, particularly computer
+                  vision and neural networks for real-world applications.
+                </p>
+                <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                  With a background in developing segmentation networks for large-scale data classification, I'm passionate
+                  about applying AI to solve practical problems—whether that's in computer vision or helping researchers
+                  navigate the ever-growing sea of academic papers.
+                </p>
+
+                <div className="flex flex-wrap gap-2 mb-6">
+                  <span className="px-3 py-1.5 bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded-full text-sm font-medium shadow-sm">
+                    Machine Learning
+                  </span>
+                  <span className="px-3 py-1.5 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-full text-sm font-medium shadow-sm">
+                    Computer Vision
+                  </span>
+                  <span className="px-3 py-1.5 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded-full text-sm font-medium shadow-sm">
+                    AI Research
+                  </span>
+                </div>
+
+                <a
+                  href="https://www.linkedin.com/in/karol-wojtulewicz-8a207b11a/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white font-semibold rounded-lg shadow-lg hover:shadow-xl transition-all transform hover:scale-105"
+                >
+                  Connect on LinkedIn
+                  <ArrowRight className="w-4 h-4" />
+                </a>
               </div>
-              <a
-                href="https://www.linkedin.com/in/karol-wojtulewicz-8a207b11a/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 font-medium transition-colors"
-              >
-                Connect on LinkedIn
-                <ArrowRight className="w-4 h-4" />
-              </a>
             </div>
           </div>
         </div>

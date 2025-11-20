@@ -10,11 +10,14 @@ export default function PricingPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
         {/* Header */}
         <div className="text-center mb-16">
+          <div className="inline-block px-4 py-2 bg-gradient-to-r from-purple-100 to-pink-100 dark:from-purple-900/30 dark:to-pink-900/30 rounded-full text-purple-700 dark:text-purple-300 text-sm font-semibold mb-4">
+            🎉 Alpha Launch Special
+          </div>
           <h1 className="text-4xl sm:text-5xl font-bold mb-4 bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent">
             Choose Your Plan
           </h1>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Start with our free tier and upgrade as your research needs grow
+            Get lifetime access during our Alpha phase at a special price
           </p>
         </div>
 
@@ -71,23 +74,26 @@ export default function PricingPage() {
             </Link>
           </div>
 
-          {/* Plus Tier */}
+          {/* Alpha Lifetime License */}
           <div className="bg-card border-2 border-primary rounded-2xl p-8 flex flex-col shadow-xl relative">
-            <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground px-4 py-1 rounded-full text-sm font-semibold">
-              Popular
+            <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-purple-600 to-pink-600 text-white px-4 py-1 rounded-full text-sm font-semibold">
+              🚀 Alpha Special
             </div>
 
             <div className="mb-6">
               <div className="flex items-center gap-2 mb-2">
                 <Sparkles className="h-5 w-5 text-primary" />
-                <h2 className="text-2xl font-bold">Plus</h2>
+                <h2 className="text-2xl font-bold">Alpha Lifetime</h2>
               </div>
               <div className="flex items-baseline gap-1 mb-2">
-                <span className="text-4xl font-bold">$9.99</span>
-                <span className="text-muted-foreground">/month</span>
+                <span className="text-4xl font-bold">€19</span>
+                <span className="text-muted-foreground line-through ml-2 text-xl">€99</span>
               </div>
+              <p className="text-sm font-semibold text-primary mb-1">
+                One-time payment • Lifetime access
+              </p>
               <p className="text-sm text-muted-foreground">
-                For serious researchers who need more power
+                Special price for early supporters during Alpha
               </p>
             </div>
 
@@ -131,8 +137,8 @@ export default function PricingPage() {
             </ul>
 
             <Link href="/pro" className="w-full">
-              <Button className="w-full">
-                Upgrade to Plus
+              <Button className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700">
+                Grab Lifetime Access
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </Link>
@@ -205,17 +211,24 @@ export default function PricingPage() {
           <h2 className="text-3xl font-bold text-center mb-12">Frequently Asked Questions</h2>
           <div className="space-y-8">
             <div>
-              <h3 className="text-lg font-semibold mb-2">Can I upgrade or downgrade at any time?</h3>
+              <h3 className="text-lg font-semibold mb-2">What does "Lifetime Access" mean?</h3>
               <p className="text-muted-foreground">
-                Yes! You can change your plan at any time. If you upgrade, you'll get immediate access to the new features.
-                If you downgrade, the change will take effect at the end of your current billing period.
+                Pay once, use forever! The Alpha Lifetime License gives you permanent access to all current and future features
+                at this special introductory price. No recurring charges, no subscriptions.
+              </p>
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold mb-2">Why is the Alpha price so low?</h3>
+              <p className="text-muted-foreground">
+                We're offering this special price to early supporters who believe in our vision. Your feedback during the Alpha phase
+                helps us build a better product. Once we exit Alpha, the price will increase significantly.
               </p>
             </div>
             <div>
               <h3 className="text-lg font-semibold mb-2">What happens if I exceed my daily limits on the free tier?</h3>
               <p className="text-muted-foreground">
                 You'll still be able to browse and swipe through papers, but you won't be able to save more until the next day.
-                Consider upgrading to Plus for unlimited saves and bookmarks.
+                Consider upgrading to the Alpha Lifetime License for unlimited saves and bookmarks.
               </p>
             </div>
             <div>
@@ -228,8 +241,8 @@ export default function PricingPage() {
             <div>
               <h3 className="text-lg font-semibold mb-2">When will the Pro tier be available?</h3>
               <p className="text-muted-foreground">
-                We're actively working on the advanced AI features for the Pro tier. Sign up for our newsletter to be
-                notified when it launches!
+                We're actively working on the advanced AI features for the Pro tier. Alpha Lifetime License holders will get
+                special pricing on Pro features when they launch!
               </p>
             </div>
           </div>
@@ -239,7 +252,7 @@ export default function PricingPage() {
         <div className="mt-24 text-center">
           <h2 className="text-3xl font-bold mb-4">Ready to supercharge your research?</h2>
           <p className="text-muted-foreground mb-8 max-w-2xl mx-auto">
-            Join thousands of researchers who are discovering papers faster with PaperSwipe
+            Join researchers who are discovering papers faster with PaperSwipe
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link href="/try">
@@ -248,8 +261,8 @@ export default function PricingPage() {
               </Button>
             </Link>
             <Link href="/pro">
-              <Button size="lg">
-                Upgrade to Plus
+              <Button size="lg" className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700">
+                Get Lifetime Access - €19
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Button>
             </Link>
