@@ -268,6 +268,19 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   };
 
 
+  const handlePaperAdded = (newPaper: any) => {
+    // Add the new paper to the list
+    const paperWithSavedAt: PaperListPaper = {
+      ...newPaper,
+      saved_at: newPaper.published_at,
+      tags: [],
+    };
+
+    setPapers(prev => [...prev, paperWithSavedAt]);
+    setSelectedPaper(paperWithSavedAt);
+    setSelectedExternalCitation(null);
+  };
+
   const PdfViewerPanel = () => {
     // Show metadata view for external citations
     if (selectedExternalCitation) {
@@ -275,6 +288,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
         <PaperMetadataView
           citationId={selectedExternalCitation}
           projectId={projectId}
+          onPaperAdded={handlePaperAdded}
           onClose={() => {
             setSelectedExternalCitation(null);
             // Restore previous paper selection if available

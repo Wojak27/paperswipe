@@ -52,8 +52,8 @@ export default function BottomBar({ onSkip, onHot, onBookmark, disabled }: Botto
             disabled={disabled}
           >
             <Image
-              src="/favicon.ico"
-              alt="PaperSwipe"
+              src="/hot-paper-icon.ico"
+              alt="Interested"
               width={32}
               height={32}
               className="brightness-0 invert transition-transform group-hover:scale-125 group-hover:rotate-12 group-active:scale-75 group-active:rotate-0"

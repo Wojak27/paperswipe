@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { Button } from './ui/button';
-import { ExternalLink, Loader2, Plus } from 'lucide-react';
+import { Input } from './ui/input';
+import { ExternalLink, Loader2, Plus, Link } from 'lucide-react';
 import { useToast } from './ui/toast';
 
 interface PaperMetadata {
@@ -20,13 +21,16 @@ interface PaperMetadataViewProps {
   citationId: string; // Can be arXiv ID, DOI, title, or author+year
   projectId: string;
   onClose?: () => void;
+  onPaperAdded?: (paper: PaperMetadata) => void;
 }
 
-export default function PaperMetadataView({ citationId, projectId, onClose }: PaperMetadataViewProps) {
+export default function PaperMetadataView({ citationId, projectId, onClose, onPaperAdded }: PaperMetadataViewProps) {
   const [paper, setPaper] = useState<PaperMetadata | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [showExternalLinkInput, setShowExternalLinkInput] = useState(false);
+  const [externalLink, setExternalLink] = useState('');
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -71,8 +75,17 @@ export default function PaperMetadataView({ citationId, projectId, onClose }: Pa
 
       if (response.ok) {
         showToast({ message: 'Paper added to project', type: 'success' });
-        // Refresh the page to show the new paper in the graph
-        window.location.reload();
+
+        // Call the callback to update parent component state instead of full reload
+        if (onPaperAdded) {
+          onPaperAdded(paper);
+          if (onClose) {
+            onClose();
+          }
+        } else {
+          // Fallback to reload if no callback provided
+          window.location.reload();
+        }
       } else {
         const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
         showToast({ message: errorData.error || 'Failed to add paper', type: 'error' });
@@ -96,6 +109,25 @@ export default function PaperMetadataView({ citationId, projectId, onClose }: Pa
     );
   }
 
+  const handleAddExternalLink = () => {
+    if (!externalLink.trim()) {
+      showToast({ message: 'Please enter a valid URL', type: 'error' });
+      return;
+    }
+
+    // Validate URL format
+    try {
+      new URL(externalLink);
+    } catch {
+      showToast({ message: 'Please enter a valid URL (e.g., https://example.com)', type: 'error' });
+      return;
+    }
+
+    // Open the external link
+    window.open(externalLink, '_blank');
+    showToast({ message: 'Opening external link', type: 'success' });
+  };
+
   if (error || !paper) {
     return (
       <div className="p-6 h-full flex flex-col">
@@ -108,9 +140,54 @@ export default function PaperMetadataView({ citationId, projectId, onClose }: Pa
             <div className="bg-secondary/20 rounded-lg p-4 mb-4">
               <p className="text-sm font-mono break-all">{citationId}</p>
             </div>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground mb-6">
               This may be a reference to a paper title, author name, or identifier from another source.
             </p>
+
+            {/* External Link Input */}
+            {!showExternalLinkInput ? (
+              <Button
+                onClick={() => setShowExternalLinkInput(true)}
+                variant="outline"
+                className="w-full"
+              >
+                <Link className="h-4 w-4 mr-2" />
+                Add External Link
+              </Button>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex gap-2">
+                  <Input
+                    type="url"
+                    placeholder="https://doi.org/10.1162/neco.1997.9.8.1735"
+                    value={externalLink}
+                    onChange={(e) => setExternalLink(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        handleAddExternalLink();
+                      }
+                    }}
+                    className="flex-1"
+                    autoFocus
+                  />
+                  <Button onClick={handleAddExternalLink} size="sm">
+                    <ExternalLink className="h-4 w-4 mr-2" />
+                    Open
+                  </Button>
+                </div>
+                <Button
+                  onClick={() => {
+                    setShowExternalLinkInput(false);
+                    setExternalLink('');
+                  }}
+                  variant="ghost"
+                  size="sm"
+                  className="w-full"
+                >
+                  Cancel
+                </Button>
+              </div>
+            )}
           </div>
         </div>
         {onClose && (
