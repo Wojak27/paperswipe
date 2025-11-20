@@ -5,7 +5,7 @@ import { timeAgo } from "@/lib/time";
 import { ArxivPaper } from "@/lib/arxiv";
 import { usePDFCache } from "@/lib/pdfCache";
 import * as pdfjsLib from "pdfjs-dist";
-import { Maximize2, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Maximize2, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 
 // Set up PDF.js worker (v3 syntax)
 if (typeof window !== "undefined") {
@@ -214,6 +214,23 @@ export default function SwipeCard({
     return publishedDate > oneYearAgo;
   };
 
+  // Extract URLs from abstract
+  const extractUrls = (text: string): string[] => {
+    const urlRegex = /(https?:\/\/[^\s]+)/g;
+    const matches = text.match(urlRegex);
+    if (!matches) return [];
+
+    // Clean URLs by removing trailing punctuation
+    const cleanedUrls = matches.map(url => {
+      // Remove trailing commas, dots, semicolons, etc.
+      return url.replace(/[.,;:!?)\]]+$/, '');
+    });
+
+    return Array.from(new Set(cleanedUrls));
+  };
+
+  const abstractUrls = extractUrls(paper.abstract);
+
   // Pagination handlers
   const handlePrevPage = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -314,7 +331,7 @@ export default function SwipeCard({
               </p>
             </div> */}
 
-            {/* Abstract with Show More */}
+            {/* Abstract */}
             <div style={{ marginBottom: sp(16) }}>
               <h3
                 className="font-semibold text-muted-foreground flex items-center gap-1"
@@ -322,32 +339,35 @@ export default function SwipeCard({
               >
                 Abstract
               </h3>
-              <div
-                style={{
-                  maxHeight: expanded ? "none" : sp(120),
-                  overflow: "hidden",
-                }}
+              <p
+                className="text-foreground leading-relaxed whitespace-pre-wrap"
+                style={{ fontSize: fs(1.1), lineHeight: 1.5 }}
               >
-                <p
-                  className={`text-foreground leading-relaxed whitespace-pre-wrap ${
-                    !expanded ? "line-clamp-5" : ""
-                  }`}
-                  style={{ fontSize: fs(1.1), lineHeight: 1.5 }}
-                >
-                  {paper.abstract}
-                </p>
-              </div>
+                {paper.abstract}
+              </p>
 
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setExpanded((p) => !p);
-                }}
-                className="text-primary hover:underline mt-2 font-semibold"
-                style={{ fontSize: fs(0.875) }}
-              >
-                {!expanded ? "Read full abstract ▼" : "Collapse Abstract "}
-              </button>
+              {/* Links from abstract */}
+              {abstractUrls.length > 0 && (
+                <div style={{ marginTop: sp(12) }}>
+                  <div className="flex flex-wrap gap-2">
+                    {abstractUrls.map((url, index) => (
+                      <a
+                        key={index}
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors text-sm font-medium"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        <span className="truncate max-w-[200px]">
+                          {url.length > 40 ? url.substring(0, 40) + '...' : url}
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* PDF Preview - Full Width */}
@@ -363,23 +383,25 @@ export default function SwipeCard({
                 }}
               >
                 {pdfLoading && (
-                  <div className="absolute inset-0 bg-gradient-to-br from-slate-100 via-slate-50 to-slate-100 animate-pulse min-h-[300px]">
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4">
-                      <div className="w-10 h-10 border-4 border-slate-300 border-t-indigo-600 rounded-full animate-spin"></div>
+                  <div className="absolute inset-0 bg-gradient-to-br from-slate-100 via-slate-50 to-slate-100 dark:from-slate-800 dark:via-slate-900 dark:to-slate-800 animate-pulse min-h-[300px]">
+                    {/* Dark overlay to reduce focus */}
+                    <div className="absolute inset-0 bg-black/20 dark:bg-black/40"></div>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 z-10">
+                      <div className="w-10 h-10 border-4 border-slate-300 dark:border-slate-600 border-t-indigo-600 rounded-full animate-spin"></div>
                       <p
-                        className="text-slate-600 text-center font-medium"
+                        className="text-slate-600 dark:text-slate-400 text-center font-medium"
                         style={{ fontSize: fs(0.875) }}
                       >
                         Loading preview...
                       </p>
                     </div>
                     {/* Skeleton pattern */}
-                    <div className="absolute inset-0 p-6 flex flex-col gap-2 opacity-20">
-                      <div className="h-3 bg-slate-300 rounded w-3/4"></div>
-                      <div className="h-3 bg-slate-300 rounded w-full"></div>
-                      <div className="h-3 bg-slate-300 rounded w-5/6"></div>
-                      <div className="h-3 bg-slate-300 rounded w-full"></div>
-                      <div className="h-3 bg-slate-300 rounded w-2/3"></div>
+                    <div className="absolute inset-0 p-6 flex flex-col gap-2 opacity-10">
+                      <div className="h-3 bg-slate-300 dark:bg-slate-600 rounded w-3/4"></div>
+                      <div className="h-3 bg-slate-300 dark:bg-slate-600 rounded w-full"></div>
+                      <div className="h-3 bg-slate-300 dark:bg-slate-600 rounded w-5/6"></div>
+                      <div className="h-3 bg-slate-300 dark:bg-slate-600 rounded w-full"></div>
+                      <div className="h-3 bg-slate-300 dark:bg-slate-600 rounded w-2/3"></div>
                     </div>
                   </div>
                 )}
@@ -438,12 +460,64 @@ export default function SwipeCard({
             )}
 
             {/* Authors */}
-            <p
-              className="text-muted-foreground line-clamp-1"
-              style={{ fontSize: fs(0.8), marginBottom: sp(12) }}
+            <div style={{ marginBottom: sp(16) }}>
+              <h3
+                className="font-semibold text-muted-foreground flex items-center gap-1"
+                style={{ fontSize: fs(0.9), marginBottom: sp(6) }}
+              >
+                👤 Authors
+              </h3>
+              <p
+                className="text-foreground"
+                style={{ fontSize: fs(0.9), lineHeight: 1.4 }}
+              >
+                {authorsDisplay}
+              </p>
+            </div>
+
+            {/* Additional Metadata */}
+            <div
+              className="bg-secondary/30 rounded-lg"
+              style={{ padding: sp(12), marginBottom: sp(12) }}
             >
-              <span className="font-medium">👤 Authors:</span> {authorsDisplay}
-            </p>
+              <div className="space-y-1">
+                <div className="flex items-start gap-2">
+                  <span className="text-muted-foreground font-medium" style={{ fontSize: fs(0.8) }}>
+                    arXiv ID:
+                  </span>
+                  <a
+                    href={paper.abs_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="text-primary hover:underline"
+                    style={{ fontSize: fs(0.8) }}
+                  >
+                    {paper.id}
+                  </a>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="text-muted-foreground font-medium" style={{ fontSize: fs(0.8) }}>
+                    Published:
+                  </span>
+                  <span className="text-foreground" style={{ fontSize: fs(0.8) }}>
+                    {new Date(paper.published_at).toLocaleDateString('en-US', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric'
+                    })}
+                  </span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="text-muted-foreground font-medium" style={{ fontSize: fs(0.8) }}>
+                    Categories:
+                  </span>
+                  <span className="text-foreground" style={{ fontSize: fs(0.8) }}>
+                    {paper.categories.join(', ')}
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -463,23 +537,25 @@ export default function SwipeCard({
                 }}
               >
                 {pdfLoading && (
-                  <div className="absolute inset-0 bg-gradient-to-br from-slate-100 via-slate-50 to-slate-100 animate-pulse">
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4">
-                      <div className="w-12 h-12 border-4 border-slate-300 border-t-indigo-600 rounded-full animate-spin"></div>
+                  <div className="absolute inset-0 bg-gradient-to-br from-slate-100 via-slate-50 to-slate-100 dark:from-slate-800 dark:via-slate-900 dark:to-slate-800 animate-pulse">
+                    {/* Dark overlay to reduce focus */}
+                    <div className="absolute inset-0 bg-black/20 dark:bg-black/40"></div>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 z-10">
+                      <div className="w-12 h-12 border-4 border-slate-300 dark:border-slate-600 border-t-indigo-600 rounded-full animate-spin"></div>
                       <p
-                        className="text-slate-600 text-center font-medium"
+                        className="text-slate-600 dark:text-slate-400 text-center font-medium"
                         style={{ fontSize: fs(0.875) }}
                       >
                         Loading paper preview...
                       </p>
                     </div>
                     {/* Skeleton lines */}
-                    <div className="absolute inset-0 p-8 flex flex-col gap-3 opacity-20">
-                      <div className="h-4 bg-slate-300 rounded w-3/4"></div>
-                      <div className="h-4 bg-slate-300 rounded w-full"></div>
-                      <div className="h-4 bg-slate-300 rounded w-5/6"></div>
-                      <div className="h-4 bg-slate-300 rounded w-full"></div>
-                      <div className="h-4 bg-slate-300 rounded w-2/3"></div>
+                    <div className="absolute inset-0 p-8 flex flex-col gap-3 opacity-10">
+                      <div className="h-4 bg-slate-300 dark:bg-slate-600 rounded w-3/4"></div>
+                      <div className="h-4 bg-slate-300 dark:bg-slate-600 rounded w-full"></div>
+                      <div className="h-4 bg-slate-300 dark:bg-slate-600 rounded w-5/6"></div>
+                      <div className="h-4 bg-slate-300 dark:bg-slate-600 rounded w-full"></div>
+                      <div className="h-4 bg-slate-300 dark:bg-slate-600 rounded w-2/3"></div>
                     </div>
                   </div>
                 )}
@@ -569,15 +645,10 @@ export default function SwipeCard({
               <span>{timeAgo(paper.published_at)}</span>
             </div>
 
-            {/* Abstract with Show More */}
+            {/* Abstract */}
             <div
-              className={`transition-all flex-1 duration-300 flex flex-col ${""}`}
-              style={{
-                marginBottom: sp(16),
-                padding: 0,
-                backgroundColor: expanded ? "var(--background)" : "transparent",
-                borderRadius: 0,
-              }}
+              className="flex-1"
+              style={{ marginBottom: sp(16) }}
             >
               <h3
                 className="font-semibold text-muted-foreground flex items-center gap-1"
@@ -585,67 +656,95 @@ export default function SwipeCard({
               >
                 Abstract
               </h3>
-              <div
-                style={{
-                  maxHeight: expanded ? "none" : "none",
-                  overflow: "hidden",
-                }}
+              <p
+                className="text-foreground leading-relaxed whitespace-pre-wrap"
+                style={{ fontSize: fs(1.15), lineHeight: 1.5 }}
               >
-                <p
-                  className={` text-foreground leading-relaxed whitespace-pre-wrap ${""}`}
-                  style={{ fontSize: fs(1.15) }}
-                >
-                  {paper.abstract}
-                </p>
-              </div>
-              {!expanded && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setExpanded(true);
-                  }}
-                  className="text-primary hover:underline mt-2 font-semibold"
-                  style={{ fontSize: fs(0.875) }}
-                >
-                  Read full abstract ▼
-                </button>
-              )}
-              {expanded && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setExpanded(false);
-                  }}
-                  className="flex items-center gap-1 mt-3 px-4 py-2 rounded-lg bg-muted hover:bg-muted/80 transition-colors font-semibold"
-                  style={{ fontSize: fs(0.875) }}
-                >
-                  <X className="h-4 w-4" />
-                  Close Reading Mode
-                </button>
+                {paper.abstract}
+              </p>
+
+              {/* Links from abstract */}
+              {abstractUrls.length > 0 && (
+                <div style={{ marginTop: sp(12) }}>
+                  <div className="flex flex-wrap gap-2">
+                    {abstractUrls.map((url, index) => (
+                      <a
+                        key={index}
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors text-sm font-medium"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        <span className="truncate max-w-[200px]">
+                          {url.length > 40 ? url.substring(0, 40) + '...' : url}
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
 
             {/* Authors */}
-            <p
-              className="text-muted-foreground"
-              style={{ fontSize: fs(0.875), marginBottom: sp(12) }}
-            >
-              <span className="font-medium">👤 Authors:</span> {authorsDisplay}
-            </p>
-            {/* Topic tags */}
+            <div style={{ marginBottom: sp(16) }}>
+              <h3
+                className="font-semibold text-muted-foreground flex items-center gap-1"
+                style={{ fontSize: fs(0.9), marginBottom: sp(6) }}
+              >
+                👤 Authors
+              </h3>
+              <p
+                className="text-foreground"
+                style={{ fontSize: fs(0.9), lineHeight: 1.4 }}
+              >
+                {authorsDisplay}
+              </p>
+            </div>
+
+            {/* Additional Metadata */}
             <div
-              className="flex flex-wrap"
-              style={{ gap: sp(8), marginBottom: sp(16) }}
+              className="bg-secondary/30 rounded-lg"
+              style={{ padding: sp(12), marginBottom: sp(12) }}
             >
-              {paper.categories.slice(0, 6).map((cat) => (
-                <span
-                  key={cat}
-                  className="bg-secondary text-secondary-foreground rounded-full"
-                  style={{ padding: `${sp(3)} ${sp(10)}`, fontSize: fs(0.75) }}
-                >
-                  {cat}
-                </span>
-              ))}
+              <div className="space-y-1">
+                <div className="flex items-start gap-2">
+                  <span className="text-muted-foreground font-medium" style={{ fontSize: fs(0.8) }}>
+                    arXiv ID:
+                  </span>
+                  <a
+                    href={paper.abs_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="text-primary hover:underline"
+                    style={{ fontSize: fs(0.8) }}
+                  >
+                    {paper.id}
+                  </a>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="text-muted-foreground font-medium" style={{ fontSize: fs(0.8) }}>
+                    Published:
+                  </span>
+                  <span className="text-foreground" style={{ fontSize: fs(0.8) }}>
+                    {new Date(paper.published_at).toLocaleDateString('en-US', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric'
+                    })}
+                  </span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="text-muted-foreground font-medium" style={{ fontSize: fs(0.8) }}>
+                    Categories:
+                  </span>
+                  <span className="text-foreground" style={{ fontSize: fs(0.8) }}>
+                    {paper.categories.join(', ')}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
