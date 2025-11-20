@@ -5,6 +5,7 @@ import Header from "@/components/Header";
 import { ToastProvider } from "@/components/ui/toast";
 import AuthProvider from "@/components/AuthProvider";
 import CookieConsent from "@/components/CookieConsent";
+import { Analytics } from "@vercel/analytics/react";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -107,6 +108,7 @@ export default function RootLayout({
             <CookieConsent />
           </ToastProvider>
         </AuthProvider>
+        <Analytics />
       </body>
     </html>
   );

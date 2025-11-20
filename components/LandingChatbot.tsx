@@ -47,7 +47,7 @@ export default function LandingChatbot() {
       const response = await fetch("/api/generate-query", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: input }),
+        body: JSON.stringify({ message: input, numQueries: 2 }),
       });
 
       if (!response.ok) {

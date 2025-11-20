@@ -23,7 +23,7 @@ const model = new ChatOpenAI({
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { message, conversationHistory } = body;
+    const { message, conversationHistory, numQueries = 10 } = body;
 
     if (!message || typeof message !== 'string') {
       return NextResponse.json(
@@ -32,14 +32,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Validate and constrain numQueries
+    const queryCount = Math.min(Math.max(1, numQueries), 10);
+
     const systemPrompt = `You are an arXiv search generator that helps users discover academic papers.
 
-Given a paper title, author, PDF content, or research interest, generate 10 arXiv search URLs.
+Given a paper title, author, PDF content, or research interest, generate ${queryCount} arXiv search URLs.
 
 CRITICAL: You MUST respond with ONLY a valid JSON array of arXiv search URLs. Nothing else.
 
 Guidelines:
-1. Generate exactly 10 diverse search URLs
+1. Generate exactly ${queryCount} diverse search URLs
 2. Use different search strategies:
    - Paper titles (use quotes for exact match)
    - Author names (use author: prefix)
