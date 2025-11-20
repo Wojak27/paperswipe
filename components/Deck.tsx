@@ -849,11 +849,11 @@ export default function Deck({ initialPapers, onLowPapers }: DeckProps) {
                 {/* Skip Button */}
                 <Button
                   variant="outline"
-                  className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] border-2 hover:bg-red-50 hover:border-red-500 hover:text-red-500 dark:hover:bg-red-950/30 transition-all rounded-xl"
+                  className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] border-2 hover:bg-red-50 hover:border-red-500 hover:text-red-500 dark:hover:bg-red-950/30 transition-all rounded-xl"
                   onClick={handleSkip}
                   disabled={!canInteract}
                 >
-                  <X className="h-8 w-8" />
+                  <X className="h-8 w-8 transition-transform group-hover:rotate-90 group-hover:scale-110 group-active:scale-90 group-active:rotate-180" />
                   <div className="md:flex hidden flex-col items-center gap-0.5">
                     <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
                       SKIP
@@ -879,21 +879,17 @@ export default function Deck({ initialPapers, onLowPapers }: DeckProps) {
                 {/* Interested Button */}
                 <Button
                   variant="default"
-                  className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
+                  className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
                   onClick={handleHot}
                   disabled={!canInteract}
                 >
-                  <div className="relative h-8 w-8" style={{
-                    WebkitMaskImage: 'url(/papers-icon.svg)',
-                    maskImage: 'url(/papers-icon.svg)',
-                    WebkitMaskSize: 'contain',
-                    maskSize: 'contain',
-                    WebkitMaskRepeat: 'no-repeat',
-                    maskRepeat: 'no-repeat',
-                    WebkitMaskPosition: 'center',
-                    maskPosition: 'center',
-                    backgroundColor: 'white'
-                  }} />
+                  <Image
+                    src="/favicon.ico"
+                    alt="PaperSwipe"
+                    width={32}
+                    height={32}
+                    className="brightness-0 invert transition-transform group-hover:scale-125 group-hover:rotate-12 group-active:scale-75 group-active:rotate-0"
+                  />
                   <div className="flex-col items-center gap-0.5 hidden md:flex ">
                     <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
                       INTERESTED
