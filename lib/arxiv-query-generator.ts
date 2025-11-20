@@ -46,7 +46,7 @@ export async function generateArxivQueries(
   // Call OpenAI to generate queries
   try {
     const model = new ChatOpenAI({
-      modelName: "openrouter/sherlock-dash-alpha",
+      modelName: "x-ai/grok-4.1-fast",
       temperature: 0.7, // Higher temperature for more diverse queries
       configuration: {
         baseURL: 'https://openrouter.ai/api/v1',

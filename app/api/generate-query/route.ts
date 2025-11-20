@@ -12,7 +12,7 @@ import { HumanMessage, SystemMessage, AIMessage } from '@langchain/core/messages
 export const runtime = 'edge';
 
 const model = new ChatOpenAI({
-  modelName: 'openrouter/sherlock-dash-alpha',
+  modelName: 'x-ai/grok-4.1-fast',
   temperature: 0.7,
   maxTokens: 300,
   configuration: {

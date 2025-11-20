@@ -1,7 +1,8 @@
 'use client';
 
-import { X, Heart, Bookmark } from 'lucide-react';
+import { X, Bookmark } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import Image from 'next/image';
 
 interface BottomBarProps {
   onSkip: () => void;
@@ -50,7 +51,17 @@ export default function BottomBar({ onSkip, onHot, onBookmark, disabled }: Botto
             onClick={onHot}
             disabled={disabled}
           >
-            <Heart className="h-8 w-8 fill-current" />
+            <div className="relative h-8 w-8" style={{
+              WebkitMaskImage: 'url(/papers-icon.svg)',
+              maskImage: 'url(/papers-icon.svg)',
+              WebkitMaskSize: 'contain',
+              maskSize: 'contain',
+              WebkitMaskRepeat: 'no-repeat',
+              maskRepeat: 'no-repeat',
+              WebkitMaskPosition: 'center',
+              maskPosition: 'center',
+              backgroundColor: 'white'
+            }} />
             <div className="flex flex-col items-center gap-0.5">
               <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">INTERESTED</span>
               <span className="text-[10px] sm:text-xs text-white/80">Press I</span>

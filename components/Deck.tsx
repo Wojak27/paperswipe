@@ -21,7 +21,8 @@ import { useToast } from "@/components/ui/toast";
 import { PDFCacheProvider } from "@/lib/pdfCache";
 import { useFeedMode, FeedMode } from "@/hooks/useFeedMode";
 import { Button } from "./ui/button";
-import { Filter, X, Heart, Bookmark } from "lucide-react";
+import { Filter, X, Bookmark } from "lucide-react";
+import Image from "next/image";
 
 interface DeckProps {
   initialPapers: ArxivPaper[];
@@ -882,7 +883,17 @@ export default function Deck({ initialPapers, onLowPapers }: DeckProps) {
                   onClick={handleHot}
                   disabled={!canInteract}
                 >
-                  <Heart className="h-8 w-8 fill-current" />
+                  <div className="relative h-8 w-8" style={{
+                    WebkitMaskImage: 'url(/papers-icon.svg)',
+                    maskImage: 'url(/papers-icon.svg)',
+                    WebkitMaskSize: 'contain',
+                    maskSize: 'contain',
+                    WebkitMaskRepeat: 'no-repeat',
+                    maskRepeat: 'no-repeat',
+                    WebkitMaskPosition: 'center',
+                    maskPosition: 'center',
+                    backgroundColor: 'white'
+                  }} />
                   <div className="flex-col items-center gap-0.5 hidden md:flex ">
                     <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
                       INTERESTED

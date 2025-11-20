@@ -53,7 +53,7 @@ export async function extractCitationsLLM(
 ): Promise<string[]> {
   try {
     const model = new ChatOpenAI({
-      modelName: "openrouter/sherlock-dash-alpha",
+      modelName: "x-ai/grok-4.1-fast",
       temperature: 0.1, // Low temperature for accurate extraction
       configuration: {
         baseURL: 'https://openrouter.ai/api/v1',

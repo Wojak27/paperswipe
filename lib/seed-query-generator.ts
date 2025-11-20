@@ -11,7 +11,7 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { ArxivPaper } from './arxiv';
 
 const model = new ChatOpenAI({
-  modelName: 'openrouter/sherlock-dash-alpha',
+  modelName: 'x-ai/grok-4.1-fast',
   temperature: 0.7,
   maxTokens: 500,
   configuration: {

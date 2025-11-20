@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useState, useRef } from "react";
 import {
   Flame,
@@ -10,7 +11,6 @@ import {
   CheckCircle,
   Brain,
   X,
-  Heart,
   ChevronRight,
   ChevronDown,
 } from "lucide-react";
@@ -248,7 +248,17 @@ export default function LandingPage() {
                         className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
                         aria-label="Interested in paper"
                       >
-                        <Heart className="h-8 w-8 fill-current" />
+                        <div className="relative h-8 w-8" style={{
+                          WebkitMaskImage: 'url(/papers-icon.svg)',
+                          maskImage: 'url(/papers-icon.svg)',
+                          WebkitMaskSize: 'contain',
+                          maskSize: 'contain',
+                          WebkitMaskRepeat: 'no-repeat',
+                          maskRepeat: 'no-repeat',
+                          WebkitMaskPosition: 'center',
+                          maskPosition: 'center',
+                          backgroundColor: 'white'
+                        }} />
                         <div className="flex-col items-center gap-0.5 hidden md:flex">
                           <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
                             INTERESTED
