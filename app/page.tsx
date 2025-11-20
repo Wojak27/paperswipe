@@ -12,6 +12,7 @@ import {
   X,
   Heart,
   ChevronRight,
+  ChevronDown,
 } from "lucide-react";
 import SwipeCard from "@/components/SwipeCard";
 import SimpleSwipeCard, {
@@ -29,7 +30,7 @@ const DEMO_PAPERS: ArxivPaper[] = [
     title: "How to Read a Research Compendium",
     authors: ["Ben Marwick", "Carl Boettiger", "Lincoln Mullen"],
     abstract:
-      "Combining data, code, and text in a research compendium enables computational reproducibility of research findings. This paper provides practical guidance on reading and evaluating research compendia to assess their transparency and reproducibility. We introduce the concept of a research compendium as a comprehensive scholarly object that includes all materials needed to reproduce computational results.",
+      "Researchers spend a great deal of time reading research papers. However, this skill is rarely taught, leading to much wasted effort. This article outlines a practical and efficient three-pass method for reading research papers. I also describe how to use this method to do a literature survey.",
     categories: ["cs.GL", "cs.DL"],
     published_at: "2018-06-25T17:14:32Z",
     pdf_url: "/HowtoReadPaper.pdf",
@@ -50,7 +51,7 @@ const DEMO_PAPERS: ArxivPaper[] = [
       "Illia Polosukhin",
     ],
     abstract:
-      "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.",
+      "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely. Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train. Our model achieves 28.4 BLEU on the WMT 2014 English-to-German translation task, improving over the existing best results, including ensembles, by over 2 BLEU. On the WMT 2014 English-to-French translation task, our model establishes a new single-model state-of-the-art BLEU score of 41.0 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature",
     categories: ["cs.CL", "cs.LG"],
     published_at: "2017-06-12T17:57:34Z",
     pdf_url: "/NIPS-2017-attention-is-all-you-need-Paper.pdf",
@@ -62,7 +63,7 @@ const DEMO_PAPERS: ArxivPaper[] = [
     title: "U-Net: Convolutional Networks for Biomedical Image Segmentation",
     authors: ["Olaf Ronneberger", "Philipp Fischer", "Thomas Brox"],
     abstract:
-      "There is large consent that successful training of deep networks requires many thousand annotated training samples. In this paper, we present a network and training strategy that relies on the strong use of data augmentation to use the available annotated samples more efficiently. The architecture consists of a contracting path to capture context and a symmetric expanding path that enables precise localization.",
+      "There is large consent that successful training of deep networks requires many thousand annotated training samples. In this paper, we present a network and training strategy that relies on the strong use of data augmentation to use the available annotated samples more efficiently. The architecture consists of a contracting path to capture context and a symmetric expanding path that enables precise localization. We show that such a network can be trained end-to-end from very few images and outperforms the prior best method (a sliding-window convolutional network) on the ISBI challenge for segmentation of neuronal structures in electron microscopic stacks. Using the same network trained on transmitted light microscopy images (phase contrast and DIC) we won the ISBI cell tracking challenge 2015 in these categories by a large margin. Moreover, the network is fast. Segmentation of a 512x512 image takes less than a second on a recent GPU. The full implementation (based on Caffe) and the trained networks are available at http://lmb.informatik.uni-freiburg.de/people/ronneber/u-net",
     categories: ["cs.CV"],
     published_at: "2015-05-18T20:32:03Z",
     pdf_url: "/1505.04597v1.pdf",
@@ -113,10 +114,10 @@ export default function LandingPage() {
               </div> */}
 
               <h1 className="text-4xl sm:text-6xl font-bold tracking-tight leading-tight text-center">
-                Research exploration
+                Discover research papers
                 <br />
                 <AnimatedText
-                  words={["Gamified", "Simplified", "Swipey-Fied"]}
+                  words={["10x faster", "effortlessly", "intelligently"]}
                   className="bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-rose-500 bg-clip-text text-transparent"
                   typingSpeed={80}
                   deletingSpeed={40}
@@ -125,39 +126,42 @@ export default function LandingPage() {
               </h1>
 
               <p className="text-lg text-slate-600 max-w-xl m-auto">
-                Swipe through arXiv papers like Tinder. Hot papers you love,
-                skip the rest. AI-powered feeds help you discover breakthroughs
-                faster.
+                Swipe through arXiv papers like you swipe through social media.
+                Save what interests you, skip what doesn't. AI-powered
+                recommendations help you find breakthrough research in your
+                field.
               </p>
 
               <div className="pt-4">
                 <LandingChatbot />
               </div>
 
-              {/* Stats */}
-              <div className="grid grid-cols-3 gap-4 pt-8 max-w-md mx-auto">
-                <div className="text-center lg:text-left">
-                  <div className="text-2xl font-bold text-slate-900">
-                    10/day
-                  </div>
-                  <div className="text-xs text-slate-600">Hot saves free</div>
-                </div>
-                <div className="text-center lg:text-left">
-                  <div className="text-2xl font-bold text-slate-900">∞</div>
-                  <div className="text-xs text-slate-600">Skips</div>
-                </div>
-                <div className="text-center lg:text-left">
-                  <div className="text-2xl font-bold text-slate-900">3</div>
-                  <div className="text-xs text-slate-600">Feed modes</div>
-                </div>
+              {/* See How It Works CTA */}
+              <div className="pt-8 flex justify-center">
+                <button
+                  onClick={() => {
+                    const demoSection = document.getElementById("demo-section");
+                    demoSection?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "center",
+                    });
+                  }}
+                  className="group inline-flex items-center gap-2 px-6 py-3 bg-white border-2 border-slate-200 rounded-xl text-slate-700 font-semibold hover:border-indigo-400 hover:text-indigo-600 hover:shadow-lg transition-all"
+                >
+                  See how it works
+                  <ChevronDown className="h-5 w-5 group-hover:translate-y-1 transition-transform animate-bounce" />
+                </button>
               </div>
             </div>
 
             {/* Right: Interactive card demo */}
-            <div className="relative max-w-7xl h-[70vh] flex flex-col overflow-visible">
+            <div
+              id="demo-section"
+              className="relative max-w-7xl h-[70vh] flex flex-col overflow-visible"
+            >
               <PDFCacheProvider>
                 {/* Card stack - 3 cards like /deck */}
-                <div className="relative w-full h-full" style={{}}>
+                <div className="relative w-full h-full mb-6" style={{}}>
                   {/* Render stack of 3 cards (current + 2 behind) */}
                   {[2, 1, 0].map((offset) => {
                     const index = (currentCard + offset) % DEMO_PAPERS.length;
@@ -203,7 +207,9 @@ export default function LandingPage() {
                   {showFinalCTA && (
                     <div className="absolute top-[50%] left-0 right-0 w-full flex flex-col items-center gap-4 justify-center z-50 pointer-events-none">
                       <b className="pointer-events-auto">You Catch the Gist!</b>
-                      <span className="pointer-events-auto">Start swiping with PaperSwipe for free!</span>
+                      <span className="pointer-events-auto">
+                        Start swiping with PaperSwipe for free!
+                      </span>
                       <Link
                         href="/try"
                         className="group inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-6 py-3 text-white font-semibold shadow-lg hover:shadow-xl hover:scale-105 transition-all pointer-events-auto"
@@ -217,7 +223,7 @@ export default function LandingPage() {
                 </div>
               </PDFCacheProvider>
 
-              <div className="relative">
+              <div className="relative mt-4">
                 {/* Manual swipe controls - matching /deck style */}
                 <div className="sticky bottom-2 right-0 z-50 px-4 max-w-2xl m-auto">
                   <div className="bg-white/95 backdrop-blur-sm border-2 border-slate-200 rounded-2xl">
@@ -263,39 +269,41 @@ export default function LandingPage() {
         <div className="container mx-auto px-4">
           <div className="text-center mb-12">
             <h2 className="text-3xl sm:text-4xl font-bold mb-4">
-              Why researchers love it
+              Stay ahead in your research field
             </h2>
             <p className="text-lg text-slate-600 max-w-2xl mx-auto">
-              Built for speed, powered by AI, designed for discovery
+              Fast, intelligent, and designed for how researchers actually work
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
             <FeatureCard
               icon={<Brain className="h-6 w-6" />}
-              title="Smart AI Recommendations"
+              title="AI-Powered Discovery"
               gradient="from-purple-500 to-indigo-500"
             >
-              Vector search + Thompson sampling exploration helps you discover
-              papers you didn't know you needed.
+              Advanced vector search and smart algorithms surface papers
+              tailored to your research interests—including hidden gems you
+              might have missed.
             </FeatureCard>
 
             <FeatureCard
               icon={<Zap className="h-6 w-6" />}
-              title="Lightning Fast Triage"
+              title="Save Hours Every Week"
               gradient="from-amber-500 to-orange-500"
             >
-              Swipe through 50 papers in 5 minutes. No more endless scrolling
-              through arXiv feeds.
+              Quickly triage 50+ papers in just minutes. Say goodbye to endless
+              scrolling through dense arXiv feeds.
             </FeatureCard>
 
             <FeatureCard
               icon={<Bookmark className="h-6 w-6" />}
-              title="Organized Collections"
+              title="Stay Organized"
               gradient="from-blue-500 to-cyan-500"
             >
-              Save to projects, preview PDFs, and keep track of what matters. 20
-              papers/project free.
+              Organize saved papers into projects, preview PDFs instantly, and
+              build your personal research library. Free tier includes 20 papers
+              per project.
             </FeatureCard>
           </div>
         </div>
@@ -358,15 +366,17 @@ export default function LandingPage() {
                     <li className="flex items-start gap-3">
                       <CheckCircle className="h-5 w-5 text-green-500 flex-shrink-0 mt-0.5" />
                       <span>
-                        <strong>Free:</strong> 10 hot saves/day, 5
-                        bookmarks/day, New & Relevant modes
+                        <strong>Free Forever:</strong> Save 10 papers daily,
+                        bookmark 5 papers per day, access New & Relevant
+                        discovery modes
                       </span>
                     </li>
                     <li className="flex items-start gap-3">
                       <CheckCircle className="h-5 w-5 text-green-500 flex-shrink-0 mt-0.5" />
                       <span>
-                        <strong>Plus:</strong> Unlimited saves, Smart AI feed,
-                        vector search, 5GB storage
+                        <strong>Plus ($9.99/mo):</strong> Unlimited saves and
+                        bookmarks, Smart AI recommendations, advanced vector
+                        search, 5GB PDF storage
                       </span>
                     </li>
                   </ul>
@@ -401,11 +411,11 @@ export default function LandingPage() {
       <section className="py-20 bg-gradient-to-br from-indigo-600 via-fuchsia-600 to-rose-600 text-white">
         <div className="container mx-auto px-4 text-center">
           <h2 className="text-3xl sm:text-5xl font-bold mb-6">
-            Ready to find your next breakthrough?
+            Start discovering smarter today
           </h2>
           <p className="text-xl text-white/90 mb-8 max-w-2xl mx-auto">
-            Join researchers who've already discovered thousands of papers with
-            PaperSwipe.
+            Join researchers worldwide who use PaperSwipe to stay current with
+            the latest research in their fields.
           </p>
           <div className="max-w-3xl mx-auto">
             <LandingChatbot />
@@ -419,14 +429,40 @@ export default function LandingPage() {
       {/* Footer */}
       <footer className="border-t border-slate-200 bg-white">
         <div className="container mx-auto px-4 py-8">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-600">
-            <p>
-              © {new Date().getFullYear()} PaperSwipe • Fast research triage
-            </p>
-            <p className="max-w-md text-xs text-center">
-              This product uses the arXiv API but is not endorsed by arXiv. All
-              rights to papers remain with their authors and publishers.
-            </p>
+          <div className="flex flex-col items-center gap-6">
+            {/* Links */}
+            <div className="flex flex-wrap items-center justify-center gap-6 text-sm">
+              <Link
+                href="/privacy"
+                className="text-slate-600 hover:text-slate-900 transition-colors"
+              >
+                Privacy Policy
+              </Link>
+              <Link
+                href="/terms"
+                className="text-slate-600 hover:text-slate-900 transition-colors"
+              >
+                Terms of Service
+              </Link>
+              <a
+                href="mailto:support@paperswipe.com"
+                className="text-slate-600 hover:text-slate-900 transition-colors"
+              >
+                Contact
+              </a>
+            </div>
+
+            {/* Copyright and disclaimer */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 text-sm text-slate-600 text-center">
+              <p>
+                © {new Date().getFullYear()} PaperSwipe • Fast research triage
+              </p>
+              <span className="hidden sm:inline">•</span>
+              <p className="max-w-md text-xs">
+                This product uses the arXiv API but is not endorsed by arXiv.
+                All rights to papers remain with their authors and publishers.
+              </p>
+            </div>
           </div>
         </div>
       </footer>

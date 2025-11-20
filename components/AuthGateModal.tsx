@@ -18,6 +18,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [azureLoading, setAzureLoading] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
   const [showOtpInput, setShowOtpInput] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
@@ -150,6 +151,42 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
     }
   };
 
+  const handleAzureLogin = async () => {
+    setAzureLoading(true);
+    try {
+      const supabase = createClient();
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
+
+      // IMPORTANT: Before this works, you need to:
+      // 1. Go to your Supabase Dashboard → Authentication → Providers
+      // 2. Enable Azure OAuth provider
+      // 3. Set up Azure AD app registration in Azure Portal:
+      //    - Go to Azure Portal → Azure Active Directory → App registrations
+      //    - Create a new registration or use existing
+      //    - Add redirect URI: {your-supabase-url}/auth/v1/callback
+      //    - Copy Application (client) ID and create a client secret
+      // 4. In Supabase, add Azure credentials (Client ID, Client Secret, and Azure AD URL)
+
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'azure',
+        options: {
+          redirectTo: `${appUrl}/deck${window.location.search}`,
+          scopes: 'email',
+        },
+      });
+
+      if (error) {
+        showToast({ message: error.message, type: 'error' });
+        setAzureLoading(false);
+      }
+      // Don't reset loading here - user will be redirected to Azure
+    } catch (error) {
+      console.error('Error with Azure login:', error);
+      showToast({ message: 'Failed to initiate Azure login', type: 'error' });
+      setAzureLoading(false);
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-md">
@@ -171,7 +208,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
               {/* Google Login Button */}
               <Button
                 onClick={handleGoogleLogin}
-                disabled={googleLoading || loading}
+                disabled={googleLoading || loading || azureLoading}
                 variant="outline"
                 className="w-full h-11 border-2 hover:bg-accent"
               >
@@ -198,6 +235,28 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
                       />
                     </svg>
                     Continue with Google
+                  </>
+                )}
+              </Button>
+
+              {/* Azure AD Login Button */}
+              <Button
+                onClick={handleAzureLogin}
+                disabled={azureLoading || loading || googleLoading}
+                variant="outline"
+                className="w-full h-11 border-2 hover:bg-accent"
+              >
+                {azureLoading ? (
+                  'Redirecting to Microsoft...'
+                ) : (
+                  <>
+                    <svg className="w-5 h-5 mr-2" viewBox="0 0 23 23" fill="none">
+                      <rect width="11" height="11" fill="#F25022"/>
+                      <rect x="12" width="11" height="11" fill="#7FBA00"/>
+                      <rect y="12" width="11" height="11" fill="#00A4EF"/>
+                      <rect x="12" y="12" width="11" height="11" fill="#FFB900"/>
+                    </svg>
+                    Continue with Microsoft
                   </>
                 )}
               </Button>
@@ -236,7 +295,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
 
               <Button
                 onClick={handleSendEmail}
-                disabled={loading || !email || googleLoading}
+                disabled={loading || !email || googleLoading || azureLoading}
                 className="w-full h-11"
               >
                 {loading ? 'Sending...' : 'Continue with Email'}

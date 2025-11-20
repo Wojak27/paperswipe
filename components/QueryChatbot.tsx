@@ -51,8 +51,6 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
 
   const extractPdfText = async (file: File): Promise<string> => {
     try {
-      console.log('[QueryChatbot] Starting PDF extraction for:', file.name);
-
       // Extract PDF text directly in the browser using pdfjs-dist
       const pdfjsLib = await import('pdfjs-dist');
 
@@ -65,8 +63,6 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
       // Load PDF
       const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
       const pdf = await loadingTask.promise;
-
-      console.log('[QueryChatbot] PDF loaded, pages:', pdf.numPages);
 
       let fullText = '';
       const maxPages = Math.min(20, pdf.numPages); // Limit to first 20 pages for performance
@@ -83,27 +79,77 @@ export default function QueryChatbot({ onDeckCreated }: QueryChatbotProps = {}) 
         fullText += pageText + '\n\n';
       }
 
-      console.log('[QueryChatbot] Extracted text length:', fullText.length);
-
-      // Extract title from first 2000 characters
-      const firstPart = fullText.substring(0, 2000);
+      // Extract title, authors, and abstract from the PDF
+      const firstPart = fullText.substring(0, 3000);
       const lines = firstPart.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-      let title = file.name;
 
+      let title = file.name;
+      let authors = '';
+      let abstract = '';
+
+      // Find title (first substantial line that's not too long)
       for (let i = 0; i < Math.min(10, lines.length); i++) {
         const line = lines[i];
         if (line.length >= 10 && line.length <= 200 && !line.toLowerCase().startsWith('abstract')) {
           title = line;
+
+          // Try to find authors in the next few lines
+          // Authors are usually right after the title, before abstract
+          for (let j = i + 1; j < Math.min(i + 5, lines.length); j++) {
+            const nextLine = lines[j];
+            // Skip if it looks like an email or institution
+            if (nextLine.includes('@') || nextLine.includes('University') || nextLine.includes('Institute')) {
+              continue;
+            }
+            // If we hit "Abstract", stop looking for authors
+            if (nextLine.toLowerCase().startsWith('abstract')) {
+              break;
+            }
+            // If it's a reasonable length and contains typical author patterns
+            if (nextLine.length >= 5 && nextLine.length <= 150) {
+              authors = nextLine;
+              break;
+            }
+          }
           break;
         }
       }
 
-      console.log('[QueryChatbot] Extracted title:', title);
+      // Find abstract
+      const abstractIndex = fullText.toLowerCase().indexOf('abstract');
+      if (abstractIndex !== -1) {
+        // Get text after "Abstract" keyword
+        const afterAbstract = fullText.substring(abstractIndex + 8).trim();
+        // Take up to 500 chars or until we hit "Introduction" or similar
+        const introIndex = afterAbstract.toLowerCase().search(/introduction|1\s+introduction|background/);
+        if (introIndex !== -1) {
+          abstract = afterAbstract.substring(0, Math.min(500, introIndex)).trim();
+        } else {
+          abstract = afterAbstract.substring(0, 500).trim();
+        }
+      }
 
-      // Limit to 8000 chars for LLM
+      // Limit full text to 8000 chars for LLM
       const truncatedText = fullText.substring(0, 8000);
 
-      return `I have a research paper titled: "${title}". Here is the content:\n\n${truncatedText}\n\nBased on this paper, please generate search queries to find similar papers on arXiv.`;
+      // Build a comprehensive prompt with all extracted metadata
+      let prompt = `I have a research paper`;
+
+      if (title && title !== file.name) {
+        prompt += ` titled: "${title}"`;
+      }
+
+      if (authors) {
+        prompt += `\nAuthors: ${authors}`;
+      }
+
+      if (abstract) {
+        prompt += `\n\nAbstract: ${abstract}`;
+      }
+
+      prompt += `\n\nFull content:\n\n${truncatedText}\n\nBased on this paper, please generate search queries to find similar papers on arXiv.`;
+
+      return prompt;
     } catch (error) {
       console.error('[QueryChatbot] Error extracting PDF text:', error);
       // Fallback to filename on error

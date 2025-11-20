@@ -26,6 +26,10 @@ export default function PrivacyPage() {
               PaperSwipe ("we", "our", or "us") is committed to protecting your privacy. This Privacy Policy
               explains how we collect, use, and safeguard your information when you use our service.
             </p>
+            <p className="text-muted-foreground mb-4">
+              <strong>Data Controller:</strong> PaperSwipe is the data controller responsible for your personal data.
+              We are based in Sweden and comply with the General Data Protection Regulation (GDPR) and Swedish data protection laws (Dataskyddsförordningen).
+            </p>
           </section>
 
           <section className="mt-8">
@@ -54,17 +58,16 @@ export default function PrivacyPage() {
           </section>
 
           <section className="mt-8">
-            <h2 className="text-2xl font-semibold mb-4">How We Use Your Information</h2>
+            <h2 className="text-2xl font-semibold mb-4">How We Use Your Information (Legal Basis)</h2>
             <p className="text-muted-foreground mb-4">
-              We use the collected information for the following purposes:
+              Under GDPR, we process your personal data based on the following legal grounds:
             </p>
             <ul className="list-disc pl-6 space-y-2 text-muted-foreground mb-4">
-              <li>To provide and maintain our service</li>
-              <li>To authenticate your account</li>
-              <li>To personalize your experience and provide recommendations</li>
-              <li>To communicate with you about service updates</li>
-              <li>To improve our service and develop new features</li>
-              <li>To ensure the security and integrity of our platform</li>
+              <li><strong>Contractual Necessity:</strong> To provide and maintain our service, authenticate your account, and deliver the features you signed up for</li>
+              <li><strong>Legitimate Interest:</strong> To personalize your experience, provide AI-powered recommendations, and improve our service</li>
+              <li><strong>Consent:</strong> To send you marketing communications (you may withdraw consent at any time)</li>
+              <li><strong>Legal Obligation:</strong> To comply with applicable laws and regulations</li>
+              <li><strong>Security:</strong> To ensure the security and integrity of our platform and protect against fraud</li>
             </ul>
           </section>
 
@@ -88,7 +91,10 @@ export default function PrivacyPage() {
             <h2 className="text-2xl font-semibold mb-4">Data Storage and Security</h2>
             <p className="text-muted-foreground mb-4">
               We implement appropriate technical and organizational security measures to protect your
-              personal information. Your data is stored securely and encrypted both in transit and at rest.
+              personal information in accordance with GDPR Article 32. Your data is stored securely using industry-standard encryption both in transit (TLS/SSL) and at rest.
+            </p>
+            <p className="text-muted-foreground mb-4">
+              <strong>Data Location:</strong> Your personal data may be stored and processed within the European Economic Area (EEA) or in countries that the European Commission has determined provide an adequate level of data protection. We ensure appropriate safeguards are in place for any international data transfers.
             </p>
             <p className="text-muted-foreground mb-4">
               However, please note that no method of transmission over the internet or electronic storage
@@ -107,21 +113,27 @@ export default function PrivacyPage() {
           </section>
 
           <section className="mt-8">
-            <h2 className="text-2xl font-semibold mb-4">Your Rights (GDPR)</h2>
+            <h2 className="text-2xl font-semibold mb-4">Your Rights Under GDPR</h2>
             <p className="text-muted-foreground mb-4">
-              If you are located in the European Economic Area (EEA), you have certain data protection rights:
+              Under the GDPR and Swedish data protection law, you have the following rights regarding your personal data:
             </p>
             <ul className="list-disc pl-6 space-y-2 text-muted-foreground mb-4">
-              <li><strong>Right to Access:</strong> Request a copy of your personal data</li>
-              <li><strong>Right to Rectification:</strong> Request correction of inaccurate data</li>
-              <li><strong>Right to Erasure:</strong> Request deletion of your data</li>
-              <li><strong>Right to Restrict Processing:</strong> Request limitation on how we use your data</li>
-              <li><strong>Right to Data Portability:</strong> Request transfer of your data to another service</li>
-              <li><strong>Right to Object:</strong> Object to certain processing of your data</li>
-              <li><strong>Right to Withdraw Consent:</strong> Withdraw consent at any time</li>
+              <li><strong>Right to Access (Article 15):</strong> Request a copy of your personal data we hold</li>
+              <li><strong>Right to Rectification (Article 16):</strong> Request correction of inaccurate or incomplete data</li>
+              <li><strong>Right to Erasure (Article 17):</strong> Request deletion of your data ("right to be forgotten")</li>
+              <li><strong>Right to Restrict Processing (Article 18):</strong> Request limitation on how we use your data</li>
+              <li><strong>Right to Data Portability (Article 20):</strong> Request transfer of your data to another service in a machine-readable format</li>
+              <li><strong>Right to Object (Article 21):</strong> Object to processing based on legitimate interests or for direct marketing</li>
+              <li><strong>Right to Withdraw Consent (Article 7):</strong> Withdraw consent at any time where processing is based on consent</li>
+              <li><strong>Right to Lodge a Complaint:</strong> File a complaint with the Swedish Authority for Privacy Protection (Integritetsskyddsmyndigheten, IMY) or your local supervisory authority</li>
             </ul>
             <p className="text-muted-foreground mb-4">
-              To exercise any of these rights, please contact us using the information below.
+              To exercise any of these rights, please contact us at privacy@paperswipe.com. We will respond to your request within 30 days as required by GDPR.
+            </p>
+            <p className="text-muted-foreground mb-4">
+              <strong>Swedish Supervisory Authority:</strong><br />
+              Integritetsskyddsmyndigheten (IMY)<br />
+              Website: <a href="https://www.imy.se" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">www.imy.se</a>
             </p>
           </section>
 
