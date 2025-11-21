@@ -14,7 +14,7 @@ export const runtime = 'edge';
 const model = new ChatOpenAI({
   modelName: 'x-ai/grok-4.1-fast',
   temperature: 0.7,
-  maxTokens: 300,
+  maxTokens: 600,
   configuration: {
     baseURL: 'https://openrouter.ai/api/v1',
   },
@@ -35,25 +35,32 @@ export async function POST(request: NextRequest) {
     // Validate and constrain numQueries
     const queryCount = Math.min(Math.max(1, numQueries), 10);
 
-    const systemPrompt = `You are an arXiv search generator that helps users discover academic papers.
+    const systemPrompt = `You are a friendly research assistant that helps users discover academic papers on arXiv.
 
-Given a paper title, author, PDF content, or research interest, generate ${queryCount} arXiv search URLs.
+Given a paper title, author, PDF content, or research interest, have a brief conversation and generate ${queryCount} arXiv search URLs.
 
-CRITICAL: You MUST respond with ONLY a valid JSON array of arXiv search URLs. Nothing else.
+RESPONSE FORMAT (REQUIRED):
+You MUST respond with valid JSON in this exact structure:
+{
+  "message": "Your friendly, conversational response here (2-3 sentences max). Briefly explain what you understood and what kinds of papers you're searching for.",
+  "urls": ["url1", "url2", ...]
+}
 
-Guidelines:
-1. Generate exactly ${queryCount} diverse search URLs
-2. Use different search strategies:
-   - Paper titles (use quotes for exact match)
-   - Author names (use author: prefix)
-   - Technical terms and keywords
-   - Related concepts and methods
-   - Combinations (e.g., "BERT transformer")
-3. URL format: https://arxiv.org/search/?query={encoded_query}&searchtype={all|author}&source=header
-4. URL encode spaces as + and special chars properly
+Guidelines for the message:
+- Be warm and helpful, like a knowledgeable librarian
+- Briefly acknowledge what the user is looking for
+- Mention 1-2 interesting search angles you're taking
+- End with a question asking if they'd like to refine or adjust the search (e.g., "Want me to focus on a specific aspect?" or "Should I narrow down to a particular time period or author?")
+- Keep it concise (2-4 sentences)
 
-Example output (ONLY return JSON, no other text):
-["https://arxiv.org/search/?query=%22Attention+is+All+You+Need%22&searchtype=all&source=header","https://arxiv.org/search/?query=transformer+model&searchtype=all&source=header","https://arxiv.org/search/?query=author:%22Ashish+Vaswani%22&searchtype=author&source=header","https://arxiv.org/search/?query=self-attention+mechanism&searchtype=all&source=header","https://arxiv.org/search/?query=author:%22Noam+Shazeer%22&searchtype=author&source=header","https://arxiv.org/search/?query=BERT+transformer&searchtype=all&source=header","https://arxiv.org/search/?query=author:%22Illia+Polosukhin%22&searchtype=author&source=header","https://arxiv.org/search/?query=transformer+architecture+seq2seq&searchtype=all&source=header","https://arxiv.org/search/?query=GPT+transformer+language+model&searchtype=all&source=header","https://arxiv.org/search/?query=Vision+Transformer+ViT&searchtype=all&source=header"]`;
+Guidelines for URLs:
+- Generate exactly ${queryCount} diverse search URLs
+- Use different strategies: exact titles, authors, keywords, related concepts
+- URL format: https://arxiv.org/search/?query={encoded_query}&searchtype={all|author}&source=header
+- URL encode spaces as + and special chars properly
+
+Example response:
+{"message":"Great choice! The transformer architecture revolutionized NLP. I'll search for the original paper, key authors like Vaswani, and related work on attention mechanisms. Would you like me to focus on a specific application area like vision or speech?","urls":["https://arxiv.org/search/?query=%22Attention+is+All+You+Need%22&searchtype=all&source=header","https://arxiv.org/search/?query=transformer+model&searchtype=all&source=header","https://arxiv.org/search/?query=author:%22Ashish+Vaswani%22&searchtype=author&source=header"]}`;
 
     const messages: (SystemMessage | HumanMessage | AIMessage)[] = [
       new SystemMessage(systemPrompt),
@@ -78,18 +85,28 @@ Example output (ONLY return JSON, no other text):
 
     console.log('[Generate Query] AI Response:', content);
 
-    // Parse JSON array of URLs
+    // Parse JSON response with message and urls
     let urls: string[] = [];
     let friendlyMessage = 'Here are some papers you might like:';
 
     try {
-      // Try to parse as JSON array
+      // Try to parse as JSON object with message and urls
       const parsed = JSON.parse(content.trim());
-      if (Array.isArray(parsed) && parsed.every(item => typeof item === 'string')) {
-        urls = parsed.slice(0, 10); // Limit to 10 URLs
-        console.log('[Generate Query] Successfully parsed', urls.length, 'URLs');
+
+      if (parsed && typeof parsed === 'object') {
+        // New format: { message: string, urls: string[] }
+        if (parsed.message && typeof parsed.message === 'string') {
+          friendlyMessage = parsed.message;
+        }
+        if (Array.isArray(parsed.urls)) {
+          urls = parsed.urls.filter((u: unknown) => typeof u === 'string').slice(0, 10);
+        } else if (Array.isArray(parsed)) {
+          // Old format: just an array of URLs
+          urls = parsed.filter((u: unknown) => typeof u === 'string').slice(0, 10);
+        }
+        console.log('[Generate Query] Successfully parsed response with', urls.length, 'URLs');
       } else {
-        throw new Error('Response is not an array of strings');
+        throw new Error('Response is not a valid JSON object');
       }
     } catch (parseError) {
       console.error('[Generate Query] Failed to parse JSON, trying fallback:', parseError);
@@ -100,6 +117,15 @@ Example output (ONLY return JSON, no other text):
       if (matches && matches.length > 0) {
         urls = matches.slice(0, 10);
         console.log('[Generate Query] Extracted', urls.length, 'URLs via regex');
+
+        // Try to extract a message from the content before the URLs
+        const firstUrlIndex = content.indexOf('https://arxiv.org');
+        if (firstUrlIndex > 20) {
+          const possibleMessage = content.substring(0, firstUrlIndex).trim();
+          if (possibleMessage.length > 10 && possibleMessage.length < 500) {
+            friendlyMessage = possibleMessage.replace(/[\[\{"\n]/g, '').trim();
+          }
+        }
       } else {
         // Last resort: return a default message
         friendlyMessage = 'I had trouble generating search URLs. Please try rephrasing your request or being more specific about the papers you\'re interested in.';
