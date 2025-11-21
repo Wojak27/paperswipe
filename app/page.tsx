@@ -126,7 +126,7 @@ export default function LandingPage() {
               </h1>
 
               <p className="text-lg text-slate-600 max-w-xl m-auto">
-                Swipe through arXiv papers like you swipe through social media.
+                Swipe through research papers like you swipe through social media.
                 Save what interests you, skip what doesn't. AI-powered
                 recommendations help you find breakthrough research in your
                 field.
@@ -157,7 +157,7 @@ export default function LandingPage() {
             {/* Right: Interactive card demo */}
             <div
               id="demo-section"
-              className="relative max-w-7xl h-[600px] lg:h-[70vh] flex flex-col overflow-visible"
+              className="relative max-w-7xl h-[450px] sm:h-[500px] md:h-[550px] lg:h-[70vh] flex flex-col overflow-visible"
             >
               <PDFCacheProvider>
                 {/* Card stack - 3 cards like /deck */}
@@ -299,7 +299,7 @@ export default function LandingPage() {
               gradient="from-amber-500 to-orange-500"
             >
               Triage 50+ papers in minutes instead of hours. Swipe, save, and move on—
-              no more drowning in endless arXiv feeds.
+              no more drowning in endless paper feeds.
             </FeatureCard>
 
             <FeatureCard

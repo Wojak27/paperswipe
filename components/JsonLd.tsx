@@ -1,0 +1,114 @@
+export function OrganizationJsonLd() {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "PaperSwipe",
+    "url": "https://paperswipe.com",
+    "logo": "https://paperswipe.com/icon-512.png",
+    "sameAs": [
+      "https://twitter.com/paperswipe"
+    ],
+    "contactPoint": {
+      "@type": "ContactPoint",
+      "email": "support@paperswipe.com",
+      "contactType": "customer support"
+    }
+  };
+
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+    />
+  );
+}
+
+export function WebApplicationJsonLd() {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "PaperSwipe",
+    "url": "https://paperswipe.com",
+    "description": "AI-powered research paper discovery app. Swipe through papers like social media, save what interests you, and get personalized recommendations.",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "Web",
+    "offers": {
+      "@type": "AggregateOffer",
+      "lowPrice": "0",
+      "highPrice": "19",
+      "priceCurrency": "EUR",
+      "offerCount": "2"
+    },
+    "featureList": [
+      "AI-powered paper recommendations",
+      "Swipe-based paper discovery",
+      "Paper organization into projects",
+      "PDF preview and reading",
+      "Daily personalized feeds"
+    ],
+    "screenshot": "https://paperswipe.com/og-image.png"
+  };
+
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+    />
+  );
+}
+
+export function FAQPageJsonLd() {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What is PaperSwipe?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "PaperSwipe is an AI-powered research paper discovery app that helps researchers find relevant papers quickly. Swipe through papers like social media - right for interesting, left to skip."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is PaperSwipe free to use?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes! PaperSwipe has a free forever tier that includes 10 paper saves per day, 5 bookmarks, and access to New & Relevant discovery modes. You can upgrade to Alpha Lifetime for unlimited saves and AI features."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does the paper discovery work?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "PaperSwipe uses AI to learn from your swipes and preferences. The more you use it, the better it gets at recommending papers that match your research interests. You can also search for specific topics or authors."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is Today's Hot?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Today's Hot is your collection of papers you swiped right on. Papers stay in Hot for 24 hours, giving you time to review them more carefully before deciding to save to a project or let them expire."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I organize papers into projects?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes! You can create projects to organize papers by topic, research project, or any way you prefer. This helps you build a personal research library for deep-dive reading."
+        }
+      }
+    ]
+  };
+
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+    />
+  );
+}

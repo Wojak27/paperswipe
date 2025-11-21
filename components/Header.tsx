@@ -173,11 +173,17 @@ export default function Header() {
                 <Link href="/leaderboard" className={`text-sm hover:underline ${pathname === '/leaderboard' ? 'underline font-semibold' : ''}`}>
                   Leaderboard
                 </Link>
-                <Link href="/pricing" className="text-sm hover:underline">
+                <Link href="/pricing" className={`text-sm hover:underline ${pathname === '/pricing' ? 'underline font-semibold' : ''}`}>
                   Pricing
                 </Link>
                 <Link href="/about" className={`text-sm hover:underline ${pathname === '/about' ? 'underline font-semibold' : ''}`}>
                   About
+                </Link>
+                <Link href="/privacy" className={`text-sm hover:underline ${pathname === '/privacy' ? 'underline font-semibold' : ''}`}>
+                  Privacy
+                </Link>
+                <Link href="/terms" className={`text-sm hover:underline ${pathname === '/terms' ? 'underline font-semibold' : ''}`}>
+                  Terms
                 </Link>
                 <Button
                   variant="default"
@@ -279,12 +285,20 @@ export default function Header() {
                   <Link href="/leaderboard" className={`text-sm py-2 hover:text-primary ${pathname === '/leaderboard' ? 'font-semibold text-primary' : ''}`} onClick={closeMobileMenu}>
                     Leaderboard
                   </Link>
-                  <Link href="/pricing" className="text-sm py-2 hover:text-primary" onClick={closeMobileMenu}>
+                  <Link href="/pricing" className={`text-sm py-2 hover:text-primary ${pathname === '/pricing' ? 'font-semibold text-primary' : ''}`} onClick={closeMobileMenu}>
                     Pricing
                   </Link>
                   <Link href="/about" className={`text-sm py-2 hover:text-primary ${pathname === '/about' ? 'font-semibold text-primary' : ''}`} onClick={closeMobileMenu}>
                     About
                   </Link>
+                  <div className="border-t border-border pt-3 mt-2">
+                    <Link href="/privacy" className={`text-sm py-2 hover:text-primary block ${pathname === '/privacy' ? 'font-semibold text-primary' : ''}`} onClick={closeMobileMenu}>
+                      Privacy Policy
+                    </Link>
+                    <Link href="/terms" className={`text-sm py-2 hover:text-primary block ${pathname === '/terms' ? 'font-semibold text-primary' : ''}`} onClick={closeMobileMenu}>
+                      Terms of Service
+                    </Link>
+                  </div>
                   <Button
                     variant="default"
                     size="sm"
@@ -292,7 +306,7 @@ export default function Header() {
                       setShowAuthModal(true);
                       closeMobileMenu();
                     }}
-                    className="w-full"
+                    className="w-full mt-2"
                   >
                     Sign in
                   </Button>

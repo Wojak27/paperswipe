@@ -7,22 +7,23 @@ import AuthProvider from "@/components/AuthProvider";
 import CookieConsent from "@/components/CookieConsent";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { OrganizationJsonLd, WebApplicationJsonLd, FAQPageJsonLd } from "@/components/JsonLd";
+import MicrosoftClarity from "@/components/MicrosoftClarity";
 
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://paperswipe.com'),
   title: {
-    default: "PaperSwipe - AI-Powered arXiv Paper Discovery",
+    default: "PaperSwipe - AI-Powered Research Paper Discovery",
     template: "%s | PaperSwipe",
   },
-  description: "Swipe through today's arXiv papers with AI-powered recommendations. Find the good stuff fast with personalized feeds, smart exploration, and organized projects.",
+  description: "Swipe through today's research papers with AI-powered recommendations. Find the good stuff fast with personalized feeds, smart exploration, and organized projects.",
   keywords: [
-    "arxiv",
     "research papers",
     "academic papers",
     "paper discovery",
-    "machine learning",
+    "machine learning papers",
     "AI recommendations",
     "research organization",
     "paper feed",
@@ -30,6 +31,9 @@ export const metadata: Metadata = {
     "academic research",
     "tinder for papers",
     "paper swipe",
+    "research paper app",
+    "discover papers",
+    "paper reader",
   ],
   authors: [{ name: "PaperSwipe" }],
   creator: "PaperSwipe",
@@ -53,8 +57,8 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://paperswipe.com",
     siteName: "PaperSwipe",
-    title: "PaperSwipe - AI-Powered arXiv Paper Discovery",
-    description: "Swipe through today's arXiv papers with AI-powered recommendations. Find the good stuff fast.",
+    title: "PaperSwipe - AI-Powered Research Paper Discovery",
+    description: "Swipe through today's research papers with AI-powered recommendations. Find the good stuff fast.",
     images: [
       {
         url: "/og-image.png",
@@ -66,8 +70,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "PaperSwipe - AI-Powered arXiv Paper Discovery",
-    description: "Swipe through today's arXiv papers with AI-powered recommendations. Find the good stuff fast.",
+    title: "PaperSwipe - AI-Powered Research Paper Discovery",
+    description: "Swipe through today's research papers with AI-powered recommendations. Find the good stuff fast.",
     images: ["/og-image.png"],
     creator: "@paperswipe",
   },
@@ -99,6 +103,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
+      <head>
+        <OrganizationJsonLd />
+        <WebApplicationJsonLd />
+        <FAQPageJsonLd />
+      </head>
       <body className={inter.className}>
         <AuthProvider>
           <ToastProvider>
@@ -111,6 +120,7 @@ export default function RootLayout({
         </AuthProvider>
         <Analytics />
         <SpeedInsights />
+        <MicrosoftClarity />
       </body>
     </html>
   );

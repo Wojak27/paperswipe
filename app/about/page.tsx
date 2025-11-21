@@ -4,8 +4,12 @@ import { ArrowRight, Sparkles, BookOpen, Target } from "lucide-react";
 import ProfilePhoto from "@/components/ProfilePhoto";
 
 export const metadata: Metadata = {
-  title: "About",
-  description: "Learn about PaperSwipe and how it helps researchers discover papers faster using AI-powered recommendations.",
+  title: "About Us - Our Story",
+  description: "Learn about PaperSwipe and how it helps researchers discover papers faster using AI-powered recommendations. Built by a PhD researcher, for researchers.",
+  openGraph: {
+    title: "About PaperSwipe - Our Story",
+    description: "Built by a PhD researcher to solve the paper discovery problem. Learn how PaperSwipe makes research discovery fast and efficient.",
+  },
 };
 
 export default function AboutPage() {
@@ -22,7 +26,7 @@ export default function AboutPage() {
             Making Research Discovery Fast
           </h1>
           <p className="text-xl text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
-            Every day, hundreds of papers are published on arXiv. PaperSwipe helps you find the ones that matter to you.
+            Every day, hundreds of research papers are published. PaperSwipe helps you find the ones that matter to you.
           </p>
         </div>
 
@@ -32,8 +36,8 @@ export default function AboutPage() {
             <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">The Problem</h2>
             <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
               As a PhD researcher in AI and Machine Learning at WASP (Wallenberg AI, Autonomous Systems and Software Program),
-              I spend countless hours trying to stay current with the latest research. Every morning, arXiv publishes dozens
-              of new papers in my field. Reading through all the abstracts, trying to determine what's relevant, what's
+              I spend countless hours trying to stay current with the latest research. Every morning, dozens
+              of new papers are published in my field. Reading through all the abstracts, trying to determine what's relevant, what's
               groundbreaking, and what I should save for later—it's exhausting.
             </p>
             <p className="text-gray-700 dark:text-gray-300 leading-relaxed mt-4">
