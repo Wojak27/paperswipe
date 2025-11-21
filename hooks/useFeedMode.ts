@@ -35,13 +35,13 @@ export function useFeedMode() {
           .single();
 
         if (profile) {
-          setIsPro(profile.subscription_tier === 'pro');
+          setIsPro(profile.subscription_tier === 'pro' || profile.subscription_tier === 'lifetime');
 
           // Set mode from database, fallback to 'new'
           const savedMode = profile.feed_mode as FeedMode || 'new';
 
           // If user is free tier and tries to use smart mode, fall back to 'new'
-          if (savedMode === 'smart' && profile.subscription_tier !== 'pro') {
+          if (savedMode === 'smart' && profile.subscription_tier !== 'pro' && profile.subscription_tier !== 'lifetime') {
             setModeState('new');
             // Update database to reflect actual mode
             await supabase

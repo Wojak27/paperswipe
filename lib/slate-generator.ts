@@ -61,7 +61,7 @@ export async function generateSlatesForUser(
     .eq('user_id', userId)
     .single();
 
-  const isPro = profile?.subscription_tier === 'pro';
+  const isPro = profile?.subscription_tier === 'pro' || profile?.subscription_tier === 'lifetime';
 
   // Generate slates for each mode
   const newSlate = await generateNewModeSlate(userId, excludeSet, supabase);

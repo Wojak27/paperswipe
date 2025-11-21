@@ -44,18 +44,25 @@ export async function POST(request: NextRequest) {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
         const userId = session.metadata?.supabase_user_id;
+        const purchaseType = session.metadata?.purchase_type;
 
         console.log(`[Webhook] checkout.session.completed for user ${userId}`);
-        console.log(`[Webhook] Subscription ID: ${session.subscription}`);
+        console.log(`[Webhook] Mode: ${session.mode}`);
+        console.log(`[Webhook] Purchase type: ${purchaseType}`);
         console.log(`[Webhook] Payment status: ${session.payment_status}`);
 
-        if (userId) {
-          // Update user profile to Pro tier
+        if (userId && session.payment_status === 'paid') {
+          // Determine the tier based on purchase type
+          const isLifetime = purchaseType === 'lifetime' || purchaseType === 'alpha_lifetime' || session.mode === 'payment';
+          const tier = isLifetime ? 'lifetime' : 'pro';
+
+          // Update user profile
           const { data: updateData, error: updateError } = await supabase
             .from('profiles')
             .update({
-              subscription_tier: 'pro',
-              stripe_subscription_id: session.subscription as string,
+              subscription_tier: tier,
+              // For one-time payments, we don't have a subscription ID
+              stripe_subscription_id: session.subscription as string || null,
               subscription_status: 'active',
             })
             .eq('user_id', userId)
@@ -67,11 +74,13 @@ export async function POST(request: NextRequest) {
           } else if (!updateData || updateData.length === 0) {
             console.error(`[Webhook] No rows updated - profile may not exist for user ${userId}`);
           } else {
-            console.log(`[Webhook] User ${userId} upgraded to Pro successfully`);
+            console.log(`[Webhook] User ${userId} upgraded to ${tier} successfully`);
             console.log(`[Webhook] Updated profile:`, JSON.stringify(updateData[0], null, 2));
           }
-        } else {
+        } else if (!userId) {
           console.error(`[Webhook] No user_id in session metadata`);
+        } else {
+          console.error(`[Webhook] Payment not completed: ${session.payment_status}`);
         }
         break;
       }

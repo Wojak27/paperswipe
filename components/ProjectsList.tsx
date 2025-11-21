@@ -23,7 +23,7 @@ interface Project {
 
 interface ProjectsListProps {
   initialProjects: Project[];
-  tier: 'free' | 'pro';
+  tier: 'free' | 'pro' | 'lifetime';
 }
 
 export default function ProjectsList({ initialProjects, tier }: ProjectsListProps) {
@@ -34,7 +34,7 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
   const { showToast } = useToast();
 
   const customProjectsCount = projects.filter(p => !p.is_default).length;
-  const canCreateMore = tier === 'pro' || customProjectsCount < 2;
+  const canCreateMore = tier === 'pro' || tier === 'lifetime' || customProjectsCount < 2;
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,7 +74,7 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
           <p className="text-muted-foreground">
             Organize your saved papers into projects.
             {tier === 'free' && ' Free tier: 2 custom projects + default Bookmarks.'}
-            {tier === 'pro' && ' Pro tier: Unlimited projects!'}
+            {(tier === 'pro' || tier === 'lifetime') && ' Unlimited projects!'}
           </p>
         </div>
         {canCreateMore && (

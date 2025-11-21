@@ -91,18 +91,21 @@ export async function POST(request: NextRequest) {
 
     // Apply benefit to user profile
     if (promoCode.type === 'free_forever') {
-      // Upgrade to pro tier
+      // Upgrade to lifetime tier (same as paying for Alpha Lifetime)
       const { error: profileError } = await supabase
         .from('profiles')
-        .update({ subscription_tier: 'pro' })
+        .update({
+          subscription_tier: 'lifetime',
+          subscription_status: 'active',
+        })
         .eq('user_id', user.id);
 
       if (profileError) throw profileError;
 
       return NextResponse.json({
         success: true,
-        message: 'Congratulations! You now have Pro access forever!',
-        benefit: 'pro_tier',
+        message: 'Congratulations! You now have Lifetime access forever!',
+        benefit: 'lifetime_tier',
       });
     } else if (promoCode.type === 'discount') {
       return NextResponse.json({

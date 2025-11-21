@@ -29,7 +29,7 @@ export default function AlertManagementSection({ currentTier }: AlertManagementS
   const [regeneratingSlate, setRegeneratingSlate] = useState(false);
   const router = useRouter();
 
-  const isPro = currentTier === 'pro';
+  const isPro = currentTier === 'pro' || currentTier === 'lifetime';
   const activeAlertCount = alerts.filter(a => a.is_active).length;
   const canCreateMore = isPro || activeAlertCount < 1;
 

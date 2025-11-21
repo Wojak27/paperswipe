@@ -55,7 +55,29 @@ export async function POST(request: Request) {
       .single();
 
     if (profile?.stripe_customer_id) {
-      customerId = profile.stripe_customer_id;
+      // Verify the customer still exists in Stripe
+      try {
+        await stripe.customers.retrieve(profile.stripe_customer_id);
+        customerId = profile.stripe_customer_id;
+      } catch (stripeError) {
+        // Customer doesn't exist in Stripe (possibly deleted or different environment)
+        // Create a new customer
+        console.log('Stored customer not found in Stripe, creating new customer');
+        const customer = await stripe.customers.create({
+          email,
+          metadata: {
+            supabase_user_id: user.id,
+          },
+        });
+
+        customerId = customer.id;
+
+        // Update customer ID in profile
+        await serviceSupabase
+          .from('profiles')
+          .update({ stripe_customer_id: customerId })
+          .eq('user_id', user.id);
+      }
     } else {
       // Create new Stripe customer
       const customer = await stripe.customers.create({
@@ -77,14 +99,14 @@ export async function POST(request: Request) {
     // Get the app URL
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
-    // Create Checkout Session
+    // Create Checkout Session for one-time Alpha Lifetime payment
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
-      mode: 'subscription',
+      mode: 'payment', // One-time payment instead of subscription
       payment_method_types: ['card'],
       line_items: [
         {
-          price: process.env.STRIPE_PRO_PRICE_ID!,
+          price: process.env.STRIPE_ALPHA_LIFETIME_PRICE_ID!, // Alpha Lifetime €29 price
           quantity: 1,
         },
       ],
@@ -92,6 +114,7 @@ export async function POST(request: Request) {
       cancel_url: `${appUrl}/me/settings?canceled=true`,
       metadata: {
         supabase_user_id: user.id,
+        purchase_type: 'lifetime', // Track this is a lifetime purchase
       },
     });
 

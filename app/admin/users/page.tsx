@@ -15,7 +15,7 @@ interface User {
   user_id: string;
   email: string;
   display_name: string | null;
-  subscription_tier: 'free' | 'pro';
+  subscription_tier: 'free' | 'pro' | 'lifetime';
   role: 'user' | 'admin';
   created_at: string;
 }
@@ -127,12 +127,14 @@ export default function UsersPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
-                      {user.subscription_tier === 'pro' && (
+                      {(user.subscription_tier === 'pro' || user.subscription_tier === 'lifetime') && (
                         <Crown className="h-4 w-4 text-yellow-500" />
                       )}
                       <span
                         className={`text-xs px-2 py-1 rounded-full ${
-                          user.subscription_tier === 'pro'
+                          user.subscription_tier === 'lifetime'
+                            ? 'bg-purple-100 text-purple-700'
+                            : user.subscription_tier === 'pro'
                             ? 'bg-yellow-100 text-yellow-700'
                             : 'bg-gray-100 text-gray-700'
                         }`}
@@ -203,7 +205,7 @@ function EditUserDialog({
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const [subscriptionTier, setSubscriptionTier] = useState<'free' | 'pro'>(
+  const [subscriptionTier, setSubscriptionTier] = useState<'free' | 'pro' | 'lifetime'>(
     user.subscription_tier
   );
   const [role, setRole] = useState<'user' | 'admin'>(user.role);
@@ -260,14 +262,15 @@ function EditUserDialog({
             <label className="block text-sm font-medium mb-2">Subscription Tier</label>
             <select
               value={subscriptionTier}
-              onChange={(e) => setSubscriptionTier(e.target.value as 'free' | 'pro')}
+              onChange={(e) => setSubscriptionTier(e.target.value as 'free' | 'pro' | 'lifetime')}
               className="w-full px-3 py-2 border border-border rounded-md"
             >
               <option value="free">Free</option>
               <option value="pro">Pro</option>
+              <option value="lifetime">Lifetime</option>
             </select>
             <p className="text-xs text-muted-foreground mt-1">
-              Pro tier removes all quotas and limits
+              Pro and Lifetime tiers remove all quotas and limits
             </p>
           </div>
 

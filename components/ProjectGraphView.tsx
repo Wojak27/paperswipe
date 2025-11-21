@@ -116,9 +116,8 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
       // Mode 3: Show all references
       setGraphData(rawGraphData);
     }
-
-    // Reset zoom flag when filter changes so graph re-fits
-    hasZoomedRef.current = false;
+    // Note: Don't reset hasZoomedRef here - we only want to zoom-to-fit on initial project load
+    // not on every filter change, as that's disorienting
   }, [filterMode, rawGraphData]);
 
   // Handle responsive sizing
@@ -319,8 +318,10 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
           }
         }}
         cooldownTicks={100}
+        d3AlphaMin={0.05}
+        warmupTicks={50}
         onEngineStop={() => {
-          // Only zoom to fit on initial load or filter change, not on selection
+          // Only zoom to fit on initial project load, not on every interaction
           if (!hasZoomedRef.current) {
             setTimeout(() => {
               graphRef.current?.zoomToFit(400, 50);

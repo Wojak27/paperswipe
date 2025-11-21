@@ -108,7 +108,7 @@ export default function PromoCodesPage() {
                   </td>
                   <td className="px-4 py-3">
                     <span className="text-sm">
-                      {code.type === 'free_forever' ? 'Pro Forever' : 'Discount'}
+                      {code.type === 'free_forever' ? 'Lifetime' : 'Discount'}
                     </span>
                   </td>
                   <td className="px-4 py-3">
@@ -255,7 +255,7 @@ function CreatePromoCodeDialog({
               onChange={(e) => setType(e.target.value as 'discount' | 'free_forever')}
               className="w-full px-3 py-2 border border-border rounded-md"
             >
-              <option value="free_forever">Pro Forever</option>
+              <option value="free_forever">Lifetime Access</option>
               <option value="discount">Discount</option>
             </select>
           </div>

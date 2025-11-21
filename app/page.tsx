@@ -34,7 +34,8 @@ const DEMO_PAPERS: ArxivPaper[] = [
     categories: ["cs.DL"],
     published_at: "2013-07-03T05:33:36Z",
     pdf_url: "/HowtoReadPaper.pdf",
-    abs_url: "https://web.stanford.edu/class/ee384m/Handouts/HowtoReadPaper.pdf",
+    abs_url:
+      "https://web.stanford.edu/class/ee384m/Handouts/HowtoReadPaper.pdf",
   },
   {
     id: "demo-attention",
@@ -126,8 +127,8 @@ export default function LandingPage() {
               </h1>
 
               <p className="text-lg text-slate-600 max-w-xl m-auto">
-                Swipe through research papers like you swipe through social media.
-                Save what interests you, skip what doesn't. AI-powered
+                Swipe through research papers like you swipe through social
+                media. Save what interests you, skip what doesn't. AI-powered
                 recommendations help you find breakthrough research in your
                 field.
               </p>
@@ -288,9 +289,9 @@ export default function LandingPage() {
               title="AI-Powered Discovery"
               gradient="from-purple-500 to-indigo-500"
             >
-              Smart algorithms learn from your swipes to surface papers that match
-              your research interests—helping you discover relevant work you might
-              otherwise miss.
+              Smart algorithms learn from your swipes to surface papers that
+              match your research interests—helping you discover relevant work
+              you might otherwise miss.
             </FeatureCard>
 
             <FeatureCard
@@ -298,8 +299,8 @@ export default function LandingPage() {
               title="Save Hours Every Week"
               gradient="from-amber-500 to-orange-500"
             >
-              Triage 50+ papers in minutes instead of hours. Swipe, save, and move on—
-              no more drowning in endless paper feeds.
+              Triage 50+ papers in minutes instead of hours. Swipe, save, and
+              move on— no more drowning in endless paper feeds.
             </FeatureCard>
 
             <FeatureCard
@@ -307,8 +308,9 @@ export default function LandingPage() {
               title="Stay Up to Date"
               gradient="from-blue-500 to-cyan-500"
             >
-              Never miss important papers in your field. Get daily feeds tailored to
-              your interests and build your personal research library as you swipe.
+              Never miss important papers in your field. Get daily feeds
+              tailored to your interests and build your personal research
+              library as you swipe.
             </FeatureCard>
           </div>
         </div>
@@ -355,10 +357,11 @@ export default function LandingPage() {
               🎉 Alpha Launch Special
             </div>
             <h2 className="text-3xl sm:text-4xl font-bold mb-4">
-              Get Lifetime Access for €19
+              Get Lifetime Access for €29
             </h2>
             <p className="text-lg text-slate-600 max-w-2xl mx-auto">
-              Start free forever. Upgrade to Alpha Lifetime for unlimited saves and AI features.
+              Start free forever. Upgrade to Alpha Lifetime for unlimited saves
+              and AI features.
             </p>
           </div>
 
@@ -381,24 +384,30 @@ export default function LandingPage() {
                     <li className="flex items-start gap-3">
                       <CheckCircle className="h-5 w-5 text-green-500 flex-shrink-0 mt-0.5" />
                       <span>
-                        <strong>Alpha Lifetime (€19):</strong> Unlimited saves and
-                        bookmarks, Smart AI recommendations, advanced vector
+                        <strong>Alpha Lifetime (€29):</strong> Unlimited saves
+                        and bookmarks, Smart AI recommendations, advanced vector
                         search, 5GB PDF storage
                       </span>
                     </li>
                   </ul>
                 </div>
 
-                <div className="text-center md:text-left">
+                <div className="text-center">
                   <div className="inline-block rounded-2xl bg-gradient-to-br from-purple-600 to-pink-600 p-8 text-white shadow-2xl">
                     <p className="text-sm uppercase tracking-wide text-purple-200 mb-2">
                       🚀 Alpha Special
                     </p>
                     <p className="text-4xl font-bold mb-1">
-                      €19<span className="text-xl font-normal ml-2 line-through opacity-60">€99</span>
+                      €29
+                      <span className="text-xl font-normal ml-2 line-through opacity-60">
+                        €99
+                      </span>
                     </p>
-                    <p className="text-sm text-purple-100 mb-6">
+                    <p className="text-sm text-purple-100 mb-2">
                       One-time • Lifetime access
+                    </p>
+                    <p className="text-xs text-amber-300 mb-4">
+                      After Alpha: €19/month subscription
                     </p>
                     <Link
                       href="/pricing"

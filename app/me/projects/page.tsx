@@ -32,7 +32,7 @@ export default async function ProjectsPage() {
     .eq('user_id', user.id)
     .single();
 
-  const tier = profile?.subscription_tier || 'free';
+  const tier = (profile?.subscription_tier || 'free') as 'free' | 'pro' | 'lifetime';
   const projectsWithCounts = projects?.map(p => ({
     ...p,
     paperCount: p.project_papers?.[0]?.count || 0,

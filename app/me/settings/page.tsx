@@ -70,16 +70,26 @@ export default async function SettingsPage() {
           <div>
             <label className="text-sm text-muted-foreground">Subscription Tier</label>
             <div className="flex items-center gap-2 mt-1">
-              {tier === 'pro' && <Crown className="w-4 h-4 text-yellow-500" />}
+              {(tier === 'pro' || tier === 'lifetime') && <Crown className="w-4 h-4 text-yellow-500" />}
               <span className="text-base font-medium capitalize">
-                {tier}
+                {tier === 'lifetime' ? 'Lifetime' : tier}
               </span>
+              {tier === 'lifetime' && (
+                <span className="px-2 py-0.5 bg-gradient-to-r from-purple-500/20 to-pink-500/20 text-purple-600 dark:text-purple-400 text-xs rounded-full font-semibold">
+                  Forever Yours
+                </span>
+              )}
               {tier === 'pro' && (
                 <span className="px-2 py-0.5 bg-yellow-500/10 text-yellow-500 text-xs rounded-full">
                   Premium
                 </span>
               )}
             </div>
+            {tier === 'lifetime' && (
+              <p className="text-xs text-muted-foreground mt-1">
+                Thank you for being an early supporter! You have lifetime access to all premium features.
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -99,15 +109,17 @@ export default async function SettingsPage() {
         <TagManagementSection />
       </div>
 
-      {/* Promo Code Section */}
-      <div className="mb-8 p-6 bg-card border border-border rounded-lg">
-        <h2 className="text-xl font-semibold mb-2">Promo Code</h2>
-        <p className="text-sm text-muted-foreground mb-4">
-          Have a promo code? Redeem it here to unlock premium features.
-        </p>
+      {/* Promo Code Section - only show for free tier users */}
+      {tier === 'free' && (
+        <div className="mb-8 p-6 bg-card border border-border rounded-lg">
+          <h2 className="text-xl font-semibold mb-2">Promo Code</h2>
+          <p className="text-sm text-muted-foreground mb-4">
+            Have a promo code? Redeem it here to unlock premium features.
+          </p>
 
-        <PromoCodeInput />
-      </div>
+          <PromoCodeInput />
+        </div>
+      )}
 
       {/* Redemption History */}
       {redeemedCodes.length > 0 && (
@@ -124,7 +136,7 @@ export default async function SettingsPage() {
                   <p className="font-mono font-semibold">{redemption.code}</p>
                   <p className="text-xs text-muted-foreground">
                     {redemption.promo_codes.type === 'free_forever'
-                      ? 'Lifetime Pro Access'
+                      ? 'Lifetime Access'
                       : `${redemption.promo_codes.discount_percent}% Discount`}
                   </p>
                 </div>

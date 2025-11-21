@@ -86,7 +86,7 @@ export default function PricingPage() {
                 <h2 className="text-2xl font-bold">Alpha Lifetime</h2>
               </div>
               <div className="flex items-baseline gap-1 mb-2">
-                <span className="text-4xl font-bold">€19</span>
+                <span className="text-4xl font-bold">€29</span>
                 <span className="text-muted-foreground line-through ml-2 text-xl">€99</span>
               </div>
               <p className="text-sm font-semibold text-primary mb-1">
@@ -94,6 +94,9 @@ export default function PricingPage() {
               </p>
               <p className="text-sm text-muted-foreground">
                 Special price for early supporters during Alpha
+              </p>
+              <p className="text-xs text-amber-600 dark:text-amber-400 mt-2 font-medium">
+                After Alpha: €19/month subscription
               </p>
             </div>
 
@@ -262,7 +265,7 @@ export default function PricingPage() {
             </Link>
             <Link href="/pro">
               <Button size="lg" className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700">
-                Get Lifetime Access - €19
+                Get Lifetime Access - €29
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Button>
             </Link>

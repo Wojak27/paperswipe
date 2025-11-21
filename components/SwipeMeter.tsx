@@ -14,7 +14,7 @@ export default function SwipeMeter() {
     );
   }
 
-  const isPro = subscriptionTier === 'pro';
+  const isPro = subscriptionTier === 'pro' || subscriptionTier === 'lifetime';
 
   return (
     <div className="flex items-center gap-4 text-xs">
