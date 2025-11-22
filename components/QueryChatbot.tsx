@@ -36,6 +36,8 @@ export default function QueryChatbot({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const dragCounter = useRef(0);
+  const [isFirstMessageAnimating, setIsFirstMessageAnimating] = useState(false);
+  const [thinkingMessage, setThinkingMessage] = useState("");
 
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const placeholders = [
@@ -251,6 +253,14 @@ export default function QueryChatbot({
       messageContent = userMessage ? `${userMessage}\n\n${pdfText}` : pdfText;
     }
 
+    // Trigger animation for first message
+    const isFirstMessage = messages.length === 0;
+    if (isFirstMessage) {
+      setIsFirstMessageAnimating(true);
+      // Reset animation state after animation completes
+      setTimeout(() => setIsFirstMessageAnimating(false), 500);
+    }
+
     setInput("");
     const fileToRemove = uploadedFile;
     setUploadedFile(null);
@@ -258,6 +268,7 @@ export default function QueryChatbot({
       fileInputRef.current.value = "";
     }
     setIsLoading(true);
+    setThinkingMessage("Analyzing your interests...");
 
     // Add user message to chat
     const newMessages: Message[] = [
@@ -274,6 +285,7 @@ export default function QueryChatbot({
 
     try {
       console.log("[QueryChatbot] Making API request...");
+      setThinkingMessage("Crafting search queries...");
       const response = await fetch("/api/generate-query", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -286,6 +298,7 @@ export default function QueryChatbot({
       console.log("[QueryChatbot] Response status:", response.status);
 
       const data = await response.json();
+      setThinkingMessage("Finding relevant papers...");
 
       console.log("[QueryChatbot] API Response data:", data);
 
@@ -332,8 +345,8 @@ export default function QueryChatbot({
       className={`flex flex-col bg-white dark:bg-gray-900 transition-all duration-500 ease-out relative ${
         isInDeckTab
           ? messages.length === 0
-            ? "h-auto" // Centered initially
-            : "h-full" // Full height after first message
+            ? "h-full justify-center" // Vertically centered when empty
+            : "h-full min-h-0" // Full height after first message, min-h-0 enables flex shrinking for scroll
           : "max-h-[700px] rounded-xl border border-gray-200 dark:border-gray-700 shadow-lg h-full"
       }`}
       onDragEnter={handleDragEnter}
@@ -396,7 +409,7 @@ export default function QueryChatbot({
       )}
 
       {/* Chat messages */}
-      <div className="flex-1 overflow-y-auto">
+      <div className={`flex-1 overflow-y-auto min-h-0 scrollbar-hidden-until-hover ${messages.length === 0 ? 'hidden' : ''}`}>
         {messages.map((msg, idx) => (
           <div
             key={idx}
@@ -404,9 +417,9 @@ export default function QueryChatbot({
               msg.role === "assistant"
                 ? "bg-white dark:bg-gray-900"
                 : "bg-gray-50 dark:bg-gray-800/50"
-            }`}
+            } ${idx === 0 && isFirstMessageAnimating ? 'animate-slideUpFirst' : ''}`}
           >
-            <div className="max-w-3xl mx-auto px-4 py-6 md:px-6 flex gap-4 md:gap-6 animate-fadeIn">
+            <div className={`max-w-3xl mx-auto px-4 py-6 md:px-6 flex gap-4 md:gap-6 ${idx === 0 && messages.length === 1 ? 'animate-slideUpFadeIn' : 'animate-fadeIn'}`}>
               {/* Avatar */}
               <div className="flex-shrink-0">
                 {msg.role === "user" ? (
@@ -535,21 +548,10 @@ export default function QueryChatbot({
                   </div>
                 </div>
               </div>
-              <div className="flex-1 flex items-center gap-2">
-                <div className="flex gap-1">
-                  <div
-                    className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce"
-                    style={{ animationDelay: "0ms" }}
-                  ></div>
-                  <div
-                    className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce"
-                    style={{ animationDelay: "150ms" }}
-                  ></div>
-                  <div
-                    className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce"
-                    style={{ animationDelay: "300ms" }}
-                  ></div>
-                </div>
+              <div className="flex-1 flex items-center">
+                <span className="text-sm font-medium text-emerald-600 dark:text-emerald-400 animate-pulse">
+                  {thinkingMessage || "Analyzing your interests..."}
+                </span>
               </div>
             </div>
           </div>

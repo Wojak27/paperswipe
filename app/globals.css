@@ -164,3 +164,41 @@ input::placeholder {
 .animate-loadingBar {
   animation: loadingBar 1.5s ease-in-out infinite;
 }
+
+/* Hidden scrollbar that appears on hover */
+.scrollbar-hidden-until-hover {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color 0.3s ease;
+}
+
+.scrollbar-hidden-until-hover:hover {
+  scrollbar-color: rgba(156, 163, 175, 0.5) transparent;
+}
+
+.dark .scrollbar-hidden-until-hover:hover {
+  scrollbar-color: rgba(75, 85, 99, 0.5) transparent;
+}
+
+/* Webkit browsers */
+.scrollbar-hidden-until-hover::-webkit-scrollbar {
+  width: 6px;
+}
+
+.scrollbar-hidden-until-hover::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-hidden-until-hover::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 3px;
+  transition: background 0.3s ease;
+}
+
+.scrollbar-hidden-until-hover:hover::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.5);
+}
+
+.dark .scrollbar-hidden-until-hover:hover::-webkit-scrollbar-thumb {
+  background: rgba(75, 85, 99, 0.5);
+}
