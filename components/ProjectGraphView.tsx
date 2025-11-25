@@ -20,6 +20,8 @@ interface GraphNode {
   val: number;
   color: string;
   inProject: boolean;
+  citationCount?: number;
+  publishedAt?: string;
 }
 
 interface GraphLink {
@@ -38,7 +40,8 @@ interface ProjectGraphViewProps {
   papers?: any[];
   selectedPaperId?: string | null;
   filterMode?: 1 | 2 | 3;
-  onNodeClick?: (paperId: string, isExternal: boolean) => void;
+  timeBasedLayout?: boolean;
+  onNodeClick?: (paperId: string, isExternal: boolean, nodeData?: GraphNode) => void;
 }
 
 // Helper function to convert hex color to RGB values
@@ -52,7 +55,7 @@ function hexToRgb(hex: string): [number, number, number] {
   ];
 }
 
-export default function ProjectGraphView({ projectId, selectedPaperId, filterMode = 1, onNodeClick }: ProjectGraphViewProps) {
+export default function ProjectGraphView({ projectId, selectedPaperId, filterMode = 1, timeBasedLayout = false, onNodeClick }: ProjectGraphViewProps) {
   const [rawGraphData, setRawGraphData] = useState<GraphData>({ nodes: [], links: [] });
   const [graphData, setGraphData] = useState<GraphData>({ nodes: [], links: [] });
   const [loading, setLoading] = useState(true);
@@ -202,6 +205,26 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
         graphData={graphData}
         width={dimensions.width}
         height={dimensions.height}
+        onEngineTick={timeBasedLayout ? () => {
+          // When time-based layout is enabled, constrain X position by publication date
+          const nodes = graphData.nodes.filter(n => n.publishedAt);
+          if (nodes.length === 0) return;
+
+          const dates = nodes.map(n => new Date(n.publishedAt!).getTime());
+          const minDate = Math.min(...dates);
+          const maxDate = Math.max(...dates);
+          const dateRange = maxDate - minDate || 1;
+
+          // Pull nodes toward their time-based X position
+          graphData.nodes.forEach((node: any) => {
+            if (node.publishedAt && node.x !== undefined) {
+              const nodeDate = new Date(node.publishedAt).getTime();
+              const targetX = ((nodeDate - minDate) / dateRange) * (dimensions.width - 100) + 50;
+              // Gradually move toward target X position
+              node.x += (targetX - node.x) * 0.1;
+            }
+          });
+        } : undefined}
         nodeLabel={(node: any) => {
           // Format label for hover tooltip - handle all formats defensively
           const name = node.name;
@@ -255,12 +278,15 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
           const isSelected = selectedPaperId && node.id === selectedPaperId;
           const isHovered = hoveredNodeRef.current === node.id;
 
+          // Use node.val for dynamic sizing (logarithmically scaled based on citations)
+          const nodeRadius = node.val || 8;
+
           // Draw selection ring if selected
           if (isSelected) {
             ctx.strokeStyle = 'hsl(var(--primary))';
             ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.arc(node.x, node.y, 11, 0, 2 * Math.PI, false);
+            ctx.arc(node.x, node.y, nodeRadius + 3, 0, 2 * Math.PI, false);
             ctx.stroke();
           }
 
@@ -275,7 +301,7 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
           const [r, g, b] = hexToRgb(color);
           ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${nodeOpacity})`;
           ctx.beginPath();
-          ctx.arc(node.x, node.y, 8, 0, 2 * Math.PI, false);
+          ctx.arc(node.x, node.y, nodeRadius, 0, 2 * Math.PI, false);
           ctx.fill();
 
           // Zoom-aware label display: show project papers always, external only when zoomed in
@@ -284,12 +310,13 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
           if (shouldShowLabel) {
             const textWidth = ctx.measureText(label).width;
             const bckgDimensions = [textWidth, fontSize].map(n => n + fontSize * 0.2);
+            const labelOffset = nodeRadius + 4; // Position label below the node
 
             // Draw label background
             ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
             ctx.fillRect(
               node.x - bckgDimensions[0] / 2,
-              node.y + 12,
+              node.y + labelOffset,
               bckgDimensions[0],
               bckgDimensions[1]
             );
@@ -301,15 +328,15 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
             ctx.fillText(
               label,
               node.x,
-              node.y + 12 + bckgDimensions[1] / 2
+              node.y + labelOffset + bckgDimensions[1] / 2
             );
           }
         }}
         onNodeClick={(node: any) => {
           if (onNodeClick) {
             // Use callback to update paper preview
-            // Pass whether this is an external citation (not in project)
-            onNodeClick(node.id, !node.inProject);
+            // Pass whether this is an external citation (not in project) and full node data
+            onNodeClick(node.id, !node.inProject, node as GraphNode);
           } else {
             // Fallback: Navigate to paper detail page only for project papers
             if (node.inProject) {
@@ -317,9 +344,11 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
             }
           }
         }}
-        cooldownTicks={100}
-        d3AlphaMin={0.05}
-        warmupTicks={50}
+        cooldownTicks={200}
+        d3AlphaMin={0.001}
+        d3AlphaDecay={0.02}
+        d3VelocityDecay={0.4}
+        warmupTicks={100}
         onEngineStop={() => {
           // Only zoom to fit on initial project load, not on every interaction
           if (!hasZoomedRef.current) {

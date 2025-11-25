@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { Button } from './ui/button';
-import { Loader2, MoreVertical, RotateCw } from 'lucide-react';
+import { Loader2, MoreVertical, RotateCw, X, FileText, Info } from 'lucide-react';
 import ProjectGraphView from './ProjectGraphView';
 import {
   DropdownMenu,
@@ -49,16 +50,59 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   const [papers, setPapers] = useState<PaperListPaper[]>(papersWithSavedAt);
   const [selectedPaper, setSelectedPaper] = useState<PaperListPaper | null>(papersWithSavedAt[0] || null);
   const [selectedExternalCitation, setSelectedExternalCitation] = useState<string | null>(null);
-  const [showGraph, setShowGraph] = useState(false);
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  // Initialize showGraph from URL query parameter
+  const [showGraph, setShowGraph] = useState(() => searchParams.get('view') === 'graph');
   const [graphFilterMode, setGraphFilterMode] = useState<1 | 2 | 3>(1);
   const [extractingCitations, setExtractingCitations] = useState(false);
-  const [extractionProgress, setExtractionProgress] = useState({ current: 0, total: 0 });
-  const [showDebugMenu, setShowDebugMenu] = useState(false);
+
+  // Sync URL when showGraph changes
+  useEffect(() => {
+    const currentView = searchParams.get('view');
+    const shouldBeGraph = showGraph;
+
+    if (shouldBeGraph && currentView !== 'graph') {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set('view', 'graph');
+      router.replace(`?${params.toString()}`, { scroll: false });
+    } else if (!shouldBeGraph && currentView === 'graph') {
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete('view');
+      router.replace(`?${params.toString()}`, { scroll: false });
+    }
+  }, [showGraph, searchParams, router]);
+
+  // Trigger citation extraction on initial load if graph view is requested
+  useEffect(() => {
+    const initialView = searchParams.get('view');
+    if (initialView === 'graph' && !extractingCitations) {
+      // Trigger extraction for initial graph view
+      const extractCitations = async () => {
+        setExtractingCitations(true);
+        try {
+          await fetch(`/api/projects/${projectId}/extract-citations`, {
+            method: 'POST',
+          });
+        } catch (error) {
+          console.error('[Citation Extraction] Error on initial load:', error);
+        } finally {
+          setExtractingCitations(false);
+        }
+      };
+      extractCitations();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Only run on mount
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
   const [showTagSelector, setShowTagSelector] = useState(false);
   const [selectedPaperForTags, setSelectedPaperForTags] = useState<PaperListPaper | null>(null);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
+  const [sidePanelView, setSidePanelView] = useState<'info' | 'pdf'>('info');
+  const [timeBasedLayout, setTimeBasedLayout] = useState(false);
+  const [selectedCitationCount, setSelectedCitationCount] = useState<number | undefined>(undefined);
   const { layout, swapLayout } = useLayoutPreference();
   const { showToast } = useToast();
   const { setQuota } = useQuotaStore();
@@ -70,7 +114,6 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     }
 
     setExtractingCitations(true);
-    setShowDebugMenu(false);
 
     try {
       const response = await fetch(`/api/projects/${projectId}/extract-citations/force`, {
@@ -109,9 +152,9 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   // Handle graph toggle with automatic citation extraction
   const handleGraphToggle = async () => {
     if (!showGraph) {
-      // Switching to graph view - check if citations need extraction
+      // Switching to graph view - show layout immediately, then extract citations
+      setShowGraph(true);
       setExtractingCitations(true);
-      setExtractionProgress({ current: 0, total: papers.length });
 
       try {
         const response = await fetch(`/api/projects/${projectId}/extract-citations`, {
@@ -145,7 +188,6 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
         // Continue to show graph even if extraction fails
       } finally {
         setExtractingCitations(false);
-        setShowGraph(true);
       }
     } else {
       // Switching back to list view
@@ -461,6 +503,309 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   // Map layout preference to component layout
   const componentLayout: 'list-left' | 'pdf-left' = layout === 'list-left' ? 'list-left' : 'pdf-left';
 
+  // Full-width graph view with side panel
+  if (showGraph) {
+    return (
+      <div className="w-full">
+        <div className="flex gap-4" style={{ height: 'calc(100vh - 180px)' }}>
+          {/* Graph takes most of the space */}
+          <div className="flex-1 flex flex-col min-w-0">
+            {/* Graph controls bar */}
+            <div className="flex items-center justify-between mb-3 pb-2 border-b">
+              <div className="flex items-center gap-2">
+                <Button
+                  onClick={handleGraphToggle}
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 text-xs"
+                  disabled={extractingCitations}
+                >
+                  Papers
+                </Button>
+                <span className="text-xs text-muted-foreground">
+                  {papers.length} {papers.length === 1 ? 'paper' : 'papers'}
+                </span>
+              </div>
+
+              {/* Graph filter menu */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0"
+                    disabled={extractingCitations}
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
+                    Graph Filter
+                  </div>
+                  <DropdownMenuItem onClick={() => setGraphFilterMode(1)}>
+                    <input
+                      type="radio"
+                      checked={graphFilterMode === 1}
+                      onChange={() => {}}
+                      className="h-4 w-4 mr-2"
+                    />
+                    <div className="flex flex-col">
+                      <span>Project Papers Only</span>
+                      <span className="text-xs text-muted-foreground">Direct connections only</span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setGraphFilterMode(2)}>
+                    <input
+                      type="radio"
+                      checked={graphFilterMode === 2}
+                      onChange={() => {}}
+                      className="h-4 w-4 mr-2"
+                    />
+                    <div className="flex flex-col">
+                      <span>Connecting References</span>
+                      <span className="text-xs text-muted-foreground">References cited by 2+ papers</span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setGraphFilterMode(3)}>
+                    <input
+                      type="radio"
+                      checked={graphFilterMode === 3}
+                      onChange={() => {}}
+                      className="h-4 w-4 mr-2"
+                    />
+                    <div className="flex flex-col">
+                      <span>All References</span>
+                      <span className="text-xs text-muted-foreground">Show all cited papers</span>
+                    </div>
+                  </DropdownMenuItem>
+                  <div className="border-t my-1"></div>
+                  <DropdownMenuItem onClick={() => setTimeBasedLayout(!timeBasedLayout)}>
+                    <input
+                      type="checkbox"
+                      checked={timeBasedLayout}
+                      onChange={() => {}}
+                      className="h-4 w-4 mr-2"
+                    />
+                    <div className="flex flex-col">
+                      <span>Time-based Layout</span>
+                      <span className="text-xs text-muted-foreground">Order by publication date (X-axis)</span>
+                    </div>
+                  </DropdownMenuItem>
+                  <div className="border-t my-1"></div>
+                  <DropdownMenuItem onClick={handleForceRefresh} disabled={extractingCitations}>
+                    <RotateCw className="h-4 w-4 mr-2" />
+                    Force Refresh Citations
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+            {/* Graph area - full width */}
+            <div className="flex-1 overflow-hidden">
+              {extractingCitations ? (
+                <div className="flex items-center justify-center h-full border border-border rounded-lg bg-secondary/20">
+                  <div className="text-center max-w-md px-6">
+                    <div className="mb-4 flex justify-center">
+                      <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                    </div>
+                    <h3 className="text-lg font-semibold mb-2">Extracting Citations</h3>
+                    <p className="text-sm text-muted-foreground mb-4">
+                      Analyzing your papers to discover referenced works and build the citation network...
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      This may take a moment for the first time. Results will be cached for future use.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <ProjectGraphView
+                  projectId={projectId}
+                  papers={papers}
+                  selectedPaperId={selectedPaper?.id || selectedExternalCitation || null}
+                  filterMode={graphFilterMode}
+                  timeBasedLayout={timeBasedLayout}
+                  onNodeClick={(nodeId, isExternal, nodeData) => {
+                    // Store citation count from node data
+                    setSelectedCitationCount(nodeData?.citationCount);
+                    if (isExternal) {
+                      setSelectedExternalCitation(nodeId);
+                      setSelectedPaper(null);
+                    } else {
+                      const paper = papers.find(p => p.id === nodeId);
+                      if (paper) {
+                        setSelectedPaper(paper);
+                        setSelectedExternalCitation(null);
+                      }
+                    }
+                  }}
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Side panel for paper details - shows when paper is selected */}
+          {(selectedPaper || selectedExternalCitation) && (
+            <div className="w-[450px] flex-shrink-0 border border-border rounded-lg overflow-hidden bg-background flex flex-col">
+              {/* Panel header with tabs */}
+              <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/30">
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant={sidePanelView === 'info' ? 'secondary' : 'ghost'}
+                    size="sm"
+                    className="h-7 text-xs gap-1.5"
+                    onClick={() => setSidePanelView('info')}
+                  >
+                    <Info className="h-3.5 w-3.5" />
+                    Info
+                  </Button>
+                  {selectedPaper && (
+                    <Button
+                      variant={sidePanelView === 'pdf' ? 'secondary' : 'ghost'}
+                      size="sm"
+                      className="h-7 text-xs gap-1.5"
+                      onClick={() => setSidePanelView('pdf')}
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                      PDF
+                    </Button>
+                  )}
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 w-7 p-0 flex-shrink-0"
+                  onClick={() => {
+                    setSelectedPaper(null);
+                    setSelectedExternalCitation(null);
+                    setSidePanelView('info');
+                  }}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+
+              {/* Panel content */}
+              <div className="flex-1 overflow-hidden">
+                {sidePanelView === 'info' ? (
+                  // Info view - show metadata
+                  selectedExternalCitation ? (
+                    <PaperMetadataView
+                      citationId={selectedExternalCitation}
+                      projectId={projectId}
+                      onPaperAdded={handlePaperAdded}
+                      onClose={() => {
+                        setSelectedExternalCitation(null);
+                        setSidePanelView('info');
+                      }}
+                    />
+                  ) : selectedPaper ? (
+                    <div className="h-full overflow-y-auto p-4">
+                      {/* Header with title and arXiv link */}
+                      <div className="flex items-start justify-between gap-3 mb-3">
+                        <h2 className="text-lg font-semibold leading-tight flex-1">{selectedPaper.title}</h2>
+                        <a
+                          href={`https://arxiv.org/abs/${selectedPaper.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-shrink-0 px-2.5 py-1 text-xs font-medium bg-primary text-primary-foreground rounded hover:bg-primary/90 transition-colors"
+                        >
+                          View on arXiv
+                        </a>
+                      </div>
+
+                      <div className="space-y-4 text-sm">
+                        {/* Authors */}
+                        <div>
+                          <h4 className="font-medium text-muted-foreground mb-1">Authors</h4>
+                          <p className="text-foreground">{selectedPaper.authors?.join(', ') || 'Unknown'}</p>
+                        </div>
+
+                        {/* Categories */}
+                        {selectedPaper.categories && selectedPaper.categories.length > 0 && (
+                          <div>
+                            <h4 className="font-medium text-muted-foreground mb-1">Categories</h4>
+                            <div className="flex flex-wrap gap-1">
+                              {selectedPaper.categories.map((cat, i) => (
+                                <span key={i} className="px-2 py-0.5 bg-secondary text-secondary-foreground rounded text-xs">
+                                  {cat}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Published date and Citations */}
+                        <div className="flex gap-6">
+                          <div>
+                            <h4 className="font-medium text-muted-foreground mb-1">Published</h4>
+                            <p className="text-foreground">
+                              {selectedPaper.published_at
+                                ? new Date(selectedPaper.published_at).toLocaleDateString('en-US', {
+                                    year: 'numeric',
+                                    month: 'long',
+                                    day: 'numeric'
+                                  })
+                                : 'Unknown'}
+                            </p>
+                          </div>
+                          {selectedCitationCount !== undefined && (
+                            <div>
+                              <h4 className="font-medium text-muted-foreground mb-1">Citations</h4>
+                              <p className="text-foreground font-semibold">
+                                {selectedCitationCount} {selectedCitationCount === 1 ? 'paper' : 'papers'} cite this
+                              </p>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Abstract */}
+                        <div>
+                          <h4 className="font-medium text-muted-foreground mb-1">Abstract</h4>
+                          <p className="text-foreground text-sm leading-relaxed">{selectedPaper.abstract}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ) : null
+                ) : (
+                  // PDF view
+                  <PDFCacheProvider>
+                    <PaperPdfViewer paper={selectedPaper!} />
+                  </PDFCacheProvider>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Dialogs */}
+        <BookmarkDialog
+          open={showBookmarkDialog}
+          onClose={() => setShowBookmarkDialog(false)}
+          onConfirm={handleProjectConfirm}
+          paperTitle={selectedPaper?.title || ''}
+        />
+
+        <TagSelector
+          open={showTagSelector}
+          onClose={() => setShowTagSelector(false)}
+          paperId={selectedPaperForTags?.id || ''}
+          paperTitle={selectedPaperForTags?.title || ''}
+          onTagsSaved={(newTags) => {
+            if (selectedPaperForTags) {
+              setPapers(prev =>
+                prev.map(p =>
+                  p.id === selectedPaperForTags.id ? { ...p, tags: newTags } : p
+                )
+              );
+            }
+          }}
+        />
+      </div>
+    );
+  }
+
+  // Standard list view with resizable layout
   return (
     <div className="w-full">
       {/* Unified view using reusable layout component */}

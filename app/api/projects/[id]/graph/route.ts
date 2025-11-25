@@ -9,6 +9,8 @@ interface GraphNode {
   val: number;
   color: string;
   inProject: boolean; // Flag to indicate if this is a project paper or external citation
+  citationCount?: number; // Number of times this paper is cited
+  publishedAt?: string; // Published date for time-based layout
 }
 
 interface GraphLink {
@@ -56,7 +58,8 @@ export async function GET(
           title,
           authors,
           categories,
-          cited_papers
+          cited_papers,
+          published_at
         )
       `)
       .eq('project_id', params.id);
@@ -83,18 +86,61 @@ export async function GET(
     const paperIdsSet = new Set(papers.map((p: any) => p.id));
     const externalCitations = new Set<string>();
 
-    // Step 1: Create nodes for project papers (blue)
+    // Step 1: First pass - count incoming citations for each project paper
+    const projectPaperCitationCounts = new Map<string, number>();
+    papers.forEach((paper: any) => projectPaperCitationCounts.set(paper.id, 0));
+
+    // Count how many times each project paper is cited by other project papers
+    for (const paper of papers) {
+      const citedPapers = paper.cited_papers || [];
+      for (const citation of citedPapers) {
+        let citationId: string;
+        if (typeof citation === 'string') {
+          if (citation.startsWith('{') && citation.includes('"id"')) {
+            try {
+              const parsed = JSON.parse(citation);
+              citationId = parsed.id;
+            } catch {
+              citationId = citation;
+            }
+          } else {
+            citationId = citation;
+          }
+        } else if (citation && typeof citation === 'object') {
+          citationId = citation.id;
+        } else {
+          continue;
+        }
+        // If this citation is a project paper, increment its count
+        if (paperIdsSet.has(citationId)) {
+          projectPaperCitationCounts.set(
+            citationId,
+            (projectPaperCitationCounts.get(citationId) || 0) + 1
+          );
+        }
+      }
+    }
+
+    // Step 2: Create nodes for project papers (blue) with logarithmic sizing
     papers.forEach((paper: any) => {
+      const citationCount = projectPaperCitationCounts.get(paper.id) || 0;
+      // Logarithmic scaling: base size + log bonus
+      // Project papers are larger than external ones (base 8 vs base 4)
+      const logSize = Math.log(citationCount + 1) / Math.log(2);
+      const nodeVal = 8 + (logSize * 3); // Ranges from 8 to ~14+ based on citation count
+
       nodes.push({
         id: paper.id,
         name: paper.title.length > 50 ? paper.title.substring(0, 50) + '...' : paper.title,
-        val: 10,
+        val: nodeVal,
         color: '#3b82f6', // Blue for project papers
-        inProject: true
+        inProject: true,
+        citationCount,
+        publishedAt: paper.published_at
       });
     });
 
-    // Step 2: Process citations for each paper
+    // Step 3: Process citations for each paper
     // Build a map to store external citation metadata (id -> title)
     const externalCitationMetadata = new Map<string, string | undefined>();
 
@@ -158,7 +204,7 @@ export async function GET(
       }
     }
 
-    // Step 3: Create grey nodes for external citations
+    // Step 4: Create grey nodes for external citations
     // First, count how many times each external citation is referenced
     const externalCitationCounts = new Map<string, number>();
     externalCitations.forEach((citationId) => {
@@ -209,7 +255,8 @@ export async function GET(
         name: displayName,
         val: nodeVal, // Now based on logarithmic citation count
         color: '#9ca3af', // Grey for external citations
-        inProject: false
+        inProject: false,
+        citationCount
       });
     });
 

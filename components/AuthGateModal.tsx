@@ -18,7 +18,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [azureLoading, setAzureLoading] = useState(false);
+  // const [azureLoading, setAzureLoading] = useState(false); // Commented out - Microsoft login disabled
   const [emailSent, setEmailSent] = useState(false);
   const [showOtpInput, setShowOtpInput] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
@@ -151,41 +151,42 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
     }
   };
 
-  const handleAzureLogin = async () => {
-    setAzureLoading(true);
-    try {
-      const supabase = createClient();
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
+  // Microsoft/Azure login commented out for now
+  // const handleAzureLogin = async () => {
+  //   setAzureLoading(true);
+  //   try {
+  //     const supabase = createClient();
+  //     const appUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
 
-      // IMPORTANT: Before this works, you need to:
-      // 1. Go to your Supabase Dashboard → Authentication → Providers
-      // 2. Enable Azure OAuth provider
-      // 3. Set up Azure AD app registration in Azure Portal:
-      //    - Go to Azure Portal → Azure Active Directory → App registrations
-      //    - Create a new registration or use existing
-      //    - Add redirect URI: {your-supabase-url}/auth/v1/callback
-      //    - Copy Application (client) ID and create a client secret
-      // 4. In Supabase, add Azure credentials (Client ID, Client Secret, and Azure AD URL)
+  //     // IMPORTANT: Before this works, you need to:
+  //     // 1. Go to your Supabase Dashboard → Authentication → Providers
+  //     // 2. Enable Azure OAuth provider
+  //     // 3. Set up Azure AD app registration in Azure Portal:
+  //     //    - Go to Azure Portal → Azure Active Directory → App registrations
+  //     //    - Create a new registration or use existing
+  //     //    - Add redirect URI: {your-supabase-url}/auth/v1/callback
+  //     //    - Copy Application (client) ID and create a client secret
+  //     // 4. In Supabase, add Azure credentials (Client ID, Client Secret, and Azure AD URL)
 
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'azure',
-        options: {
-          redirectTo: `${appUrl}/deck${window.location.search}`,
-          scopes: 'email',
-        },
-      });
+  //     const { error } = await supabase.auth.signInWithOAuth({
+  //       provider: 'azure',
+  //       options: {
+  //         redirectTo: `${appUrl}/deck${window.location.search}`,
+  //         scopes: 'email',
+  //       },
+  //     });
 
-      if (error) {
-        showToast({ message: error.message, type: 'error' });
-        setAzureLoading(false);
-      }
-      // Don't reset loading here - user will be redirected to Azure
-    } catch (error) {
-      console.error('Error with Azure login:', error);
-      showToast({ message: 'Failed to initiate Azure login', type: 'error' });
-      setAzureLoading(false);
-    }
-  };
+  //     if (error) {
+  //       showToast({ message: error.message, type: 'error' });
+  //       setAzureLoading(false);
+  //     }
+  //     // Don't reset loading here - user will be redirected to Azure
+  //   } catch (error) {
+  //     console.error('Error with Azure login:', error);
+  //     showToast({ message: 'Failed to initiate Azure login', type: 'error' });
+  //     setAzureLoading(false);
+  //   }
+  // };
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -208,7 +209,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
               {/* Google Login Button */}
               <Button
                 onClick={handleGoogleLogin}
-                disabled={googleLoading || loading || azureLoading}
+                disabled={googleLoading || loading}
                 variant="outline"
                 className="w-full h-11 border-2 hover:bg-accent"
               >
@@ -239,8 +240,8 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
                 )}
               </Button>
 
-              {/* Azure AD Login Button */}
-              <Button
+              {/* Azure AD Login Button - Commented out for now */}
+              {/* <Button
                 onClick={handleAzureLogin}
                 disabled={azureLoading || loading || googleLoading}
                 variant="outline"
@@ -259,7 +260,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
                     Continue with Microsoft
                   </>
                 )}
-              </Button>
+              </Button> */}
 
               {/* Separator */}
               <div className="relative">
@@ -295,7 +296,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
 
               <Button
                 onClick={handleSendEmail}
-                disabled={loading || !email || googleLoading || azureLoading}
+                disabled={loading || !email || googleLoading}
                 className="w-full h-11"
               >
                 {loading ? 'Sending...' : 'Continue with Email'}

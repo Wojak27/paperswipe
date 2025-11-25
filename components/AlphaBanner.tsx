@@ -1,0 +1,68 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { X } from 'lucide-react';
+
+export default function AlphaBanner() {
+  const [isVisible, setIsVisible] = useState(true); // Start as visible to prevent flash
+
+  useEffect(() => {
+    // Check if user has dismissed the banner before
+    const isDismissed = localStorage.getItem('alphaBannerDismissed');
+    if (isDismissed) {
+      setIsVisible(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    // Update CSS variable for header offset
+    if (isVisible) {
+      document.documentElement.style.setProperty('--header-offset', '104px'); // 56px header + 48px banner
+    } else {
+      document.documentElement.style.setProperty('--header-offset', '56px'); // just header
+    }
+  }, [isVisible]);
+
+  const handleDismiss = () => {
+    setIsVisible(false);
+    localStorage.setItem('alphaBannerDismissed', 'true');
+  };
+
+  if (!isVisible) return null;
+
+  return (
+    <div className="w-full bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-b border-blue-200 dark:border-blue-800 fixed top-14 left-0 right-0 z-40">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex-1 flex items-center gap-3">
+            <div className="flex-shrink-0">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+                Alpha
+              </span>
+            </div>
+            <p className="text-sm text-gray-700 dark:text-gray-300">
+              This is an <span className="font-semibold">alpha version</span> of our project.
+              Like what you see? Help us spread the word and{' '}
+              <a
+                href="https://www.instagram.com/tinder_arxiv"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline underline-offset-2"
+              >
+                share your feedback on Instagram
+              </a>
+              !
+            </p>
+          </div>
+          <button
+            onClick={handleDismiss}
+            className="flex-shrink-0 p-1 rounded-md text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            aria-label="Dismiss banner"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
