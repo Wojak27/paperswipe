@@ -226,7 +226,7 @@ export default function LandingPage() {
 
               <div className="relative mt-4">
                 {/* Manual swipe controls - matching /deck style */}
-                <div className="sticky bottom-2 right-0 z-50 px-4 max-w-2xl m-auto">
+                <div className="sticky bottom-2 right-0 z-[51] px-4 max-w-2xl m-auto">
                   <div className="bg-white/95 backdrop-blur-sm border-2 border-slate-200 rounded-2xl">
                     <div className="flex items-stretch justify-center gap-3">
                       {/* Skip Button */}
@@ -448,6 +448,12 @@ export default function LandingPage() {
           <div className="flex flex-col items-center gap-6">
             {/* Links */}
             <div className="flex flex-wrap items-center justify-center gap-6 text-sm">
+              <Link
+                href="/faq"
+                className="text-slate-600 hover:text-slate-900 transition-colors"
+              >
+                FAQ
+              </Link>
               <Link
                 href="/privacy"
                 className="text-slate-600 hover:text-slate-900 transition-colors"
