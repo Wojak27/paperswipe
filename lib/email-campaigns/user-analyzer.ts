@@ -47,11 +47,11 @@ export class UserAnalyzer {
 
     // Transform data for LLM
     const papers = interactions
-      .filter(i => i.papers)
+      .filter(i => i.papers && !Array.isArray(i.papers))
       .map(i => ({
-        title: i.papers.title,
-        abstract: i.papers.abstract,
-        categories: i.papers.categories,
+        title: (i.papers as any).title,
+        abstract: (i.papers as any).abstract,
+        categories: (i.papers as any).categories,
         interaction: i.interaction_type as 'liked' | 'saved',
       }));
 

@@ -14,10 +14,7 @@
           <!-- Header with Brand -->
           <tr>
             <td style="background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); padding: 40px 40px 32px 40px; text-align: center;">
-              <svg width="48" height="48" xmlns="http://www.w3.org/2000/svg" style="margin-bottom: 16px;">
-                <rect width="48" height="48" rx="8" fill="white" opacity="0.2"/>
-                <text x="24" y="28" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="white" text-anchor="middle">PS</text>
-              </svg>
+              <img src="https://paperswipe.co/icon-192.png" alt="PaperSwipe Logo" width="64" height="64" style="margin-bottom: 16px; border-radius: 12px;" />
               <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">PaperSwipe</h1>
               <p style="margin: 8px 0 0 0; color: rgba(255, 255, 255, 0.9); font-size: 14px; font-weight: 500;">AI-Powered Research Discovery</p>
             </td>
@@ -26,66 +23,37 @@
           <!-- Main Content -->
           <tr>
             <td style="padding: 48px 40px;">
-              <h2 style="margin: 0 0 16px 0; color: #0f172a; font-size: 24px; font-weight: 600; line-height: 1.3;">Sign in to PaperSwipe</h2>
-              <p style="margin: 0 0 40px 0; color: #64748b; font-size: 16px; line-height: 1.6;">
-                Choose your preferred way to sign in. Both options are secure and expire in 1 hour.
+              <h2 style="margin: 0 0 16px 0; color: #0f172a; font-size: 24px; font-weight: 600; line-height: 1.3;">Welcome to PaperSwipe!</h2>
+              <p style="margin: 0 0 24px 0; color: #64748b; font-size: 16px; line-height: 1.6;">
+                Thanks for joining our community of researchers. Use the code below to access your account and start discovering papers tailored to your interests.
+              </p>
+              <p style="margin: 0 0 32px 0; color: #64748b; font-size: 14px; line-height: 1.6;">
+                <strong>This code is valid for 1 hour.</strong>
               </p>
 
-              <!-- OPTION 1: 6-Digit Code -->
-              <div style="background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border: 2px solid #3b82f6; border-radius: 12px; padding: 32px 24px; margin-bottom: 24px;">
+              <!-- 6-Digit Code -->
+              <div style="background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border: 2px solid #3b82f6; border-radius: 12px; padding: 40px 24px; margin-bottom: 32px;">
                 <div style="text-align: center;">
-                  <div style="display: inline-block; background-color: #3b82f6; color: white; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; padding: 6px 14px; border-radius: 20px; margin-bottom: 16px;">
-                    Option 1: Quick Code
-                  </div>
-                  <p style="margin: 0 0 20px 0; color: #0f172a; font-size: 15px; font-weight: 600;">
-                    Enter this 6-digit code in PaperSwipe:
+                  <p style="margin: 0 0 24px 0; color: #0f172a; font-size: 16px; font-weight: 600;">
+                    Your Access Code:
                   </p>
-                  <div style="background: white; border-radius: 10px; padding: 20px; display: inline-block; min-width: 260px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);">
-                    <p style="margin: 0; color: #0f172a; font-size: 38px; font-weight: 700; letter-spacing: 10px; font-family: 'Courier New', monospace;">{{ .Token }}</p>
+                  <div style="background: white; border-radius: 10px; padding: 24px; display: inline-block; min-width: 280px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);">
+                    <p style="margin: 0; color: #0f172a; font-size: 42px; font-weight: 700; letter-spacing: 12px; font-family: 'Courier New', monospace;">{{ .Token }}</p>
                   </div>
-                </div>
-              </div>
-
-              <!-- OR Divider -->
-              <div style="position: relative; text-align: center; margin: 32px 0;">
-                <div style="position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: linear-gradient(to right, transparent, #cbd5e1, transparent);"></div>
-                <span style="position: relative; display: inline-block; background: #ffffff; padding: 0 20px; color: #94a3b8; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;">or</span>
-              </div>
-
-              <!-- OPTION 2: Magic Link -->
-              <div style="background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%); border: 2px solid #a855f7; border-radius: 12px; padding: 32px 24px;">
-                <div style="text-align: center;">
-                  <div style="display: inline-block; background-color: #a855f7; color: white; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; padding: 6px 14px; border-radius: 20px; margin-bottom: 16px;">
-                    Option 2: One-Click Sign In
-                  </div>
-                  <p style="margin: 0 0 24px 0; color: #0f172a; font-size: 15px; font-weight: 600;">
-                    Click the button to sign in instantly:
-                  </p>
-                  <a href="{{ .ConfirmationURL }}" style="display: inline-block; background: linear-gradient(135deg, #a855f7 0%, #9333ea 100%); color: #ffffff; font-size: 16px; font-weight: 600; text-decoration: none; padding: 16px 48px; border-radius: 8px; box-shadow: 0 4px 12px rgba(168, 85, 247, 0.3);">
-                    Sign In to PaperSwipe
-                  </a>
-                  <p style="margin: 20px 0 0 0; color: #71717a; font-size: 12px; line-height: 1.5;">
-                    Or copy this link:<br/>
-                    <a href="{{ .ConfirmationURL }}" style="color: #a855f7; text-decoration: none; font-size: 11px; font-family: 'Courier New', monospace; word-break: break-all;">{{ .ConfirmationURL }}</a>
+                  <p style="margin: 24px 0 0 0; color: #64748b; font-size: 14px;">
+                    Copy and paste this into PaperSwipe
                   </p>
                 </div>
-              </div>
-
-              <!-- Info Box -->
-              <div style="margin-top: 32px; background-color: #f8fafc; border-radius: 8px; padding: 20px; border-left: 4px solid #3b82f6;">
-                <p style="margin: 0; color: #64748b; font-size: 14px; line-height: 1.6;">
-                  💡 <strong style="color: #0f172a;">Pro tip:</strong> Already on PaperSwipe? Use the 6-digit code. On another device? Click the magic link.
-                </p>
               </div>
 
               <!-- Divider -->
               <div style="margin: 40px 0; height: 1px; background: linear-gradient(to right, transparent, #e2e8f0, transparent);"></div>
 
               <!-- Security Notice -->
-              <div style="background-color: #fef3c7; border-left: 4px solid #f59e0b; border-radius: 6px; padding: 16px 20px; margin: 0;">
-                <p style="margin: 0; color: #92400e; font-size: 14px; line-height: 1.6;">
-                  <strong style="display: block; margin-bottom: 4px;">Security tip:</strong>
-                  This code and link are unique to you and should not be shared. Both expire in 1 hour.
+              <div style="background-color: #f0fdf4; border-left: 4px solid #22c55e; border-radius: 6px; padding: 16px 20px; margin: 0;">
+                <p style="margin: 0; color: #15803d; font-size: 14px; line-height: 1.6;">
+                  <strong style="display: block; margin-bottom: 4px;">🔒 Account Security</strong>
+                  This access code was created for your PaperSwipe account. Keep it private - we'll only ask you to use it on paperswipe.co, never via email or phone.
                 </p>
               </div>
 
@@ -118,15 +86,15 @@
           <tr>
             <td style="background-color: #f8fafc; padding: 32px 40px; text-align: center; border-top: 1px solid #e2e8f0;">
               <p style="margin: 0 0 12px 0; color: #64748b; font-size: 14px; line-height: 1.6;">
-                Didn't request this link? You can safely ignore this email.
+                Didn't request this? You can safely ignore this message. Questions? Contact us at help@paperswipe.co
               </p>
               <p style="margin: 0; color: #94a3b8; font-size: 12px;">
                 &copy; 2025 PaperSwipe. All rights reserved.
               </p>
               <p style="margin: 8px 0 0 0;">
-                <a href="https://paperswipe.com" style="color: #3b82f6; text-decoration: none; font-size: 12px; font-weight: 500;">paperswipe.com</a>
+                <a href="https://paperswipe.co" style="color: #3b82f6; text-decoration: none; font-size: 12px; font-weight: 500;">paperswipe.co</a>
                 <span style="color: #cbd5e1; margin: 0 8px;">|</span>
-                <a href="https://paperswipe.com/privacy" style="color: #94a3b8; text-decoration: none; font-size: 12px;">Privacy Policy</a>
+                <a href="https://paperswipe.co/privacy" style="color: #94a3b8; text-decoration: none; font-size: 12px;">Privacy Policy</a>
               </p>
             </td>
           </tr>

@@ -130,8 +130,8 @@ export class RecommendationEngine {
       const paperText = `${paper.title} ${paper.abstract || ''}`.toLowerCase();
 
       // Match categories
-      const categoryMatch = paperCategories.some(cat =>
-        userProfile.preferredCategories.some(userCat =>
+      const categoryMatch = paperCategories.some((cat: string) =>
+        userProfile.preferredCategories.some((userCat: string) =>
           cat.toLowerCase().includes(userCat.toLowerCase()) ||
           userCat.toLowerCase().includes(cat.toLowerCase())
         )

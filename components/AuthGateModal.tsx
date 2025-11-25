@@ -183,9 +183,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold">We're Glad You Want to Join!</DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
-            {emailSent && !showOtpInput
-              ? 'Check your email for sign-in options. You can use the 6-digit code below or click the magic link.'
-              : showOtpInput
+            {emailSent || showOtpInput
               ? 'Enter the 6-digit code from your email'
               : 'Sign in to save your preferences and track your reading. At PaperSwipe we simplify the login process with passwordless logins!'}
           </DialogDescription>
@@ -292,56 +290,28 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
               </Button>
 
               <p className="text-xs text-center text-muted-foreground">
-                We'll email you both a 6-digit code and a magic link for easy sign-in
+                We'll email you a 6-digit code for secure sign-in
               </p>
             </>
           )}
 
-          {/* Email Sent - Show Options */}
-          {emailSent && !showOtpInput && (
+          {/* Email Sent - Show Code Input Immediately */}
+          {emailSent && (
             <>
-              <div className="text-center py-4">
+              <div className="text-center py-2">
                 <div className="mx-auto w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mb-3">
                   <Mail className="h-6 w-6 text-primary" />
                 </div>
                 <p className="text-sm text-muted-foreground mb-1">
-                  Email sent to
+                  Code sent to
                 </p>
-                <p className="font-medium mb-4">{email}</p>
-                <p className="text-sm text-muted-foreground">
-                  Your email contains both a 6-digit code and a magic link. Use whichever you prefer!
-                </p>
+                <p className="font-medium mb-2">{email}</p>
               </div>
-
-              <div className="space-y-2">
-                <Button
-                  onClick={() => setShowOtpInput(true)}
-                  className="w-full h-11"
-                >
-                  I have the code
-                </Button>
-                <Button onClick={handleClose} variant="outline" className="w-full">
-                  I'll click the link
-                </Button>
-                <button
-                  onClick={() => {
-                    setEmailSent(false);
-                    setEmail('');
-                  }}
-                  className="w-full text-sm text-muted-foreground hover:text-foreground transition-colors pt-2"
-                >
-                  Use a different email
-                </button>
-              </div>
-
-              <p className="text-xs text-center text-muted-foreground">
-                Didn't receive the email? Check your spam folder.
-              </p>
             </>
           )}
 
           {/* OTP Verification Input */}
-          {showOtpInput && (
+          {emailSent && (
             <>
               <div className="space-y-2">
                 <label htmlFor="otp" className="text-sm font-medium">
@@ -398,7 +368,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
               </div>
 
               <p className="text-xs text-center text-muted-foreground">
-                Or go back and click the magic link in your email instead.
+                Check your spam folder if you don't see the email.
               </p>
             </>
           )}

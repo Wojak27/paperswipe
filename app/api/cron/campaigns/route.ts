@@ -76,6 +76,10 @@ export async function GET(request: NextRequest) {
     }
 
     // Execute the campaign
+    if (!campaign) {
+      throw new Error('Campaign not found or failed to create');
+    }
+
     const sender = new CampaignSender();
     const stats = await sender.executeCampaign({
       campaignId: campaign.id,

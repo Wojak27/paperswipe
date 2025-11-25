@@ -8,6 +8,8 @@ export interface SendEmailRequest {
   text?: string;
   replyTo?: string;
   tags?: { name: string; value: string }[];
+  userId?: string;
+  category?: 'auth' | 'transactional' | 'marketing' | 'campaign';
 }
 
 export interface SendEmailResponse {
@@ -54,6 +56,13 @@ export class ResendClient {
           text: request.text,
           reply_to: request.replyTo,
           tags: request.tags,
+          headers: {
+            'X-Entity-Ref-ID': request.userId ? `user-${request.userId}` : 'system',
+            'List-Unsubscribe': '<https://paperswipe.co/unsubscribe>',
+            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+            'X-Priority': '1',
+            'Importance': 'high',
+          },
         }),
       });
 

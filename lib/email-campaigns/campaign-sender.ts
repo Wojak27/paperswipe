@@ -230,8 +230,9 @@ export class CampaignSender {
           // Analyze user and generate recommendations
           const profile = await this.userAnalyzer.getOrAnalyzeProfile(userPref.user_id);
           stats.llmCalls += 1;
-          stats.tokensUsed += profile.tokensUsed || 0;
-          stats.cost += profile.cost || 0;
+          // Note: tokensUsed and cost are tracked in the recommendation engine
+          // stats.tokensUsed += profile.tokensUsed || 0;
+          // stats.cost += profile.cost || 0;
 
           const recommendations = await this.recommendationEngine.generateRecommendations(
             profile,
@@ -247,7 +248,7 @@ export class CampaignSender {
           }
 
           emailContent = this.emailTemplates.generateWeeklyRecommendations({
-            userName: profile.displayName || 'there',
+            userName: user.email?.split('@')[0] || 'there',
             userEmail: user.email,
             recommendations: recommendations.recommendations,
             unsubscribeUrl: `${this.appUrl}/unsubscribe?token=${userPref.user_id}`,
@@ -272,11 +273,11 @@ export class CampaignSender {
           const recommendations = await this.recommendationEngine.generateRecommendations(profile, 5);
 
           stats.llmCalls += 2;
-          stats.tokensUsed += (profile.tokensUsed || 0) + recommendations.tokensUsed;
-          stats.cost += (profile.cost || 0) + recommendations.llmCost;
+          stats.tokensUsed += recommendations.tokensUsed;
+          stats.cost += recommendations.llmCost;
 
           emailContent = this.emailTemplates.generateReEngagement({
-            userName: profile.displayName || 'there',
+            userName: user.email?.split('@')[0] || 'there',
             userEmail: user.email,
             recommendations: recommendations.recommendations,
             unsubscribeUrl: `${this.appUrl}/unsubscribe?token=${userPref.user_id}`,

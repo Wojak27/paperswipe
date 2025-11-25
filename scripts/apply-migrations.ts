@@ -17,7 +17,7 @@ async function executeSql(sql: string): Promise<void> {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'apikey': SUPABASE_SERVICE_KEY,
+      'apikey': SUPABASE_SERVICE_KEY!,
       'Authorization': `Bearer ${SUPABASE_SERVICE_KEY}`,
     },
     body: JSON.stringify({ query: sql }),
