@@ -4,22 +4,24 @@ import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 
 export default function AlphaBanner() {
-  const [isVisible, setIsVisible] = useState(true); // Start as visible to prevent flash
+  const [isVisible, setIsVisible] = useState(false); // Start as hidden until we check localStorage
 
   useEffect(() => {
     // Check if user has dismissed the banner before
     const isDismissed = localStorage.getItem('alphaBannerDismissed');
-    if (isDismissed) {
-      setIsVisible(false);
+    if (!isDismissed) {
+      setIsVisible(true);
     }
   }, []);
 
   useEffect(() => {
-    // Update CSS variable for header offset
+    // Update CSS variables for header position and offset
     if (isVisible) {
       document.documentElement.style.setProperty('--header-offset', '104px'); // 56px header + 48px banner
+      document.documentElement.style.setProperty('--header-top', '48px'); // Banner height
     } else {
       document.documentElement.style.setProperty('--header-offset', '56px'); // just header
+      document.documentElement.style.setProperty('--header-top', '0px'); // No banner
     }
   }, [isVisible]);
 
@@ -31,7 +33,7 @@ export default function AlphaBanner() {
   if (!isVisible) return null;
 
   return (
-    <div className="w-full bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-b border-blue-200 dark:border-blue-800 fixed top-14 left-0 right-0 z-50">
+    <div className="w-full bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-b border-blue-200 dark:border-blue-800 fixed top-0 left-0 right-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
         <div className="flex items-center justify-between gap-4">
           <div className="flex-1 flex items-center gap-3">

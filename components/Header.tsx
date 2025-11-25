@@ -83,7 +83,7 @@ export default function Header() {
 
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 z-40 bg-background border-b border-border">
+      <header className="fixed left-0 right-0 z-40 bg-background border-b border-border transition-[top] duration-300" style={{ top: 'var(--header-top, 0px)' }}>
         <div className="max-w-screen-xl mx-auto px-4 h-14 flex items-center justify-between">
           <Link
             href="/"

@@ -206,7 +206,7 @@ export default function LandingPage() {
                     );
                   })}
                   {showFinalCTA && (
-                    <div className="absolute top-[50%] left-0 right-0 w-full flex flex-col items-center gap-4 justify-center z-50 pointer-events-none">
+                    <div className="absolute top-[50%] left-0 right-0 w-full flex flex-col items-center gap-4 justify-center z-30 pointer-events-none">
                       <b className="pointer-events-auto">You Catch the Gist!</b>
                       <span className="pointer-events-auto">
                         Start swiping with PaperSwipe for free!
@@ -226,7 +226,7 @@ export default function LandingPage() {
 
               <div className="relative mt-4">
                 {/* Manual swipe controls - matching /deck style */}
-                <div className="sticky bottom-2 right-0 z-[51] px-4 max-w-2xl m-auto">
+                <div className="sticky bottom-2 right-0 z-30 px-4 max-w-2xl m-auto">
                   <div className="bg-white/95 backdrop-blur-sm border-2 border-slate-200 rounded-2xl">
                     <div className="flex items-stretch justify-center gap-3">
                       {/* Skip Button */}
