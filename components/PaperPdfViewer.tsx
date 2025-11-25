@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import PdfViewer from './PdfViewer';
 import { Loader2, FileText, Users, Calendar } from 'lucide-react';
 
@@ -18,12 +18,49 @@ interface PaperPdfViewerProps {
 
 export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
   const [isLoading, setIsLoading] = useState(true);
+  const [showMetadata, setShowMetadata] = useState(true);
+  const [alwaysShowMetadata, setAlwaysShowMetadata] = useState(false);
 
   // Use proxy for PDF URL to avoid CORS issues
   const pdfUrl = `/api/pdf-proxy?paperId=${paper.id}`;
 
+  // Load preference from localStorage
+  useEffect(() => {
+    const savedPreference = localStorage.getItem('alwaysShowPaperMetadata');
+    if (savedPreference === 'true') {
+      setAlwaysShowMetadata(true);
+    }
+  }, []);
+
+  // Reset states when paper changes
+  useEffect(() => {
+    setIsLoading(true);
+    setShowMetadata(true);
+  }, [paper.id]);
+
   const handleLoadSuccess = () => {
     setIsLoading(false);
+
+    // If not set to always show, hide metadata after a delay
+    if (!alwaysShowMetadata) {
+      setTimeout(() => {
+        setShowMetadata(false);
+      }, 2000); // 2 second delay
+    }
+  };
+
+  const handleCheckboxChange = (checked: boolean) => {
+    setAlwaysShowMetadata(checked);
+    localStorage.setItem('alwaysShowPaperMetadata', checked.toString());
+
+    // If checked, show metadata; if unchecked and PDF is loaded, hide after delay
+    if (checked) {
+      setShowMetadata(true);
+    } else if (!isLoading) {
+      setTimeout(() => {
+        setShowMetadata(false);
+      }, 2000);
+    }
   };
 
   const formatDate = (dateString?: string) => {
@@ -44,14 +81,35 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
       {/* PDF viewer */}
       <div className="flex-1 overflow-y-auto p-4 bg-muted/20">
         <div className="flex flex-col items-center max-w-4xl mx-auto">
-          {/* Show metadata while PDF is loading */}
-          {isLoading && (
-            <div className="w-full mb-6 bg-background border border-border rounded-lg p-6 shadow-sm">
-              {/* Loading indicator */}
-              <div className="flex items-center gap-2 mb-4 text-primary">
-                <Loader2 className="h-5 w-5 animate-spin" />
-                <span className="font-medium">Loading PDF...</span>
+          {/* Show metadata while PDF is loading or if always show is enabled */}
+          {showMetadata && (
+            <div className={`w-full mb-6 bg-background border border-border rounded-lg p-6 shadow-sm transition-opacity duration-500 ${
+              !isLoading && !alwaysShowMetadata ? 'opacity-0' : 'opacity-100'
+            }`}>
+              {/* Checkbox control */}
+              <div className="flex items-center gap-2 mb-4 pb-4 border-b border-border">
+                <input
+                  type="checkbox"
+                  id="always-show-metadata"
+                  checked={alwaysShowMetadata}
+                  onChange={(e) => handleCheckboxChange(e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
+                />
+                <label
+                  htmlFor="always-show-metadata"
+                  className="text-sm text-muted-foreground cursor-pointer select-none"
+                >
+                  Always show paper details before PDF
+                </label>
               </div>
+
+              {/* Loading indicator */}
+              {isLoading && (
+                <div className="flex items-center gap-2 mb-4 text-primary">
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <span className="font-medium">Loading PDF...</span>
+                </div>
+              )}
 
               {/* Paper metadata */}
               <div className="space-y-4">
