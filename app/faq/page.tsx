@@ -87,7 +87,7 @@ const faqs: FAQItem[] = [
     question: 'How do I delete my account?',
     answer: (
       <>
-        We\'re sorry to see you go! To delete your account, please contact us at <a href="mailto:support@paperswipe.com" className="text-blue-600 hover:underline">support@paperswipe.com</a> with your email address. We\'ll process your request within 48 hours. Note that this action is permanent and will delete all your saved papers, projects, and preferences.
+        We\'re sorry to see you go! To delete your account, please contact us at <a href="mailto:help@paperswipe.co" className="text-blue-600 hover:underline">help@paperswipe.co</a> with your email address. We\'ll process your request within 48 hours. Note that this action is permanent and will delete all your saved papers, projects, and preferences.
       </>
     )
   },
@@ -209,20 +209,31 @@ export default function FAQPage() {
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 max-w-2xl mx-auto">
             <div className="flex items-start gap-3">
               <MessageCircle className="h-6 w-6 text-blue-600 flex-shrink-0 mt-0.5" />
-              <div className="text-left">
+              <div className="text-left flex-1">
                 <h3 className="font-semibold text-slate-900 mb-2">
                   Can't find what you're looking for?
                 </h3>
                 <p className="text-sm text-slate-600 mb-3">
-                  Our support team is here to help! Send us a message and we'll get back to you within 24 hours.
+                  Join our community or contact support - we're here to help!
                 </p>
-                <a
-                  href="mailto:support@paperswipe.com"
-                  className="inline-flex items-center gap-2 text-sm font-medium text-blue-600 hover:text-blue-700"
-                >
-                  <Mail className="h-4 w-4" />
-                  support@paperswipe.com
-                </a>
+                <div className="flex flex-wrap gap-3">
+                  <a
+                    href="https://www.reddit.com/r/PaperSwipe/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 text-sm font-medium text-orange-600 hover:text-orange-700"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Join r/PaperSwipe
+                  </a>
+                  <a
+                    href="mailto:help@paperswipe.co"
+                    className="inline-flex items-center gap-2 text-sm font-medium text-blue-600 hover:text-blue-700"
+                  >
+                    <Mail className="h-4 w-4" />
+                    help@paperswipe.co
+                  </a>
+                </div>
               </div>
             </div>
           </div>
@@ -259,7 +270,7 @@ export default function FAQPage() {
 
         {/* FAQ Items */}
         <div className="space-y-3">
-          {filteredFaqs.map((faq, index) => {
+          {filteredFaqs.map((faq) => {
             const globalIndex = faqs.indexOf(faq);
             const isOpen = openItems.has(globalIndex);
 

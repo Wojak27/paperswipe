@@ -44,16 +44,16 @@ export default function AlphaBanner() {
             </div>
             <p className="text-sm text-gray-700 dark:text-gray-300">
               This is an <span className="font-semibold">alpha version</span> of our project.
-              Like what you see? Help us spread the word and{' '}
+              Join our community on{' '}
               <a
-                href="https://www.instagram.com/tinder_arxiv"
+                href="https://www.reddit.com/r/PaperSwipe/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline underline-offset-2"
               >
-                share your feedback on Instagram
+                r/PaperSwipe
               </a>
-              !
+              {' '}to share feedback, request features, and connect with other researchers!
             </p>
           </div>
           <button
