@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Plus, X } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { X, Pencil, Check } from "lucide-react";
 import QueryChatbot from "./QueryChatbot";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -24,6 +24,20 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
     { id: "default", name: "Deck 1", queries: [], isNew: !hasQueries },
   ]);
   const [activeTab, setActiveTab] = useState("default");
+  const [editingDeckId, setEditingDeckId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState("");
+  const editInputRef = useRef<HTMLInputElement>(null);
+
+  // Helper function to build consistent deck URLs
+  const buildDeckUrl = (deckId: string, queries?: string[], mode?: string): string => {
+    const params = new URLSearchParams();
+    params.set('tab', deckId);
+    if (queries && queries.length > 0) {
+      params.set('queries', JSON.stringify(queries));
+      params.set('mode', mode || 'new');
+    }
+    return `/deck?${params.toString()}`;
+  };
 
   // Load decks from database on mount
   useEffect(() => {
@@ -85,72 +99,38 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
     loadDecks();
   }, [hasQueries, router, searchParams]);
 
-  const addNewDeck = async () => {
-    const newDeck: DeckTab = {
-      id: `deck-${Date.now()}`,
-      name: `Deck ${decks.length + 1}`,
-      queries: [],
-      isNew: true, // Show chatbot in new tabs
-      position: decks.length,
-    };
-
-    // Save to database
-    try {
-      const response = await fetch("/api/decks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: newDeck.name,
-          queries: newDeck.queries,
-          position: newDeck.position,
-        }),
-      });
-
-      if (response.ok) {
-        const { deck } = await response.json();
-        // Use the database ID
-        newDeck.id = deck.id;
-
-        setDecks([...decks, newDeck]);
-        setActiveTab(newDeck.id);
-
-        // Navigate to deck with "tab" parameter
-        router.push(`/deck?tab=${newDeck.id}`);
-      } else if (response.status === 403) {
-        // Hit deck limit for free users
-        const { error } = await response.json();
-        alert(
-          error ||
-            "You've reached the maximum number of decks for free users. Upgrade to Pro for unlimited decks."
-        );
-      } else {
-        console.error("Error creating deck:", await response.text());
-        alert("Failed to create deck. Please try again.");
-      }
-    } catch (error) {
-      console.error("Error creating deck:", error);
-      alert("Failed to create deck. Please try again.");
-    }
-  };
-
   const removeDeck = async (deckId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (decks.length === 1) return; // Don't remove the last deck
 
-    // Delete from database
-    try {
-      await fetch(`/api/decks/${deckId}`, {
-        method: "DELETE",
-      });
-    } catch (error) {
-      console.error("Error deleting deck:", error);
+    // Delete from database (skip for default deck)
+    if (deckId !== "default") {
+      try {
+        await fetch(`/api/decks/${deckId}`, {
+          method: "DELETE",
+        });
+      } catch (error) {
+        console.error("Error deleting deck:", error);
+      }
     }
 
     const newDecks = decks.filter((d) => d.id !== deckId);
+
+    // If this was the last deck, show chatbot with default deck
+    if (newDecks.length === 0) {
+      const defaultDeck = { id: "default", name: "Deck 1", queries: [], isNew: true };
+      setDecks([defaultDeck]);
+      setActiveTab("default");
+      router.push("/deck");
+      return;
+    }
+
     setDecks(newDecks);
 
+    // If we deleted the active tab, switch to first remaining deck
     if (activeTab === deckId) {
-      setActiveTab(newDecks[0].id);
+      const nextDeck = newDecks[0];
+      setActiveTab(nextDeck.id);
+      router.push(buildDeckUrl(nextDeck.id, nextDeck.queries));
     }
   };
 
@@ -175,35 +155,95 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
     return name.length > 25 ? name.substring(0, 25) + "..." : name;
   };
 
+  const startEditing = (deckId: string, currentName: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditingDeckId(deckId);
+    setEditingName(currentName);
+    setTimeout(() => editInputRef.current?.focus(), 0);
+  };
+
+  const saveRename = async (deckId: string) => {
+    if (!editingName.trim() || deckId === "default") {
+      setEditingDeckId(null);
+      return;
+    }
+
+    // Update in database
+    try {
+      await fetch(`/api/decks/${deckId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: editingName.trim() }),
+      });
+
+      // Update local state
+      setDecks(decks.map((d) =>
+        d.id === deckId ? { ...d, name: editingName.trim() } : d
+      ));
+    } catch (error) {
+      console.error("Error renaming deck:", error);
+    }
+
+    setEditingDeckId(null);
+  };
+
+  const cancelEditing = () => {
+    setEditingDeckId(null);
+    setEditingName("");
+  };
+
   const createDeckFromQueries =
     (deckId: string) => async (queries: string[], name?: string) => {
       // Generate a smart name from queries if not provided
       const deckName = name || generateDeckName(queries);
 
-      // Update in database
-      try {
-        await fetch(`/api/decks/${deckId}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: deckName,
-            queries,
-          }),
-        });
-      } catch (error) {
-        console.error("Error updating deck:", error);
+      // If this is the default deck, create it in the database first
+      let finalDeckId = deckId;
+      if (deckId === "default") {
+        try {
+          const response = await fetch("/api/decks", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: deckName,
+              queries,
+              position: 0,
+            }),
+          });
+
+          if (response.ok) {
+            const { deck } = await response.json();
+            finalDeckId = deck.id;
+          }
+        } catch (error) {
+          console.error("Error creating deck:", error);
+          return;
+        }
+      } else {
+        // Update existing deck in database
+        try {
+          await fetch(`/api/decks/${deckId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: deckName,
+              queries,
+            }),
+          });
+        } catch (error) {
+          console.error("Error updating deck:", error);
+        }
       }
 
       // Update the deck with queries and navigate
       const updatedDecks = decks.map((d) =>
-        d.id === deckId ? { ...d, queries, name: deckName, isNew: false } : d
+        d.id === deckId ? { ...d, id: finalDeckId, queries, name: deckName, isNew: false } : d
       );
       setDecks(updatedDecks);
+      setActiveTab(finalDeckId);
 
-      // Navigate to deck page with queries and default mode
-      router.push(
-        `/deck?queries=${encodeURIComponent(JSON.stringify(queries))}&mode=new`
-      );
+      // Navigate to deck page with queries, tab parameter, and default mode
+      router.push(buildDeckUrl(finalDeckId, queries, 'new'));
     };
 
   const activeDeck = decks.find((d) => d.id === activeTab);
@@ -219,18 +259,10 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
               <button
                 key={deck.id}
                 onClick={() => {
+                  if (editingDeckId === deck.id) return; // Don't navigate when editing
                   setActiveTab(deck.id);
-                  // If deck has queries, navigate to show them
-                  if (deck.queries && deck.queries.length > 0) {
-                    router.push(
-                      `/deck?queries=${encodeURIComponent(
-                        JSON.stringify(deck.queries)
-                      )}&mode=new`
-                    );
-                  } else {
-                    // If no queries, just go to deck page (will show chatbot)
-                    router.push("/deck");
-                  }
+                  // Navigate with tab parameter
+                  router.push(buildDeckUrl(deck.id, deck.queries));
                 }}
                 className={`
                   relative group flex items-center gap-2 px-4 py-3 text-sm font-medium
@@ -242,28 +274,51 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                   }
                 `}
               >
-                <span className="truncate max-w-[150px]">{deck.name}</span>
-                {decks.length > 1 && (
-                  <button
-                    onClick={(e) => removeDeck(deck.id, e)}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded flex-shrink-0"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
+                {editingDeckId === deck.id ? (
+                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      ref={editInputRef}
+                      type="text"
+                      value={editingName}
+                      onChange={(e) => setEditingName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') saveRename(deck.id);
+                        if (e.key === 'Escape') cancelEditing();
+                      }}
+                      onBlur={() => saveRename(deck.id)}
+                      className="px-2 py-1 text-sm border border-pink-300 dark:border-pink-600 rounded bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-500"
+                      style={{ width: '120px' }}
+                    />
+                    <button
+                      onClick={() => saveRename(deck.id)}
+                      className="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded flex-shrink-0"
+                    >
+                      <Check className="w-3 h-3" />
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <span className="truncate max-w-[150px]">{deck.name}</span>
+                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      {deck.id !== "default" && (
+                        <button
+                          onClick={(e) => startEditing(deck.id, deck.name, e)}
+                          className="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded flex-shrink-0"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                      )}
+                      <button
+                        onClick={(e) => removeDeck(deck.id, e)}
+                        className="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded flex-shrink-0"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </>
                 )}
               </button>
             ))}
-
-            {/* Add New Deck Button - only show if there's no new deck already */}
-            {!decks.some((d) => d.isNew) && (
-              <button
-                onClick={addNewDeck}
-                className="flex items-center gap-1.5 px-3 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-pink-600 dark:hover:text-pink-400 hover:bg-pink-50 dark:hover:bg-pink-900/20 rounded-lg transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-                <span>New Deck</span>
-              </button>
-            )}
           </div>
         </div>
       </div>
