@@ -1,9 +1,11 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Deck from './Deck';
 import { ArxivPaper } from '@/lib/arxiv';
 import { Sparkles } from 'lucide-react';
+import { useDeckCache } from '@/lib/deckCache';
 
 interface DeckSmartLoaderProps {
   queries: string[];
@@ -11,11 +13,18 @@ interface DeckSmartLoaderProps {
 }
 
 export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckSmartLoaderProps) {
+  const searchParams = useSearchParams();
+  const deckId = searchParams.get('tab') || 'default';
+
+  const { getCache, saveCache } = useDeckCache();
+
   const [papers, setPapers] = useState<ArxivPaper[]>([]);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
   const [usedQueries, setUsedQueries] = useState<Set<string>>(new Set());
   const [seenPaperIds, setSeenPaperIds] = useState<Set<string>>(new Set());
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [loadedDeckId, setLoadedDeckId] = useState<string | null>(null);
 
   // Fetch papers for a random query
   const fetchNextBatch = useCallback(async () => {
@@ -77,24 +86,66 @@ export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckS
     }
   }, [queries, usedQueries, seenPaperIds, papers.length, isFetchingMore, sortBy]);
 
-  // Reset and fetch when queries change
+  // Save cache whenever state changes (but only for the current deck)
   useEffect(() => {
-    // Reset state when queries change
-    setPapers([]);
-    setUsedQueries(new Set());
-    setSeenPaperIds(new Set());
-    setIsInitialLoading(true);
+    if (papers.length > 0 && loadedDeckId === deckId) {
+      console.log(`[DeckSmartLoader] Saving cache for deck ${deckId} with ${papers.length} papers at index ${currentIndex}`);
+      saveCache(deckId, {
+        papers,
+        currentIndex,
+        usedQueries,
+        seenPaperIds,
+      });
+    }
+  }, [papers, currentIndex, usedQueries, seenPaperIds, deckId, loadedDeckId, saveCache]);
 
-    // Fetch initial batch
-    fetchNextBatch();
+  // Load deck when deckId changes
+  useEffect(() => {
+    // Only reload if the deck has actually changed
+    if (loadedDeckId === deckId) {
+      console.log(`[DeckSmartLoader] Deck ${deckId} already loaded, skipping`);
+      return;
+    }
+
+    console.log(`[DeckSmartLoader] Switching to deck ${deckId}`);
+
+    // Check if we have cached data for this deck
+    const cached = getCache(deckId);
+
+    if (cached) {
+      // Restore from cache
+      console.log(`[DeckSmartLoader] Restored ${cached.papers.length} papers from cache for deck ${deckId} at index ${cached.currentIndex}`);
+      setPapers(cached.papers);
+      setUsedQueries(cached.usedQueries);
+      setSeenPaperIds(cached.seenPaperIds);
+      setCurrentIndex(cached.currentIndex);
+      setIsInitialLoading(false);
+      setLoadedDeckId(deckId);
+    } else {
+      // Reset state and fetch fresh data
+      console.log(`[DeckSmartLoader] No cache found for deck ${deckId}, fetching fresh data with queries:`, queries);
+      setPapers([]);
+      setUsedQueries(new Set());
+      setSeenPaperIds(new Set());
+      setCurrentIndex(0);
+      setIsInitialLoading(true);
+      setLoadedDeckId(deckId);
+
+      // Fetch initial batch
+      fetchNextBatch();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(queries)]); // Re-run when queries change (stringify for deep comparison)
+  }, [deckId]); // Only re-run when deckId changes
 
   // Custom Deck component that fetches more when running low
   const DeckWithAutoFetch = useCallback(() => {
     return (
       <Deck
         initialPapers={papers}
+        initialIndex={currentIndex}
+        onIndexChange={(newIndex: number) => {
+          setCurrentIndex(newIndex);
+        }}
         onLowPapers={() => {
           // Fetch more when we have fewer than 5 papers left
           if (papers.length < 5 && !isFetchingMore) {
@@ -104,7 +155,7 @@ export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckS
         }}
       />
     );
-  }, [papers, isFetchingMore, fetchNextBatch]);
+  }, [papers, currentIndex, isFetchingMore, fetchNextBatch]);
 
   if (isInitialLoading) {
     return (

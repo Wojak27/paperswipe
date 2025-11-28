@@ -26,19 +26,33 @@ import Image from "next/image";
 
 interface DeckProps {
   initialPapers: ArxivPaper[];
+  initialIndex?: number;
+  onIndexChange?: (index: number) => void;
   onLowPapers?: () => void;
 }
 
-export default function Deck({ initialPapers, onLowPapers }: DeckProps) {
+export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, onLowPapers }: DeckProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [papers, setPapers] = useState(initialPapers);
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentIndex, setCurrentIndex] = useState(initialIndex);
 
   // Update papers when initialPapers changes (for streaming loader)
   useEffect(() => {
     setPapers(initialPapers);
   }, [initialPapers]);
+
+  // Update index when initialIndex changes (for cache restoration)
+  useEffect(() => {
+    setCurrentIndex(initialIndex);
+  }, [initialIndex]);
+
+  // Notify parent when index changes
+  useEffect(() => {
+    if (onIndexChange) {
+      onIndexChange(currentIndex);
+    }
+  }, [currentIndex, onIndexChange]);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
   const [selectedPaper, setSelectedPaper] = useState<ArxivPaper | null>(null);
