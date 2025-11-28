@@ -6,13 +6,9 @@ export const runtime = 'nodejs';
 
 // GET /api/admin/stats - Get dashboard statistics
 export async function GET(request: NextRequest) {
-  const adminUserId = await requireAdmin();
-
-  if (!adminUserId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
   try {
+    await requireAdmin();
+
     const supabase = await createServiceClient();
 
     // Get total users count

@@ -27,9 +27,18 @@ export async function isAdmin(userId: string): Promise<boolean> {
   return data?.role === 'admin';
 }
 
-export async function requireAdmin(userId: string): Promise<void> {
-    const userIsAdmin = await isAdmin(userId);
+export async function requireAdmin(): Promise<string> {
+    const supabase = await createServerClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) {
+        throw new Error('User not found');
+    }
+
+    const userIsAdmin = await isAdmin(user.id);
     if (!userIsAdmin) {
         throw new Error('User is not an admin');
     }
+
+    return user.id;
 }
