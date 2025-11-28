@@ -42,3 +42,104 @@ export async function requireAdmin(): Promise<string> {
 
     return user.id;
 }
+
+export async function logAdminAction(
+  adminUserId: string,
+  action: string,
+  targetTable?: string,
+  targetId?: string,
+  details?: any
+) {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
+  const { error } = await supabase.from('admin_audit_log').insert({
+    admin_user_id: adminUserId,
+    action,
+    target_table: targetTable,
+    target_id: targetId,
+    details,
+  });
+
+  if (error) {
+    console.error('Error logging admin action:', error);
+  }
+}
+
+export async function getAllUsers(page: number, pageSize: number) {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
+  const { data: { users: authUsers }, error: usersError, count } = await supabase.auth.admin.listUsers({page, perPage: pageSize});
+
+  if (usersError) {
+    throw usersError;
+  }
+
+  const userIds = authUsers.map(u => u.id);
+
+  const { data: profiles, error: profilesError } = await supabase
+    .from('profiles')
+    .select('user_id, role, subscription_tier, created_at')
+    .in('user_id', userIds);
+
+  if (profilesError) {
+    throw profilesError;
+  }
+
+  const users = authUsers.map(user => {
+    const profile = profiles.find(p => p.user_id === user.id);
+    return {
+      ...user,
+      ...profile
+    }
+  });
+
+  return {
+    users,
+    total: count,
+    page,
+    pageSize,
+    totalPages: Math.ceil((count ?? 0) / pageSize),
+  };
+}
+
+export async function searchUsersByEmail(email: string) {
+    const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
+  const { data: { users: authUsers }, error: usersError } = await supabase.auth.admin.listUsers();
+
+  if (usersError) {
+    throw usersError;
+  }
+
+  const filteredUsers = authUsers.filter(u => u.email?.includes(email));
+
+  const userIds = filteredUsers.map(u => u.id);
+
+  const { data: profiles, error: profilesError } = await supabase
+    .from('profiles')
+    .select('user_id, role, subscription_tier, created_at')
+    .in('user_id', userIds);
+
+  if (profilesError) {
+    throw profilesError;
+  }
+
+  const users = filteredUsers.map(user => {
+    const profile = profiles.find(p => p.user_id === user.id);
+    return {
+      ...user,
+      ...profile
+    }
+  });
+
+  return users;
+}
