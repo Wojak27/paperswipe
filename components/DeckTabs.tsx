@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { X, Pencil, Check } from "lucide-react";
+import { X, Pencil, Check, Plus } from "lucide-react";
 import QueryChatbot from "./QueryChatbot";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -192,6 +192,54 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
     setEditingName("");
   };
 
+  const addNewDeck = async () => {
+    const newDeck: DeckTab = {
+      id: `deck-${Date.now()}`,
+      name: `Deck ${decks.length + 1}`,
+      queries: [],
+      isNew: true, // Show chatbot in new tabs
+      position: decks.length,
+    };
+
+    // Save to database
+    try {
+      const response = await fetch("/api/decks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newDeck.name,
+          queries: newDeck.queries,
+          position: newDeck.position,
+        }),
+      });
+
+      if (response.ok) {
+        const { deck } = await response.json();
+        // Use the database ID
+        newDeck.id = deck.id;
+
+        setDecks([...decks, newDeck]);
+        setActiveTab(newDeck.id);
+
+        // Navigate to deck with "tab" parameter
+        router.push(buildDeckUrl(newDeck.id));
+      } else if (response.status === 403) {
+        // Hit deck limit for free users
+        const { error } = await response.json();
+        alert(
+          error ||
+            "You've reached the maximum number of decks for free users. Upgrade to Pro for unlimited decks."
+        );
+      } else {
+        console.error("Error creating deck:", await response.text());
+        alert("Failed to create deck. Please try again.");
+      }
+    } catch (error) {
+      console.error("Error creating deck:", error);
+      alert("Failed to create deck. Please try again.");
+    }
+  };
+
   const createDeckFromQueries =
     (deckId: string) => async (queries: string[], name?: string) => {
       // Generate a smart name from queries if not provided
@@ -319,6 +367,15 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                 )}
               </button>
             ))}
+
+            {/* Add New Deck Button */}
+            <button
+              onClick={addNewDeck}
+              className="flex items-center gap-1.5 px-3 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-pink-600 dark:hover:text-pink-400 hover:bg-pink-50 dark:hover:bg-pink-900/20 rounded-lg transition-colors flex-shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>New Deck</span>
+            </button>
           </div>
         </div>
       </div>
