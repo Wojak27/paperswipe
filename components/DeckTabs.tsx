@@ -20,10 +20,11 @@ interface DeckTabsProps {
 export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  // Always include the permanent "New Deck" tab
   const [decks, setDecks] = useState<DeckTab[]>([
-    { id: "default", name: "Deck 1", queries: [], isNew: !hasQueries },
+    { id: "new-deck", name: "New Deck", queries: [], isNew: true },
   ]);
-  const [activeTab, setActiveTab] = useState("default");
+  const [activeTab, setActiveTab] = useState("new-deck");
   const [editingDeckId, setEditingDeckId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const editInputRef = useRef<HTMLInputElement>(null);
@@ -46,33 +47,44 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
         const response = await fetch("/api/decks");
         if (response.ok) {
           const { decks: savedDecks } = await response.json();
+
+          // Always start with the permanent "New Deck" tab
+          const newDeckTab: DeckTab = {
+            id: "new-deck",
+            name: "New Deck",
+            queries: [],
+            isNew: true
+          };
+
           if (savedDecks && savedDecks.length > 0) {
             const tabParam = searchParams.get("tab");
 
-            const formattedDecks = savedDecks.map(
-              (deck: any) => ({
+            // Filter out any "new-deck" entries and format saved decks
+            const formattedDecks = savedDecks
+              .filter((deck: any) => deck.id !== "new-deck")
+              .map((deck: any) => ({
                 id: deck.id,
                 name: deck.name,
                 queries: deck.queries || [],
-                // Mark deck as new if it's the tab we're navigating to and has no queries
-                isNew:
-                  tabParam === deck.id &&
-                  (!deck.queries || deck.queries.length === 0),
+                isNew: false, // Saved decks are never "new"
                 position: deck.position,
-              })
-            );
-            setDecks(formattedDecks);
+              }));
+
+            // Combine saved decks with "New Deck" tab at the end
+            setDecks([...formattedDecks, newDeckTab]);
 
             // Determine which tab should be active
             let targetTab: string;
-            if (
-              tabParam &&
-              formattedDecks.find((d: DeckTab) => d.id === tabParam)
-            ) {
-              // Tab parameter in URL - use that deck
-              targetTab = tabParam;
+            if (tabParam) {
+              // If tab parameter exists and matches a deck, use it
+              if (formattedDecks.find((d: DeckTab) => d.id === tabParam) || tabParam === "new-deck") {
+                targetTab = tabParam;
+              } else {
+                // Invalid tab parameter, default to first saved deck
+                targetTab = formattedDecks[0].id;
+              }
             } else {
-              // Default to first deck
+              // No tab parameter, default to first saved deck
               targetTab = formattedDecks[0].id;
             }
 
@@ -82,13 +94,13 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
             if (!hasQueries && !tabParam) {
               const firstDeck = formattedDecks[0];
               if (firstDeck.queries && firstDeck.queries.length > 0) {
-                router.push(
-                  `/deck?tab=${firstDeck.id}&queries=${encodeURIComponent(
-                    JSON.stringify(firstDeck.queries)
-                  )}&mode=new`
-                );
+                router.push(buildDeckUrl(firstDeck.id, firstDeck.queries, 'new'));
               }
             }
+          } else {
+            // No saved decks, only show "New Deck" tab
+            setDecks([newDeckTab]);
+            setActiveTab("new-deck");
           }
         }
       } catch (error) {
@@ -102,35 +114,27 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   const removeDeck = async (deckId: string, e: React.MouseEvent) => {
     e.stopPropagation();
 
-    // Delete from database (skip for default deck)
-    if (deckId !== "default") {
-      try {
-        await fetch(`/api/decks/${deckId}`, {
-          method: "DELETE",
-        });
-      } catch (error) {
-        console.error("Error deleting deck:", error);
-      }
-    }
-
-    const newDecks = decks.filter((d) => d.id !== deckId);
-
-    // If this was the last deck, show chatbot with default deck
-    if (newDecks.length === 0) {
-      const defaultDeck = { id: "default", name: "Deck 1", queries: [], isNew: true };
-      setDecks([defaultDeck]);
-      setActiveTab("default");
-      router.push("/deck");
+    // Can't delete the "New Deck" tab
+    if (deckId === "new-deck") {
       return;
     }
 
+    // Delete from database
+    try {
+      await fetch(`/api/decks/${deckId}`, {
+        method: "DELETE",
+      });
+    } catch (error) {
+      console.error("Error deleting deck:", error);
+    }
+
+    const newDecks = decks.filter((d) => d.id !== deckId);
     setDecks(newDecks);
 
-    // If we deleted the active tab, switch to first remaining deck
+    // If we deleted the active tab, switch to "New Deck" tab
     if (activeTab === deckId) {
-      const nextDeck = newDecks[0];
-      setActiveTab(nextDeck.id);
-      router.push(buildDeckUrl(nextDeck.id, nextDeck.queries));
+      setActiveTab("new-deck");
+      router.push(buildDeckUrl("new-deck"));
     }
   };
 
@@ -192,62 +196,14 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
     setEditingName("");
   };
 
-  const addNewDeck = async () => {
-    const newDeck: DeckTab = {
-      id: `deck-${Date.now()}`,
-      name: `Deck ${decks.length + 1}`,
-      queries: [],
-      isNew: true, // Show chatbot in new tabs
-      position: decks.length,
-    };
-
-    // Save to database
-    try {
-      const response = await fetch("/api/decks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: newDeck.name,
-          queries: newDeck.queries,
-          position: newDeck.position,
-        }),
-      });
-
-      if (response.ok) {
-        const { deck } = await response.json();
-        // Use the database ID
-        newDeck.id = deck.id;
-
-        setDecks([...decks, newDeck]);
-        setActiveTab(newDeck.id);
-
-        // Navigate to deck with "tab" parameter
-        router.push(buildDeckUrl(newDeck.id));
-      } else if (response.status === 403) {
-        // Hit deck limit for free users
-        const { error } = await response.json();
-        alert(
-          error ||
-            "You've reached the maximum number of decks for free users. Upgrade to Pro for unlimited decks."
-        );
-      } else {
-        console.error("Error creating deck:", await response.text());
-        alert("Failed to create deck. Please try again.");
-      }
-    } catch (error) {
-      console.error("Error creating deck:", error);
-      alert("Failed to create deck. Please try again.");
-    }
-  };
-
   const createDeckFromQueries =
     (deckId: string) => async (queries: string[], name?: string) => {
       // Generate a smart name from queries if not provided
       const deckName = name || generateDeckName(queries);
 
-      // If this is the default deck, create it in the database first
+      // If this is the "new-deck" tab, create a new deck in the database
       let finalDeckId = deckId;
-      if (deckId === "default") {
+      if (deckId === "new-deck") {
         try {
           const response = await fetch("/api/decks", {
             method: "POST",
@@ -255,13 +211,34 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
             body: JSON.stringify({
               name: deckName,
               queries,
-              position: 0,
+              position: decks.length - 1, // Position before the "New Deck" tab
             }),
           });
 
           if (response.ok) {
             const { deck } = await response.json();
             finalDeckId = deck.id;
+
+            // Add the new deck to the list (before "New Deck" tab)
+            const newDeck: DeckTab = {
+              id: deck.id,
+              name: deckName,
+              queries,
+              isNew: false,
+              position: deck.position,
+            };
+
+            // Insert before the last item (which is "New Deck")
+            const updatedDecks = [...decks.slice(0, -1), newDeck, decks[decks.length - 1]];
+            setDecks(updatedDecks);
+          } else if (response.status === 403) {
+            // Hit deck limit for free users
+            const { error } = await response.json();
+            alert(
+              error ||
+                "You've reached the maximum number of decks for free users. Upgrade to Pro for unlimited decks."
+            );
+            return;
           }
         } catch (error) {
           console.error("Error creating deck:", error);
@@ -278,16 +255,17 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
               queries,
             }),
           });
+
+          // Update the deck in local state
+          const updatedDecks = decks.map((d) =>
+            d.id === deckId ? { ...d, queries, name: deckName, isNew: false } : d
+          );
+          setDecks(updatedDecks);
         } catch (error) {
           console.error("Error updating deck:", error);
         }
       }
 
-      // Update the deck with queries and navigate
-      const updatedDecks = decks.map((d) =>
-        d.id === deckId ? { ...d, id: finalDeckId, queries, name: deckName, isNew: false } : d
-      );
-      setDecks(updatedDecks);
       setActiveTab(finalDeckId);
 
       // Navigate to deck page with queries, tab parameter, and default mode
@@ -347,35 +325,26 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                 ) : (
                   <>
                     <span className="truncate max-w-[150px]">{deck.name}</span>
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      {deck.id !== "default" && (
+                    {deck.id !== "new-deck" && (
+                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                         <button
                           onClick={(e) => startEditing(deck.id, deck.name, e)}
                           className="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded flex-shrink-0"
                         >
                           <Pencil className="w-3 h-3" />
                         </button>
-                      )}
-                      <button
-                        onClick={(e) => removeDeck(deck.id, e)}
-                        className="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded flex-shrink-0"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
+                        <button
+                          onClick={(e) => removeDeck(deck.id, e)}
+                          className="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded flex-shrink-0"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
                   </>
                 )}
               </button>
             ))}
-
-            {/* Add New Deck Button */}
-            <button
-              onClick={addNewDeck}
-              className="flex items-center gap-1.5 px-3 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-pink-600 dark:hover:text-pink-400 hover:bg-pink-50 dark:hover:bg-pink-900/20 rounded-lg transition-colors flex-shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>New Deck</span>
-            </button>
           </div>
         </div>
       </div>
