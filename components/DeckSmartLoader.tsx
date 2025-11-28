@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Deck from './Deck';
 import { ArxivPaper } from '@/lib/arxiv';
@@ -16,15 +16,22 @@ export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckS
   const searchParams = useSearchParams();
   const deckId = searchParams.get('tab') || 'default';
 
-  const { getCache, saveCache } = useDeckCache();
+  const { getCache, saveCache, clearOldCaches } = useDeckCache();
+
+  // Clean up old caches on mount
+  useEffect(() => {
+    clearOldCaches();
+  }, [clearOldCaches]);
 
   const [papers, setPapers] = useState<ArxivPaper[]>([]);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
   const [usedQueries, setUsedQueries] = useState<Set<string>>(new Set());
   const [seenPaperIds, setSeenPaperIds] = useState<Set<string>>(new Set());
-  const [currentIndex, setCurrentIndex] = useState(0);
   const [loadedDeckId, setLoadedDeckId] = useState<string | null>(null);
+
+  // Track index per deck using a ref to avoid unnecessary re-renders
+  const deckIndicesRef = useRef<Map<string, number>>(new Map());
 
   // Fetch papers for a random query
   const fetchNextBatch = useCallback(async () => {
@@ -86,9 +93,20 @@ export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckS
     }
   }, [queries, usedQueries, seenPaperIds, papers.length, isFetchingMore, sortBy]);
 
+  // Get current index for this deck
+  const getCurrentIndex = useCallback(() => {
+    return deckIndicesRef.current.get(deckId) || 0;
+  }, [deckId]);
+
+  // Update index for current deck
+  const updateCurrentIndex = useCallback((newIndex: number) => {
+    deckIndicesRef.current.set(deckId, newIndex);
+  }, [deckId]);
+
   // Save cache whenever state changes (but only for the current deck)
   useEffect(() => {
     if (papers.length > 0 && loadedDeckId === deckId) {
+      const currentIndex = getCurrentIndex();
       console.log(`[DeckSmartLoader] Saving cache for deck ${deckId} with ${papers.length} papers at index ${currentIndex}`);
       saveCache(deckId, {
         papers,
@@ -97,7 +115,7 @@ export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckS
         seenPaperIds,
       });
     }
-  }, [papers, currentIndex, usedQueries, seenPaperIds, deckId, loadedDeckId, saveCache]);
+  }, [papers, usedQueries, seenPaperIds, deckId, loadedDeckId, saveCache, getCurrentIndex]);
 
   // Load deck when deckId changes
   useEffect(() => {
@@ -118,7 +136,8 @@ export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckS
       setPapers(cached.papers);
       setUsedQueries(cached.usedQueries);
       setSeenPaperIds(cached.seenPaperIds);
-      setCurrentIndex(cached.currentIndex);
+      // Store the index in our per-deck map
+      deckIndicesRef.current.set(deckId, cached.currentIndex);
       setIsInitialLoading(false);
       setLoadedDeckId(deckId);
     } else {
@@ -127,7 +146,8 @@ export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckS
       setPapers([]);
       setUsedQueries(new Set());
       setSeenPaperIds(new Set());
-      setCurrentIndex(0);
+      // Initialize index to 0 for this deck
+      deckIndicesRef.current.set(deckId, 0);
       setIsInitialLoading(true);
       setLoadedDeckId(deckId);
 
@@ -139,12 +159,13 @@ export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckS
 
   // Custom Deck component that fetches more when running low
   const DeckWithAutoFetch = useCallback(() => {
+    const currentIndex = getCurrentIndex();
     return (
       <Deck
         initialPapers={papers}
         initialIndex={currentIndex}
         onIndexChange={(newIndex: number) => {
-          setCurrentIndex(newIndex);
+          updateCurrentIndex(newIndex);
         }}
         onLowPapers={() => {
           // Fetch more when we have fewer than 5 papers left
@@ -155,7 +176,7 @@ export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckS
         }}
       />
     );
-  }, [papers, currentIndex, isFetchingMore, fetchNextBatch]);
+  }, [papers, isFetchingMore, fetchNextBatch, getCurrentIndex, updateCurrentIndex]);
 
   if (isInitialLoading) {
     return (
