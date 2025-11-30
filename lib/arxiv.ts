@@ -294,8 +294,21 @@ export async function searchByKeyword(
   start = 0,
   sinceDate?: Date
 ): Promise<ArxivPaper[]> {
+  // Strip quotation marks to prevent arXiv API issues
+  // Empty quotes ("") cause the API to return ALL papers (2.9M results)
+  // Also strip smart/curly quotes that AI might generate
+  const sanitizedQuery = query
+    .replace(/["'""`´''""]/g, '')
+    .trim();
+
+  // If query becomes empty after sanitization, return empty results
+  if (!sanitizedQuery) {
+    console.log('[arXiv] Query empty after sanitization, skipping search');
+    return [];
+  }
+
   // Build search query
-  let searchQuery = `all:${encodeURIComponent(query)}`;
+  let searchQuery = `all:${encodeURIComponent(sanitizedQuery)}`;
 
   // Add category filter if provided
   if (categories && categories.length > 0) {
@@ -325,7 +338,12 @@ export async function searchByKeyword(
       });
     }
 
-    console.log(`[arXiv] Keyword search "${query}" found ${papers.length} papers`);
+    // Log with sanitization info if quotes were stripped
+    if (query !== sanitizedQuery) {
+      console.log(`[arXiv] Keyword search "${query}" → sanitized to "${sanitizedQuery}" → found ${papers.length} papers`);
+    } else {
+      console.log(`[arXiv] Keyword search "${query}" found ${papers.length} papers`);
+    }
 
     return papers;
   } catch (error) {
