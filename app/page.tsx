@@ -466,6 +466,12 @@ export default function LandingPage() {
               >
                 Terms of Service
               </Link>
+              <Link
+                href="/sitemap.xml"
+                className="text-slate-600 hover:text-slate-900 transition-colors"
+              >
+                Sitemap
+              </Link>
               <a
                 href="mailto:support@paperswipe.com"
                 className="text-slate-600 hover:text-slate-900 transition-colors"
