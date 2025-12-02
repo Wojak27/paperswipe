@@ -2,11 +2,12 @@
 
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { ExternalLink, Heart, Github, GitBranch, Bot, ChevronDown, ChevronUp } from 'lucide-react';
+import { ExternalLink, Heart, GitBranch, Bot, ChevronDown, ChevronUp } from 'lucide-react';
 import { ArxivPaper } from '@/lib/arxiv';
 import { extractRepositoryLinks, getRepoDisplayName } from '@/lib/extractRepositoryLinks';
 import AuthGateModal from './AuthGateModal';
 import PaperPdfViewer from './PaperPdfViewer';
+import PaperPreviewCard from './PaperPreviewCard';
 import { PDFCacheProvider } from '@/lib/pdfCache';
 import { createClient } from '@/lib/supabase/client';
 
@@ -125,11 +126,26 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
   const getIconForRepoType = (type: string) => {
     switch (type) {
       case 'github':
-        return <Github className="w-4 h-4" />;
+        return <GitBranch className="w-4 h-4" />;
       case 'huggingface':
         return <Bot className="w-4 h-4" />;
       default:
         return <GitBranch className="w-4 h-4" />;
+    }
+  };
+
+  const getRepoButtonStyle = (type: string) => {
+    switch (type) {
+      case 'github':
+        return 'bg-[#24292e] hover:bg-[#1a1e22] text-white border-[#24292e]';
+      case 'gitlab':
+        return 'bg-[#fc6d26] hover:bg-[#e24329] text-white border-[#fc6d26]';
+      case 'huggingface':
+        return 'bg-[#FFD21E] hover:bg-[#FFC107] text-black border-[#FFD21E]';
+      case 'bitbucket':
+        return 'bg-[#0052CC] hover:bg-[#0747A6] text-white border-[#0052CC]';
+      default:
+        return 'bg-primary hover:bg-primary/90 text-primary-foreground';
     }
   };
 
@@ -166,6 +182,11 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
 
   return (
     <>
+      {/* Visual Paper Preview Card */}
+      <div className="mb-8">
+        <PaperPreviewCard paper={paper} />
+      </div>
+
       {/* Show Interest Button */}
       <div className="mb-6">
         <Button
@@ -199,7 +220,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
                 href={repo.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-md text-sm font-medium transition-colors"
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors border ${getRepoButtonStyle(repo.type)}`}
               >
                 {getIconForRepoType(repo.type)}
                 {repo.label}
@@ -225,7 +246,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
         </button>
 
         {showPdfPreview && (
-          <div className="border rounded-lg overflow-hidden" style={{ height: '600px' }}>
+          <div className="border rounded-lg overflow-hidden bg-muted/20">
             <PDFCacheProvider>
               <PaperPdfViewer
                 paper={{
