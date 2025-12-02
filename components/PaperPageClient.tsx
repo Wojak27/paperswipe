@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { ExternalLink, Heart, GitBranch, Bot, ChevronDown, ChevronUp } from 'lucide-react';
+import { ExternalLink, GitBranch, Bot, ChevronDown, ChevronUp, Check } from 'lucide-react';
+import Image from 'next/image';
 import { ArxivPaper } from '@/lib/arxiv';
 import { extractRepositoryLinks, getRepoDisplayName } from '@/lib/extractRepositoryLinks';
 import AuthGateModal from './AuthGateModal';
@@ -151,32 +152,49 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
 
   const getInterestButtonContent = () => {
     if (isLoading) {
-      return 'Adding...';
+      return (
+        <div className="flex flex-col items-center gap-2">
+          <Image
+            src="/hot-paper-icon.ico"
+            alt="Interested"
+            width={32}
+            height={32}
+            className="brightness-0 invert animate-pulse"
+          />
+          <span className="font-bold text-sm uppercase tracking-wide">Adding...</span>
+        </div>
+      );
     }
 
     if (interactionStatus === 'hot') {
       return (
-        <>
-          <Heart className="w-4 h-4 mr-2 fill-current" />
-          Added to Hot
-        </>
+        <div className="flex flex-col items-center gap-2">
+          <Check className="w-8 h-8" />
+          <span className="font-bold text-sm uppercase tracking-wide">Added to Hot</span>
+        </div>
       );
     }
 
     if (interactionStatus === 'bookmark') {
       return (
-        <>
-          <Heart className="w-4 h-4 mr-2 fill-current" />
-          Bookmarked
-        </>
+        <div className="flex flex-col items-center gap-2">
+          <Check className="w-8 h-8" />
+          <span className="font-bold text-sm uppercase tracking-wide">Bookmarked</span>
+        </div>
       );
     }
 
     return (
-      <>
-        <Heart className="w-4 h-4 mr-2" />
-        {isAuthenticated ? 'Add to Today\'s Hot' : 'Show Interest'}
-      </>
+      <div className="flex flex-col items-center gap-2">
+        <Image
+          src="/hot-paper-icon.ico"
+          alt="Interested"
+          width={32}
+          height={32}
+          className="brightness-0 invert"
+        />
+        <span className="font-bold text-sm uppercase tracking-wide">Interested</span>
+      </div>
     );
   };
 
@@ -187,14 +205,19 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
         <PaperPreviewCard paper={paper} />
       </div>
 
-      {/* Show Interest Button */}
+      {/* Interested Button */}
       <div className="mb-6">
         <Button
           onClick={handleShowInterest}
           disabled={isLoading || interactionStatus !== 'none'}
-          size="lg"
-          variant={interactionStatus !== 'none' ? 'outline' : 'default'}
-          className="w-full sm:w-auto"
+          className={`
+            w-full sm:w-auto h-[80px] px-8
+            ${interactionStatus !== 'none'
+              ? 'bg-green-500 hover:bg-green-600 text-white border-0'
+              : 'bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg hover:shadow-xl border-0'
+            }
+            transition-all rounded-xl
+          `}
         >
           {getInterestButtonContent()}
         </Button>
