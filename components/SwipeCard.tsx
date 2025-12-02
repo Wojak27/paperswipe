@@ -6,8 +6,7 @@ import { ArxivPaper } from "@/lib/arxiv";
 import { usePDFCache } from "@/lib/pdfCache";
 import * as pdfjsLib from "pdfjs-dist";
 import { Maximize2, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { marked } from "marked";
 
 // Set up PDF.js worker (v3 syntax)
 if (typeof window !== "undefined") {
@@ -386,24 +385,19 @@ export default function SwipeCard({
                 </label>
               </div>
               <div
-                className="text-foreground leading-relaxed text-sm sm:text-base md:text-lg"
+                className="text-foreground leading-relaxed text-sm sm:text-base md:text-lg markdown-content"
                 style={{
                   lineHeight: 1.6,
                   fontFamily: fastFontEnabled ? "'Fast-Font', sans-serif" : "inherit",
                   fontFeatureSettings: fastFontEnabled ? "'calt' 1" : "normal"
                 }}
-              >
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  components={{
-                    p: ({node, children, ...props}) => <>{children}</>,
-                    strong: ({node, children, ...props}) => <strong style={{fontWeight: 'bold', fontFamily: 'inherit'}} {...props}>{children}</strong>,
-                    em: ({node, children, ...props}) => <em style={{fontStyle: 'italic', fontFamily: 'inherit'}} {...props}>{children}</em>,
-                  }}
-                >
-                  {paper.abstract}
-                </ReactMarkdown>
-              </div>
+                dangerouslySetInnerHTML={{
+                  __html: marked.parse(paper.abstract, {
+                    breaks: true,
+                    gfm: true
+                  }) as string
+                }}
+              />
 
               {/* Links from abstract */}
               {abstractUrls.length > 0 && (
@@ -739,24 +733,19 @@ export default function SwipeCard({
                 </label>
               </div>
               <div
-                className="text-foreground leading-relaxed text-base xl:text-lg"
+                className="text-foreground leading-relaxed text-base xl:text-lg markdown-content"
                 style={{
                   lineHeight: 1.6,
                   fontFamily: fastFontEnabled ? "'Fast-Font', sans-serif" : "inherit",
                   fontFeatureSettings: fastFontEnabled ? "'calt' 1" : "normal"
                 }}
-              >
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  components={{
-                    p: ({node, children}) => <>{children}</>,
-                    strong: ({node, children, ...props}) => <strong style={{fontWeight: 'bold', fontFamily: 'inherit'}} {...props}>{children}</strong>,
-                    em: ({node, children, ...props}) => <em style={{fontStyle: 'italic', fontFamily: 'inherit'}} {...props}>{children}</em>,
-                  }}
-                >
-                  {paper.abstract}
-                </ReactMarkdown>
-              </div>
+                dangerouslySetInnerHTML={{
+                  __html: marked.parse(paper.abstract, {
+                    breaks: true,
+                    gfm: true
+                  }) as string
+                }}
+              />
 
               {/* Links from abstract */}
               {abstractUrls.length > 0 && (
