@@ -3,6 +3,7 @@
 import { useState, useRef, KeyboardEvent } from "react";
 import { Send, Sparkles, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { TypewriterText } from "./TypewriterText";
 
 const placeholders = [
   "quantum computing...",
@@ -142,9 +143,9 @@ export default function LandingChatbot() {
           {/* Helper text / Thinking message */}
           <div className="px-3 sm:px-4 pb-3 sm:pb-4 pt-0">
             {isLoading && thinkingMessage ? (
-              <p className="text-xs text-purple-600 dark:text-purple-400 flex items-center gap-2 font-medium animate-pulse">
+              <p className="text-xs text-purple-600 dark:text-purple-400 flex items-center gap-2 font-medium">
                 <Loader2 className="w-3 h-3 animate-spin flex-shrink-0" />
-                <span className="truncate">{thinkingMessage}</span>
+                <TypewriterText text={thinkingMessage} speed={30} className="truncate" />
               </p>
             ) : (
               <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2">

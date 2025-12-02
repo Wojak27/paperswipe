@@ -12,6 +12,7 @@ import {
   ExternalLink,
   User,
 } from "lucide-react";
+import { TypewriterText } from "./TypewriterText";
 
 interface Message {
   role: "user" | "assistant";
@@ -549,9 +550,11 @@ export default function QueryChatbot({
                 </div>
               </div>
               <div className="flex-1 flex items-center">
-                <span className="text-sm font-medium text-emerald-600 dark:text-emerald-400 animate-pulse">
-                  {thinkingMessage || "Analyzing your interests..."}
-                </span>
+                <TypewriterText
+                  text={thinkingMessage || "Analyzing your interests..."}
+                  speed={30}
+                  className="text-sm font-medium text-emerald-600 dark:text-emerald-400"
+                />
               </div>
             </div>
           </div>

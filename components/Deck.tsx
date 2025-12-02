@@ -550,6 +550,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     // Get current URL parameters
     const queries = searchParams.get("queries");
     const query = searchParams.get("query");
+    const tab = searchParams.get("tab");
 
     // Build new URL with updated mode
     const params = new URLSearchParams();
@@ -557,6 +558,9 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
       params.set("queries", queries);
     } else if (query) {
       params.set("query", query);
+    }
+    if (tab) {
+      params.set("tab", tab);
     }
     params.set("mode", newMode);
 
