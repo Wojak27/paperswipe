@@ -1,0 +1,275 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Button } from '@/components/ui/button';
+import { ExternalLink, Heart, Github, GitBranch, Bot, ChevronDown, ChevronUp } from 'lucide-react';
+import { ArxivPaper } from '@/lib/arxiv';
+import { extractRepositoryLinks, getRepoDisplayName } from '@/lib/extractRepositoryLinks';
+import AuthGateModal from './AuthGateModal';
+import PaperPdfViewer from './PaperPdfViewer';
+import { PDFCacheProvider } from '@/lib/pdfCache';
+import { createClient } from '@/lib/supabase/client';
+
+interface PaperPageClientProps {
+  paper: ArxivPaper;
+}
+
+export default function PaperPageClient({ paper }: PaperPageClientProps) {
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [interactionStatus, setInteractionStatus] = useState<'none' | 'hot' | 'bookmark'>('none');
+  const [isLoading, setIsLoading] = useState(false);
+  const [showPdfPreview, setShowPdfPreview] = useState(false);
+
+  // Extract repository links
+  const repositoryLinks = extractRepositoryLinks(paper.abstract, paper.code_url);
+
+  // Check authentication and interaction status
+  useEffect(() => {
+    const checkStatus = async () => {
+      try {
+        // Check if user is authenticated
+        const authResponse = await fetch('/api/auth/status');
+        const authData = await authResponse.json();
+        setIsAuthenticated(authData.authenticated);
+
+        // If authenticated, check interaction status for this paper
+        if (authData.authenticated) {
+          const interactionResponse = await fetch(`/api/interactions/${paper.id}`);
+          if (interactionResponse.ok) {
+            const interactionData = await interactionResponse.json();
+            setInteractionStatus(interactionData.action || 'none');
+          }
+        }
+      } catch (error) {
+        console.error('Error checking status:', error);
+        setIsAuthenticated(false);
+      }
+    };
+
+    checkStatus();
+  }, [paper.id]);
+
+  // Listen for auth state changes
+  useEffect(() => {
+    const supabase = createClient();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'SIGNED_IN' && session) {
+        setIsAuthenticated(true);
+        setShowAuthModal(false);
+
+        // Automatically add to hot after successful auth
+        try {
+          const response = await fetch('/api/interactions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              paperId: paper.id,
+              action: 'hot',
+            }),
+          });
+
+          if (response.ok) {
+            setInteractionStatus('hot');
+          }
+        } catch (error) {
+          console.error('Error adding to hot after auth:', error);
+        }
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [paper.id]);
+
+  const handleShowInterest = async () => {
+    // If not authenticated, show auth modal
+    if (!isAuthenticated) {
+      setShowAuthModal(true);
+      return;
+    }
+
+    // If already hot or bookmarked, do nothing
+    if (interactionStatus !== 'none') {
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const response = await fetch('/api/interactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paperId: paper.id,
+          action: 'hot',
+        }),
+      });
+
+      if (response.ok) {
+        setInteractionStatus('hot');
+        // Show success message (you can add a toast here)
+      } else {
+        const errorData = await response.json();
+        alert(errorData.error || 'Failed to add to Today\'s Hot');
+      }
+    } catch (error) {
+      console.error('Error adding to hot:', error);
+      alert('An error occurred. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const getIconForRepoType = (type: string) => {
+    switch (type) {
+      case 'github':
+        return <Github className="w-4 h-4" />;
+      case 'huggingface':
+        return <Bot className="w-4 h-4" />;
+      default:
+        return <GitBranch className="w-4 h-4" />;
+    }
+  };
+
+  const getInterestButtonContent = () => {
+    if (isLoading) {
+      return 'Adding...';
+    }
+
+    if (interactionStatus === 'hot') {
+      return (
+        <>
+          <Heart className="w-4 h-4 mr-2 fill-current" />
+          Added to Hot
+        </>
+      );
+    }
+
+    if (interactionStatus === 'bookmark') {
+      return (
+        <>
+          <Heart className="w-4 h-4 mr-2 fill-current" />
+          Bookmarked
+        </>
+      );
+    }
+
+    return (
+      <>
+        <Heart className="w-4 h-4 mr-2" />
+        {isAuthenticated ? 'Add to Today\'s Hot' : 'Show Interest'}
+      </>
+    );
+  };
+
+  return (
+    <>
+      {/* Show Interest Button */}
+      <div className="mb-6">
+        <Button
+          onClick={handleShowInterest}
+          disabled={isLoading || interactionStatus !== 'none'}
+          size="lg"
+          variant={interactionStatus !== 'none' ? 'outline' : 'default'}
+          className="w-full sm:w-auto"
+        >
+          {getInterestButtonContent()}
+        </Button>
+        {interactionStatus === 'hot' && (
+          <p className="text-sm text-muted-foreground mt-2">
+            This paper has been added to your Today's Hot list. Visit{' '}
+            <a href="/me/saved" className="underline hover:text-foreground">
+              your saved papers
+            </a>{' '}
+            to review it.
+          </p>
+        )}
+      </div>
+
+      {/* Repository Links */}
+      {repositoryLinks.length > 0 && (
+        <div className="mb-6">
+          <h2 className="font-semibold mb-3">Code & Resources</h2>
+          <div className="flex flex-wrap gap-2">
+            {repositoryLinks.map((repo, index) => (
+              <a
+                key={index}
+                href={repo.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-md text-sm font-medium transition-colors"
+              >
+                {getIconForRepoType(repo.type)}
+                {repo.label}
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* PDF Preview */}
+      <div className="mb-6 border-t pt-6">
+        <button
+          onClick={() => setShowPdfPreview(!showPdfPreview)}
+          className="flex items-center justify-between w-full text-left mb-4"
+        >
+          <h2 className="font-semibold text-lg">PDF Preview</h2>
+          {showPdfPreview ? (
+            <ChevronUp className="w-5 h-5 text-muted-foreground" />
+          ) : (
+            <ChevronDown className="w-5 h-5 text-muted-foreground" />
+          )}
+        </button>
+
+        {showPdfPreview && (
+          <div className="border rounded-lg overflow-hidden" style={{ height: '600px' }}>
+            <PDFCacheProvider>
+              <PaperPdfViewer
+                paper={{
+                  id: paper.id,
+                  title: paper.title,
+                  authors: paper.authors,
+                  pdf_url: paper.pdf_url,
+                  abstract: paper.abstract,
+                  published_at: paper.published_at,
+                  categories: paper.categories,
+                }}
+              />
+            </PDFCacheProvider>
+          </div>
+        )}
+
+        {!showPdfPreview && (
+          <p className="text-sm text-muted-foreground">
+            Click to preview the PDF directly in your browser
+          </p>
+        )}
+      </div>
+
+      {/* External Links */}
+      <div className="flex gap-3 pt-4">
+        <Button asChild size="lg">
+          <a href={paper.pdf_url} target="_blank" rel="noopener noreferrer">
+            <ExternalLink className="w-4 h-4 mr-2" />
+            View PDF
+          </a>
+        </Button>
+        <Button asChild variant="outline" size="lg">
+          <a href={paper.abs_url} target="_blank" rel="noopener noreferrer">
+            <ExternalLink className="w-4 h-4 mr-2" />
+            arXiv Page
+          </a>
+        </Button>
+      </div>
+
+      {/* Auth Modal */}
+      <AuthGateModal
+        open={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+      />
+    </>
+  );
+}

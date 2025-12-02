@@ -1,9 +1,37 @@
 import { createClient } from '@/lib/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
 
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ paperId: string }> }
+) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json(
+      { action: null },
+      { status: 200 }
+    );
+  }
+
+  const { paperId } = await params;
+
+  const { data: interaction } = await supabase
+    .from('interactions')
+    .select('action')
+    .eq('user_id', user.id)
+    .eq('paper_id', paperId)
+    .single();
+
+  return NextResponse.json({
+    action: interaction?.action || null,
+  });
+}
+
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { paperId: string } }
+  { params }: { params: Promise<{ paperId: string }> }
 ) {
   const supabase = await createClient();
 
@@ -16,7 +44,7 @@ export async function DELETE(
     );
   }
 
-  const paperId = params.paperId;
+  const { paperId } = await params;
 
   // Get the interaction before deleting to update quota
   const { data: interaction, error: fetchError } = await supabase

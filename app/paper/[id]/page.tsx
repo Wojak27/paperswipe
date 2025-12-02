@@ -1,9 +1,9 @@
 import { ArxivPaper } from '@/lib/arxiv';
 import { timeAgo } from '@/lib/time';
 import { Button } from '@/components/ui/button';
-import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { Metadata } from 'next';
+import PaperPageClient from '@/components/PaperPageClient';
 
 async function getPaper(id: string): Promise<ArxivPaper | null> {
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
@@ -187,21 +187,8 @@ export default async function PaperPage({
             <p className="text-muted-foreground leading-relaxed">{paper.abstract}</p>
           </div>
 
-          {/* Links */}
-          <div className="flex gap-3 pt-4">
-            <Button asChild size="lg">
-              <a href={paper.pdf_url} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="w-4 h-4 mr-2" />
-                View PDF
-              </a>
-            </Button>
-            <Button asChild variant="outline" size="lg">
-              <a href={paper.abs_url} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="w-4 h-4 mr-2" />
-                arXiv Page
-              </a>
-            </Button>
-          </div>
+          {/* Client-side interactive features */}
+          <PaperPageClient paper={paper} />
         </article>
       </div>
     </>
