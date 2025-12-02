@@ -6,6 +6,8 @@ import { ArxivPaper } from "@/lib/arxiv";
 import { usePDFCache } from "@/lib/pdfCache";
 import * as pdfjsLib from "pdfjs-dist";
 import { Maximize2, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 // Set up PDF.js worker (v3 syntax)
 if (typeof window !== "undefined") {
@@ -252,62 +254,6 @@ export default function SwipeCard({
 
   const abstractUrls = extractUrls(paper.abstract);
 
-  // Parse markdown in abstract (bold and italic)
-  const parseMarkdown = (text: string) => {
-    const parts: React.ReactNode[] = [];
-    let lastIndex = 0;
-    let key = 0;
-
-    // Match **bold** and *italic*
-    const regex = /(\*\*(.+?)\*\*)|(\*(.+?)\*)/g;
-    let match;
-
-    while ((match = regex.exec(text)) !== null) {
-      // Add text before match
-      if (match.index > lastIndex) {
-        parts.push(text.substring(lastIndex, match.index));
-      }
-
-      // Add formatted text - bold and italic should NOT use Fast-Font
-      if (match[1]) {
-        // **bold** - explicitly use default font, not Fast-Font
-        parts.push(
-          <strong
-            key={key++}
-            style={{
-              fontFamily: 'inherit',
-              fontFeatureSettings: 'normal'
-            }}
-          >
-            {match[2]}
-          </strong>
-        );
-      } else if (match[3]) {
-        // *italic* - explicitly use default font, not Fast-Font
-        parts.push(
-          <em
-            key={key++}
-            style={{
-              fontFamily: 'inherit',
-              fontFeatureSettings: 'normal'
-            }}
-          >
-            {match[4]}
-          </em>
-        );
-      }
-
-      lastIndex = regex.lastIndex;
-    }
-
-    // Add remaining text
-    if (lastIndex < text.length) {
-      parts.push(text.substring(lastIndex));
-    }
-
-    return parts.length > 0 ? parts : text;
-  };
-
   // Pagination handlers
   const handlePrevPage = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -439,16 +385,18 @@ export default function SwipeCard({
                   </div>
                 </label>
               </div>
-              <p
-                className="text-foreground leading-relaxed whitespace-pre-wrap text-sm sm:text-base md:text-lg"
+              <div
+                className="text-foreground leading-relaxed whitespace-pre-wrap text-sm sm:text-base md:text-lg prose prose-sm sm:prose-base md:prose-lg dark:prose-invert max-w-none"
                 style={{
                   lineHeight: 1.6,
                   fontFamily: fastFontEnabled ? "'Fast-Font', sans-serif" : "inherit",
                   fontFeatureSettings: fastFontEnabled ? "'calt' 1" : "normal"
                 }}
               >
-                {parseMarkdown(paper.abstract)}
-              </p>
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {paper.abstract}
+                </ReactMarkdown>
+              </div>
 
               {/* Links from abstract */}
               {abstractUrls.length > 0 && (
@@ -783,16 +731,18 @@ export default function SwipeCard({
                   </div>
                 </label>
               </div>
-              <p
-                className="text-foreground leading-relaxed whitespace-pre-wrap text-base xl:text-lg"
+              <div
+                className="text-foreground leading-relaxed whitespace-pre-wrap text-base xl:text-lg prose prose-base xl:prose-lg dark:prose-invert max-w-none"
                 style={{
                   lineHeight: 1.6,
                   fontFamily: fastFontEnabled ? "'Fast-Font', sans-serif" : "inherit",
                   fontFeatureSettings: fastFontEnabled ? "'calt' 1" : "normal"
                 }}
               >
-                {parseMarkdown(paper.abstract)}
-              </p>
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {paper.abstract}
+                </ReactMarkdown>
+              </div>
 
               {/* Links from abstract */}
               {abstractUrls.length > 0 && (
