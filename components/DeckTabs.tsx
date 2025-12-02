@@ -17,6 +17,28 @@ interface DeckTabsProps {
   hasQueries?: boolean;
 }
 
+// Helper to get/set per-tab mode preferences in localStorage
+const getTabMode = (tabId: string): string => {
+  if (typeof window === 'undefined') return 'new';
+  try {
+    const modes = JSON.parse(localStorage.getItem('tab-modes') || '{}');
+    return modes[tabId] || 'new'; // Default to 'new' if no preference saved
+  } catch {
+    return 'new';
+  }
+};
+
+const setTabMode = (tabId: string, mode: string): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    const modes = JSON.parse(localStorage.getItem('tab-modes') || '{}');
+    modes[tabId] = mode;
+    localStorage.setItem('tab-modes', JSON.stringify(modes));
+  } catch (error) {
+    console.error('Error saving tab mode:', error);
+  }
+};
+
 export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -35,7 +57,8 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
     params.set('tab', deckId);
     if (queries && queries.length > 0) {
       params.set('queries', JSON.stringify(queries));
-      params.set('mode', mode || 'new');
+      // Use provided mode, or fall back to cached mode for this tab, or default to 'new'
+      params.set('mode', mode || getTabMode(deckId));
     }
     return `/deck?${params.toString()}`;
   };
@@ -94,7 +117,9 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
             if (!hasQueries && !tabParam) {
               const firstDeck = formattedDecks[0];
               if (firstDeck.queries && firstDeck.queries.length > 0) {
-                router.push(buildDeckUrl(firstDeck.id, firstDeck.queries, 'new'));
+                // Use cached mode for this deck
+                const cachedMode = getTabMode(firstDeck.id);
+                router.push(buildDeckUrl(firstDeck.id, firstDeck.queries, cachedMode));
               }
             }
           } else {
@@ -268,6 +293,9 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
 
       setActiveTab(finalDeckId);
 
+      // Save the initial mode preference for this new deck
+      setTabMode(finalDeckId, 'new');
+
       // Navigate to deck page with queries, tab parameter, and default mode
       router.push(buildDeckUrl(finalDeckId, queries, 'new'));
     };
@@ -287,8 +315,10 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                 onClick={() => {
                   if (editingDeckId === deck.id) return; // Don't navigate when editing
                   setActiveTab(deck.id);
-                  // Navigate with tab parameter
-                  router.push(buildDeckUrl(deck.id, deck.queries));
+                  // Navigate with tab parameter, using cached mode for this tab
+                  const cachedMode = getTabMode(deck.id);
+                  console.log(`[DeckTabs] Switching to tab ${deck.id}, cached mode: ${cachedMode}`);
+                  router.push(buildDeckUrl(deck.id, deck.queries, cachedMode));
                 }}
                 className={`
                   relative group flex items-center gap-2 px-4 py-3 text-sm font-medium

@@ -1,28 +1,38 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 
 export type FeedMode = 'new' | 'relevant' | 'smart';
 
 /**
  * Hook to manage feed mode preference
- * Stores preference in database per user
+ * Prioritizes URL parameter over database preference
  */
 export function useFeedMode() {
+  const searchParams = useSearchParams();
   const [mode, setModeState] = useState<FeedMode>('new');
   const [loading, setLoading] = useState(true);
   const [isPro, setIsPro] = useState(false);
 
   const supabase = createClient();
 
-  // Load initial mode from database
+  // Load initial mode from URL parameter or database
   useEffect(() => {
     async function loadMode() {
       try {
+        // First, check URL parameter
+        const urlMode = searchParams.get('mode') as FeedMode;
+        console.log('[useFeedMode] Loading mode, URL mode:', urlMode);
+
         const { data: { user } } = await supabase.auth.getUser();
 
         if (!user) {
+          // Not authenticated, use URL mode or default
+          if (urlMode && (urlMode === 'new' || urlMode === 'relevant')) {
+            setModeState(urlMode);
+          }
           setLoading(false);
           return;
         }
@@ -37,20 +47,30 @@ export function useFeedMode() {
         if (profile) {
           setIsPro(profile.subscription_tier === 'pro' || profile.subscription_tier === 'lifetime');
 
-          // Set mode from database, fallback to 'new'
-          const savedMode = profile.feed_mode as FeedMode || 'new';
-
-          // If user is free tier and tries to use smart mode, fall back to 'new'
-          if (savedMode === 'smart' && profile.subscription_tier !== 'pro' && profile.subscription_tier !== 'lifetime') {
-            setModeState('new');
-            // Update database to reflect actual mode
-            await supabase
-              .from('profiles')
-              .update({ feed_mode: 'new' })
-              .eq('user_id', user.id);
+          // URL parameter takes precedence over database
+          if (urlMode && (urlMode === 'new' || urlMode === 'relevant' || urlMode === 'smart')) {
+            // If user is free tier and URL has smart mode, fall back to 'new'
+            if (urlMode === 'smart' && profile.subscription_tier !== 'pro' && profile.subscription_tier !== 'lifetime') {
+              console.log('[useFeedMode] Setting mode to new (smart mode not allowed for free tier)');
+              setModeState('new');
+            } else {
+              console.log('[useFeedMode] Setting mode from URL:', urlMode);
+              setModeState(urlMode);
+            }
           } else {
-            setModeState(savedMode);
+            // No URL parameter, use database preference
+            const savedMode = profile.feed_mode as FeedMode || 'new';
+
+            // If user is free tier and tries to use smart mode, fall back to 'new'
+            if (savedMode === 'smart' && profile.subscription_tier !== 'pro' && profile.subscription_tier !== 'lifetime') {
+              setModeState('new');
+            } else {
+              setModeState(savedMode);
+            }
           }
+        } else if (urlMode && (urlMode === 'new' || urlMode === 'relevant')) {
+          // No profile but has valid URL mode
+          setModeState(urlMode);
         }
       } catch (error) {
         console.error('Error loading feed mode:', error);
@@ -60,7 +80,8 @@ export function useFeedMode() {
     }
 
     loadMode();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   // Function to change mode
   const setMode = async (newMode: FeedMode) => {

@@ -552,6 +552,17 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     const query = searchParams.get("query");
     const tab = searchParams.get("tab");
 
+    // Save mode preference for this tab
+    if (tab) {
+      try {
+        const modes = JSON.parse(localStorage.getItem('tab-modes') || '{}');
+        modes[tab] = newMode;
+        localStorage.setItem('tab-modes', JSON.stringify(modes));
+      } catch (error) {
+        console.error('Error saving tab mode:', error);
+      }
+    }
+
     // Build new URL with updated mode
     const params = new URLSearchParams();
     if (queries) {
