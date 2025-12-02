@@ -1,36 +1,20 @@
 "use client";
 
 import { useFeedMode, FeedMode } from "@/hooks/useFeedMode";
-import { Sparkles, TrendingUp, Clock } from "lucide-react";
-import { Button } from "./ui/button";
-import { useAuthStore } from "@/lib/store";
+import { TrendingUp, Clock } from "lucide-react";
 
 interface FeedModeToggleProps {
   className?: string;
   onModeChange?: (mode: FeedMode) => void;
-  onRecommendedClick?: () => void;
-  isRecommendedActive?: boolean;
 }
 
 export default function FeedModeToggle({
   className,
   onModeChange,
-  onRecommendedClick,
-  isRecommendedActive = false,
 }: FeedModeToggleProps) {
   const { mode, setMode, loading, isPro } = useFeedMode();
-  const { isAuthenticated } = useAuthStore();
 
   const handleModeChange = async (newMode: FeedMode) => {
-    // Special handling for RECOMMENDED mode
-    if (newMode === "relevant") {
-      // Trigger the modal flow (handled by parent component)
-      if (onRecommendedClick) {
-        onRecommendedClick();
-      }
-      return;
-    }
-
     const success = await setMode(newMode);
     if (success && onModeChange) {
       onModeChange(newMode);
@@ -58,9 +42,8 @@ export default function FeedModeToggle({
       value: "relevant" as FeedMode,
       label: "Related",
       icon: TrendingUp,
-      description: "Papers related to your research interests",
-      available: isAuthenticated,
-      requiresAuth: true,
+      description: "Most relevant papers based on your query",
+      available: true,
       proOnly: false,
     },
   ];
@@ -70,11 +53,7 @@ export default function FeedModeToggle({
       <div className="flex items-center bg-muted/20 rounded-lg p-1">
         {modes.map((modeConfig) => {
           const Icon = modeConfig.icon;
-          // Show "Recommended" as active if isRecommendedActive is true, otherwise use mode
-          const isActive =
-            modeConfig.value === "relevant"
-              ? isRecommendedActive
-              : !isRecommendedActive && mode === modeConfig.value;
+          const isActive = mode === modeConfig.value;
           const isDisabled = !modeConfig.available;
 
           return (

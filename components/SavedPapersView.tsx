@@ -36,8 +36,8 @@ export default function SavedPapersView({ papers: initialPapers, type }: SavedPa
     setShowBookmarkDialog(true);
   };
 
-  const handleProjectConfirm = async (projectId: string) => {
-    if (!selectedPaper) return;
+  const handleProjectConfirm = async (projectId: string | null) => {
+    if (!selectedPaper || !projectId) return;
 
     try {
       const response = await fetch(`/api/projects/${projectId}/papers`, {

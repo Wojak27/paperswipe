@@ -74,7 +74,7 @@ export async function getAllUsers(page: number, pageSize: number) {
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   );
 
-  const { data: { users: authUsers }, error: usersError, count } = await supabase.auth.admin.listUsers({page, perPage: pageSize});
+  const { data: { users: authUsers }, error: usersError } = await supabase.auth.admin.listUsers({page, perPage: pageSize});
 
   if (usersError) {
     throw usersError;
@@ -101,10 +101,10 @@ export async function getAllUsers(page: number, pageSize: number) {
 
   return {
     users,
-    total: count,
+    total: authUsers.length,
     page,
     pageSize,
-    totalPages: Math.ceil((count ?? 0) / pageSize),
+    totalPages: Math.ceil(authUsers.length / pageSize),
   };
 }
 

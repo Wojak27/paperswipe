@@ -292,7 +292,8 @@ export async function searchByKeyword(
   categories?: string[],
   maxResults = 50,
   start = 0,
-  sinceDate?: Date
+  sinceDate?: Date,
+  sortBy: 'relevance' | 'submittedDate' = 'relevance'
 ): Promise<ArxivPaper[]> {
   // Strip quotation marks to prevent arXiv API issues
   // Empty quotes ("") cause the API to return ALL papers (2.9M results)
@@ -316,7 +317,7 @@ export async function searchByKeyword(
     searchQuery = `(${searchQuery}) AND (${catQuery})`;
   }
 
-  const url = `https://export.arxiv.org/api/query?search_query=${searchQuery}&sortBy=relevance&sortOrder=descending&start=${start}&max_results=${maxResults}`;
+  const url = `https://export.arxiv.org/api/query?search_query=${searchQuery}&sortBy=${sortBy}&sortOrder=descending&start=${start}&max_results=${maxResults}`;
 
   try {
     const response = await fetchWithRetry(url, {

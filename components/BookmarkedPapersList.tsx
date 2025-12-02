@@ -45,8 +45,8 @@ export default function BookmarkedPapersList({ papers: initialPapers }: Bookmark
     setShowBookmarkDialog(true);
   };
 
-  const handleProjectConfirm = async (projectId: string) => {
-    if (!selectedPaper) return;
+  const handleProjectConfirm = async (projectId: string | null) => {
+    if (!selectedPaper || !projectId) return;
 
     try {
       const response = await fetch(`/api/projects/${projectId}/papers`, {

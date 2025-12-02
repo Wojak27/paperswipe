@@ -284,8 +284,8 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     }
   };
 
-  const handleProjectConfirm = async (targetProjectId: string) => {
-    if (!selectedPaper) return;
+  const handleProjectConfirm = async (targetProjectId: string | null) => {
+    if (!selectedPaper || !targetProjectId) return;
 
     try {
       const response = await fetch(`/api/projects/${targetProjectId}/papers`, {

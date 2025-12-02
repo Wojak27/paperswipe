@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAdmin, updateUserTier, logAdminAction } from '@/lib/admin';
+import { requireAdmin, logAdminAction } from '@/lib/admin';
 import { createServiceClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';

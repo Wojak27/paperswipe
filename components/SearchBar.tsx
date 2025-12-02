@@ -157,8 +157,8 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
     setShowBookmarkDialog(true);
   };
 
-  const handleProjectConfirm = async (projectId: string) => {
-    if (!selectedPaper) return;
+  const handleProjectConfirm = async (projectId: string | null) => {
+    if (!selectedPaper || !projectId) return;
 
     try {
       // First save the bookmark interaction

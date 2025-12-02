@@ -106,22 +106,18 @@ export async function POST(request: NextRequest) {
     let papers;
 
     // Use different search methods based on sortBy parameter
-    if (sortBy === 'date' || sortBy === 'submittedDate') {
-      // For date sorting, we need to use a different approach
-      // Parse the query to extract categories if it's a category-based search
-      const categoryMatch = query.match(/^cat:(.+)$/);
-      if (categoryMatch) {
-        const categories = categoryMatch[1].split(' OR ').map((c: string) => c.replace('cat:', '').trim());
-        const { fetchRecentByCategoriesPaginated } = await import('@/lib/arxiv');
-        papers = await fetchRecentByCategoriesPaginated(categories, maxResults, 0);
-      } else {
-        // For keyword queries with date sorting, still use searchByKeyword
-        // but arXiv API will handle the sorting
-        papers = await searchByKeyword(query, undefined, maxResults, 0);
-      }
+    const arxivSortBy = sortBy === 'date' ? 'submittedDate' : 'relevance';
+
+    // Parse the query to extract categories if it's a category-based search
+    const categoryMatch = query.match(/^cat:(.+)$/);
+    if (categoryMatch && sortBy === 'date') {
+      // For category-based searches with date sorting, use the specialized function
+      const categories = categoryMatch[1].split(' OR ').map((c: string) => c.replace('cat:', '').trim());
+      const { fetchRecentByCategoriesPaginated } = await import('@/lib/arxiv');
+      papers = await fetchRecentByCategoriesPaginated(categories, maxResults, 0);
     } else {
-      // Default to relevance sorting
-      papers = await searchByKeyword(query, undefined, maxResults, 0);
+      // For keyword queries, use searchByKeyword with appropriate sorting
+      papers = await searchByKeyword(query, undefined, maxResults, 0, undefined, arxivSortBy);
     }
 
     return NextResponse.json({

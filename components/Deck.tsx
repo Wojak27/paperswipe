@@ -13,8 +13,6 @@ import PaywallCard from "./PaywallCard";
 import BookmarkDialog from "./BookmarkDialog";
 import DeckSettings, { DeckSettingsType } from "./DeckSettings";
 import FeedModeToggle from "./FeedModeToggle";
-import RecommendedFeedModal from "./RecommendedFeedModal";
-import ProjectRequiredModal from "./ProjectRequiredModal";
 import { ArxivPaper, ARXIV_CATEGORIES } from "@/lib/arxiv";
 import { useAuthStore, useQuotaStore } from "@/lib/store";
 import { useToast } from "@/components/ui/toast";
@@ -68,13 +66,6 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
   const [hasMorePapers, setHasMorePapers] = useState(true);
   const [scrollLocked, setScrollLocked] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [showRecommendedModal, setShowRecommendedModal] = useState(false);
-  const [showProjectRequiredModal, setShowProjectRequiredModal] =
-    useState(false);
-  const [recommendedMode, setRecommendedMode] = useState<{
-    active: boolean;
-    projectId: string | null;
-  }>({ active: false, projectId: null });
   const cardRef = useRef<SimpleSwipeCardRef>(null);
 
   const { isAuthenticated } = useAuthStore();
@@ -143,12 +134,11 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     const remainingPapers = papers.length - currentIndex;
 
     console.log(
-      `[Infinite Scroll Effect] Triggered - remaining: ${remainingPapers}, isLoadingMore: ${isLoadingMore}, isLoadingPapers: ${isLoadingPapers}, recommendedMode.active: ${recommendedMode.active}`
+      `[Infinite Scroll Effect] Triggered - remaining: ${remainingPapers}, isLoadingMore: ${isLoadingMore}, isLoadingPapers: ${isLoadingPapers}`
     );
 
     // If less than 3 papers remaining and not already loading, fetch more
     // Don't trigger while papers are being loaded initially
-    // Also don't trigger if we just switched to recommended mode (let it settle first)
     if (
       remainingPapers < 3 &&
       !isLoadingMore &&
@@ -170,7 +160,6 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     isLoadingPapers,
     showPaywall,
     hasMorePapers,
-    recommendedMode,
   ]);
 
   // Debug: Log papers changes
@@ -282,25 +271,12 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
         params.set("cursor", nextCursor);
       }
 
-      let response;
-
-      // Check if we're in recommended mode
-      console.log(`[fetchMorePapers] recommendedMode:`, recommendedMode);
-      console.log(`[fetchMorePapers] feedMode:`, feedMode);
-
-      if (recommendedMode.active && recommendedMode.projectId) {
-        // Fetch more recommended papers
-        console.log(`[fetchMorePapers] Fetching MORE recommended papers`);
-        params.set("projectId", recommendedMode.projectId);
-        response = await fetch(`/api/papers/recommended?${params.toString()}`);
-      } else {
-        // Normal feed mode
-        console.log(
-          `[fetchMorePapers] Fetching MORE papers in ${feedMode} mode`
-        );
-        params.set("mode", feedMode);
-        response = await fetch(`/api/papers?${params.toString()}`);
-      }
+      // Normal feed mode
+      console.log(
+        `[fetchMorePapers] Fetching MORE papers in ${feedMode} mode`
+      );
+      params.set("mode", feedMode);
+      const response = await fetch(`/api/papers?${params.toString()}`);
 
       if (!response.ok) {
         throw new Error("Failed to fetch more papers");
@@ -471,45 +447,54 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     }
   };
 
-  const handleBookmarkConfirm = async (projectId: string) => {
+  const handleBookmarkConfirm = async (projectId: string | null) => {
     if (!paperToBookmark) return;
 
     try {
       // First save the bookmark interaction
       await handleSwipe(paperToBookmark.id, "bookmark", paperToBookmark);
 
-      // Then add to the selected project - pass full paper object
-      const response = await fetch(`/api/projects/${projectId}/papers`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          paperId: paperToBookmark.id,
-          paper: paperToBookmark,
-        }),
-      });
-
-      if (response.ok) {
-        // Advance to next card
-        setCurrentIndex((prev) => prev + 1);
-
-        showToast({
-          message: "Paper saved to project",
-          type: "success",
+      // If projectId is provided, also add to the project
+      if (projectId) {
+        const response = await fetch(`/api/projects/${projectId}/papers`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            paperId: paperToBookmark.id,
+            paper: paperToBookmark,
+          }),
         });
+
+        if (response.ok) {
+          // Advance to next card
+          setCurrentIndex((prev) => prev + 1);
+
+          showToast({
+            message: "Paper saved to project",
+            type: "success",
+          });
+        } else {
+          // Handle error responses
+          const errorData = await response
+            .json()
+            .catch(() => ({ error: "Unknown error" }));
+          console.error("Failed to save paper to project:", errorData);
+          showToast({
+            message: errorData.error || "Failed to save to project",
+            type: "error",
+          });
+        }
       } else {
-        // Handle error responses
-        const errorData = await response
-          .json()
-          .catch(() => ({ error: "Unknown error" }));
-        console.error("Failed to save paper to project:", errorData);
+        // Just bookmark without project
+        setCurrentIndex((prev) => prev + 1);
         showToast({
-          message: errorData.error || "Failed to save to project",
-          type: "error",
+          message: "Paper bookmarked",
+          type: "success",
         });
       }
     } catch (error) {
       console.error("Error bookmarking paper:", error);
-      showToast({ message: "Failed to save to project", type: "error" });
+      showToast({ message: "Failed to bookmark paper", type: "error" });
     }
   };
 
@@ -524,9 +509,6 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     try {
       // Save categories for future fetches
       setCurrentCategories(settings.categories);
-
-      // Clear recommended mode when changing settings
-      setRecommendedMode({ active: false, projectId: null });
 
       // Build query params
       const params = new URLSearchParams();
@@ -565,9 +547,6 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
   const handleFeedModeChange = async (newMode: FeedMode) => {
     console.log(`[Deck] Switching feed mode to: ${newMode}`);
 
-    // Clear recommended mode when switching feed modes
-    setRecommendedMode({ active: false, projectId: null });
-
     // Get current URL parameters
     const queries = searchParams.get("queries");
     const query = searchParams.get("query");
@@ -586,100 +565,10 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
     showToast({
       message: `Switched to ${
-        newMode === "new" ? "latest papers" : "related papers"
+        newMode === "new" ? "latest papers" : "relevant papers"
       }`,
       type: "success",
     });
-  };
-
-  const handleRecommendedClick = async () => {
-    // If not authenticated, show auth modal
-    if (!isAuthenticated) {
-      setShowAuthModal(true);
-      return;
-    }
-
-    // Check if user has projects
-    try {
-      const response = await fetch("/api/projects");
-      if (!response.ok) {
-        throw new Error("Failed to fetch projects");
-      }
-      const data = await response.json();
-      const projects = data.projects || [];
-
-      if (projects.length === 0) {
-        // No projects, show project required modal
-        setShowProjectRequiredModal(true);
-      } else {
-        // Has projects, show project selector modal
-        setShowRecommendedModal(true);
-      }
-    } catch (error) {
-      console.error("Error checking projects:", error);
-      showToast({
-        message: "Failed to check projects",
-        type: "error",
-      });
-    }
-  };
-
-  const handleProjectSelect = async (projectId: string) => {
-    console.log("[Deck] Selected project for recommendations:", projectId);
-    setIsLoadingPapers(true);
-
-    try {
-      // Fetch recommended papers for this project
-      const params = new URLSearchParams();
-      params.set("projectId", projectId);
-      if (currentCategories.length > 0) {
-        params.set("cats", currentCategories.join(","));
-      }
-
-      const response = await fetch(
-        `/api/papers/recommended?${params.toString()}`
-      );
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Failed to fetch recommended papers");
-      }
-
-      const data = await response.json();
-
-      console.log(
-        `[Deck] Loaded ${data.items?.length || 0} recommended papers`
-      );
-      console.log(`[Deck] First paper:`, data.items?.[0]?.title);
-
-      // Enable recommended mode FIRST, before setting papers
-      // This ensures the infinite scroll effect sees the correct mode
-      setRecommendedMode({ active: true, projectId });
-
-      // Reset deck with recommended papers synchronously
-      // All state updates happen together to prevent race condition
-      setPapers(data.items || []);
-      setCurrentIndex(0);
-      setHasMorePapers(true);
-      setNextCursor(data.nextCursor || null);
-      setIsLoadingPapers(false);
-
-      console.log(`[Deck] Recommended mode active, papers updated`);
-
-      showToast({
-        message: `Loaded recommendations from ${data.projectName}`,
-        type: "success",
-      });
-    } catch (error) {
-      console.error("Error fetching recommended papers:", error);
-      showToast({
-        message:
-          error instanceof Error
-            ? error.message
-            : "Failed to load recommendations",
-        type: "error",
-      });
-      setIsLoadingPapers(false);
-    }
   };
 
   return (
@@ -697,8 +586,6 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
           <div className="w-full max-w-2xl mx-auto py-3 px-2 sm:px-4 flex flex-row lg:flex-col justify-between lg:justify-normal items-center gap-3">
             <FeedModeToggle
               onModeChange={handleFeedModeChange}
-              onRecommendedClick={handleRecommendedClick}
-              isRecommendedActive={recommendedMode.active}
             />
 
             {/* Category Pills Display - only show for authenticated users */}
@@ -773,11 +660,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
           {!showPaywall && currentIndex < papers.length ? (
             <div
-              key={`deck-${
-                recommendedMode.active
-                  ? "recommended-" + recommendedMode.projectId
-                  : "normal"
-              }`}
+              key={`deck-${feedMode}`}
               className="relative w-full max-w-7xl h-full py-4"
             >
               {/* Render stack of 3 cards (current + 2 behind) */}
@@ -919,17 +802,6 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
       <AuthGateModal
         open={showAuthModal}
         onClose={() => setShowAuthModal(false)}
-      />
-
-      <RecommendedFeedModal
-        open={showRecommendedModal}
-        onClose={() => setShowRecommendedModal(false)}
-        onProjectSelect={handleProjectSelect}
-      />
-
-      <ProjectRequiredModal
-        open={showProjectRequiredModal}
-        onClose={() => setShowProjectRequiredModal(false)}
       />
 
       {paperToBookmark && (
