@@ -386,14 +386,21 @@ export default function SwipeCard({
                 </label>
               </div>
               <div
-                className="text-foreground leading-relaxed whitespace-pre-wrap text-sm sm:text-base md:text-lg prose prose-sm sm:prose-base md:prose-lg dark:prose-invert max-w-none"
+                className="text-foreground leading-relaxed text-sm sm:text-base md:text-lg"
                 style={{
                   lineHeight: 1.6,
                   fontFamily: fastFontEnabled ? "'Fast-Font', sans-serif" : "inherit",
                   fontFeatureSettings: fastFontEnabled ? "'calt' 1" : "normal"
                 }}
               >
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{
+                    p: ({node, children, ...props}) => <>{children}</>,
+                    strong: ({node, children, ...props}) => <strong style={{fontWeight: 'bold', fontFamily: 'inherit'}} {...props}>{children}</strong>,
+                    em: ({node, children, ...props}) => <em style={{fontStyle: 'italic', fontFamily: 'inherit'}} {...props}>{children}</em>,
+                  }}
+                >
                   {paper.abstract}
                 </ReactMarkdown>
               </div>
@@ -732,14 +739,21 @@ export default function SwipeCard({
                 </label>
               </div>
               <div
-                className="text-foreground leading-relaxed whitespace-pre-wrap text-base xl:text-lg prose prose-base xl:prose-lg dark:prose-invert max-w-none"
+                className="text-foreground leading-relaxed text-base xl:text-lg"
                 style={{
                   lineHeight: 1.6,
                   fontFamily: fastFontEnabled ? "'Fast-Font', sans-serif" : "inherit",
                   fontFeatureSettings: fastFontEnabled ? "'calt' 1" : "normal"
                 }}
               >
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{
+                    p: ({node, children}) => <>{children}</>,
+                    strong: ({node, children, ...props}) => <strong style={{fontWeight: 'bold', fontFamily: 'inherit'}} {...props}>{children}</strong>,
+                    em: ({node, children, ...props}) => <em style={{fontStyle: 'italic', fontFamily: 'inherit'}} {...props}>{children}</em>,
+                  }}
+                >
                   {paper.abstract}
                 </ReactMarkdown>
               </div>
