@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'FAQ | PaperSwipe',
     description: 'Find answers to common questions about discovering and organizing research papers with PaperSwipe.',
-    url: 'https://paperswipe.com/faq',
+    url: 'https://paperswipe.co/faq',
     type: 'website',
   },
 };

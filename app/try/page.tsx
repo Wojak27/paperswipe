@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Try PaperSwipe",
     description: "Create your first deck and start discovering research papers with AI recommendations.",
-    url: "https://paperswipe.com/try",
+    url: "https://paperswipe.co/try",
   },
 };
 

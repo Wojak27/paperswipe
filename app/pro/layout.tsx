@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Upgrade to Pro | PaperSwipe',
     description: 'Unlock unlimited features: AI-powered smart mode, unlimited decks, advanced search, and more.',
-    url: 'https://paperswipe.com/pro',
+    url: 'https://paperswipe.co/pro',
     type: 'website',
   },
 };

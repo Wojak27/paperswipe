@@ -14,7 +14,7 @@ import MicrosoftClarity from "@/components/MicrosoftClarity";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://paperswipe.com'),
+  metadataBase: new URL('https://paperswipe.co'),
   title: {
     default: "PaperSwipe - AI-Powered Research Paper Discovery",
     template: "%s | PaperSwipe",
@@ -56,7 +56,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: "https://paperswipe.com",
+    url: "https://paperswipe.co",
     siteName: "PaperSwipe",
     title: "PaperSwipe - AI-Powered Research Paper Discovery",
     description: "Swipe through today's research papers with AI-powered recommendations. Find the good stuff fast.",

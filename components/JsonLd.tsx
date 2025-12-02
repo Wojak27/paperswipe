@@ -3,14 +3,14 @@ export function OrganizationJsonLd() {
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "PaperSwipe",
-    "url": "https://paperswipe.com",
-    "logo": "https://paperswipe.com/icon-512.png",
+    "url": "https://paperswipe.co",
+    "logo": "https://paperswipe.co/icon-512.png",
     "sameAs": [
       "https://twitter.com/paperswipe"
     ],
     "contactPoint": {
       "@type": "ContactPoint",
-      "email": "support@paperswipe.com",
+      "email": "support@paperswipe.co",
       "contactType": "customer support"
     }
   };
@@ -28,7 +28,7 @@ export function WebApplicationJsonLd() {
     "@context": "https://schema.org",
     "@type": "WebApplication",
     "name": "PaperSwipe",
-    "url": "https://paperswipe.com",
+    "url": "https://paperswipe.co",
     "description": "AI-powered research paper discovery app. Swipe through papers like social media, save what interests you, and get personalized recommendations.",
     "applicationCategory": "EducationalApplication",
     "operatingSystem": "Web",
@@ -46,7 +46,7 @@ export function WebApplicationJsonLd() {
       "PDF preview and reading",
       "Daily personalized feeds"
     ],
-    "screenshot": "https://paperswipe.com/og-image.png"
+    "screenshot": "https://paperswipe.co/og-image.png"
   };
 
   return (

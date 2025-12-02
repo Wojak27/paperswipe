@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Pricing | PaperSwipe',
     description: 'Free forever plan available. Upgrade to Pro for unlimited features and AI-powered recommendations.',
-    url: 'https://paperswipe.com/pricing',
+    url: 'https://paperswipe.co/pricing',
     type: 'website',
   },
   twitter: {

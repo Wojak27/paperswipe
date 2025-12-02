@@ -66,7 +66,7 @@ export async function generateMetadata({
       publishedTime: paper.published_at,
       authors: paper.authors,
       tags: paper.categories,
-      url: `https://paperswipe.com/paper/${id}`,
+      url: `https://paperswipe.co/paper/${id}`,
       siteName: 'PaperSwipe',
     },
     twitter: {
@@ -76,7 +76,7 @@ export async function generateMetadata({
       creator: '@paperswipe',
     },
     alternates: {
-      canonical: `https://paperswipe.com/paper/${id}`,
+      canonical: `https://paperswipe.co/paper/${id}`,
     },
     other: {
       'article:author': authorsText,
@@ -126,7 +126,7 @@ export default async function PaperPage({
       name: cat,
       inDefinedTermSet: 'arXiv categories',
     })),
-    url: `https://paperswipe.com/paper/${paper.id}`,
+    url: `https://paperswipe.co/paper/${paper.id}`,
     sameAs: paper.abs_url,
     encoding: {
       '@type': 'MediaObject',

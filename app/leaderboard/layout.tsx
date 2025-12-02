@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Most Popular Papers | PaperSwipe',
     description: 'Discover trending research papers and see what the community is reading.',
-    url: 'https://paperswipe.com/leaderboard',
+    url: 'https://paperswipe.co/leaderboard',
     type: 'website',
   },
 };
