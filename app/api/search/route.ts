@@ -150,6 +150,34 @@ export async function POST(request: NextRequest) {
       papers = await searchByKeyword(query, undefined, fetchMaxResults, 0, undefined, arxivSortBy);
     }
 
+    // Proactively store all papers in database for SEO (before filtering)
+    if (papers && papers.length > 0) {
+      try {
+        const papersToStore = papers.map(paper => ({
+          id: paper.id,
+          version: paper.version || 1,
+          title: paper.title,
+          abstract: paper.abstract,
+          authors: paper.authors,
+          categories: paper.categories,
+          published_at: paper.published_at,
+          pdf_url: paper.pdf_url,
+          abs_url: paper.abs_url,
+          code_url: paper.code_url || null,
+        }));
+
+        await supabase.from('papers').upsert(papersToStore, {
+          onConflict: 'id',
+          ignoreDuplicates: false
+        });
+
+        console.log(`[SEO] Stored ${papersToStore.length} papers in database for indexing`);
+      } catch (storageError) {
+        // Don't fail the request if storage fails, just log it
+        console.error('[SEO] Failed to store papers:', storageError);
+      }
+    }
+
     // Filter out seen papers
     const filteredPapers = papers.filter(p => !seenPaperIds.includes(p.id));
 

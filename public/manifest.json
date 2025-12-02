@@ -1,7 +1,7 @@
 {
-  "name": "arXiv Swipe - Discover Research Papers",
-  "short_name": "arXiv Swipe",
-  "description": "Swipe through today's arXiv papers. Find the good stuff fast.",
+  "name": "PaperSwipe - AI Research Discovery",
+  "short_name": "PaperSwipe",
+  "description": "Swipe through research papers with AI-powered recommendations. Discover, save, and organize academic papers effortlessly.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
@@ -13,6 +13,18 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

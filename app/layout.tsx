@@ -87,6 +87,11 @@ export const metadata: Metadata = {
       'max-snippet': -1,
     },
   },
+  verification: {
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || 'google-site-verification-code-here',
+    // yandex: 'yandex-verification-code',
+    // other: 'other-verification-code',
+  },
 };
 
 export const viewport: Viewport = {

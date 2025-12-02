@@ -1,4 +1,16 @@
 import ModeTabs from "@/components/ModeTabs";
+import { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Try PaperSwipe - Start Discovering Research Papers",
+  description: "Create your first deck and start swiping through research papers. Get personalized AI recommendations based on your interests.",
+  keywords: ["try paperswipe", "start swiping", "research papers", "arxiv discovery", "free trial"],
+  openGraph: {
+    title: "Try PaperSwipe",
+    description: "Create your first deck and start discovering research papers with AI recommendations.",
+    url: "https://paperswipe.com/try",
+  },
+};
 
 export default function TryPage() {
   return (

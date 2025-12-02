@@ -45,6 +45,9 @@ export async function GET(request: NextRequest) {
 
       let filteredPapers = papers;
 
+      // Store papers for SEO before filtering
+      await storePapersForSEO(papers, supabase);
+
       // If user is authenticated, filter out already-interacted papers
       if (user) {
         const { data: interactions } = await supabase
@@ -172,6 +175,9 @@ export async function GET(request: NextRequest) {
       const deduplicated = deduplicatePapers(ranked);
       const items = deduplicated.slice(0, 20);
 
+      // Store papers for SEO
+      await storePapersForSEO(items, supabase);
+
       console.log(`[Seed Papers] Returning ${items.length} papers`);
 
       return NextResponse.json({
@@ -193,6 +199,9 @@ export async function GET(request: NextRequest) {
       const deduplicated = deduplicatePapers(filteredPapers);
       const items = deduplicated.slice(0, 20);
 
+      // Store papers for SEO
+      await storePapersForSEO(items, supabase);
+
       return NextResponse.json({
         items,
         nextCursor: null,
@@ -210,6 +219,9 @@ export async function GET(request: NextRequest) {
     );
     const deduplicated = deduplicatePapers(filteredPapers);
     const items = deduplicated.slice(0, 20);
+
+    // Store papers for SEO
+    await storePapersForSEO(items, supabase);
 
     return NextResponse.json({
       items,
@@ -429,6 +441,40 @@ async function generateFeedModeLive(
         'Cache-Control': 'private, s-maxage=30',
       },
     });
+  }
+}
+
+/**
+ * Proactively store papers in database for SEO
+ */
+async function storePapersForSEO(
+  papers: any[],
+  supabase: any
+): Promise<void> {
+  if (!papers || papers.length === 0) return;
+
+  try {
+    const papersToStore = papers.map(paper => ({
+      id: paper.id,
+      version: paper.version || 1,
+      title: paper.title,
+      abstract: paper.abstract,
+      authors: paper.authors,
+      categories: paper.categories,
+      published_at: paper.published_at,
+      pdf_url: paper.pdf_url,
+      abs_url: paper.abs_url,
+      code_url: paper.code_url || null,
+    }));
+
+    await supabase.from('papers').upsert(papersToStore, {
+      onConflict: 'id',
+      ignoreDuplicates: false
+    });
+
+    console.log(`[SEO] Stored ${papersToStore.length} papers for indexing`);
+  } catch (error) {
+    console.error('[SEO] Failed to store papers:', error);
   }
 }
 

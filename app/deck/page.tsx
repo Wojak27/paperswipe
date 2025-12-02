@@ -1,6 +1,34 @@
 import DeckTabs from "@/components/DeckTabs";
 import DeckSmartLoader from "@/components/DeckSmartLoader";
 import { ArxivPaper } from "@/lib/arxiv";
+import { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Discover Research Papers",
+  description: "Swipe through curated research papers with AI-powered recommendations. Discover, save, and organize academic papers from arXiv in a Tinder-style interface.",
+  keywords: [
+    "research papers",
+    "arxiv app",
+    "paper discovery",
+    "academic research",
+    "AI recommendations",
+    "swipe papers",
+    "research organization",
+  ],
+  openGraph: {
+    title: "Discover Research Papers | PaperSwipe",
+    description: "Swipe through curated research papers with AI-powered recommendations. Find your next breakthrough paper.",
+    url: "https://paperswipe.com/deck",
+    siteName: "PaperSwipe",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Discover Research Papers",
+    description: "Swipe through curated research papers with AI-powered recommendations.",
+    creator: "@paperswipe",
+  },
+};
 
 async function getDeckQueries(searchParams: {
   cats?: string;
