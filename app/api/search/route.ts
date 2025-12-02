@@ -90,9 +90,12 @@ function cleanText(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
-// POST /api/search - Fast search for streaming deck loader (no auth required for deck)
+// POST /api/search - Fast search for streaming deck loader (now with auth)
 export async function POST(request: NextRequest) {
   try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
     const body = await request.json();
     const { query, maxResults = 5, sortBy = 'relevance' } = body;
 
@@ -102,6 +105,33 @@ export async function POST(request: NextRequest) {
         message: 'Query too short'
       });
     }
+
+    let seenPaperIds: string[] = [];
+    if (user) {
+      const today = new Date().toISOString().slice(0, 10); // Format: YYYY-MM-DD
+
+      // Get today's impressions (papers shown today)
+      const { data: impressions } = await supabase
+        .from('user_impressions')
+        .select('paper_id')
+        .eq('user_id', user.id)
+        .eq('shown_date', today); // shown_date is a DATE column, so use exact match
+
+      // Get ALL interactions (papers user has swiped) - permanent exclusion
+      const { data: interactions } = await supabase
+        .from('interactions')
+        .select('paper_id')
+        .eq('user_id', user.id);
+
+      const impressionIds = impressions?.map(i => i.paper_id) || [];
+      const interactionIds = interactions?.map(i => i.paper_id) || [];
+
+      // Merge both lists - exclude papers shown today OR interacted with ever
+      seenPaperIds = [...new Set([...impressionIds, ...interactionIds])];
+    }
+
+    // Fetch more papers to account for filtering
+    const fetchMaxResults = maxResults + seenPaperIds.length + 5;
 
     let papers;
 
@@ -114,15 +144,21 @@ export async function POST(request: NextRequest) {
       // For category-based searches with date sorting, use the specialized function
       const categories = categoryMatch[1].split(' OR ').map((c: string) => c.replace('cat:', '').trim());
       const { fetchRecentByCategoriesPaginated } = await import('@/lib/arxiv');
-      papers = await fetchRecentByCategoriesPaginated(categories, maxResults, 0);
+      papers = await fetchRecentByCategoriesPaginated(categories, fetchMaxResults, 0);
     } else {
       // For keyword queries, use searchByKeyword with appropriate sorting
-      papers = await searchByKeyword(query, undefined, maxResults, 0, undefined, arxivSortBy);
+      papers = await searchByKeyword(query, undefined, fetchMaxResults, 0, undefined, arxivSortBy);
     }
 
+    // Filter out seen papers
+    const filteredPapers = papers.filter(p => !seenPaperIds.includes(p.id));
+
+    // Return the requested number of papers
+    const finalPapers = filteredPapers.slice(0, maxResults);
+
     return NextResponse.json({
-      papers: papers || [],
-      count: papers?.length || 0
+      papers: finalPapers || [],
+      count: finalPapers?.length || 0
     });
   } catch (error: any) {
     console.error('Error searching papers:', error);

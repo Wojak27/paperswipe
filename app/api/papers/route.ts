@@ -57,6 +57,9 @@ export async function GET(request: NextRequest) {
           const excludedPaperIds = new Set(interactions.map(i => i.paper_id));
           filteredPapers = papers.filter(p => !excludedPaperIds.has(p.id));
         }
+
+        // Track impressions for authenticated users
+        await trackImpressions(user.id, filteredPapers.map(p => p.id), supabase);
       }
 
       return NextResponse.json({

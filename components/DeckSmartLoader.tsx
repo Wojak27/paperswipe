@@ -6,6 +6,7 @@ import Deck from './Deck';
 import { ArxivPaper } from '@/lib/arxiv';
 import { Sparkles } from 'lucide-react';
 import { useDeckCache } from '@/lib/deckCache';
+import { createClient } from '@/lib/supabase/client';
 
 interface DeckSmartLoaderProps {
   queries: string[];
@@ -14,7 +15,17 @@ interface DeckSmartLoaderProps {
 
 export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckSmartLoaderProps) {
   const searchParams = useSearchParams();
-  const deckId = searchParams.get('tab') || 'default';
+  const mode = searchParams.get('mode') || 'new';
+  const tab = searchParams.get('tab');
+
+  // Create a stable identifier from queries to prevent cache collision
+  const queriesKey = queries.sort().join('|'); // Sort for consistency
+  const queriesHash = queriesKey.substring(0, 50); // Use first 50 chars as fingerprint
+
+  // Cache key should be unique per tab+queries+mode combination
+  const deckId = tab
+    ? `${tab}-${mode}` // Saved decks: use tab parameter
+    : `q-${queriesHash}-${mode}`; // Chatbot decks: use queries fingerprint
 
   const { getCache, saveCache, clearOldCaches } = useDeckCache();
 
@@ -51,9 +62,17 @@ export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckS
     setIsFetchingMore(true);
 
     try {
+      const supabase = createClient();
+      const { data: { session } } = await supabase.auth.getSession();
+
+      const headers: HeadersInit = { 'Content-Type': 'application/json' };
+      if (session) {
+        headers['Authorization'] = `Bearer ${session.access_token}`;
+      }
+
       const response = await fetch('/api/search', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           query: randomQuery,
           maxResults: 10,
@@ -79,6 +98,27 @@ export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckS
           uniqueNewPapers.forEach((p: ArxivPaper) => newSet.add(p.id));
           return newSet;
         });
+
+        // Track impressions for authenticated users to prevent showing same papers again
+        if (session) {
+          console.log(`[DeckSmartLoader] Tracking ${uniqueNewPapers.length} impressions for authenticated user`);
+
+          // Track all papers in parallel (fire and forget)
+          Promise.all(
+            uniqueNewPapers.map((paper: ArxivPaper) =>
+              fetch('/api/impressions', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                  paperId: paper.id,
+                  paper
+                }),
+              }).catch(err => console.error(`Failed to track impression for paper ${paper.id}:`, err))
+            )
+          ).then(() => {
+            console.log(`[DeckSmartLoader] Successfully tracked ${uniqueNewPapers.length} impressions`);
+          });
+        }
       }
 
       // Mark this query as used
@@ -127,33 +167,71 @@ export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckS
 
     console.log(`[DeckSmartLoader] Switching to deck ${deckId}`);
 
-    // Check if we have cached data for this deck
-    const cached = getCache(deckId);
+    // Async function to handle cache loading with filtering
+    const loadDeck = async () => {
+      // Check if we have cached data for this deck
+      const cached = getCache(deckId);
 
-    if (cached) {
-      // Restore from cache
-      console.log(`[DeckSmartLoader] Restored ${cached.papers.length} papers from cache for deck ${deckId} at index ${cached.currentIndex}`);
-      setPapers(cached.papers);
-      setUsedQueries(cached.usedQueries);
-      setSeenPaperIds(cached.seenPaperIds);
-      // Store the index in our per-deck map
-      deckIndicesRef.current.set(deckId, cached.currentIndex);
-      setIsInitialLoading(false);
-      setLoadedDeckId(deckId);
-    } else {
-      // Reset state and fetch fresh data
-      console.log(`[DeckSmartLoader] No cache found for deck ${deckId}, fetching fresh data with queries:`, queries);
-      setPapers([]);
-      setUsedQueries(new Set());
-      setSeenPaperIds(new Set());
-      // Initialize index to 0 for this deck
-      deckIndicesRef.current.set(deckId, 0);
-      setIsInitialLoading(true);
-      setLoadedDeckId(deckId);
+      if (cached) {
+        // Filter cached papers to remove ones user has swiped
+        const supabase = createClient();
+        const { data: { user } } = await supabase.auth.getUser();
 
-      // Fetch initial batch
-      fetchNextBatch();
-    }
+        let filteredPapers = cached.papers;
+
+        if (user) {
+          // Get all interactions (papers user has swiped)
+          const { data: interactions } = await supabase
+            .from('interactions')
+            .select('paper_id')
+            .eq('user_id', user.id);
+
+          const swipedPaperIds = interactions?.map(i => i.paper_id) || [];
+
+          // Filter out swiped papers from cache
+          filteredPapers = cached.papers.filter(p => !swipedPaperIds.includes(p.id));
+
+          console.log(`[DeckSmartLoader] Filtered ${cached.papers.length - filteredPapers.length} swiped papers from cache`);
+        }
+
+        if (filteredPapers.length > 0) {
+          // Restore from cache with filtered papers
+          console.log(`[DeckSmartLoader] Restored ${filteredPapers.length} papers from cache for deck ${deckId} at index ${cached.currentIndex}`);
+          setPapers(filteredPapers);
+          setUsedQueries(cached.usedQueries);
+          setSeenPaperIds(cached.seenPaperIds);
+          // Store the index in our per-deck map
+          deckIndicesRef.current.set(deckId, cached.currentIndex);
+          setIsInitialLoading(false);
+          setLoadedDeckId(deckId);
+        } else {
+          // All cached papers were swiped, fetch fresh data
+          console.log(`[DeckSmartLoader] All cached papers were swiped, fetching fresh data`);
+          setPapers([]);
+          setUsedQueries(new Set());
+          setSeenPaperIds(new Set());
+          deckIndicesRef.current.set(deckId, 0);
+          setIsInitialLoading(true);
+          setLoadedDeckId(deckId);
+          fetchNextBatch();
+        }
+      } else {
+        // Reset state and fetch fresh data
+        console.log(`[DeckSmartLoader] No cache found for deck ${deckId}, fetching fresh data with queries:`, queries);
+        setPapers([]);
+        setUsedQueries(new Set());
+        setSeenPaperIds(new Set());
+        // Initialize index to 0 for this deck
+        deckIndicesRef.current.set(deckId, 0);
+        setIsInitialLoading(true);
+        setLoadedDeckId(deckId);
+
+        // Fetch initial batch
+        fetchNextBatch();
+      }
+    };
+
+    loadDeck();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deckId]); // Only re-run when deckId changes
 
