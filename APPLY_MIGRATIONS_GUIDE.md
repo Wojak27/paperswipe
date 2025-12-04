@@ -16,6 +16,21 @@ This guide explains how to apply pending database migrations to your Supabase pr
 - **Why needed**: Provides visibility into paper fetching jobs through the admin dashboard
 - **Impact**: Creates new `fetch_logs` table with RLS policies and triggers
 
+### Migration 029: Create Embedding Index
+- **File**: `supabase/migrations/029_create_embedding_index.sql`
+- **Purpose**: Creates HNSW index for fast vector similarity search
+- **When to apply**: AFTER you've generated Qwen embeddings (run after Migration 027 + embeddings are generated)
+- **Why deferred**: HNSW indexes require actual data to exist before creation (dimension inference)
+
+## Migration Workflow
+
+The migrations should be applied in this order:
+
+1. **Migration 027** (Qwen Embeddings Support) - Apply immediately
+2. **Generate Qwen Embeddings** - Run the embeddings cron job to generate new embeddings
+3. **Migration 028** (Fetch Logs) - Apply after Migration 027
+4. **Migration 029** (Create Index) - Apply AFTER embeddings have been generated
+
 ## How to Apply Migrations
 
 ### Option A: Supabase Web Dashboard (Recommended)
@@ -28,6 +43,7 @@ This guide explains how to apply pending database migrations to your Supabase pr
 6. Click **Run** button (or press Cmd+Enter)
 7. Verify the query executed successfully
 8. Repeat steps 3-7 for `supabase/migrations/028_fetch_logs.sql`
+9. After generating embeddings, repeat for `supabase/migrations/029_create_embedding_index.sql`
 
 ### Option B: Using Supabase CLI (if available)
 
@@ -43,15 +59,16 @@ The migration performs these operations:
 
 1. **Drops the old embedding column**: Removes the fixed 1536-dimension vector column
 2. **Creates new embedding column**: Creates a variable-dimension vector column
-3. **Updates the index**: Replaces the old IVFFlat index with an HNSW index (better for variable dimensions)
+3. **Drops the old index**: Removes the IVFFlat index that was specific to 1536 dimensions
 4. **Updates match_papers() function**: Function now accepts vectors of any dimension
 5. **Sets model_version default**: New embeddings will default to 'qwen/qwen3-embedding-8b'
 
 ### Important Notes:
 - **Data Loss**: Any existing embeddings will be lost (the old column is dropped)
-- **No Going Back**: Once applied, you'll need existing embeddings to be regenerated
+- **No Index Initially**: The HNSW index is NOT created until embeddings exist (deferred to Migration 029)
+- **Performance**: Without an index, vector searches will be slower initially (sequential scan)
+- **Index Creation**: After generating Qwen embeddings, run Migration 029 to create the HNSW index
 - **Timing**: Apply this migration BEFORE generating new Qwen embeddings
-- **Index Creation**: HNSW indexes can take a few moments to create depending on data size
 
 ## What Happens During Migration 028
 

@@ -3,7 +3,7 @@
 -- Allows migration from OpenAI (1536) to Qwen (4096) embeddings
 
 -- Drop the old embedding column with fixed 1536 dimensions
-ALTER TABLE paper_embeddings DROP COLUMN embedding;
+ALTER TABLE paper_embeddings DROP COLUMN embedding CASCADE;
 
 -- Add new embedding column that can store vectors of any dimension
 -- pgvector automatically determines dimensionality from data
@@ -13,11 +13,13 @@ ALTER TABLE paper_embeddings ADD COLUMN embedding vector;
 -- Drop the old index that was specific to 1536 dimensions
 DROP INDEX IF EXISTS idx_paper_embeddings_vector;
 
--- Create HNSW index (works better with variable dimensions than IVFFlat)
--- HNSW is more efficient for vector similarity search
-CREATE INDEX IF NOT EXISTS idx_paper_embeddings_vector
-  ON paper_embeddings USING hnsw (embedding vector_cosine_ops)
-  WITH (m = 16, ef_construction = 64);
+-- NOTE: Do NOT create the HNSW index on an empty variable-dimension column
+-- The index will be created automatically after the first embedding is inserted
+-- For now, we just use sequential scan until index can be created
+-- Once embeddings exist, run this to create the index:
+-- CREATE INDEX IF NOT EXISTS idx_paper_embeddings_vector
+--   ON paper_embeddings USING hnsw (embedding vector_cosine_ops)
+--   WITH (m = 16, ef_construction = 64);
 
 -- Update the match_papers function to accept vectors of any dimension
 CREATE OR REPLACE FUNCTION match_papers(
