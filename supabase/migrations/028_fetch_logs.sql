@@ -34,16 +34,21 @@ COMMENT ON COLUMN fetch_logs.duration_seconds IS 'Auto-calculated job duration';
 -- Enable RLS
 ALTER TABLE fetch_logs ENABLE ROW LEVEL SECURITY;
 
--- Public read access for admin dashboard
+-- Admins can view fetch logs
 CREATE POLICY "Admins can view fetch logs"
   ON fetch_logs FOR SELECT
   USING (EXISTS (
-    SELECT 1 FROM admin_users WHERE user_id = auth.uid()
+    SELECT 1 FROM profiles
+    WHERE user_id = auth.uid() AND role = 'admin'
   ));
 
--- System can write logs
-CREATE POLICY "System can create and update logs"
-  ON fetch_logs FOR ALL
+-- System can create and update logs
+CREATE POLICY "System can write logs"
+  ON fetch_logs FOR INSERT
+  USING (auth.uid() IS NOT NULL);
+
+CREATE POLICY "System can update logs"
+  ON fetch_logs FOR UPDATE
   USING (auth.uid() IS NOT NULL);
 
 -- Create function to update completed_at and duration_seconds when status changes to success/error
