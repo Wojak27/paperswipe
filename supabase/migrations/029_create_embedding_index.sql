@@ -11,20 +11,17 @@ CREATE INDEX IF NOT EXISTS idx_paper_embeddings_model_created
   ON paper_embeddings(model_version, created_at DESC)
   WHERE embedding IS NOT NULL;
 
--- Create an index on papers_with_embeddings for quick filtering
-CREATE INDEX IF NOT EXISTS idx_paper_embeddings_not_null ON paper_embeddings(id)
-  WHERE embedding IS NOT NULL;
-
 -- Note on vector indexes:
--- HNSW/IVFFlat indexes for embedding column cannot be created here because:
--- 1. pgvector needs actual data to determine vector dimensionality
+-- HNSW/IVFFlat indexes for embedding column cannot be created in migrations because:
+-- 1. pgvector needs actual vector data to determine dimensionality
 -- 2. The dimension is inferred from the first vector inserted
+-- 3. Indexes fail with "column does not have dimensions" if created too early
 --
--- Vector search will still work without an index (using sequential scan)
--- For production with large datasets, you can manually create the index once embeddings exist:
+-- Vector search works without index (just slower via sequential scan)
+-- For production with large datasets, create the index manually once embeddings exist:
 -- CREATE INDEX idx_paper_embeddings_vector ON paper_embeddings USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64);
 --
--- Or with Postgres directly after embeddings are populated.
+-- See CREATE_VECTOR_INDEX.md for detailed instructions.
 
 -- Migration marker
 COMMENT ON TABLE paper_embeddings IS 'Semantic vector embeddings - supports variable dimensions and multi-model embeddings (OpenAI 1536d, Qwen 4096d)';
