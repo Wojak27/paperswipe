@@ -19,17 +19,23 @@ This guide explains how to apply pending database migrations to your Supabase pr
 ### Migration 029: Create Embedding Index
 - **File**: `supabase/migrations/029_create_embedding_index.sql`
 - **Purpose**: Creates HNSW index for fast vector similarity search
-- **When to apply**: AFTER you've generated Qwen embeddings (run after Migration 027 + embeddings are generated)
-- **Why deferred**: HNSW indexes require actual data to exist before creation (dimension inference)
+- **When to apply**: Anytime after Migration 027 (safe to apply early or late)
+- **Smart behavior**:
+  - If embeddings exist: Creates HNSW index immediately
+  - If no embeddings: Warns and defers, can be re-run after embeddings are generated
+  - Always safe to apply and re-apply
 
 ## Migration Workflow
 
 The migrations should be applied in this order:
 
 1. **Migration 027** (Qwen Embeddings Support) - Apply immediately
-2. **Generate Qwen Embeddings** - Run the embeddings cron job to generate new embeddings
+2. **Migration 029** (Create Index) - Safe to apply anytime (checks for embeddings)
 3. **Migration 028** (Fetch Logs) - Apply after Migration 027
-4. **Migration 029** (Create Index) - Apply AFTER embeddings have been generated
+4. **Generate Qwen Embeddings** - Run the embeddings cron job to generate new embeddings
+5. **(Optional) Re-run Migration 029** - If you want to confirm HNSW index is created with embeddings
+
+**Simplified:** Just apply 027 → 028 → 029 in any order, then generate embeddings
 
 ## How to Apply Migrations
 

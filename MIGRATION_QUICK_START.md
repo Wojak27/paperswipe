@@ -47,9 +47,9 @@ Copy and paste this into Supabase SQL Editor:
 
 ---
 
-### Step 4: Apply Migration 029 (After Embeddings Generated)
+### Step 4: Apply Migration 029 (Safe to Apply Anytime)
 
-Once you've generated embeddings from Step 2:
+Can be applied at any point, even before embeddings are generated:
 
 Copy and paste this into Supabase SQL Editor:
 - File: `supabase/migrations/029_create_embedding_index.sql`
@@ -58,12 +58,14 @@ Copy and paste this into Supabase SQL Editor:
 - ✅ Should complete successfully
 
 **What it does:**
-- Creates the HNSW index for fast vector search
-- Creates filtered index for model_version queries
+- If embeddings exist: Creates HNSW index for fast vector search
+- If no embeddings: Warns you and defers creation, you can re-run after generating embeddings
+- Always creates filtered index for model_version queries
 
-**Why deferred?**
-- HNSW needs real data to infer vector dimensions
-- This avoids the "column does not have dimensions" error
+**Why safe?**
+- Migration is now smart and checks for embeddings
+- Won't fail even if applied early
+- Can be re-run multiple times safely
 
 ---
 
@@ -72,9 +74,13 @@ Copy and paste this into Supabase SQL Editor:
 | Step | When | What |
 |------|------|------|
 | 1 | Now | Apply Migration 027 |
-| 2 | After step 1 | Generate Qwen embeddings (cron job) |
-| 3 | After step 1 | Apply Migration 028 |
-| 4 | After step 2 | Apply Migration 029 |
+| 2 | Anytime | Apply Migration 029 (safe even without embeddings) |
+| 3 | Anytime after step 1 | Apply Migration 028 |
+| 4 | Later | Generate Qwen embeddings (cron job) |
+| 5 (Optional) | After embeddings | Re-run Migration 029 to create HNSW index |
+
+**Simplified Order:**
+1. Apply 027 → Apply 029 → Apply 028 → Generate embeddings
 
 ---
 
