@@ -20,36 +20,46 @@
 | Migration 028 - Non-immutable generated column | "generation expression is not immutable" | ✅ Fixed |
 | Migration 028 - Missing admin table | "admin_users does not exist" | ✅ Fixed |
 | Migration 028 - INSERT policy syntax | "only WITH CHECK allowed" | ✅ Fixed |
+| Migration 029 - Index fails without embeddings | "column does not have dimensions" | ✅ Fixed |
 
 ---
 
 ## What To Do Now
 
-### Step 1: Apply Migrations (Supabase Dashboard)
+### Step 1: Apply All Migrations (Supabase Dashboard)
 
 Go to: https://app.supabase.com/project/YOUR_PROJECT_ID/sql/editor
 
-**Migration 027** (Copy & Paste & Run)
+Apply migrations in this order (each time: Copy & Paste & Run):
+
+**1. Migration 027** - Qwen embeddings support
 ```
 File: supabase/migrations/027_qwen_embeddings_support.sql
 ```
 
-**Migration 028** (Copy & Paste & Run)
+**2. Migration 028** - Fetch logs table
 ```
 File: supabase/migrations/028_fetch_logs.sql
+```
+
+**3. Migration 029** - Create embedding index (safe to apply now!)
+```
+File: supabase/migrations/029_create_embedding_index.sql
+Status: Will check for embeddings and warn if none exist yet
 ```
 
 ### Step 2: Generate Embeddings
 
 Trigger embeddings cron job:
-- Watch progress in `/admin/fetch-logs` (after Migration 028 applied)
+- Watch progress in `/admin/fetch-logs`
 - Wait for completion
 
-### Step 3: Create Index
+### Step 3 (Optional): Re-run Migration 029
 
-**Migration 029** (Copy & Paste & Run - AFTER embeddings generated)
+Once embeddings are generated, optionally re-run Migration 029:
 ```
 File: supabase/migrations/029_create_embedding_index.sql
+Status: Will now confirm HNSW index is created on your 4096-d vectors
 ```
 
 ---
