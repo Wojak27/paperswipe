@@ -13,9 +13,7 @@ CREATE TABLE IF NOT EXISTS fetch_logs (
   papers_skipped INTEGER DEFAULT 0,
   error_message TEXT,
   details JSONB, -- Additional metadata like API calls made, rate limits, etc.
-  duration_seconds INTEGER GENERATED ALWAYS AS (
-    EXTRACT(epoch FROM (COALESCE(completed_at, NOW()) - started_at))::INTEGER
-  ) STORED,
+  duration_seconds INTEGER, -- Calculated via trigger when job completes
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -48,12 +46,13 @@ CREATE POLICY "System can create and update logs"
   ON fetch_logs FOR ALL
   USING (auth.uid() IS NOT NULL);
 
--- Create function to update completed_at when status changes to success/error
+-- Create function to update completed_at and duration_seconds when status changes to success/error
 CREATE OR REPLACE FUNCTION update_fetch_log_completion()
 RETURNS TRIGGER AS $$
 BEGIN
   IF NEW.status IN ('success', 'error') AND OLD.status != NEW.status THEN
     NEW.completed_at = NOW();
+    NEW.duration_seconds = EXTRACT(epoch FROM (NOW() - NEW.started_at))::INTEGER;
   END IF;
   RETURN NEW;
 END;
