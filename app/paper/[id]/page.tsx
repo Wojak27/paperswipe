@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Metadata } from 'next';
 import PaperPageClient from '@/components/PaperPageClient';
+import { createClient } from '@/lib/supabase/server';
 
 async function getPaper(id: string): Promise<ArxivPaper | null> {
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
@@ -23,6 +24,43 @@ async function getPaper(id: string): Promise<ArxivPaper | null> {
     return null;
   }
 }
+
+/**
+ * Generate static params for all papers in the database
+ * This pre-renders all paper pages at build time for optimal SEO and performance
+ */
+export async function generateStaticParams() {
+  try {
+    const supabase = await createClient();
+
+    // Fetch all paper IDs from the database
+    const { data: papers, error } = await supabase
+      .from('papers')
+      .select('id')
+      .limit(10000); // Fetch up to 10k papers (covers current and future growth)
+
+    if (error) {
+      console.error('[Paper Pages] Error fetching papers for static generation:', error);
+      return [];
+    }
+
+    // Return array of params for each paper
+    return papers?.map(paper => ({
+      id: paper.id,
+    })) ?? [];
+  } catch (error) {
+    console.error('[Paper Pages] Error generating static params:', error);
+    return [];
+  }
+}
+
+/**
+ * Configuration for static generation and incremental static regeneration
+ * - dynamicParams: true allows new papers to be generated on-demand
+ * - revalidate: 3600 (1 hour) regenerates papers periodically for updated content
+ */
+export const dynamicParams = true; // Allow on-demand ISR for papers not in generateStaticParams
+export const revalidate = 3600; // Revalidate every 1 hour for updated metadata
 
 export async function generateMetadata({
   params,
