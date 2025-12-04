@@ -1,16 +1,19 @@
 /**
  * Semantic Scholar API Integration
  *
- * Free API providing citation data for 200M+ papers including arXiv.
- * Rate limit: 100 requests/second (default), higher with API key
+ * Provides access to 200M+ papers including:
+ * - arXiv papers with citation data
+ * - CVF papers (CVPR, ICCV, WACV)
+ * - ACM publications
  *
+ * Rate limit: 1 req/sec with API key (higher limits available on request)
  * API Documentation: https://api.semanticscholar.org/api-docs/graph
  */
 
 const SEMANTIC_SCHOLAR_BASE_URL = 'https://api.semanticscholar.org/graph/v1';
 
-// Rate limiter: ~10 requests/second to be conservative
-const RATE_LIMIT_DELAY = 100; // ms
+// Rate limiter: 1 request per second (with API key)
+const RATE_LIMIT_DELAY = 1000; // ms (changed from 100ms to 1000ms for API key limits)
 let lastRequestTime = 0;
 
 interface SemanticScholarPaper {
@@ -19,15 +22,24 @@ interface SemanticScholarPaper {
     ArXiv?: string;
     DOI?: string;
     CorpusId?: number;
+    ACL?: string;
+    PubMed?: string;
   };
   title?: string;
   abstract?: string;
   venue?: string;
   year?: number;
+  publicationDate?: string;
   referenceCount?: number;
   citationCount?: number;
   influentialCitationCount?: number;
   isOpenAccess?: boolean;
+  openAccessPdf?: {
+    url: string;
+    status: 'GOLD' | 'GREEN' | 'BRONZE' | 'CLOSED';
+  };
+  fieldsOfStudy?: string[];
+  publicationTypes?: string[];
   authors?: Array<{
     authorId: string;
     name: string;
@@ -71,6 +83,7 @@ interface SemanticScholarResponse {
 
 /**
  * Rate limiter to respect API limits
+ * Adds API key if available for higher rate limits
  */
 async function rateLimitedFetch(url: string, options?: RequestInit): Promise<Response> {
   const now = Date.now();
@@ -81,7 +94,17 @@ async function rateLimitedFetch(url: string, options?: RequestInit): Promise<Res
   }
 
   lastRequestTime = Date.now();
-  return fetch(url, options);
+
+  // Add API key if available
+  const headers: HeadersInit = {
+    ...options?.headers,
+  };
+
+  if (process.env.SEMANTIC_SCHOLAR_API_KEY) {
+    headers['x-api-key'] = process.env.SEMANTIC_SCHOLAR_API_KEY;
+  }
+
+  return fetch(url, { ...options, headers });
 }
 
 /**
@@ -350,3 +373,179 @@ export async function hasPaperData(arxivId: string): Promise<boolean> {
   const paper = await fetchPaperByArxivId(arxivId);
   return paper !== null;
 }
+
+/**
+ * Batch fetch papers (up to 500 at once) - MOST EFFICIENT METHOD
+ * Can use arXiv IDs directly: ["arXiv:2301.12345", "arXiv:2301.12346"]
+ * This counts as 1 API call regardless of how many papers (up to 500)
+ */
+export async function batchFetchPapers(
+  paperIds: string[],
+  fields: string[] = ['paperId', 'externalIds', 'title', 'citationCount', 'referenceCount', 'influentialCitationCount', 'venue', 'year']
+): Promise<SemanticScholarPaper[]> {
+  if (paperIds.length === 0) {
+    return [];
+  }
+
+  if (paperIds.length > 500) {
+    console.warn(`[Semantic Scholar] Batch size ${paperIds.length} exceeds 500, truncating`);
+    paperIds = paperIds.slice(0, 500);
+  }
+
+  const url = `${SEMANTIC_SCHOLAR_BASE_URL}/paper/batch?fields=${fields.join(',')}`;
+
+  try {
+    const response = await rateLimitedFetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ids: paperIds }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`[Semantic Scholar] Batch fetch error (${response.status}):`, errorText);
+      throw new Error(`Semantic Scholar API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    // Filter out null results (papers not found)
+    return (data || []).filter((paper: SemanticScholarPaper | null) => paper !== null);
+  } catch (error) {
+    console.error('[Semantic Scholar] Batch fetch failed:', error);
+    throw error;
+  }
+}
+
+/**
+ * Enrich arXiv papers with citation data from Semantic Scholar
+ * Processes papers in batches of 500 for maximum efficiency
+ * Returns a map of arxivId -> citation data
+ */
+export async function enrichArxivPapersWithCitations(
+  arxivIds: string[]
+): Promise<Map<string, { citationCount: number; referenceCount: number; semanticScholarId: string }>> {
+  const enrichmentMap = new Map<string, { citationCount: number; referenceCount: number; semanticScholarId: string }>();
+
+  // Process in batches of 500 (API limit)
+  const batchSize = 500;
+  for (let i = 0; i < arxivIds.length; i += batchSize) {
+    const batch = arxivIds.slice(i, i + batchSize);
+
+    // Format as Semantic Scholar expects: "arXiv:2301.12345"
+    const formattedIds = batch.map(id => `arXiv:${id}`);
+
+    try {
+      const papers = await batchFetchPapers(formattedIds, [
+        'paperId',
+        'externalIds',
+        'citationCount',
+        'referenceCount',
+        'influentialCitationCount',
+      ]);
+
+      // Map results back to arXiv IDs
+      for (const paper of papers) {
+        const arxivId = paper.externalIds?.ArXiv;
+        if (arxivId && paper.citationCount !== undefined) {
+          enrichmentMap.set(arxivId, {
+            citationCount: paper.citationCount,
+            referenceCount: paper.referenceCount || 0,
+            semanticScholarId: paper.paperId,
+          });
+        }
+      }
+
+      console.log(`[Semantic Scholar] Enriched batch ${Math.floor(i / batchSize) + 1}/${Math.ceil(arxivIds.length / batchSize)}: ${papers.length} papers`);
+
+      // Rate limiting is handled by rateLimitedFetch (1 req/sec)
+      // No additional delay needed between batches
+    } catch (error) {
+      console.error(`[Semantic Scholar] Failed to enrich batch starting at ${i}:`, error);
+      // Continue with next batch instead of failing entirely
+    }
+  }
+
+  return enrichmentMap;
+}
+
+/**
+ * Search papers by query with filters
+ * Useful for finding CVF/ACM papers by venue
+ */
+export async function searchPapers(params: {
+  query: string;
+  venue?: string;
+  year?: string;
+  fieldsOfStudy?: string[];
+  limit?: number;
+  offset?: number;
+}): Promise<SemanticScholarPaper[]> {
+  const {
+    query,
+    venue,
+    year,
+    fieldsOfStudy,
+    limit = 100,
+    offset = 0,
+  } = params;
+
+  const searchParams = new URLSearchParams({
+    query,
+    limit: limit.toString(),
+    offset: offset.toString(),
+    fields: 'paperId,externalIds,title,abstract,venue,year,publicationDate,authors,citationCount,openAccessPdf,fieldsOfStudy',
+  });
+
+  if (venue) searchParams.append('venue', venue);
+  if (year) searchParams.append('year', year);
+  if (fieldsOfStudy) fieldsOfStudy.forEach(f => searchParams.append('fieldsOfStudy', f));
+
+  const url = `${SEMANTIC_SCHOLAR_BASE_URL}/paper/search?${searchParams.toString()}`;
+
+  try {
+    const response = await rateLimitedFetch(url);
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`[Semantic Scholar] Search error (${response.status}):`, errorText);
+      throw new Error(`Semantic Scholar API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.data || [];
+  } catch (error) {
+    console.error('[Semantic Scholar] Search failed:', error);
+    throw error;
+  }
+}
+
+/**
+ * Get CVF papers (CVPR, ICCV, WACV) from a specific year
+ */
+export async function getCVFPapers(year: number, limit: number = 1000): Promise<SemanticScholarPaper[]> {
+  const venues = ['CVPR', 'ICCV', 'WACV'];
+  const allPapers: SemanticScholarPaper[] = [];
+
+  for (const venue of venues) {
+    try {
+      console.log(`[Semantic Scholar] Fetching ${venue} ${year} papers...`);
+      const papers = await searchPapers({
+        query: venue,
+        venue,
+        year: year.toString(),
+        limit: Math.min(limit, 100), // API max per request
+      });
+      allPapers.push(...papers);
+      console.log(`[Semantic Scholar] Found ${papers.length} ${venue} papers`);
+    } catch (error) {
+      console.error(`[Semantic Scholar] Failed to fetch ${venue} papers:`, error);
+    }
+  }
+
+  return allPapers;
+}
+
+export { SemanticScholarPaper };

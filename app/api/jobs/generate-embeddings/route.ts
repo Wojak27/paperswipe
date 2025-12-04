@@ -5,19 +5,19 @@ import { getVectorSearchService } from '@/lib/vectorSearch';
 /**
  * Embedding Generation Cron Job
  *
- * Runs daily to generate embeddings for papers that don't have them yet.
- * Prioritizes papers that:
- * 1. Have been hot/bookmarked by users
- * 2. Are recent (last 30 days)
- * 3. Don't have embeddings yet
+ * Runs daily to generate embeddings for ALL papers that don't have them yet.
+ * Strategy:
+ * 1. Process ALL recent papers (last 30 days) - ensures complete coverage
+ * 2. No longer gates on interactions - every paper gets embedded
+ * 3. Includes categories in embedding for better domain clustering
  *
  * Rate-limited to avoid OpenAI API quota issues.
  *
  * Vercel cron: Protected by CRON_SECRET header
  */
 
-const BATCH_SIZE = 100; // Papers to process per run
-const PRIORITY_DAYS = 30; // Prioritize papers from last 30 days
+const BATCH_SIZE = 500; // Increased from 100 to 500 papers per run
+const PRIORITY_DAYS = 30; // Process papers from last 30 days
 
 export async function GET(request: Request) {
   // Verify cron secret
@@ -32,117 +32,66 @@ export async function GET(request: Request) {
     const supabase = await createClient();
     const vectorSearch = getVectorSearchService();
 
-    // Get papers without embeddings, prioritized by:
-    // 1. Papers with interactions (hot/bookmark)
-    // 2. Recent papers
+    // Simplified strategy: Process ALL recent papers (last 30 days) without embeddings
+    // No longer gates on interactions - ensures complete embedding coverage
     const cutoffDate = new Date(Date.now() - PRIORITY_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
-    // First, get papers that have been interacted with
-    const { data: interactedPapers, error: interactedError } = await supabase
-      .from('interactions')
-      .select('paper_id')
-      .in('action', ['hot', 'bookmark'])
-      .order('created_at', { ascending: false });
+    console.log(`[Embedding Generation] Fetching papers from last ${PRIORITY_DAYS} days...`);
 
-    if (interactedError) {
-      console.error('[Embedding Generation] Error fetching interactions:', interactedError);
-      return NextResponse.json({ error: 'Failed to fetch interactions' }, { status: 500 });
-    }
-
-    // Get unique paper IDs that have been interacted with
-    const interactedPaperIds = [...new Set((interactedPapers || []).map((i: any) => i.paper_id))];
-
-    // Get papers that don't have embeddings yet
-    const { data: existingEmbeddings } = await supabase
-      .from('paper_embeddings')
-      .select('paper_id')
-      .in('paper_id', interactedPaperIds);
-
-    const existingSet = new Set((existingEmbeddings || []).map((e: any) => e.paper_id));
-
-    // Papers that need embeddings
-    const needEmbeddings = interactedPaperIds.filter(id => !existingSet.has(id));
-
-    console.log(`[Embedding Generation] Found ${needEmbeddings.length} interacted papers without embeddings`);
-
-    // Get full paper data for these papers
-    const { data: papers, error: papersError } = await supabase
+    // Get all recent papers (including categories for enhanced embeddings)
+    const { data: recentPapers, error: papersError } = await supabase
       .from('papers')
-      .select('id, title, abstract')
-      .in('id', needEmbeddings.slice(0, BATCH_SIZE));
+      .select('id, title, abstract, categories')
+      .gte('published_at', cutoffDate)
+      .order('published_at', { ascending: false })
+      .limit(BATCH_SIZE * 2); // Fetch more to filter
 
-    if (papersError) {
-      console.error('[Embedding Generation] Error fetching papers:', papersError);
-      return NextResponse.json({ error: 'Failed to fetch papers' }, { status: 500 });
-    }
-
-    if (!papers || papers.length === 0) {
-      console.log('[Embedding Generation] No papers to process from interactions, checking recent papers');
-
-      // If no interacted papers need embeddings, process recent papers
-      const { data: recentPapers } = await supabase
-        .from('papers')
-        .select('id, title, abstract')
-        .gte('published_at', cutoffDate)
-        .order('published_at', { ascending: false })
-        .limit(BATCH_SIZE * 2); // Get more to filter
-
-      if (!recentPapers || recentPapers.length === 0) {
-        console.log('[Embedding Generation] No recent papers to process');
-        return NextResponse.json({
-          success: true,
-          message: 'No papers to process',
-          processed: 0,
-        });
-      }
-
-      // Filter to papers without embeddings
-      const recentIds = recentPapers.map((p: any) => p.id);
-      const { data: recentEmbeddings } = await supabase
-        .from('paper_embeddings')
-        .select('paper_id')
-        .in('paper_id', recentIds);
-
-      const recentExistingSet = new Set((recentEmbeddings || []).map((e: any) => e.paper_id));
-      const recentNeedEmbeddings = recentPapers.filter((p: any) => !recentExistingSet.has(p.id));
-
-      if (recentNeedEmbeddings.length === 0) {
-        console.log('[Embedding Generation] All recent papers already have embeddings');
-        return NextResponse.json({
-          success: true,
-          message: 'All recent papers have embeddings',
-          processed: 0,
-        });
-      }
-
-      // Process recent papers
-      const toProcess = recentNeedEmbeddings.slice(0, BATCH_SIZE);
-      console.log(`[Embedding Generation] Processing ${toProcess.length} recent papers`);
-
-      const successCount = await vectorSearch.embedPapers(toProcess);
-
-      console.log(`[Embedding Generation] Complete. Processed: ${successCount}/${toProcess.length}`);
-
+    if (papersError || !recentPapers || recentPapers.length === 0) {
+      console.log('[Embedding Generation] No recent papers found');
       return NextResponse.json({
         success: true,
-        processed: successCount,
-        failed: toProcess.length - successCount,
-        type: 'recent',
+        message: 'No papers to process',
+        processed: 0,
       });
     }
 
-    // Process interacted papers
-    console.log(`[Embedding Generation] Processing ${papers.length} interacted papers`);
+    console.log(`[Embedding Generation] Found ${recentPapers.length} recent papers`);
 
-    const successCount = await vectorSearch.embedPapers(papers);
+    // Get papers that already have embeddings
+    const recentIds = recentPapers.map((p: any) => p.id);
+    const { data: existingEmbeddings } = await supabase
+      .from('paper_embeddings')
+      .select('paper_id')
+      .in('paper_id', recentIds);
 
-    console.log(`[Embedding Generation] Complete. Processed: ${successCount}/${papers.length}`);
+    const existingSet = new Set((existingEmbeddings || []).map((e: any) => e.paper_id));
+
+    // Filter to papers without embeddings
+    const needEmbeddings = recentPapers.filter((p: any) => !existingSet.has(p.id));
+
+    console.log(`[Embedding Generation] ${needEmbeddings.length} papers need embeddings (${existingSet.size} already have embeddings)`);
+
+    if (needEmbeddings.length === 0) {
+      return NextResponse.json({
+        success: true,
+        message: 'All recent papers already have embeddings',
+        processed: 0,
+      });
+    }
+
+    // Process batch (limit to BATCH_SIZE)
+    const toProcess = needEmbeddings.slice(0, BATCH_SIZE);
+    console.log(`[Embedding Generation] Processing ${toProcess.length} papers with categories included`);
+
+    const successCount = await vectorSearch.embedPapers(toProcess);
+
+    console.log(`[Embedding Generation] Complete. Success: ${successCount}, Failed: ${toProcess.length - successCount}`);
 
     return NextResponse.json({
       success: true,
       processed: successCount,
-      failed: papers.length - successCount,
-      type: 'interacted',
+      failed: toProcess.length - successCount,
+      remaining: Math.max(0, needEmbeddings.length - BATCH_SIZE),
     });
   } catch (error) {
     console.error('[Embedding Generation] Fatal error:', error);
@@ -174,10 +123,10 @@ export async function POST(request: Request) {
     const supabase = await createClient();
     const vectorSearch = getVectorSearchService();
 
-    // Get paper data
+    // Get paper data (including categories for enhanced embeddings)
     const { data: papers, error } = await supabase
       .from('papers')
-      .select('id, title, abstract')
+      .select('id, title, abstract, categories')
       .in('id', paperIds);
 
     if (error || !papers || papers.length === 0) {

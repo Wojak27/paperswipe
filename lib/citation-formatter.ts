@@ -1,0 +1,308 @@
+/**
+ * Citation formatting utilities for BibTeX and RIS export
+ * Supports Zotero and Mendeley import
+ */
+
+export interface CitablePaper {
+  id: string;
+  title: string;
+  authors: string[];
+  published_at: string;
+  abs_url: string;
+  pdf_url?: string;
+  abstract?: string;
+  categories?: string[];
+  venue?: string;
+  year?: number;
+  citation_count?: number;
+  semantic_scholar_id?: string;
+  doi?: string;
+}
+
+/**
+ * Sanitize BibTeX string by escaping special characters
+ * Removes or escapes: {}, $, \, #, %, &
+ */
+export function sanitizeBibTeXString(str: string): string {
+  if (!str) return '';
+
+  return str
+    .replace(/[{}]/g, '') // Remove braces
+    .replace(/\$/g, '\\$')
+    .replace(/\\/g, '\\textbackslash{}')
+    .replace(/#/g, '\\#')
+    .replace(/%/g, '\\%')
+    .replace(/&/g, '\\&')
+    .replace(/</g, '\\textless{}')
+    .replace(/>/g, '\\textgreater{}')
+    .replace(/\^/g, '\\textasciicircum{}')
+    .replace(/~/g, '\\textasciitilde{}')
+    .trim();
+}
+
+/**
+ * Sanitize RIS string by removing or escaping special characters
+ */
+export function sanitizeRISString(str: string): string {
+  if (!str) return '';
+
+  return str
+    .replace(/\n/g, ' ') // Replace newlines with spaces
+    .replace(/\r/g, '')
+    .trim();
+}
+
+/**
+ * Generate unique citation key from paper ID
+ * Format: [year][arxiv_id] or [arxiv_id] if year unavailable
+ */
+export function generateCitationKey(paperId: string, year?: number): string {
+  const cleanId = paperId.replace(/[^\w]/g, '_');
+
+  if (year) {
+    return `${year}_${cleanId}`.toLowerCase();
+  }
+
+  return cleanId.toLowerCase();
+}
+
+/**
+ * Format authors for BibTeX (Last, First and Last, First and ...)
+ */
+export function formatAuthorsForBibTeX(authors: string[]): string {
+  if (!authors || authors.length === 0) return '';
+
+  const formatted = authors.map(author => {
+    const parts = author.trim().split(/\s+/);
+    if (parts.length === 0) return '';
+
+    // Assume last part is surname, rest is first name(s)
+    const surname = parts[parts.length - 1];
+    const firstname = parts.slice(0, -1).join(' ');
+
+    return firstname ? `${surname}, ${firstname}` : surname;
+  });
+
+  return formatted.join(' and ');
+}
+
+/**
+ * Format authors for RIS (Lastname, Firstname;)
+ */
+export function formatAuthorsForRIS(authors: string[]): string[] {
+  if (!authors || authors.length === 0) return [];
+
+  return authors.map(author => {
+    const parts = author.trim().split(/\s+/);
+    if (parts.length === 0) return '';
+
+    const surname = parts[parts.length - 1];
+    const firstname = parts.slice(0, -1).join(' ');
+
+    return firstname ? `${surname}, ${firstname}` : surname;
+  });
+}
+
+/**
+ * Determine publication type from paper metadata
+ * Returns 'inproceedings' for papers with venue, 'article' otherwise
+ */
+export function getPublicationType(paper: CitablePaper): 'inproceedings' | 'article' {
+  return paper.venue ? 'inproceedings' : 'article';
+}
+
+/**
+ * Extract year from published_at date string
+ */
+export function extractYear(publishedAt: string): number {
+  try {
+    return new Date(publishedAt).getFullYear();
+  } catch {
+    return new Date().getFullYear();
+  }
+}
+
+/**
+ * Generate BibTeX entry for a single paper
+ */
+export function generateBibTeX(paper: CitablePaper): string {
+  const pubType = getPublicationType(paper);
+  const year = paper.year || extractYear(paper.published_at);
+  const citationKey = generateCitationKey(paper.id, year);
+
+  const authorStr = formatAuthorsForBibTeX(paper.authors);
+  const title = sanitizeBibTeXString(paper.title);
+
+  let entry = `@${pubType}{${citationKey},\n`;
+  entry += `  title = {${title}},\n`;
+
+  if (authorStr) {
+    entry += `  author = {${authorStr}},\n`;
+  }
+
+  entry += `  year = {${year}},\n`;
+
+  if (paper.venue) {
+    const venue = sanitizeBibTeXString(paper.venue);
+    entry += `  booktitle = {${venue}},\n`;
+  }
+
+  // arXiv specific fields
+  const arxivMatch = paper.id.match(/(\d+\.\d+)/);
+  if (arxivMatch) {
+    entry += `  eprint = {${arxivMatch[1]}},\n`;
+    entry += `  archivePrefix = {arXiv},\n`;
+
+    if (paper.categories && paper.categories.length > 0) {
+      entry += `  primaryClass = {${paper.categories[0]}},\n`;
+    }
+  }
+
+  // DOI if available
+  if (paper.doi) {
+    entry += `  doi = {${sanitizeBibTeXString(paper.doi)}},\n`;
+  }
+
+  // URL
+  entry += `  url = {${paper.abs_url}},\n`;
+
+  // Optional abstract
+  if (paper.abstract) {
+    const abstract = sanitizeBibTeXString(paper.abstract.substring(0, 500)); // Truncate long abstracts
+    entry += `  abstract = {${abstract}...},\n`;
+  }
+
+  entry += '}';
+
+  return entry;
+}
+
+/**
+ * Generate complete BibTeX file content
+ */
+export function generateBibTeXFile(papers: CitablePaper[], projectName?: string): string {
+  let content = '';
+
+  if (projectName) {
+    content += `% BibTeX bibliography for "${sanitizeBibTeXString(projectName)}"\n`;
+    content += `% Generated by PaperSwipe\n`;
+    content += `% Date: ${new Date().toISOString()}\n\n`;
+  }
+
+  content += papers
+    .map(paper => generateBibTeX(paper))
+    .join('\n\n');
+
+  return content;
+}
+
+/**
+ * Generate RIS entry for a single paper
+ */
+export function generateRIS(paper: CitablePaper): string {
+  const year = paper.year || extractYear(paper.published_at);
+  const authors = formatAuthorsForRIS(paper.authors);
+
+  let entry = 'TY  - ';
+
+  if (paper.venue) {
+    entry += 'CONF\n'; // Conference paper
+  } else {
+    entry += 'JOUR\n'; // Journal article
+  }
+
+  // Title
+  entry += `TI  - ${sanitizeRISString(paper.title)}\n`;
+
+  // Authors
+  authors.forEach(author => {
+    entry += `AU  - ${sanitizeRISString(author)}\n`;
+  });
+
+  // Year
+  entry += `PY  - ${year}\n`;
+
+  // Conference/Journal
+  if (paper.venue) {
+    entry += `T2  - ${sanitizeRISString(paper.venue)}\n`;
+  }
+
+  // Abstract
+  if (paper.abstract) {
+    entry += `AB  - ${sanitizeRISString(paper.abstract)}\n`;
+  }
+
+  // URL
+  entry += `UR  - ${paper.abs_url}\n`;
+
+  // DOI if available
+  if (paper.doi) {
+    entry += `DO  - ${sanitizeRISString(paper.doi)}\n`;
+  }
+
+  // arXiv ID
+  const arxivMatch = paper.id.match(/(\d+\.\d+)/);
+  if (arxivMatch) {
+    entry += `ID  - arXiv:${arxivMatch[1]}\n`;
+  }
+
+  // Keywords (categories)
+  if (paper.categories && paper.categories.length > 0) {
+    entry += `KW  - ${paper.categories.join('; ')}\n`;
+  }
+
+  // Citation count if available
+  if (paper.citation_count !== undefined) {
+    entry += `ER  - \n`;
+    entry += `\nC1  - ${paper.citation_count} citations\n`;
+  }
+
+  entry += 'ER  - \n';
+
+  return entry;
+}
+
+/**
+ * Generate complete RIS file content
+ */
+export function generateRISFile(papers: CitablePaper[], projectName?: string): string {
+  let content = '';
+
+  if (projectName) {
+    content += `TI  - ${sanitizeRISString(projectName)}\n`;
+    content += `DA  - ${new Date().toISOString()}\n\n`;
+  }
+
+  content += papers
+    .map(paper => generateRIS(paper))
+    .join('\n');
+
+  return content;
+}
+
+/**
+ * Export papers to a formatted citation file
+ * Returns the file content and appropriate MIME type
+ */
+export function exportCitations(
+  papers: CitablePaper[],
+  format: 'bibtex' | 'ris',
+  projectName?: string
+): { content: string; mimeType: string; filename: string } {
+  const timestamp = new Date().toISOString().split('T')[0];
+  const safeName = projectName ? projectName.replace(/[^a-z0-9]/gi, '_').toLowerCase() : 'papers';
+
+  if (format === 'bibtex') {
+    return {
+      content: generateBibTeXFile(papers, projectName),
+      mimeType: 'application/x-bibtex',
+      filename: `${safeName}_${timestamp}.bib`,
+    };
+  } else {
+    return {
+      content: generateRISFile(papers, projectName),
+      mimeType: 'application/x-research-info-systems',
+      filename: `${safeName}_${timestamp}.ris`,
+    };
+  }
+}

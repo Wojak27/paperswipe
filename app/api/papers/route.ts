@@ -35,18 +35,37 @@ export async function GET(request: NextRequest) {
       const start = parseInt(cursor || '0', 10);
       const cats = categories.length > 0 ? categories : ['cs.AI', 'cs.LG'];
 
-      // Note: arXiv API's date sorting is unreliable, so we fetch by relevance
-      // and pagination. This gives us diverse papers in the selected categories.
-      const papers = await fetchRecentByCategoriesPaginated(cats, 20, start, 14);
-
       // Get authenticated user to filter out their saved papers (optional for NEW mode)
       const supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
 
-      let filteredPapers = papers;
+      // Database-first approach: Query papers from database instead of hitting arXiv API
+      // This scales to thousands of concurrent users with zero API rate limit issues
+      const cutoffDate = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
 
-      // Store papers for SEO before filtering
-      await storePapersForSEO(papers, supabase);
+      let query = supabase
+        .from('papers')
+        .select('*')
+        .gte('published_at', cutoffDate)
+        .order('published_at', { ascending: false })
+        .range(start, start + 19); // Fetch 20 papers
+
+      // Filter by categories if specified
+      if (cats.length > 0) {
+        query = query.overlaps('categories', cats);
+      }
+
+      const { data: papers, error } = await query;
+
+      if (error) {
+        console.error('[NEW Mode] Database query error:', error);
+        return NextResponse.json(
+          { error: 'Failed to fetch papers' },
+          { status: 500 }
+        );
+      }
+
+      let filteredPapers = papers || [];
 
       // If user is authenticated, filter out already-interacted papers
       if (user) {
@@ -58,17 +77,19 @@ export async function GET(request: NextRequest) {
 
         if (interactions && interactions.length > 0) {
           const excludedPaperIds = new Set(interactions.map(i => i.paper_id));
-          filteredPapers = papers.filter(p => !excludedPaperIds.has(p.id));
+          filteredPapers = filteredPapers.filter(p => !excludedPaperIds.has(p.id));
         }
 
         // Track impressions for authenticated users
-        await trackImpressions(user.id, filteredPapers.map(p => p.id), supabase);
+        if (filteredPapers.length > 0) {
+          await trackImpressions(user.id, filteredPapers.map(p => p.id), supabase);
+        }
       }
 
       return NextResponse.json({
         items: filteredPapers,
-        nextCursor: papers.length === 20 ? (start + 20).toString() : null,
-        hasMore: papers.length === 20,
+        nextCursor: (papers?.length || 0) === 20 ? (start + 20).toString() : null,
+        hasMore: (papers?.length || 0) === 20,
         mode: 'new',
       }, {
         headers: {

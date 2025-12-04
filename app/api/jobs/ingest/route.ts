@@ -13,10 +13,12 @@ export async function POST(request: NextRequest) {
     const supabase = await createServiceClient();
 
     // Fetch recent papers for tracked categories
+    // Increased from 200→1000 papers and 2→7 days to ensure comprehensive coverage
+    // With 6-hour cron frequency, this provides multiple opportunities to capture new papers
     const categories = ARXIV_CATEGORIES.map(c => c.id);
-    const papers = await fetchRecentByCategories(categories, 200, 2); // Last 2 days
+    const papers = await fetchRecentByCategories(categories, 1000, 7); // Last 7 days
 
-    console.log(`Fetched ${papers.length} papers from arXiv`);
+    console.log(`[Ingest] Fetched ${papers.length} papers from arXiv (last 7 days)`);
 
     if (papers.length === 0) {
       return NextResponse.json({ message: 'No papers to ingest' });
@@ -42,11 +44,27 @@ export async function POST(request: NextRequest) {
       );
 
     if (error) {
-      console.error('Error upserting papers:', error);
+      console.error('[Ingest] Error upserting papers:', error);
       return NextResponse.json(
         { error: 'Failed to upsert papers' },
         { status: 500 }
       );
+    }
+
+    console.log(`[Ingest] Successfully ingested ${papers.length} papers into database`);
+
+    // Trigger embedding generation for new papers (fire-and-forget)
+    // Don't await - let embeddings be generated asynchronously
+    if (papers.length > 0 && process.env.NEXT_PUBLIC_APP_URL) {
+      const paperIds = papers.map(p => p.id);
+      fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/jobs/generate-embeddings`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${process.env.CRON_SECRET || ''}`,
+        },
+        body: JSON.stringify({ paperIds: paperIds.slice(0, 500) }), // Limit to 500 for this batch
+      }).catch(err => console.error('[Ingest] Failed to trigger embedding generation:', err));
     }
 
     return NextResponse.json({

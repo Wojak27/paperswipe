@@ -58,6 +58,18 @@ export default async function AdminLayout({
                 Cron Jobs
               </Link>
               <Link
+                href="/admin/papers"
+                className="text-sm hover:text-primary transition-colors"
+              >
+                Paper Stats
+              </Link>
+              <Link
+                href="/admin/fetch-logs"
+                className="text-sm hover:text-primary transition-colors"
+              >
+                Fetch Logs
+              </Link>
+              <Link
                 href="/admin/default-tags"
                 className="text-sm hover:text-primary transition-colors"
               >

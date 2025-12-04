@@ -133,21 +133,54 @@ export async function POST(request: NextRequest) {
     // Fetch more papers to account for filtering
     const fetchMaxResults = maxResults + seenPaperIds.length + 5;
 
-    let papers;
+    let papers = [];
 
-    // Use different search methods based on sortBy parameter
-    const arxivSortBy = sortBy === 'date' ? 'submittedDate' : 'relevance';
+    // DATABASE-FIRST APPROACH: Try to search database before hitting arXiv API
+    // This dramatically reduces API calls and improves response time
+    try {
+      const { data: dbPapers, error: dbError } = await supabase
+        .from('papers')
+        .select('*')
+        .or(`title.ilike.%${query}%,abstract.ilike.%${query}%`)
+        .order('published_at', { ascending: false })
+        .limit(fetchMaxResults);
 
-    // Parse the query to extract categories if it's a category-based search
-    const categoryMatch = query.match(/^cat:(.+)$/);
-    if (categoryMatch && sortBy === 'date') {
-      // For category-based searches with date sorting, use the specialized function
-      const categories = categoryMatch[1].split(' OR ').map((c: string) => c.replace('cat:', '').trim());
-      const { fetchRecentByCategoriesPaginated } = await import('@/lib/arxiv');
-      papers = await fetchRecentByCategoriesPaginated(categories, fetchMaxResults, 0);
-    } else {
-      // For keyword queries, use searchByKeyword with appropriate sorting
-      papers = await searchByKeyword(query, undefined, fetchMaxResults, 0, undefined, arxivSortBy);
+      if (!dbError && dbPapers && dbPapers.length >= maxResults) {
+        // Found sufficient results in database - use these
+        console.log(`[Search] Found ${dbPapers.length} papers in database for query: "${query}"`);
+        papers = dbPapers;
+      } else {
+        // Not enough results in database - supplement with arXiv API
+        console.log(`[Search] Database returned ${dbPapers?.length || 0} papers, fetching from arXiv API`);
+
+        // Use different search methods based on sortBy parameter
+        const arxivSortBy = sortBy === 'date' ? 'submittedDate' : 'relevance';
+
+        // Parse the query to extract categories if it's a category-based search
+        const categoryMatch = query.match(/^cat:(.+)$/);
+        if (categoryMatch && sortBy === 'date') {
+          // For category-based searches with date sorting, use the specialized function
+          const categories = categoryMatch[1].split(' OR ').map((c: string) => c.replace('cat:', '').trim());
+          const { fetchRecentByCategoriesPaginated } = await import('@/lib/arxiv');
+          papers = await fetchRecentByCategoriesPaginated(categories, fetchMaxResults, 0);
+        } else {
+          // For keyword queries, use searchByKeyword with appropriate sorting
+          papers = await searchByKeyword(query, undefined, fetchMaxResults, 0, undefined, arxivSortBy);
+        }
+      }
+    } catch (dbError) {
+      console.error('[Search] Database search error, falling back to arXiv API:', dbError);
+
+      // Fallback to arXiv API on database error
+      const arxivSortBy = sortBy === 'date' ? 'submittedDate' : 'relevance';
+      const categoryMatch = query.match(/^cat:(.+)$/);
+      if (categoryMatch && sortBy === 'date') {
+        const categories = categoryMatch[1].split(' OR ').map((c: string) => c.replace('cat:', '').trim());
+        const { fetchRecentByCategoriesPaginated } = await import('@/lib/arxiv');
+        papers = await fetchRecentByCategoriesPaginated(categories, fetchMaxResults, 0);
+      } else {
+        papers = await searchByKeyword(query, undefined, fetchMaxResults, 0, undefined, arxivSortBy);
+      }
     }
 
     // Proactively store all papers in database for SEO (before filtering)

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Button } from './ui/button';
-import { Loader2, MoreVertical, RotateCw, X, FileText, Info } from 'lucide-react';
+import { Loader2, MoreVertical, RotateCw, X, FileText, Info, Download } from 'lucide-react';
 import ProjectGraphView from './ProjectGraphView';
 import {
   DropdownMenu,
@@ -57,6 +57,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   const [showGraph, setShowGraph] = useState(() => searchParams.get('view') === 'graph');
   const [graphFilterMode, setGraphFilterMode] = useState<1 | 2 | 3>(1);
   const [extractingCitations, setExtractingCitations] = useState(false);
+  const [exportingCitations, setExportingCitations] = useState<'bibtex' | 'ris' | null>(null);
 
   // Sync URL when showGraph changes
   useEffect(() => {
@@ -146,6 +147,63 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
       });
     } finally {
       setExtractingCitations(false);
+    }
+  };
+
+  // Handle export of project papers as citations
+  const handleExport = async (format: 'bibtex' | 'ris') => {
+    if (papers.length === 0) {
+      showToast({
+        message: 'No papers to export',
+        type: 'error'
+      });
+      return;
+    }
+
+    setExportingCitations(format);
+
+    try {
+      const response = await fetch(`/api/projects/${projectId}/export?format=${format}`);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        throw new Error(errorData.error || 'Failed to export citations');
+      }
+
+      // Get the filename from the Content-Disposition header
+      const contentDisposition = response.headers.get('content-disposition');
+      let filename = `papers_${new Date().toISOString().split('T')[0]}.${format === 'bibtex' ? 'bib' : 'ris'}`;
+
+      if (contentDisposition) {
+        const match = contentDisposition.match(/filename="?([^"]+)"?/);
+        if (match) {
+          filename = match[1];
+        }
+      }
+
+      // Create blob and trigger download
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+
+      showToast({
+        message: `Exported ${papers.length} papers as ${format.toUpperCase()}`,
+        type: 'success'
+      });
+    } catch (error: any) {
+      console.error('[Citation Export] Error:', error);
+      showToast({
+        message: error.message || 'Failed to export citations',
+        type: 'error'
+      });
+    } finally {
+      setExportingCitations(null);
     }
   };
 
@@ -440,6 +498,26 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
                 <RotateCw className="h-4 w-4 mr-2" />
                 Force Refresh Citations
               </DropdownMenuItem>
+              <div className="border-t my-1"></div>
+              <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
+                Export Papers
+              </div>
+              <DropdownMenuItem onClick={() => handleExport('bibtex')} disabled={exportingCitations !== null}>
+                {exportingCitations === 'bibtex' ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4 mr-2" />
+                )}
+                Export as BibTeX
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleExport('ris')} disabled={exportingCitations !== null}>
+                {exportingCitations === 'ris' ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4 mr-2" />
+                )}
+                Export as RIS
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -596,6 +674,26 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
                   <DropdownMenuItem onClick={handleForceRefresh} disabled={extractingCitations}>
                     <RotateCw className="h-4 w-4 mr-2" />
                     Force Refresh Citations
+                  </DropdownMenuItem>
+                  <div className="border-t my-1"></div>
+                  <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
+                    Export Papers
+                  </div>
+                  <DropdownMenuItem onClick={() => handleExport('bibtex')} disabled={exportingCitations !== null}>
+                    {exportingCitations === 'bibtex' ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <Download className="h-4 w-4 mr-2" />
+                    )}
+                    Export as BibTeX
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleExport('ris')} disabled={exportingCitations !== null}>
+                    {exportingCitations === 'ris' ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <Download className="h-4 w-4 mr-2" />
+                    )}
+                    Export as RIS
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

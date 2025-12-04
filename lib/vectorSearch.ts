@@ -1,43 +1,90 @@
-import { OpenAIEmbeddings } from '@langchain/openai';
 import { createClient, createServiceClient } from '@/lib/supabase/server';
 
 /**
- * Vector Search Service using LangChain + OpenAI embeddings
+ * Vector Search Service using OpenRouter embeddings
  * Provides semantic search over saved papers for Pro users
+ *
+ * Configuration:
+ * - Set OPENROUTER_API_KEY in .env.local
+ * - Uses qwen/qwen3-embedding-8b model (768 dimensions)
  */
 export class VectorSearchService {
-  private embeddings: OpenAIEmbeddings;
+  private openrouterKey: string;
+  private model: string = 'qwen/qwen3-embedding-8b';
+  private dimensions: number = 768;
 
   constructor() {
-    if (!process.env.OPENAI_API_KEY) {
-      throw new Error('OPENAI_API_KEY not configured');
+    const apiKey = process.env.OPENROUTER_API_KEY;
+
+    if (!apiKey) {
+      throw new Error('OPENROUTER_API_KEY is required. Set it in your .env.local file.');
     }
 
-    this.embeddings = new OpenAIEmbeddings({
-      openAIApiKey: process.env.OPENAI_API_KEY,
-      modelName: 'text-embedding-3-small',
-      dimensions: 1536,
+    this.openrouterKey = apiKey;
+  }
+
+  /**
+   * Call OpenRouter embeddings API directly
+   */
+  private async getEmbedding(text: string): Promise<number[]> {
+    const response = await fetch('https://openrouter.ai/api/v1/embeddings', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${this.openrouterKey}`,
+        'HTTP-Referer': process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
+        'X-Title': 'PaperSwipe',
+      },
+      body: JSON.stringify({
+        model: this.model,
+        input: text,
+      }),
     });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: 'Unknown error' }));
+      throw new Error(
+        `OpenRouter API error (${response.status}): ${
+          error.error?.message || JSON.stringify(error)
+        }`
+      );
+    }
+
+    const data = await response.json();
+
+    if (!data.data || !data.data[0]?.embedding) {
+      throw new Error('No embedding data received from OpenRouter');
+    }
+
+    return data.data[0].embedding;
   }
 
   /**
    * Generate and store embedding for a single paper
    * Uses service client to bypass RLS policies for system operations
    */
-  async embedPaper(paperId: string, title: string, abstract: string): Promise<void> {
-    const text = `${title}\n\n${abstract || ''}`;
+  async embedPaper(paperId: string, title: string, abstract: string, categories?: string[]): Promise<void> {
+    // Enhanced embedding content: Include categories for better domain clustering
+    // This improves semantic matching within specific fields (e.g., CV, NLP, ML)
+    let text = `${title}\n\n${abstract || ''}`;
+    if (categories && categories.length > 0) {
+      text += `\n\nCategories: ${categories.join(', ')}`;
+    }
 
     try {
-      const embedding = await this.embeddings.embedQuery(text);
+      // Get embedding from OpenRouter API
+      const embedding = await this.getEmbedding(text);
 
       // Use service client to bypass RLS for system embedding operations
       const supabase = await createServiceClient();
+
+      // Convert embedding array to pgvector format (stored as JSON string)
       const { error } = await supabase
         .from('paper_embeddings')
         .upsert({
           paper_id: paperId,
-          embedding: JSON.stringify(embedding), // Store as JSON for pgvector
-          model_version: 'text-embedding-3-small',
+          embedding: embedding, // pgvector accepts array directly
+          model_version: this.model,
           updated_at: new Date().toISOString(),
         });
 
@@ -54,7 +101,7 @@ export class VectorSearchService {
   /**
    * Batch embed multiple papers (for efficiency)
    */
-  async embedPapers(papers: Array<{ id: string; title: string; abstract: string }>): Promise<number> {
+  async embedPapers(papers: Array<{ id: string; title: string; abstract: string; categories?: string[] }>): Promise<number> {
     let successCount = 0;
 
     // Process in batches of 10 to avoid rate limits
@@ -65,7 +112,7 @@ export class VectorSearchService {
       await Promise.all(
         batch.map(async (paper) => {
           try {
-            await this.embedPaper(paper.id, paper.title, paper.abstract);
+            await this.embedPaper(paper.id, paper.title, paper.abstract, paper.categories);
             successCount++;
           } catch (error) {
             console.error(`Failed to embed paper ${paper.id}`);

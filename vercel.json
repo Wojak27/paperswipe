@@ -1,12 +1,34 @@
 {
   "crons": [
     {
-      "path": "/api/jobs/ingest",
-      "schedule": "15 3 * * *"
+      "path": "/api/jobs/generate-embeddings",
+      "schedule": "0 2 * * *",
+      "comment": "Generate embeddings for new papers daily at 2:00 AM UTC"
     },
     {
-    "path": "/api/cron/process-alerts",
-    "schedule": "30 6 * * *"
-  }
+      "path": "/api/jobs/enrich-citations",
+      "schedule": "0 3 * * *",
+      "comment": "Enrich papers with citation data daily at 3:00 AM UTC (after embeddings)"
+    },
+    {
+      "path": "/api/jobs/ingest",
+      "schedule": "0 */6 * * *",
+      "comment": "Ingest papers every 6 hours to keep database fresh"
+    },
+    {
+      "path": "/api/jobs/generate-slates",
+      "schedule": "0 4 * * *",
+      "comment": "Generate personalized slates daily at 4:00 AM UTC (after citations)"
+    },
+    {
+      "path": "/api/jobs/update-stats",
+      "schedule": "0 5 * * *",
+      "comment": "Update paper popularity stats daily at 5:00 AM UTC"
+    },
+    {
+      "path": "/api/cron/process-alerts",
+      "schedule": "30 6 * * *",
+      "comment": "Process user alerts daily at 6:30 AM UTC"
+    }
   ]
 }
