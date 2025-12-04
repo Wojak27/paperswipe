@@ -80,11 +80,13 @@ The migration creates:
    - `papers_processed`, `papers_created`, `papers_updated`, `papers_skipped`: Job statistics
    - `error_message`: Detailed error if job failed
    - `details`: JSON metadata about the job
-   - `duration_seconds`: Auto-calculated duration
+   - `duration_seconds`: Calculated duration when job completes
 
 2. **Indexes**: For efficient querying by job type, status, and creation date
 3. **RLS Policies**: Only admin users can view logs; system can create/update logs
-4. **Trigger**: Auto-completes jobs by setting `completed_at` timestamp
+4. **Trigger**: Auto-completes jobs by:
+   - Setting `completed_at` timestamp when status changes to 'success' or 'error'
+   - Calculating `duration_seconds` as the difference between completed_at and started_at
 
 ## Verifying Migrations
 
