@@ -42,11 +42,12 @@ CREATE POLICY "Admins can view fetch logs"
     WHERE user_id = auth.uid() AND role = 'admin'
   ));
 
--- System can create and update logs
-CREATE POLICY "System can write logs"
+-- System can create logs
+CREATE POLICY "System can create logs"
   ON fetch_logs FOR INSERT
-  USING (auth.uid() IS NOT NULL);
+  WITH CHECK (auth.uid() IS NOT NULL);
 
+-- System can update logs
 CREATE POLICY "System can update logs"
   ON fetch_logs FOR UPDATE
   USING (auth.uid() IS NOT NULL);
