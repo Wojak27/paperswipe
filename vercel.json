@@ -16,6 +16,16 @@
       "comment": "Ingest papers every 6 hours to keep database fresh"
     },
     {
+      "path": "/api/jobs/ingest-biorxiv",
+      "schedule": "0 1 * * *",
+      "comment": "Ingest bioRxiv papers daily at 1:00 AM UTC"
+    },
+    {
+      "path": "/api/jobs/ingest-medrxiv",
+      "schedule": "30 1 * * *",
+      "comment": "Ingest medRxiv papers daily at 1:30 AM UTC"
+    },
+    {
       "path": "/api/jobs/generate-slates",
       "schedule": "0 4 * * *",
       "comment": "Generate personalized slates daily at 4:00 AM UTC (after citations)"

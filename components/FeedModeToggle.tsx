@@ -1,7 +1,7 @@
 "use client";
 
 import { useFeedMode, FeedMode } from "@/hooks/useFeedMode";
-import { TrendingUp, Clock } from "lucide-react";
+import { TrendingUp, Clock, Zap } from "lucide-react";
 
 interface FeedModeToggleProps {
   className?: string;
@@ -32,17 +32,17 @@ export default function FeedModeToggle({
   const modes = [
     {
       value: "new" as FeedMode,
-      label: "New",
+      label: "Newest",
       icon: Clock,
-      description: "Latest submissions from arXiv",
+      description: "Latest paper submissions",
       available: true,
       proOnly: false,
     },
     {
       value: "relevant" as FeedMode,
-      label: "Related",
-      icon: TrendingUp,
-      description: "Most relevant papers based on your query",
+      label: "Citations",
+      icon: Zap,
+      description: "Most cited papers in your field",
       available: true,
       proOnly: false,
     },
@@ -50,6 +50,7 @@ export default function FeedModeToggle({
 
   return (
     <div className={`flex items-center gap-2 ${className || ""}`}>
+      <span className="text-xs font-semibold text-muted-foreground">Sorting:</span>
       <div className="flex items-center bg-muted/20 rounded-lg p-1">
         {modes.map((modeConfig) => {
           const Icon = modeConfig.icon;

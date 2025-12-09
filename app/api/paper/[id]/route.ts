@@ -32,6 +32,9 @@ export async function GET(
         abs_url: dbPaper.abs_url,
         code_url: dbPaper.code_url,
         preview_url: dbPaper.preview_url,
+        cited_by_count: dbPaper.citation_count,
+        source: dbPaper.source || 'arxiv',
+        venue: dbPaper.venue,
       }, {
         headers: {
           'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
@@ -62,6 +65,9 @@ export async function GET(
         pdf_url: paper.pdf_url,
         abs_url: paper.abs_url,
         code_url: paper.code_url,
+        source: paper.source || 'arxiv',
+        venue: paper.venue,
+        citation_count: paper.cited_by_count,
       });
 
     return NextResponse.json(paper, {

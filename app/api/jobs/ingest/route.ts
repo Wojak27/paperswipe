@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchRecentByCategories, ARXIV_CATEGORIES } from '@/lib/arxiv';
 import { createServiceClient } from '@/lib/supabase/server';
+import { Logger } from '@/lib/logger';
 
 export async function POST(request: NextRequest) {
+  const logger = new Logger('ingest');
+
   try {
     // Verify cron secret (optional but recommended)
     const authHeader = request.headers.get('authorization');
@@ -13,12 +16,13 @@ export async function POST(request: NextRequest) {
     const supabase = await createServiceClient();
 
     // Fetch recent papers for tracked categories
-    // Increased from 200→1000 papers and 2→7 days to ensure comprehensive coverage
-    // With 6-hour cron frequency, this provides multiple opportunities to capture new papers
     const categories = ARXIV_CATEGORIES.map(c => c.id);
+    await logger.info(`Starting ingest. Fetching recent papers for categories: ${categories.join(', ')}`);
+
+    // Increased from 200→1000 papers and 2→7 days to ensure comprehensive coverage
     const papers = await fetchRecentByCategories(categories, 1000, 7); // Last 7 days
 
-    console.log(`[Ingest] Fetched ${papers.length} papers from arXiv (last 7 days)`);
+    await logger.info(`Fetched ${papers.length} papers from arXiv`);
 
     if (papers.length === 0) {
       return NextResponse.json({ message: 'No papers to ingest' });
@@ -44,35 +48,52 @@ export async function POST(request: NextRequest) {
       );
 
     if (error) {
-      console.error('[Ingest] Error upserting papers:', error);
+      await logger.error('Error upserting papers', error);
       return NextResponse.json(
         { error: 'Failed to upsert papers' },
         { status: 500 }
       );
     }
 
-    console.log(`[Ingest] Successfully ingested ${papers.length} papers into database`);
+    await logger.info(`Successfully ingested ${papers.length} papers into database`);
 
     // Trigger embedding generation for new papers (fire-and-forget)
-    // Don't await - let embeddings be generated asynchronously
     if (papers.length > 0 && process.env.NEXT_PUBLIC_APP_URL) {
       const paperIds = papers.map(p => p.id);
+
+      // Embeddings
       fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/jobs/generate-embeddings`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${process.env.CRON_SECRET || ''}`,
         },
-        body: JSON.stringify({ paperIds: paperIds.slice(0, 500) }), // Limit to 500 for this batch
-      }).catch(err => console.error('[Ingest] Failed to trigger embedding generation:', err));
+        body: JSON.stringify({ paperIds: paperIds.slice(0, 500) }),
+      })
+        .then(() => logger.info(`Triggered embeddings for ${Math.min(papers.length, 500)} papers`))
+        .catch(err => logger.error('Failed to trigger embedding generation', err));
+
+      // PDF Download
+      fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/jobs/download-pdfs`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${process.env.CRON_SECRET || ''}`,
+        },
+        body: JSON.stringify({ paperIds: paperIds.slice(0, 50) }),
+      })
+        .then(() => logger.info(`Triggered PDF download for ${Math.min(papers.length, 50)} papers`))
+        .catch(err => logger.error('Failed to trigger PDF download', err));
     }
 
     return NextResponse.json({
       message: `Ingested ${papers.length} papers`,
       count: papers.length,
     });
-  } catch (error) {
-    console.error('Error in /api/jobs/ingest:', error);
+  } catch (error: any) {
+    const logger = new Logger('ingest'); // Re-init in catch if needed, though closure captures it
+    await logger.error('Critical failure in ingest job', error);
+
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

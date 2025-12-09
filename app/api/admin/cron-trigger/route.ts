@@ -29,6 +29,8 @@ export async function POST(request: NextRequest) {
     // Map of available jobs to their endpoints
     const jobEndpoints: Record<string, string> = {
       ingest: '/api/jobs/ingest',
+      'ingest-biorxiv': '/api/jobs/ingest-biorxiv',
+      'ingest-medrxiv': '/api/jobs/ingest-medrxiv',
       'generate-slates': '/api/jobs/generate-slates',
       'generate-embeddings': '/api/jobs/generate-embeddings',
       'update-stats': '/api/jobs/update-stats',
@@ -53,12 +55,30 @@ export async function POST(request: NextRequest) {
     const response = await fetch(jobUrl, {
       method,
       headers: {
-        Authorization: `Bearer ${process.env.CRON_SECRET}`,
+        'authorization': `Bearer ${process.env.CRON_SECRET || ''}`,
         'Content-Type': 'application/json',
       },
     });
 
-    const result = await response.json();
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      result = { raw: await response.text() };
+    }
+
+    // Handle specific error statuses
+    if (response.status === 503) {
+      return NextResponse.json({
+        success: false,
+        status: response.status,
+        job,
+        error: 'Service Unavailable',
+        message: 'The job endpoint returned 503. This usually means the route is not deployed or not available. Please ensure the job route file exists and is deployed.',
+        result,
+        triggeredAt: new Date().toISOString(),
+      }, { status: 503 });
+    }
 
     return NextResponse.json({
       success: response.ok,

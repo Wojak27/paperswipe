@@ -18,6 +18,8 @@ interface CronJobLog {
 
 const AVAILABLE_JOBS = [
   { id: 'ingest', name: 'Ingest Papers', description: 'Fetch recent papers from arXiv' },
+  { id: 'ingest-biorxiv', name: 'Ingest bioRxiv', description: 'Fetch recent papers from bioRxiv' },
+  { id: 'ingest-medrxiv', name: 'Ingest medRxiv', description: 'Fetch recent papers from medRxiv' },
   { id: 'generate-slates', name: 'Generate Slates', description: 'Pre-compute personalized feeds' },
   { id: 'generate-embeddings', name: 'Generate Embeddings', description: 'Create vector embeddings' },
   { id: 'update-stats', name: 'Update Stats', description: 'Update paper statistics' },
@@ -72,13 +74,19 @@ export default function CronJobsPage() {
         showToast({ message: `Job "${jobId}" triggered successfully`, type: 'success' });
         // Refresh logs after a short delay
         setTimeout(() => fetchLogs(), 2000);
+      } else if (response.status === 503) {
+        // Service temporarily unavailable - likely the job endpoint is not deployed yet or the route is not available
+        showToast({
+          message: `Job "${jobId}" returned Service Unavailable (503). The endpoint may not be deployed or available yet.`,
+          type: 'error'
+        });
       } else {
-        const error = await response.json();
-        showToast({ message: error.error || 'Failed to trigger job', type: 'error' });
+        const error = await response.json().catch(() => ({ error: 'Unknown error' }));
+        showToast({ message: error.error || `Failed to trigger job (${response.status})`, type: 'error' });
       }
     } catch (error) {
       console.error('Error triggering job:', error);
-      showToast({ message: 'Failed to trigger job', type: 'error' });
+      showToast({ message: 'Network error: Failed to trigger job', type: 'error' });
     } finally {
       setTriggering(null);
     }
@@ -174,7 +182,7 @@ export default function CronJobsPage() {
       {/* Manual Triggers */}
       <div className="border border-border rounded-lg p-6 bg-card">
         <h3 className="text-lg font-semibold mb-4">Manual Triggers</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {AVAILABLE_JOBS.map((job) => (
             <div key={job.id} className="border border-border rounded-lg p-4 space-y-2">
               <h4 className="font-medium text-sm">{job.name}</h4>

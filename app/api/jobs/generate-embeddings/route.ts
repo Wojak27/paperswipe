@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getVectorSearchService } from '@/lib/vectorSearch';
+import { Logger } from '@/lib/logger';
 
 /**
  * Embedding Generation Cron Job
@@ -20,13 +21,14 @@ const BATCH_SIZE = 500; // Increased from 100 to 500 papers per run
 const PRIORITY_DAYS = 30; // Process papers from last 30 days
 
 export async function GET(request: Request) {
+  const logger = new Logger('generate-embeddings');
   // Verify cron secret
   const authHeader = request.headers.get('authorization');
   if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  console.log('[Embedding Generation] Starting...');
+  await logger.info('Starting daily embedding generation...');
 
   try {
     const supabase = await createClient();
@@ -36,7 +38,7 @@ export async function GET(request: Request) {
     // No longer gates on interactions - ensures complete embedding coverage
     const cutoffDate = new Date(Date.now() - PRIORITY_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
-    console.log(`[Embedding Generation] Fetching papers from last ${PRIORITY_DAYS} days...`);
+    await logger.info(`Fetching papers from last ${PRIORITY_DAYS} days...`);
 
     // Get all recent papers (including categories for enhanced embeddings)
     const { data: recentPapers, error: papersError } = await supabase
@@ -47,7 +49,7 @@ export async function GET(request: Request) {
       .limit(BATCH_SIZE * 2); // Fetch more to filter
 
     if (papersError || !recentPapers || recentPapers.length === 0) {
-      console.log('[Embedding Generation] No recent papers found');
+      await logger.info('No recent papers found');
       return NextResponse.json({
         success: true,
         message: 'No papers to process',
@@ -55,7 +57,7 @@ export async function GET(request: Request) {
       });
     }
 
-    console.log(`[Embedding Generation] Found ${recentPapers.length} recent papers`);
+    await logger.info(`Found ${recentPapers.length} recent papers`);
 
     // Get papers that already have embeddings
     const recentIds = recentPapers.map((p: any) => p.id);
@@ -69,7 +71,7 @@ export async function GET(request: Request) {
     // Filter to papers without embeddings
     const needEmbeddings = recentPapers.filter((p: any) => !existingSet.has(p.id));
 
-    console.log(`[Embedding Generation] ${needEmbeddings.length} papers need embeddings (${existingSet.size} already have embeddings)`);
+    await logger.info(`${needEmbeddings.length} papers need embeddings (${existingSet.size} already have embeddings)`);
 
     if (needEmbeddings.length === 0) {
       return NextResponse.json({
@@ -81,11 +83,12 @@ export async function GET(request: Request) {
 
     // Process batch (limit to BATCH_SIZE)
     const toProcess = needEmbeddings.slice(0, BATCH_SIZE);
-    console.log(`[Embedding Generation] Processing ${toProcess.length} papers with categories included`);
+
+    await logger.info(`Processing ${toProcess.length} papers with categories included`);
 
     const successCount = await vectorSearch.embedPapers(toProcess);
 
-    console.log(`[Embedding Generation] Complete. Success: ${successCount}, Failed: ${toProcess.length - successCount}`);
+    await logger.info(`Complete. Success: ${successCount}, Failed: ${toProcess.length - successCount}`);
 
     return NextResponse.json({
       success: true,
@@ -93,8 +96,8 @@ export async function GET(request: Request) {
       failed: toProcess.length - successCount,
       remaining: Math.max(0, needEmbeddings.length - BATCH_SIZE),
     });
-  } catch (error) {
-    console.error('[Embedding Generation] Fatal error:', error);
+  } catch (error: any) {
+    await logger.error('Fatal error', error);
     return NextResponse.json(
       { error: 'Internal server error', message: String(error) },
       { status: 500 }
@@ -107,6 +110,7 @@ export async function GET(request: Request) {
  * POST /api/jobs/generate-embeddings
  */
 export async function POST(request: Request) {
+  const logger = new Logger('generate-embeddings');
   try {
     const body = await request.json();
     const { paperIds, force = false } = body;
@@ -118,7 +122,7 @@ export async function POST(request: Request) {
       );
     }
 
-    console.log(`[Embedding Generation] Manual trigger for ${paperIds.length} papers`);
+    await logger.info(`Manual trigger for ${paperIds.length} papers`);
 
     const supabase = await createClient();
     const vectorSearch = getVectorSearchService();
@@ -149,6 +153,7 @@ export async function POST(request: Request) {
       toProcess = papers.filter((p: any) => !existingSet.has(p.id));
 
       if (toProcess.length === 0) {
+        await logger.info('All papers already have embeddings (skipping)');
         return NextResponse.json({
           success: true,
           message: 'All papers already have embeddings',
@@ -158,14 +163,16 @@ export async function POST(request: Request) {
     }
 
     const successCount = await vectorSearch.embedPapers(toProcess);
+    await logger.info(`Manual generation complete. Success: ${successCount}, Failed: ${toProcess.length - successCount}`);
 
     return NextResponse.json({
       success: true,
       processed: successCount,
       failed: toProcess.length - successCount,
     });
-  } catch (error) {
-    console.error('[Embedding Generation] Manual trigger error:', error);
+  } catch (error: any) {
+    const logger = new Logger('generate-embeddings');
+    await logger.error('Manual trigger error', error);
     return NextResponse.json(
       { error: 'Internal server error', message: String(error) },
       { status: 500 }

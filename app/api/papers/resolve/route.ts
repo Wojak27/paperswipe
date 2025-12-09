@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchById } from '@/lib/arxiv';
+import { fetchById, searchByKeyword } from '@/lib/arxiv';
 
 export const runtime = 'edge';
 
@@ -51,49 +51,34 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Try searching arXiv by title or author
+    // Try searching OpenAlex by title or author
     console.log(`[Resolve API] Attempting title/author search: "${query}"`);
 
-    // Use arXiv search API
-    const searchQuery = `search_query=${encodeURIComponent(query)}&max_results=1`;
-    const url = `https://export.arxiv.org/api/query?${searchQuery}`;
+    // Use OpenAlex search API (via lib/arxiv wrapper)
+    try {
+      const papers = await searchByKeyword(query, undefined, 1);
 
-    const response = await fetch(url, {
-      next: { revalidate: 3600 },
-    });
+      if (papers.length === 0) {
+        console.log(`[Resolve API] No results found for query: "${query}"`);
+        return NextResponse.json(
+          { error: 'Paper not found' },
+          { status: 404 }
+        );
+      }
 
-    if (!response.ok) {
-      throw new Error(`arXiv API error: ${response.status}`);
-    }
-
-    const xmlText = await response.text();
-
-    // Parse XML to check if we got results
-    if (!xmlText.includes('<entry>')) {
-      console.log(`[Resolve API] No results found for query: "${query}"`);
+      console.log(`[Resolve API] Resolved to paper: ${papers[0].title}`);
+      return NextResponse.json(papers[0], {
+        headers: {
+          'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=7200',
+        },
+      });
+    } catch (error) {
+      console.error(`[Resolve API] Search error:`, error);
       return NextResponse.json(
-        { error: 'Paper not found on arXiv' },
-        { status: 404 }
+        { error: 'Failed to search for papers' },
+        { status: 500 }
       );
     }
-
-    // Extract paper data from XML
-    const { parseArxivXML } = await import('@/lib/arxiv');
-    const papers = parseArxivXML(xmlText);
-
-    if (papers.length === 0) {
-      return NextResponse.json(
-        { error: 'Paper not found on arXiv' },
-        { status: 404 }
-      );
-    }
-
-    console.log(`[Resolve API] Resolved to paper: ${papers[0].title}`);
-    return NextResponse.json(papers[0], {
-      headers: {
-        'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=7200',
-      },
-    });
   } catch (error) {
     console.error('[Resolve API] Error:', error);
     return NextResponse.json(

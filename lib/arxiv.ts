@@ -65,6 +65,43 @@ function convertOpenAlexToArxiv(paper: openalex.OpenAlexPaper): ArxivPaper {
 }
 
 /**
+ * Convert database paper to ArxivPaper format
+ * Handles the mapping from database column names (citation_count) to ArxivPaper interface field names (cited_by_count)
+ */
+export function convertDatabasePaperToArxiv(dbPaper: any): ArxivPaper {
+  // Extract version from ID if it contains version suffix (e.g., "2301.12345v1")
+  const version = dbPaper.version || 1;
+
+  // Determine source from database source column or infer from pdf_url
+  let source: 'arxiv' | 'openalex' | 'biorxiv' | 'medrxiv' = dbPaper.source || 'arxiv';
+  if (!dbPaper.source) {
+    if (dbPaper.pdf_url?.includes('biorxiv.org')) {
+      source = 'biorxiv';
+    } else if (dbPaper.pdf_url?.includes('medrxiv.org')) {
+      source = 'medrxiv';
+    } else {
+      source = 'arxiv';
+    }
+  }
+
+  return {
+    id: dbPaper.id,
+    version,
+    title: dbPaper.title,
+    abstract: dbPaper.abstract || '',
+    authors: Array.isArray(dbPaper.authors) ? dbPaper.authors : [],
+    categories: Array.isArray(dbPaper.categories) ? dbPaper.categories : [],
+    published_at: dbPaper.published_at,
+    pdf_url: dbPaper.pdf_url,
+    abs_url: dbPaper.abs_url,
+    code_url: dbPaper.code_url,
+    cited_by_count: dbPaper.citation_count, // Map database column to interface field
+    source,
+    venue: dbPaper.venue,
+  };
+}
+
+/**
  * Fetch papers from OpenAlex by category with pagination support
  * Note: OpenAlex doesn't have category filtering like arXiv, so we search by keywords
  */

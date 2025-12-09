@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Button } from './ui/button';
-import { Loader2, MoreVertical, RotateCw, X, FileText, Info, Download } from 'lucide-react';
+import { Loader2, MoreVertical, RotateCw, X, FileText, Info, Download, Notebook } from 'lucide-react';
 import ProjectGraphView from './ProjectGraphView';
 import {
   DropdownMenu,
@@ -22,6 +22,7 @@ import TagSelector from './TagSelector';
 import { useToast } from './ui/toast';
 import { useQuotaStore } from '@/lib/store';
 import SwappableResizableLayout from './SwappableResizableLayout';
+import ProjectNotes from './ProjectNotes';
 
 interface Paper {
   id: string;
@@ -50,6 +51,9 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   const [papers, setPapers] = useState<PaperListPaper[]>(papersWithSavedAt);
   const [selectedPaper, setSelectedPaper] = useState<PaperListPaper | null>(papersWithSavedAt[0] || null);
   const [selectedExternalCitation, setSelectedExternalCitation] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'papers' | 'notes'>('papers');
+  const [userTier, setUserTier] = useState<'free' | 'pro' | 'lifetime'>('free');
+  const [loadingTier, setLoadingTier] = useState(true);
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -58,6 +62,25 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   const [graphFilterMode, setGraphFilterMode] = useState<1 | 2 | 3>(1);
   const [extractingCitations, setExtractingCitations] = useState(false);
   const [exportingCitations, setExportingCitations] = useState<'bibtex' | 'ris' | null>(null);
+
+  // Fetch user subscription tier
+  useEffect(() => {
+    const fetchUserTier = async () => {
+      try {
+        const response = await fetch('/api/profile');
+        if (response.ok) {
+          const data = await response.json();
+          setUserTier(data.subscription_tier || 'free');
+        }
+      } catch (error) {
+        console.error('[ProjectDetailContent] Error fetching user tier:', error);
+      } finally {
+        setLoadingTier(false);
+      }
+    };
+
+    fetchUserTier();
+  }, []);
 
   // Sync URL when showGraph changes
   useEffect(() => {
@@ -423,22 +446,56 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   // Left panel with integrated controls
   const LeftPanelContent = () => (
     <div className="h-full flex flex-col">
-      {/* Integrated controls bar */}
-      <div className="flex items-center justify-between mb-3 pb-2 border-b">
-        <div className="flex items-center gap-2">
-          <Button
-            onClick={handleGraphToggle}
-            variant="ghost"
-            size="sm"
-            className="h-8 text-xs"
-            disabled={extractingCitations}
-          >
-            {extractingCitations ? 'Loading...' : showGraph ? 'Papers' : 'Graph'}
-          </Button>
-          <span className="text-xs text-muted-foreground">
-            {papers.length} {papers.length === 1 ? 'paper' : 'papers'}
-          </span>
+      {/* Tab bar */}
+      <div className="flex items-center border-b mb-2">
+        <Button
+          variant={activeTab === 'papers' ? 'secondary' : 'ghost'}
+          size="sm"
+          className="h-8 text-xs gap-1.5 rounded-none border-b-2"
+          onClick={() => setActiveTab('papers')}
+        >
+          Papers ({papers.length})
+        </Button>
+        <Button
+          variant={activeTab === 'notes' ? 'secondary' : 'ghost'}
+          size="sm"
+          className="h-8 text-xs gap-1.5 rounded-none border-b-2"
+          onClick={() => setActiveTab('notes')}
+        >
+          <Notebook className="h-3.5 w-3.5" />
+          Notes
+        </Button>
+      </div>
+
+      {/* Render content based on active tab */}
+      {activeTab === 'notes' ? (
+        <div className="flex-1 overflow-hidden">
+          {loadingTier ? (
+            <div className="flex items-center justify-center h-full">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : (
+            <ProjectNotes projectId={projectId} userTier={userTier} />
+          )}
         </div>
+      ) : (
+        <>
+          {/* Integrated controls bar for papers tab */}
+          <div className="flex items-center justify-between mb-3 pb-2 border-b">
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={handleGraphToggle}
+                variant="ghost"
+                size="sm"
+                className="h-8 text-xs"
+                disabled={extractingCitations}
+              >
+                {extractingCitations ? 'Loading...' : showGraph ? 'Papers' : 'Graph'}
+              </Button>
+              <span className="text-xs text-muted-foreground">
+                {papers.length} {papers.length === 1 ? 'paper' : 'papers'}
+              </span>
+            </div>
 
         {/* Debug menu */}
         {showGraph && (
@@ -574,7 +631,9 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
             deletingPaper={deletingPaper}
           />
         )}
-      </div>
+          </div>
+        </>
+      )}
     </div>
   );
 

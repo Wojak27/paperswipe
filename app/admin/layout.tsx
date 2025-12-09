@@ -58,6 +58,19 @@ export default async function AdminLayout({
                 Cron Jobs
               </Link>
               <Link
+                href="/admin/library"
+                className="text-sm hover:text-primary transition-colors"
+              >
+                Library
+              </Link>
+              <Link
+                href="/admin/logs"
+                className="text-sm hover:text-primary transition-colors"
+                style={{ color: '#ec4899' }} // Highlight just to be fancy
+              >
+                System Logs
+              </Link>
+              <Link
                 href="/admin/papers"
                 className="text-sm hover:text-primary transition-colors"
               >

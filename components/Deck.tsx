@@ -580,7 +580,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
     showToast({
       message: `Switched to ${
-        newMode === "new" ? "latest papers" : "relevant papers"
+        newMode === "new" ? "newest papers" : "most cited papers"
       }`,
       type: "success",
     });

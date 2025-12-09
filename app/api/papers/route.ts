@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchRecentByCategories, fetchRecentByCategoriesPaginated, searchByKeyword } from '@/lib/arxiv';
+import { fetchRecentByCategories, fetchRecentByCategoriesPaginated, searchByKeyword, convertDatabasePaperToArxiv } from '@/lib/arxiv';
 import { rankBySeeds, deduplicatePapers } from '@/lib/recs';
 import { createClient } from '@/lib/supabase/server';
 import { generateAndStoreSlates } from '@/lib/slate-generator';
@@ -65,7 +65,8 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      let filteredPapers = papers || [];
+      // Convert database papers to ArxivPaper format
+      let filteredPapers = (papers || []).map(convertDatabasePaperToArxiv);
 
       // If user is authenticated, filter out already-interacted papers
       if (user) {

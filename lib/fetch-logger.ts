@@ -6,7 +6,7 @@
 
 import { createServiceClient } from '@/lib/supabase/server';
 
-export type JobType = 'ingest' | 'embeddings' | 'citations' | 'slates' | 'stats' | 'alerts';
+export type JobType = 'ingest' | 'embeddings' | 'citations' | 'slates' | 'stats' | 'alerts' | 'biorxiv-ingest' | 'medrxiv-ingest';
 export type JobStatus = 'pending' | 'running' | 'success' | 'error';
 
 export interface FetchLogOptions {
