@@ -1,4 +1,17 @@
-import { normalizeArxivId, buildArxivUrls } from './ids';
+import { normalizeArxivId } from './ids';
+import * as openalex from './openalex';
+
+/**
+ * Backward compatibility layer for arXiv API
+ * Now powered by OpenAlex for broader paper coverage and better availability
+ *
+ * This module maintains the same interface as the original arXiv module,
+ * but uses OpenAlex as the underlying data source. OpenAlex provides:
+ * - 100,000 requests per day (vs arXiv's 3 requests per second)
+ * - Coverage of papers from arXiv, PubMed, CrossRef, and more
+ * - No authentication required
+ * - Better metadata and citation information
+ */
 
 export interface ArxivPaper {
   id: string;
@@ -11,143 +24,96 @@ export interface ArxivPaper {
   pdf_url: string;
   abs_url: string;
   code_url?: string;
+  // Additional fields from OpenAlex
+  cited_by_count?: number;
+  source?: 'arxiv' | 'openalex';
 }
 
 /**
- * Rate limiter for arXiv API
- * arXiv allows max 3 requests per second
+ * Convert OpenAlex paper to ArxivPaper format for backward compatibility
  */
-class ArxivRateLimiter {
-  private lastRequestTime = 0;
-  private minInterval = 350; // ~3 requests per second (slightly conservative)
+function convertOpenAlexToArxiv(paper: openalex.OpenAlexPaper): ArxivPaper {
+  // Extract version from arxiv_id if available, otherwise default to 1
+  const version = paper.arxiv_id ? (parseInt(paper.arxiv_id.split('v')[1] || '1', 10) || 1) : 1;
 
-  async throttle(): Promise<void> {
-    const now = Date.now();
-    const timeSinceLastRequest = now - this.lastRequestTime;
-
-    if (timeSinceLastRequest < this.minInterval) {
-      const delay = this.minInterval - timeSinceLastRequest;
-      await new Promise(resolve => setTimeout(resolve, delay));
-    }
-
-    this.lastRequestTime = Date.now();
-  }
-}
-
-const rateLimiter = new ArxivRateLimiter();
-
-/**
- * Fetch with retry logic for transient failures
- */
-async function fetchWithRetry(
-  url: string,
-  options: RequestInit,
-  maxRetries = 3
-): Promise<Response> {
-  let lastError: Error | null = null;
-
-  for (let attempt = 0; attempt < maxRetries; attempt++) {
-    try {
-      await rateLimiter.throttle();
-      const response = await fetch(url, options);
-
-      // Retry on 5xx errors
-      if (response.status >= 500 && attempt < maxRetries - 1) {
-        console.warn(`arXiv API returned ${response.status}, retrying... (attempt ${attempt + 1}/${maxRetries})`);
-        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1))); // Exponential backoff
-        continue;
-      }
-
-      return response;
-    } catch (error) {
-      lastError = error as Error;
-      if (attempt < maxRetries - 1) {
-        console.warn(`arXiv API request failed, retrying... (attempt ${attempt + 1}/${maxRetries})`, error);
-        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
-        continue;
-      }
-    }
-  }
-
-  throw lastError || new Error('Failed to fetch from arXiv API');
+  return {
+    id: paper.arxiv_id || paper.id,
+    version,
+    title: paper.title,
+    abstract: paper.abstract || '',
+    authors: paper.authors,
+    categories: paper.categories,
+    published_at: paper.published_at,
+    pdf_url: paper.pdf_url,
+    abs_url: paper.abs_url,
+    code_url: paper.code_url,
+    cited_by_count: paper.cited_by_count,
+    source: paper.arxiv_id ? 'arxiv' : 'openalex',
+  };
 }
 
 /**
- * Fetch papers from arXiv API by category with pagination support
+ * Fetch papers from OpenAlex by category with pagination support
+ * Note: OpenAlex doesn't have category filtering like arXiv, so we search by keywords
  */
 export async function fetchRecentByCategoriesPaginated(
   categories: string[],
   maxResults = 20,
-  start = 0,
-  daysBack = 14
+  start = 0
 ): Promise<ArxivPaper[]> {
-  // Build simple category query
-  const catQuery = categories.map(cat => `cat:${cat}`).join(' OR ');
+  // For backward compatibility, we'll search by category keywords
+  // Maps arXiv categories to OpenAlex search terms
+  const categoryKeywords = categories
+    .map(cat => getCategoryKeyword(cat))
+    .filter(Boolean)
+    .join(' OR ');
 
-  // Sort by submittedDate descending to get the latest papers
-  const searchQuery = `search_query=${encodeURIComponent(catQuery)}&sortBy=submittedDate&sortOrder=descending&start=${start}&max_results=${maxResults}`;
-
-  const url = `https://export.arxiv.org/api/query?${searchQuery}`;
+  if (!categoryKeywords) {
+    return [];
+  }
 
   try {
-    const response = await fetchWithRetry(url, {
-      next: { revalidate: 300 }, // Cache for 5 minutes
+    const papers = await openalex.advancedSearch({
+      keywords: categoryKeywords,
+      maxResults: Math.min(maxResults + start, 200),
+      page: Math.floor(start / 200) + 1,
+      sortBy: 'publication_date',
     });
 
-    if (!response.ok) {
-      throw new Error(`arXiv API error: ${response.status}`);
-    }
-
-    const xmlText = await response.text();
-    const papers = parseArxivXML(xmlText);
-
-    console.log(`[arXiv] Fetched ${papers.length} latest papers for categories ${categories.join(',')}`);
-
-    return papers;
+    return papers
+      .slice(start % 200, (start % 200) + maxResults)
+      .map(convertOpenAlexToArxiv);
   } catch (error) {
-    console.error('Error fetching from arXiv:', error);
+    console.error('[arXiv] Error fetching papers by categories:', error);
     return [];
   }
 }
 
 /**
- * Fetch papers from arXiv API by category
+ * Fetch papers from OpenAlex by category
  */
 export async function fetchRecentByCategories(
   categories: string[],
-  maxResults = 100,
-  daysBack = 14
+  maxResults = 100
 ): Promise<ArxivPaper[]> {
-  const pastDate = new Date();
-  pastDate.setDate(pastDate.getDate() - daysBack);
+  const categoryKeywords = categories
+    .map(cat => getCategoryKeyword(cat))
+    .filter(Boolean)
+    .join(' OR ');
 
-  // Build search query for categories
-  const catQuery = categories.map(cat => `cat:${cat}`).join(' OR ');
-  const searchQuery = `search_query=${encodeURIComponent(catQuery)}&sortBy=submittedDate&sortOrder=descending&max_results=${maxResults}`;
-
-  const url = `https://export.arxiv.org/api/query?${searchQuery}`;
+  if (!categoryKeywords) {
+    return [];
+  }
 
   try {
-    const response = await fetchWithRetry(url, {
-      next: { revalidate: 300 }, // Cache for 5 minutes
+    const papers = await openalex.advancedSearch({
+      keywords: categoryKeywords,
+      maxResults,
+      sortBy: 'publication_date',
     });
 
-    if (!response.ok) {
-      throw new Error(`arXiv API error: ${response.status}`);
-    }
-
-    const xmlText = await response.text();
-    const papers = parseArxivXML(xmlText);
-
-    // Filter papers by date (arXiv API doesn't support date filtering natively)
-    const filteredPapers = papers.filter(paper => {
-      const publishedDate = new Date(paper.published_at);
-      return publishedDate >= pastDate;
-    });
-
-    console.log(`[arXiv] Fetched ${papers.length} papers, ${filteredPapers.length} within last ${daysBack} days`);
-
-    return filteredPapers;
+    console.log(`[arXiv] Fetched ${papers.length} papers for categories ${categories.join(',')}`);
+    return papers.map(convertOpenAlexToArxiv);
   } catch (error) {
     console.error('Error fetching from arXiv:', error);
     return [];
@@ -155,26 +121,27 @@ export async function fetchRecentByCategories(
 }
 
 /**
- * Fetch a single paper by ID from arXiv API
+ * Fetch a single paper by ID from OpenAlex
+ * Tries arXiv ID first, then falls back to OpenAlex ID
  */
 export async function fetchById(arxivId: string): Promise<ArxivPaper | null> {
   const normalizedId = normalizeArxivId(arxivId);
   if (!normalizedId) return null;
 
-  const url = `https://export.arxiv.org/api/query?id_list=${normalizedId}`;
-
   try {
-    const response = await fetchWithRetry(url, {
-      next: { revalidate: 3600 }, // Cache for 1 hour
-    });
-
-    if (!response.ok) {
-      throw new Error(`arXiv API error: ${response.status}`);
+    // Try to fetch by arXiv ID
+    const paper = await openalex.fetchByArxivId(normalizedId);
+    if (paper) {
+      return convertOpenAlexToArxiv(paper);
     }
 
-    const xmlText = await response.text();
-    const papers = parseArxivXML(xmlText);
-    return papers.length > 0 ? papers[0] : null;
+    // Fallback: try as OpenAlex ID
+    const paper2 = await openalex.fetchById(normalizedId);
+    if (paper2) {
+      return convertOpenAlexToArxiv(paper2);
+    }
+
+    return null;
   } catch (error) {
     console.error(`Error fetching arXiv paper ${arxivId}:`, error);
     return null;
@@ -191,20 +158,17 @@ export async function fetchByIds(arxivIds: string[]): Promise<ArxivPaper[]> {
 
   if (normalizedIds.length === 0) return [];
 
-  const idList = normalizedIds.join(',');
-  const url = `https://export.arxiv.org/api/query?id_list=${idList}`;
-
   try {
-    const response = await fetchWithRetry(url, {
-      next: { revalidate: 600 }, // Cache for 10 minutes
-    });
+    const papers: ArxivPaper[] = [];
 
-    if (!response.ok) {
-      throw new Error(`arXiv API error: ${response.status}`);
+    for (const id of normalizedIds) {
+      const paper = await fetchById(id);
+      if (paper) {
+        papers.push(paper);
+      }
     }
 
-    const xmlText = await response.text();
-    return parseArxivXML(xmlText);
+    return papers;
   } catch (error) {
     console.error('Error fetching arXiv papers:', error);
     return [];
@@ -212,141 +176,51 @@ export async function fetchByIds(arxivIds: string[]): Promise<ArxivPaper[]> {
 }
 
 /**
- * Parse arXiv API XML response
- */
-export function parseArxivXML(xmlText: string): ArxivPaper[] {
-  const papers: ArxivPaper[] = [];
-
-  // Simple XML parsing without external dependencies
-  const entryMatches = xmlText.matchAll(/<entry>([\s\S]*?)<\/entry>/g);
-
-  for (const match of entryMatches) {
-    const entryXML = match[1];
-
-    try {
-      // Extract ID and version
-      const idMatch = entryXML.match(/<id>http:\/\/arxiv\.org\/abs\/([0-9.]+)(v(\d+))?<\/id>/);
-      if (!idMatch) continue;
-
-      const baseId = idMatch[1];
-      const version = idMatch[3] ? parseInt(idMatch[3], 10) : 1;
-
-      // Extract title
-      const titleMatch = entryXML.match(/<title>([\s\S]*?)<\/title>/);
-      const title = titleMatch ? cleanText(titleMatch[1]) : '';
-
-      // Extract abstract
-      const summaryMatch = entryXML.match(/<summary>([\s\S]*?)<\/summary>/);
-      const abstract = summaryMatch ? cleanText(summaryMatch[1]) : '';
-
-      // Extract authors
-      const authorMatches = entryXML.matchAll(/<author>[\s\S]*?<name>(.*?)<\/name>[\s\S]*?<\/author>/g);
-      const authors = Array.from(authorMatches, m => cleanText(m[1]));
-
-      // Extract categories (only the term attribute value)
-      const categoryMatches = entryXML.matchAll(/<category term="([^"]+)"/g);
-      const categories = Array.from(categoryMatches, m => m[1]);
-
-      // Extract published date
-      const publishedMatch = entryXML.match(/<published>(.*?)<\/published>/);
-      const published_at = publishedMatch ? publishedMatch[1] : new Date().toISOString();
-
-      // Build URLs
-      const urls = buildArxivUrls(baseId, version);
-
-      papers.push({
-        id: baseId,
-        version,
-        title,
-        abstract,
-        authors,
-        categories,
-        published_at,
-        pdf_url: urls.pdf,
-        abs_url: urls.abs,
-      });
-    } catch (error) {
-      console.error('Error parsing entry:', error);
-      continue;
-    }
-  }
-
-  return papers;
-}
-
-/**
- * Clean XML text content
- */
-function cleanText(text: string): string {
-  return text
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/**
  * Search arXiv by keyword query
- * Supports title, abstract, and full-text search
+ * Now powered by OpenAlex search
  */
 export async function searchByKeyword(
   query: string,
   categories?: string[],
   maxResults = 50,
-  start = 0,
-  sinceDate?: Date,
-  sortBy: 'relevance' | 'submittedDate' = 'relevance'
+  start = 0
 ): Promise<ArxivPaper[]> {
-  // Strip quotation marks to prevent arXiv API issues
-  // Empty quotes ("") cause the API to return ALL papers (2.9M results)
-  // Also strip smart/curly quotes that AI might generate
   const sanitizedQuery = query
     .replace(/["'""`´''""]/g, '')
     .trim();
 
-  // If query becomes empty after sanitization, return empty results
   if (!sanitizedQuery) {
     console.log('[arXiv] Query empty after sanitization, skipping search');
     return [];
   }
 
-  // Build search query
-  let searchQuery = `all:${encodeURIComponent(sanitizedQuery)}`;
-
-  // Add category filter if provided
-  if (categories && categories.length > 0) {
-    const catQuery = categories.map(cat => `cat:${cat}`).join(' OR ');
-    searchQuery = `(${searchQuery}) AND (${catQuery})`;
-  }
-
-  const url = `https://export.arxiv.org/api/query?search_query=${searchQuery}&sortBy=${sortBy}&sortOrder=descending&start=${start}&max_results=${maxResults}`;
-
   try {
-    const response = await fetchWithRetry(url, {
-      next: { revalidate: 300 }, // Cache for 5 minutes
+    let searchQuery = sanitizedQuery;
+
+    // Add category filters if provided
+    if (categories && categories.length > 0) {
+      const categoryKeywords = categories
+        .map(cat => getCategoryKeyword(cat))
+        .filter(Boolean)
+        .join(' OR ');
+      if (categoryKeywords) {
+        searchQuery = `(${sanitizedQuery}) AND (${categoryKeywords})`;
+      }
+    }
+
+    const papers = await openalex.advancedSearch({
+      keywords: searchQuery,
+      maxResults: Math.min(maxResults + start, 200),
+      page: Math.floor(start / 200) + 1,
+      sortBy: 'publication_date',
     });
 
-    if (!response.ok) {
-      throw new Error(`arXiv API error: ${response.status}`);
-    }
+    const result = papers
+      .slice(start % 200, (start % 200) + maxResults)
+      .map(convertOpenAlexToArxiv);
 
-    const xmlText = await response.text();
-    let papers = parseArxivXML(xmlText);
-
-    // Filter by date if provided
-    if (sinceDate) {
-      papers = papers.filter(paper => {
-        const publishedDate = new Date(paper.published_at);
-        return publishedDate >= sinceDate;
-      });
-    }
-
-    // Log with sanitization info if quotes were stripped
-    if (query !== sanitizedQuery) {
-      console.log(`[arXiv] Keyword search "${query}" → sanitized to "${sanitizedQuery}" → found ${papers.length} papers`);
-    } else {
-      console.log(`[arXiv] Keyword search "${query}" found ${papers.length} papers`);
-    }
-
-    return papers;
+    console.log(`[arXiv] Keyword search "${query}" found ${result.length} papers`);
+    return result;
   } catch (error) {
     console.error(`Error searching arXiv for "${query}":`, error);
     return [];
@@ -355,41 +229,25 @@ export async function searchByKeyword(
 
 /**
  * Search arXiv by author name
- * Searches in author field only
  */
 export async function searchByAuthor(
   authorName: string,
   maxResults = 50,
-  start = 0,
-  sinceDate?: Date
+  start = 0
 ): Promise<ArxivPaper[]> {
-  // Build author search query
-  const searchQuery = `au:${encodeURIComponent(authorName)}`;
-  const url = `https://export.arxiv.org/api/query?search_query=${searchQuery}&sortBy=submittedDate&sortOrder=descending&start=${start}&max_results=${maxResults}`;
-
   try {
-    const response = await fetchWithRetry(url, {
-      next: { revalidate: 300 }, // Cache for 5 minutes
-    });
+    const papers = await openalex.searchByAuthor(
+      authorName,
+      Math.min(maxResults + start, 200),
+      Math.floor(start / 200) + 1
+    );
 
-    if (!response.ok) {
-      throw new Error(`arXiv API error: ${response.status}`);
-    }
+    const result = papers
+      .slice(start % 200, (start % 200) + maxResults)
+      .map(convertOpenAlexToArxiv);
 
-    const xmlText = await response.text();
-    let papers = parseArxivXML(xmlText);
-
-    // Filter by date if provided
-    if (sinceDate) {
-      papers = papers.filter(paper => {
-        const publishedDate = new Date(paper.published_at);
-        return publishedDate >= sinceDate;
-      });
-    }
-
-    console.log(`[arXiv] Author search "${authorName}" found ${papers.length} papers`);
-
-    return papers;
+    console.log(`[arXiv] Author search "${authorName}" found ${result.length} papers`);
+    return result;
   } catch (error) {
     console.error(`Error searching arXiv for author "${authorName}":`, error);
     return [];
@@ -397,8 +255,7 @@ export async function searchByAuthor(
 }
 
 /**
- * Search arXiv by multiple criteria (advanced search)
- * Useful for combining keywords, authors, and categories
+ * Advanced search with multiple criteria
  */
 export interface ArxivSearchParams {
   keywords?: string;
@@ -419,57 +276,86 @@ export async function advancedSearch(params: ArxivSearchParams): Promise<ArxivPa
     start = 0
   } = params;
 
-  // Build complex search query
-  const queryParts: string[] = [];
-
-  if (keywords) {
-    queryParts.push(`all:${encodeURIComponent(keywords)}`);
-  }
-
-  if (author) {
-    queryParts.push(`au:${encodeURIComponent(author)}`);
-  }
-
-  if (categories && categories.length > 0) {
-    const catQuery = categories.map(cat => `cat:${cat}`).join(' OR ');
-    queryParts.push(`(${catQuery})`);
-  }
-
-  if (queryParts.length === 0) {
+  if (!keywords && !author && (!categories || categories.length === 0)) {
     console.warn('[arXiv] No search criteria provided');
     return [];
   }
 
-  const searchQuery = queryParts.join(' AND ');
-  const url = `https://export.arxiv.org/api/query?search_query=${searchQuery}&sortBy=submittedDate&sortOrder=descending&start=${start}&max_results=${maxResults}`;
-
   try {
-    const response = await fetchWithRetry(url, {
-      next: { revalidate: 300 }, // Cache for 5 minutes
+    let searchQuery = '';
+
+    if (keywords) {
+      searchQuery += keywords;
+    }
+
+    if (categories && categories.length > 0) {
+      const categoryKeywords = categories
+        .map(cat => getCategoryKeyword(cat))
+        .filter(Boolean)
+        .join(' OR ');
+      if (categoryKeywords) {
+        searchQuery += searchQuery ? ` AND (${categoryKeywords})` : categoryKeywords;
+      }
+    }
+
+    const papers = await openalex.advancedSearch({
+      keywords: searchQuery || undefined,
+      author: author || undefined,
+      sinceDate,
+      maxResults: Math.min(maxResults + start, 200),
+      page: Math.floor(start / 200) + 1,
+      sortBy: 'publication_date',
     });
 
-    if (!response.ok) {
-      throw new Error(`arXiv API error: ${response.status}`);
-    }
+    const result = papers
+      .slice(start % 200, (start % 200) + maxResults)
+      .map(convertOpenAlexToArxiv);
 
-    const xmlText = await response.text();
-    let papers = parseArxivXML(xmlText);
-
-    // Filter by date if provided
-    if (sinceDate) {
-      papers = papers.filter(paper => {
-        const publishedDate = new Date(paper.published_at);
-        return publishedDate >= sinceDate;
-      });
-    }
-
-    console.log(`[arXiv] Advanced search found ${papers.length} papers`);
-
-    return papers;
+    console.log(`[arXiv] Advanced search found ${result.length} papers`);
+    return result;
   } catch (error) {
     console.error('[arXiv] Error in advanced search:', error);
     return [];
   }
+}
+
+/**
+ * Map arXiv categories to OpenAlex search keywords
+ */
+function getCategoryKeyword(category: string): string {
+  const categoryMap: Record<string, string> = {
+    // Computer Science
+    'cs.AI': 'artificial intelligence',
+    'cs.LG': 'machine learning',
+    'cs.CL': 'natural language processing',
+    'cs.CV': 'computer vision',
+    'cs.NE': 'neural networks',
+    'cs.DB': 'database',
+    'cs.CR': 'security',
+    'cs.DC': 'distributed systems',
+    'cs.IR': 'information retrieval',
+    'cs.RO': 'robotics',
+
+    // Mathematics
+    'math.ST': 'statistics',
+    'math.NA': 'numerical analysis',
+    'math.GM': 'mathematics',
+
+    // Physics
+    'quant-ph': 'quantum physics',
+    'physics.gen-ph': 'physics',
+
+    // Biology
+    'q-bio.GN': 'genomics',
+    'q-bio.NC': 'neuroscience',
+    'q-bio.BM': 'biomolecules',
+    'q-bio.OT': 'biology',
+
+    // Statistics
+    'stat.ML': 'statistical learning',
+  };
+
+  return categoryMap[category] || '';
 }
 
 /**

@@ -14,6 +14,7 @@ if (typeof window !== 'undefined') {
 
 interface PdfViewerProps {
   pdfUrl: string;
+  paperAbsUrl?: string;
   className?: string;
   initialPage?: number;
   onLoadSuccess?: (numPages: number) => void;
@@ -22,6 +23,7 @@ interface PdfViewerProps {
 
 export default function PdfViewer({
   pdfUrl,
+  paperAbsUrl,
   className = '',
   initialPage = 1,
   onLoadSuccess,
@@ -226,23 +228,24 @@ export default function PdfViewer({
   };
 
   if (error) {
-    // Extract arXiv ID from the pdfUrl if it's a proxy URL
-    const arxivIdMatch = pdfUrl.match(/paperId=([^&]+)/);
-    const arxivId = arxivIdMatch ? arxivIdMatch[1] : null;
-
     return (
-      <div className={`flex flex-col items-center justify-center bg-muted/20 p-6 ${className}`}>
-        <p className="text-sm text-muted-foreground mb-4 text-center">
-          Failed to load PDF preview
-        </p>
-        {arxivId && (
+      <div className={`flex flex-col items-center justify-center gap-4 bg-muted/20 p-8 rounded-lg ${className}`}>
+        <div className="flex flex-col items-center gap-2">
+          <p className="text-sm text-muted-foreground font-medium">
+            Failed to load PDF preview
+          </p>
+          <p className="text-xs text-muted-foreground text-center max-w-xs">
+            The PDF may be temporarily unavailable. View the paper on the original source instead.
+          </p>
+        </div>
+        {paperAbsUrl && (
           <a
-            href={`https://export.arxiv.org/pdf/${arxivId}`}
+            href={paperAbsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm text-primary hover:underline"
+            className="inline-flex items-center px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
           >
-            Open PDF on arXiv →
+            View Paper →
           </a>
         )}
       </div>

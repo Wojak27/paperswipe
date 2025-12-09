@@ -10,10 +10,16 @@ interface PaperPdfViewerProps {
     title: string;
     authors: string[];
     pdf_url: string;
+    abs_url?: string;
     abstract?: string;
     published_at?: string;
     categories?: string[];
+    pdf_path?: string;
   };
+}
+
+function getStorageUrl(path: string) {
+  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/papers/${path}`;
 }
 
 export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
@@ -22,7 +28,11 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
   const [alwaysShowMetadata, setAlwaysShowMetadata] = useState(false);
 
   // Use proxy for PDF URL to avoid CORS issues
-  const pdfUrl = `/api/pdf-proxy?paperId=${paper.id}`;
+  // Use proxy for PDF URL to avoid CORS issues
+  // Prioritize local storage path if available
+  const pdfUrl = paper.pdf_path 
+    ? getStorageUrl(paper.pdf_path)
+    : `/api/pdf-proxy?paperId=${paper.id}`;
 
   // Load preference from localStorage
   useEffect(() => {
@@ -172,6 +182,7 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
 
           <PdfViewer
             pdfUrl={pdfUrl}
+            paperAbsUrl={paper.abs_url}
             className="w-full"
             onLoadSuccess={handleLoadSuccess}
           />

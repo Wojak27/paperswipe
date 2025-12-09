@@ -1,0 +1,699 @@
+/**
+ * OpenAlex API Integration
+ *
+ * OpenAlex is a comprehensive, free research metadata database providing access to
+ * academic papers from across all domains. This module provides functions to fetch
+ * and search papers using the OpenAlex API.
+ *
+ * API Details:
+ * - Endpoint: https://api.openalex.org
+ * - Rate Limit: 100,000 requests per day per user
+ * - Authentication: None required (free)
+ * - Email parameter: Recommended to be added to mailto for "polite pool" access
+ * - Response format: JSON
+ *
+ * Documentation: https://docs.openalex.org/
+ */
+
+import { normalizeArxivId } from './ids';
+
+export interface OpenAlexPaper {
+  id: string;
+  arxiv_id?: string;
+  doi?: string;
+  title: string;
+  abstract: string | null;
+  authors: string[];
+  categories: string[];
+  published_at: string;
+  pdf_url: string;
+  abs_url: string;
+  code_url?: string;
+  cited_by_count: number;
+  concepts?: Array<{ name: string; score: number }>;
+  topics?: Array<{ name: string; score: number }>;
+  source: 'openalex';
+}
+
+/**
+ * Rate limiter for OpenAlex API
+ * OpenAlex allows 100,000 requests per day per user.
+ * We'll be conservative and aim for ~1 request per second (86,400 per day)
+ * to leave room for other API consumers if using same email
+ */
+class OpenAlexRateLimiter {
+  private lastRequestTime = 0;
+  private minInterval = 1000; // 1 request per second
+
+  async throttle(): Promise<void> {
+    const now = Date.now();
+    const timeSinceLastRequest = now - this.lastRequestTime;
+
+    if (timeSinceLastRequest < this.minInterval) {
+      const delay = this.minInterval - timeSinceLastRequest;
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+
+    this.lastRequestTime = Date.now();
+  }
+}
+
+const rateLimiter = new OpenAlexRateLimiter();
+
+/**
+ * Build OpenAlex API URL with common parameters
+ */
+function buildOpenAlexUrl(endpoint: string, params: Record<string, string | number | boolean> = {}): string {
+  const url = new URL(`https://api.openalex.org${endpoint}`);
+
+  // Add email for polite pool access if available
+  const email = process.env.OPENALEX_EMAIL || 'noreply@paperswipe.co';
+  url.searchParams.append('mailto', email);
+
+  // Add per_page parameter for pagination (max 200)
+  if (!url.searchParams.has('per_page')) {
+    url.searchParams.append('per_page', '200');
+  }
+
+  // Add all custom parameters
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) {
+      url.searchParams.append(key, String(value));
+    }
+  });
+
+  return url.toString();
+}
+
+/**
+ * Fetch with retry logic for OpenAlex API
+ */
+async function fetchWithRetry(
+  url: string,
+  maxRetries = 3
+): Promise<Response> {
+  let lastError: Error | null = null;
+
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      await rateLimiter.throttle();
+      const response = await fetch(url, {
+        next: { revalidate: 300 }, // Cache for 5 minutes
+      });
+
+      // Retry on 5xx errors
+      if (response.status >= 500 && attempt < maxRetries - 1) {
+        console.warn(`OpenAlex API returned ${response.status}, retrying... (attempt ${attempt + 1}/${maxRetries})`);
+        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+        continue;
+      }
+
+      // Handle 429 (Too Many Requests) with backoff
+      if (response.status === 429 && attempt < maxRetries - 1) {
+        const retryAfter = response.headers.get('Retry-After');
+        const delay = retryAfter ? parseInt(retryAfter) * 1000 : 5000 * (attempt + 1);
+        console.warn(`OpenAlex API rate limited, waiting ${delay}ms before retry...`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        continue;
+      }
+
+      return response;
+    } catch (error) {
+      lastError = error as Error;
+      if (attempt < maxRetries - 1) {
+        console.warn(`OpenAlex API request failed, retrying... (attempt ${attempt + 1}/${maxRetries})`, error);
+        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+        continue;
+      }
+    }
+  }
+
+  throw lastError || new Error('Failed to fetch from OpenAlex API');
+}
+
+/**
+ * Convert OpenAlex Work object to our standardized paper format
+ */
+function parseOpenAlexWork(work: any): OpenAlexPaper | null {
+  try {
+    // Extract ID - OpenAlex uses W followed by numbers
+    const openalexId = work.id?.split('/works/')[1];
+    if (!openalexId) return null;
+
+    // Try to get arXiv ID if available
+    const arxivId = work.ids?.arxiv || (work.ids?.doi ? undefined : undefined);
+
+    // Extract title
+    const title = work.title || '';
+    if (!title) return null;
+
+    // Extract abstract - OpenAlex provides abstract_inverted_index which we need to reconstruct
+    let abstract = '';
+    if (work.abstract_inverted_index) {
+      abstract = reconstructAbstractFromInvertedIndex(work.abstract_inverted_index);
+    }
+
+    // Extract authors from authorships array
+    const authors: string[] = [];
+    if (work.authorships && Array.isArray(work.authorships)) {
+      for (const authorship of work.authorships.slice(0, 100)) {
+        if (authorship.author?.display_name) {
+          authors.push(authorship.author.display_name);
+        }
+      }
+    }
+
+    // Extract and map topics to arXiv-like categories
+    const categories = extractCategories(work);
+
+    // Get publication date
+    const published_at = work.publication_date || work.created_date || new Date().toISOString();
+
+    // Build URLs
+    const pdf_url = getPdfUrl(work);
+    const abs_url = getAbstractUrl(work, openalexId);
+
+    // Extract citation count
+    const cited_by_count = work.cited_by_count || 0;
+
+    // Extract concepts
+    const concepts = (work.concepts || [])
+      .slice(0, 10)
+      .map((c: any) => ({ name: c.display_name, score: c.score }));
+
+    // Extract topics
+    const topics = (work.topics || [])
+      .slice(0, 3)
+      .map((t: any) => ({ name: t.display_name, score: t.score }));
+
+    return {
+      id: openalexId,
+      arxiv_id: arxivId,
+      doi: work.doi,
+      title,
+      abstract: abstract || null,
+      authors,
+      categories,
+      published_at,
+      pdf_url,
+      abs_url,
+      code_url: work.code_repository_urls?.[0],
+      cited_by_count,
+      concepts,
+      topics,
+      source: 'openalex',
+    };
+  } catch (error) {
+    console.error('Error parsing OpenAlex work:', error);
+    return null;
+  }
+}
+
+/**
+ * Reconstruct abstract from OpenAlex's inverted index format
+ * The abstract_inverted_index is a map of words to their positions
+ */
+function reconstructAbstractFromInvertedIndex(invertedIndex: Record<string, number[]>): string {
+  const words: string[] = [];
+  const maxPosition = Math.max(...Object.values(invertedIndex).flat());
+
+  // Create array of words at their positions
+  const positionMap: Record<number, string> = {};
+  for (const [word, positions] of Object.entries(invertedIndex)) {
+    positions.forEach(pos => {
+      positionMap[pos] = word;
+    });
+  }
+
+  // Reconstruct in order
+  for (let i = 0; i <= maxPosition; i++) {
+    if (positionMap[i]) {
+      words.push(positionMap[i]);
+    }
+  }
+
+  return words.join(' ');
+}
+
+/**
+ * Extract and map OpenAlex topics/concepts to arXiv-like categories
+ */
+function extractCategories(work: any): string[] {
+  const categories: Set<string> = new Set();
+
+  // First, check if this is an arXiv paper - if so, use its native categories
+  if (work.ids?.arxiv) {
+    const primaryTopic = work.topics?.[0]?.display_name || '';
+    const categories_str = mapTopicToArxivCategories(primaryTopic);
+    return categories_str;
+  }
+
+  // Try to extract from topics
+  if (work.topics && Array.isArray(work.topics)) {
+    for (const topic of work.topics.slice(0, 2)) {
+      const mapped = mapTopicToArxivCategories(topic.display_name);
+      mapped.forEach(cat => categories.add(cat));
+    }
+  }
+
+  // Try to extract from concepts (more granular)
+  if (work.concepts && Array.isArray(work.concepts)) {
+    for (const concept of work.concepts.slice(0, 5)) {
+      const mapped = mapConceptToCategory(concept.display_name);
+      if (mapped) categories.add(mapped);
+    }
+  }
+
+  // Default categories if nothing else worked
+  if (categories.size === 0) {
+    categories.add('cs.LG'); // Default to Machine Learning
+  }
+
+  return Array.from(categories);
+}
+
+/**
+ * Map OpenAlex topics to arXiv categories
+ */
+function mapTopicToArxivCategories(topicName: string): string[] {
+  const topic = topicName.toLowerCase();
+
+  // AI/ML related
+  if (topic.includes('machine learning') || topic.includes('deep learning')) return ['cs.LG'];
+  if (topic.includes('artificial intelligence')) return ['cs.AI'];
+  if (topic.includes('neural')) return ['cs.NE'];
+  if (topic.includes('nlp') || topic.includes('language')) return ['cs.CL'];
+  if (topic.includes('computer vision') || topic.includes('image')) return ['cs.CV'];
+
+  // Biology/Medical
+  if (topic.includes('genomics') || topic.includes('genetic')) return ['q-bio.GN'];
+  if (topic.includes('neuroscience') || topic.includes('brain')) return ['q-bio.NC'];
+  if (topic.includes('molecular') || topic.includes('protein')) return ['q-bio.BM'];
+  if (topic.includes('medicine') || topic.includes('disease')) return ['cs.LG', 'q-bio.OT'];
+
+  // Physics/Chemistry
+  if (topic.includes('quantum')) return ['quant-ph'];
+  if (topic.includes('physics')) return ['physics.gen-ph'];
+  if (topic.includes('chemistry')) return ['physics.chem-ph'];
+
+  // Math/Statistics
+  if (topic.includes('statistics') || topic.includes('probability')) return ['stat.ML'];
+  if (topic.includes('mathematics')) return ['math.GM'];
+
+  // Default
+  return ['cs.LG'];
+}
+
+/**
+ * Map individual concepts to arXiv categories
+ */
+function mapConceptToCategory(conceptName: string): string | null {
+  const concept = conceptName.toLowerCase();
+
+  if (concept.includes('machine learning') || concept.includes('learning')) return 'cs.LG';
+  if (concept.includes('deep learning')) return 'cs.LG';
+  if (concept.includes('neural')) return 'cs.NE';
+  if (concept.includes('nlp') || concept.includes('language model')) return 'cs.CL';
+  if (concept.includes('vision') || concept.includes('image')) return 'cs.CV';
+  if (concept.includes('ai') || concept.includes('intelligence')) return 'cs.AI';
+  if (concept.includes('database')) return 'cs.DB';
+  if (concept.includes('security')) return 'cs.CR';
+
+  return null;
+}
+
+/**
+ * Extract PDF URL from OpenAlex work
+ */
+function getPdfUrl(work: any): string {
+  // Try best OA location first
+  if (work.best_oa_location?.pdf_url) {
+    return work.best_oa_location.pdf_url;
+  }
+
+  // Try primary location
+  if (work.primary_location?.pdf_url) {
+    return work.primary_location.pdf_url;
+  }
+
+  // Try locations array
+  if (work.locations && Array.isArray(work.locations)) {
+    for (const loc of work.locations) {
+      if (loc.pdf_url) return loc.pdf_url;
+    }
+  }
+
+  // Fallback to arXiv PDF URL if arXiv ID available
+  if (work.ids?.arxiv) {
+    return `https://arxiv.org/pdf/${work.ids.arxiv}.pdf`;
+  }
+
+  // Fallback to DOI PDF (might not work for all)
+  if (work.doi) {
+    return `https://doi.org/${work.doi}`;
+  }
+
+  return '';
+}
+
+/**
+ * Get abstract/paper URL
+ */
+function getAbstractUrl(work: any, openalexId: string): string {
+  // arXiv paper
+  if (work.ids?.arxiv) {
+    return `https://arxiv.org/abs/${work.ids.arxiv}`;
+  }
+
+  // DOI URL
+  if (work.doi) {
+    return `https://doi.org/${work.doi}`;
+  }
+
+  // OpenAlex work page
+  return `https://openalex.org/W${openalexId}`;
+}
+
+/**
+ * Search OpenAlex papers by keyword
+ */
+export async function searchByKeyword(
+  query: string,
+  maxResults = 50,
+  page = 1
+): Promise<OpenAlexPaper[]> {
+  const sanitizedQuery = query
+    .replace(/["'""`´''""]/g, '')
+    .trim();
+
+  if (!sanitizedQuery) {
+    console.log('[OpenAlex] Query empty after sanitization, skipping search');
+    return [];
+  }
+
+  try {
+    const url = buildOpenAlexUrl('/works', {
+      search: sanitizedQuery,
+      per_page: Math.min(maxResults, 200),
+      page,
+    });
+
+    const response = await fetchWithRetry(url);
+
+    if (!response.ok) {
+      throw new Error(`OpenAlex API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const papers = (data.results || [])
+      .map((work: any) => parseOpenAlexWork(work))
+      .filter((p): p is OpenAlexPaper => p !== null);
+
+    console.log(`[OpenAlex] Keyword search "${query}" found ${papers.length} papers`);
+    return papers;
+  } catch (error) {
+    console.error(`[OpenAlex] Error searching for "${query}":`, error);
+    return [];
+  }
+}
+
+/**
+ * Search OpenAlex papers by author name
+ */
+export async function searchByAuthor(
+  authorName: string,
+  maxResults = 50,
+  page = 1
+): Promise<OpenAlexPaper[]> {
+  if (!authorName?.trim()) {
+    return [];
+  }
+
+  try {
+    const url = buildOpenAlexUrl('/works', {
+      'filter': `authorships.author.display_name.search:${encodeURIComponent(authorName)}`,
+      per_page: Math.min(maxResults, 200),
+      page,
+    });
+
+    const response = await fetchWithRetry(url);
+
+    if (!response.ok) {
+      throw new Error(`OpenAlex API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const papers = (data.results || [])
+      .map((work: any) => parseOpenAlexWork(work))
+      .filter((p): p is OpenAlexPaper => p !== null);
+
+    console.log(`[OpenAlex] Author search "${authorName}" found ${papers.length} papers`);
+    return papers;
+  } catch (error) {
+    console.error(`[OpenAlex] Error searching for author "${authorName}":`, error);
+    return [];
+  }
+}
+
+/**
+ * Fetch papers by publication year
+ */
+export async function fetchByYear(
+  year: number,
+  maxResults = 100,
+  page = 1
+): Promise<OpenAlexPaper[]> {
+  try {
+    const url = buildOpenAlexUrl('/works', {
+      'filter': `publication_year:${year}`,
+      sort: 'cited_by_count:desc',
+      per_page: Math.min(maxResults, 200),
+      page,
+    });
+
+    const response = await fetchWithRetry(url);
+
+    if (!response.ok) {
+      throw new Error(`OpenAlex API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const papers = (data.results || [])
+      .map((work: any) => parseOpenAlexWork(work))
+      .filter((p): p is OpenAlexPaper => p !== null);
+
+    console.log(`[OpenAlex] Fetched ${papers.length} papers from year ${year}`);
+    return papers;
+  } catch (error) {
+    console.error(`[OpenAlex] Error fetching papers from year ${year}:`, error);
+    return [];
+  }
+}
+
+/**
+ * Fetch recent papers (last N days)
+ */
+export async function fetchRecent(
+  daysBack = 7,
+  maxResults = 100
+): Promise<OpenAlexPaper[]> {
+  try {
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - daysBack);
+    const startDateStr = startDate.toISOString().split('T')[0];
+
+    const url = buildOpenAlexUrl('/works', {
+      'filter': `publication_date:>${startDateStr}`,
+      sort: 'publication_date:desc',
+      per_page: Math.min(maxResults, 200),
+    });
+
+    const response = await fetchWithRetry(url);
+
+    if (!response.ok) {
+      throw new Error(`OpenAlex API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const papers = (data.results || [])
+      .map((work: any) => parseOpenAlexWork(work))
+      .filter((p): p is OpenAlexPaper => p !== null);
+
+    console.log(`[OpenAlex] Fetched ${papers.length} recent papers from last ${daysBack} days`);
+    return papers;
+  } catch (error) {
+    console.error(`[OpenAlex] Error fetching recent papers:`, error);
+    return [];
+  }
+}
+
+/**
+ * Fetch a single paper by OpenAlex ID
+ */
+export async function fetchById(workId: string): Promise<OpenAlexPaper | null> {
+  if (!workId?.trim()) return null;
+
+  try {
+    const cleanId = workId.replace(/^W/, '').replace(/^https:\/\/openalex\.org\/W/, '');
+    const url = buildOpenAlexUrl(`/works/W${cleanId}`);
+
+    const response = await fetchWithRetry(url);
+
+    if (!response.ok) {
+      if (response.status === 404) return null;
+      throw new Error(`OpenAlex API error: ${response.status}`);
+    }
+
+    const work = await response.json();
+    return parseOpenAlexWork(work);
+  } catch (error) {
+    console.error(`[OpenAlex] Error fetching work ${workId}:`, error);
+    return null;
+  }
+}
+
+/**
+ * Fetch papers by DOI
+ */
+export async function fetchByDoi(doi: string): Promise<OpenAlexPaper | null> {
+  if (!doi?.trim()) return null;
+
+  try {
+    const cleanDoi = doi.replace(/^https:\/\/doi\.org\//, '');
+    const url = buildOpenAlexUrl('/works', {
+      'filter': `doi:${encodeURIComponent(cleanDoi)}`,
+      per_page: 1,
+    });
+
+    const response = await fetchWithRetry(url);
+
+    if (!response.ok) {
+      throw new Error(`OpenAlex API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    if (data.results?.length > 0) {
+      return parseOpenAlexWork(data.results[0]);
+    }
+
+    return null;
+  } catch (error) {
+    console.error(`[OpenAlex] Error fetching paper by DOI ${doi}:`, error);
+    return null;
+  }
+}
+
+/**
+ * Fetch papers by arXiv ID
+ */
+export async function fetchByArxivId(arxivId: string): Promise<OpenAlexPaper | null> {
+  if (!arxivId?.trim()) return null;
+
+  try {
+    const cleanArxivId = normalizeArxivId(arxivId);
+    if (!cleanArxivId) return null;
+
+    const url = buildOpenAlexUrl('/works', {
+      'filter': `arxiv:${cleanArxivId}`,
+      per_page: 1,
+    });
+
+    const response = await fetchWithRetry(url);
+
+    if (!response.ok) {
+      throw new Error(`OpenAlex API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    if (data.results?.length > 0) {
+      return parseOpenAlexWork(data.results[0]);
+    }
+
+    return null;
+  } catch (error) {
+    console.error(`[OpenAlex] Error fetching paper by arXiv ID ${arxivId}:`, error);
+    return null;
+  }
+}
+
+/**
+ * Advanced search with multiple filters
+ */
+export interface OpenAlexSearchParams {
+  keywords?: string;
+  author?: string;
+  publicationYear?: number;
+  sinceDate?: Date;
+  maxResults?: number;
+  page?: number;
+  sortBy?: 'publication_date' | 'cited_by_count' | 'relevance';
+}
+
+export async function advancedSearch(params: OpenAlexSearchParams): Promise<OpenAlexPaper[]> {
+  const {
+    keywords,
+    author,
+    publicationYear,
+    sinceDate,
+    maxResults = 50,
+    page = 1,
+    sortBy = 'relevance',
+  } = params;
+
+  try {
+    const filters: string[] = [];
+
+    if (author) {
+      filters.push(`authorships.author.display_name.search:${encodeURIComponent(author)}`);
+    }
+
+    if (publicationYear) {
+      filters.push(`publication_year:${publicationYear}`);
+    }
+
+    if (sinceDate) {
+      const dateStr = sinceDate.toISOString().split('T')[0];
+      filters.push(`publication_date:>${dateStr}`);
+    }
+
+    const url = new URL('https://api.openalex.org/works');
+    const email = process.env.OPENALEX_EMAIL || 'noreply@paperswipe.co';
+    url.searchParams.append('mailto', email);
+
+    if (keywords) {
+      url.searchParams.append('search', keywords);
+    }
+
+    if (filters.length > 0) {
+      url.searchParams.append('filter', filters.join(','));
+    }
+
+    url.searchParams.append('per_page', String(Math.min(maxResults, 200)));
+    url.searchParams.append('page', String(page));
+
+    // Map sort parameter
+    const sortMapping: Record<string, string> = {
+      publication_date: 'publication_date:desc',
+      cited_by_count: 'cited_by_count:desc',
+      relevance: '-relevance_score',
+    };
+    url.searchParams.append('sort', sortMapping[sortBy] || '-relevance_score');
+
+    const response = await fetchWithRetry(url.toString());
+
+    if (!response.ok) {
+      throw new Error(`OpenAlex API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const papers = (data.results || [])
+      .map((work: any) => parseOpenAlexWork(work))
+      .filter((p): p is OpenAlexPaper => p !== null);
+
+    console.log(`[OpenAlex] Advanced search found ${papers.length} papers`);
+    return papers;
+  } catch (error) {
+    console.error('[OpenAlex] Error in advanced search:', error);
+    return [];
+  }
+}
