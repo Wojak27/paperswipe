@@ -11,10 +11,13 @@ import { HumanMessage, SystemMessage, AIMessage } from '@langchain/core/messages
 
 export const runtime = 'edge';
 
+// Initialize ChatOpenAI model with OpenRouter
+// Uses OPENAI_API_KEY environment variable (OpenRouter API key)
 const model = new ChatOpenAI({
   modelName: 'x-ai/grok-4.1-fast',
   temperature: 0.7,
   maxTokens: 600,
+  apiKey: process.env.OPENAI_API_KEY,
   configuration: {
     baseURL: 'https://openrouter.ai/api/v1',
   },
