@@ -26,7 +26,8 @@ export interface ArxivPaper {
   code_url?: string;
   // Additional fields from OpenAlex
   cited_by_count?: number;
-  source?: 'arxiv' | 'openalex';
+  source?: 'arxiv' | 'openalex' | 'biorxiv' | 'medrxiv';
+  venue?: string; // Conference, journal, or preprint server name
 }
 
 /**
@@ -35,6 +36,16 @@ export interface ArxivPaper {
 function convertOpenAlexToArxiv(paper: openalex.OpenAlexPaper): ArxivPaper {
   // Extract version from arxiv_id if available, otherwise default to 1
   const version = paper.arxiv_id ? (parseInt(paper.arxiv_id.split('v')[1] || '1', 10) || 1) : 1;
+
+  // Determine source from arxiv_id or pdf_url
+  let source: 'arxiv' | 'openalex' | 'biorxiv' | 'medrxiv' = 'openalex';
+  if (paper.arxiv_id) {
+    source = 'arxiv';
+  } else if (paper.pdf_url.includes('biorxiv.org')) {
+    source = 'biorxiv';
+  } else if (paper.pdf_url.includes('medrxiv.org')) {
+    source = 'medrxiv';
+  }
 
   return {
     id: paper.arxiv_id || paper.id,
@@ -48,7 +59,8 @@ function convertOpenAlexToArxiv(paper: openalex.OpenAlexPaper): ArxivPaper {
     abs_url: paper.abs_url,
     code_url: paper.code_url,
     cited_by_count: paper.cited_by_count,
-    source: paper.arxiv_id ? 'arxiv' : 'openalex',
+    source,
+    venue: paper.venue || undefined,
   };
 }
 

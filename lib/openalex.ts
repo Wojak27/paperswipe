@@ -32,6 +32,7 @@ export interface OpenAlexPaper {
   cited_by_count: number;
   concepts?: Array<{ name: string; score: number }>;
   topics?: Array<{ name: string; score: number }>;
+  venue?: string; // Conference, journal, or preprint server name
   source: 'openalex';
 }
 
@@ -189,6 +190,14 @@ function parseOpenAlexWork(work: any): OpenAlexPaper | null {
       .slice(0, 3)
       .map((t: any) => ({ name: t.display_name, score: t.score }));
 
+    // Extract venue (conference or journal name)
+    let venue: string | undefined;
+    if (work.primary_location?.source?.display_name) {
+      venue = work.primary_location.source.display_name;
+    } else if (work.host_venue?.display_name) {
+      venue = work.host_venue.display_name;
+    }
+
     return {
       id: openalexId,
       arxiv_id: arxivId,
@@ -204,6 +213,7 @@ function parseOpenAlexWork(work: any): OpenAlexPaper | null {
       cited_by_count,
       concepts,
       topics,
+      venue,
       source: 'openalex',
     };
   } catch (error) {

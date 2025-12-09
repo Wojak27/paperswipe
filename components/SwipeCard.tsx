@@ -5,7 +5,7 @@ import { timeAgo } from "@/lib/time";
 import { ArxivPaper } from "@/lib/arxiv";
 import { usePDFCache } from "@/lib/pdfCache";
 import * as pdfjsLib from "pdfjs-dist";
-import { Maximize2, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { Maximize2, ChevronLeft, ChevronRight, ExternalLink, Zap, BookOpen, Home } from "lucide-react";
 import { marked } from "marked";
 
 // Set up PDF.js worker (v3 syntax)
@@ -318,6 +318,50 @@ export default function SwipeCard({
               <span>{totalPages}p</span>
               <span>•</span>
               <span>{timeAgo(paper.published_at)}</span>
+            </div>
+
+            {/* OpenAlex metadata: Citations, Venue, and Source */}
+            <div
+              className="flex items-center flex-wrap text-muted-foreground text-xs"
+              style={{
+                gap: sp(8),
+                marginBottom: sp(12),
+                lineHeight: 1.4,
+              }}
+            >
+              {/* Citation count badge */}
+              {paper.cited_by_count !== undefined && paper.cited_by_count > 0 && (
+                <div className="flex items-center gap-1 bg-amber-500/10 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded">
+                  <Zap size={12} />
+                  <span className="font-medium">{paper.cited_by_count.toLocaleString()}</span>
+                </div>
+              )}
+
+              {/* Venue badge */}
+              {paper.venue && (
+                <div className="flex items-center gap-1 bg-blue-500/10 text-blue-700 dark:text-blue-400 px-2 py-0.5 rounded">
+                  <BookOpen size={12} />
+                  <span className="font-medium truncate" title={paper.venue} style={{ maxWidth: sp(120) }}>
+                    {paper.venue}
+                  </span>
+                </div>
+              )}
+
+              {/* Source badge */}
+              {paper.source && (
+                <div className={`flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
+                  paper.source === 'arxiv'
+                    ? 'bg-red-500/10 text-red-700 dark:text-red-400'
+                    : paper.source === 'biorxiv'
+                      ? 'bg-green-500/10 text-green-700 dark:text-green-400'
+                      : paper.source === 'medrxiv'
+                        ? 'bg-purple-500/10 text-purple-700 dark:text-purple-400'
+                        : 'bg-gray-500/10 text-gray-700 dark:text-gray-400'
+                }`}>
+                  <Home size={12} />
+                  <span>{paper.source === 'arxiv' ? 'arXiv' : paper.source === 'biorxiv' ? 'bioRxiv' : paper.source === 'medrxiv' ? 'medRxiv' : 'OpenAlex'}</span>
+                </div>
+              )}
             </div>
 
             {/* Topic tags */}
