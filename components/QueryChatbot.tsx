@@ -17,7 +17,8 @@ import { TypewriterText } from "./TypewriterText";
 interface Message {
   role: "user" | "assistant";
   content: string;
-  urls?: string[];
+  queries?: string[];
+  urls?: string[]; // Legacy field for backward compatibility
 }
 
 interface QueryChatbotProps {
@@ -176,7 +177,7 @@ export default function QueryChatbot({
         prompt += `\n\nAbstract: ${abstract}`;
       }
 
-      prompt += `\n\nFull content:\n\n${truncatedText}\n\nBased on this paper, please generate search queries to find similar papers on arXiv.`;
+      prompt += `\n\nFull content:\n\n${truncatedText}\n\nBased on this paper, please generate search queries to find similar papers from OpenAlex (which covers arXiv, PubMed, CrossRef, and other academic sources).`;
 
       return prompt;
     } catch (error) {
@@ -308,13 +309,13 @@ export default function QueryChatbot({
         throw new Error(data.error || "Failed to generate response");
       }
 
-      // Add assistant message with URLs
+      // Add assistant message with queries (fall back to urls for backward compatibility)
       const updatedMessages: Message[] = [
         ...newMessages,
         {
           role: "assistant" as const,
           content: data.message,
-          urls: data.urls || [],
+          queries: data.queries || data.urls || [],
         },
       ];
       console.log("[QueryChatbot] Updating messages with assistant response");
@@ -446,73 +447,48 @@ export default function QueryChatbot({
                   {msg.content}
                 </p>
 
-                {/* Display URLs if present */}
-                {msg.urls && msg.urls.length > 0 && (
+                {/* Display queries if present */}
+                {msg.queries && msg.queries.length > 0 && (
                   <div className="mt-5 space-y-3">
                     <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                       <div className="w-1 h-4 bg-gradient-to-b from-emerald-500 to-teal-500 rounded-full"></div>
-                      {msg.urls.length} search queries generated
+                      {msg.queries.length} search queries generated
                     </div>
                     <div className="space-y-2">
-                      {msg.urls.map((url, urlIdx) => {
-                        // Extract query from URL for display
-                        const urlObj = new URL(url);
-                        const query =
-                          urlObj.searchParams.get("query") || "Search";
-                        const decodedQuery = decodeURIComponent(query).replace(
-                          /\+/g,
-                          " "
-                        );
-
-                        return (
-                          <button
-                            key={urlIdx}
-                            onClick={() =>
-                              router.push(
-                                `/deck?query=${encodeURIComponent(
-                                  decodedQuery
-                                )}`
-                              )
-                            }
-                            className="group relative flex items-center gap-3 p-3 rounded-xl bg-white dark:bg-gray-800/50 hover:bg-gray-50 dark:hover:bg-gray-800 border border-gray-200/60 dark:border-gray-700/60 transition-all duration-200 text-sm hover:shadow-lg hover:shadow-blue-500/5 dark:hover:shadow-blue-400/5 hover:border-blue-200 dark:hover:border-blue-800 hover:-translate-y-0.5 w-full text-left"
-                          >
-                            <div className="absolute inset-0 bg-gradient-to-r from-blue-500/0 via-purple-500/0 to-blue-500/0 group-hover:from-blue-500/5 group-hover:via-purple-500/5 group-hover:to-blue-500/5 rounded-xl transition-all duration-300"></div>
-                            <div className="relative w-6 h-6 rounded-md bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-600 flex items-center justify-center flex-shrink-0">
-                              <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">
-                                {urlIdx + 1}
-                              </span>
-                            </div>
-                            <span className="relative flex-1 text-gray-700 dark:text-gray-300 group-hover:text-gray-900 dark:group-hover:text-gray-100 transition-colors">
-                              {decodedQuery.substring(0, 80)}
-                              {decodedQuery.length > 80 ? "..." : ""}
+                      {msg.queries.map((query, queryIdx) => (
+                        <button
+                          key={queryIdx}
+                          onClick={() =>
+                            router.push(
+                              `/deck?query=${encodeURIComponent(query)}`
+                            )
+                          }
+                          className="group relative flex items-center gap-3 p-3 rounded-xl bg-white dark:bg-gray-800/50 hover:bg-gray-50 dark:hover:bg-gray-800 border border-gray-200/60 dark:border-gray-700/60 transition-all duration-200 text-sm hover:shadow-lg hover:shadow-blue-500/5 dark:hover:shadow-blue-400/5 hover:border-blue-200 dark:hover:border-blue-800 hover:-translate-y-0.5 w-full text-left"
+                        >
+                          <div className="absolute inset-0 bg-gradient-to-r from-blue-500/0 via-purple-500/0 to-blue-500/0 group-hover:from-blue-500/5 group-hover:via-purple-500/5 group-hover:to-blue-500/5 rounded-xl transition-all duration-300"></div>
+                          <div className="relative w-6 h-6 rounded-md bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-600 flex items-center justify-center flex-shrink-0">
+                            <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">
+                              {queryIdx + 1}
                             </span>
-                            <ExternalLink className="relative w-4 h-4 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-all group-hover:translate-x-0.5 flex-shrink-0" />
-                          </button>
-                        );
-                      })}
+                          </div>
+                          <span className="relative flex-1 text-gray-700 dark:text-gray-300 group-hover:text-gray-900 dark:group-hover:text-gray-100 transition-colors">
+                            {query.substring(0, 80)}
+                            {query.length > 80 ? "..." : ""}
+                          </span>
+                          <ExternalLink className="relative w-4 h-4 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-all group-hover:translate-x-0.5 flex-shrink-0" />
+                        </button>
+                      ))}
                     </div>
                     <button
                       onClick={() => {
-                        // Extract all queries and navigate to deck with all of them
-                        const queries =
-                          msg.urls?.map((url) => {
-                            const urlObj = new URL(url);
-                            const query =
-                              urlObj.searchParams.get("query") || "";
-                            return decodeURIComponent(query).replace(
-                              /\+/g,
-                              " "
-                            );
-                          }) || [];
-
                         if (onDeckCreated) {
                           // If we're in modal mode, use the callback
-                          onDeckCreated(queries);
+                          onDeckCreated(msg.queries || []);
                         } else {
                           // Otherwise navigate to deck page
                           router.push(
                             `/deck?queries=${encodeURIComponent(
-                              JSON.stringify(queries)
+                              JSON.stringify(msg.queries || [])
                             )}`
                           );
                         }
