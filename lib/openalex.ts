@@ -87,6 +87,7 @@ function buildOpenAlexUrl(endpoint: string, params: Record<string, string | numb
 
 /**
  * Fetch with retry logic for OpenAlex API
+ * Note: Caching is handled separately to avoid Next.js cache size limits (2MB)
  */
 async function fetchWithRetry(
   url: string,
@@ -98,7 +99,9 @@ async function fetchWithRetry(
     try {
       await rateLimiter.throttle();
       const response = await fetch(url, {
-        next: { revalidate: 300 }, // Cache for 5 minutes
+        // Skip caching to avoid "Failed to set Next.js data cache" errors
+        // OpenAlex responses can be large (1-3MB+ for search results)
+        next: { revalidate: false },
       });
 
       // Retry on 5xx errors
@@ -398,6 +401,7 @@ export async function searchByKeyword(
       page,
     });
 
+    console.log(`[OpenAlex] Searching for: "${sanitizedQuery}"`);
     const response = await fetchWithRetry(url);
 
     if (!response.ok) {
@@ -407,12 +411,12 @@ export async function searchByKeyword(
     const data = await response.json();
     const papers = (data.results || [])
       .map((work: any) => parseOpenAlexWork(work))
-      .filter((p): p is OpenAlexPaper => p !== null);
+      .filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
 
-    console.log(`[OpenAlex] Keyword search "${query}" found ${papers.length} papers`);
+    console.log(`[OpenAlex] Keyword search "${sanitizedQuery}" found ${papers.length} papers (meta: ${data.meta?.count || 'unknown'} total matches)`);
     return papers;
   } catch (error) {
-    console.error(`[OpenAlex] Error searching for "${query}":`, error);
+    console.error(`[OpenAlex] Error searching for "${sanitizedQuery}":`, error);
     return [];
   }
 }
@@ -445,7 +449,7 @@ export async function searchByAuthor(
     const data = await response.json();
     const papers = (data.results || [])
       .map((work: any) => parseOpenAlexWork(work))
-      .filter((p): p is OpenAlexPaper => p !== null);
+      .filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
 
     console.log(`[OpenAlex] Author search "${authorName}" found ${papers.length} papers`);
     return papers;
@@ -480,7 +484,7 @@ export async function fetchByYear(
     const data = await response.json();
     const papers = (data.results || [])
       .map((work: any) => parseOpenAlexWork(work))
-      .filter((p): p is OpenAlexPaper => p !== null);
+      .filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
 
     console.log(`[OpenAlex] Fetched ${papers.length} papers from year ${year}`);
     return papers;
@@ -517,7 +521,7 @@ export async function fetchRecent(
     const data = await response.json();
     const papers = (data.results || [])
       .map((work: any) => parseOpenAlexWork(work))
-      .filter((p): p is OpenAlexPaper => p !== null);
+      .filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
 
     console.log(`[OpenAlex] Fetched ${papers.length} recent papers from last ${daysBack} days`);
     return papers;
@@ -688,7 +692,7 @@ export async function advancedSearch(params: OpenAlexSearchParams): Promise<Open
     const data = await response.json();
     const papers = (data.results || [])
       .map((work: any) => parseOpenAlexWork(work))
-      .filter((p): p is OpenAlexPaper => p !== null);
+      .filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
 
     console.log(`[OpenAlex] Advanced search found ${papers.length} papers`);
     return papers;
