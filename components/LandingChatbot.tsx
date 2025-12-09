@@ -57,14 +57,16 @@ export default function LandingChatbot() {
 
       const data = await response.json();
 
-      // Extract queries from URLs
+      // Use queries from API (fall back to parsing URLs for backward compatibility)
       setThinkingMessage("Finding relevant papers...");
       const queries =
+        data.queries ||
         data.urls?.map((url: string) => {
           const urlObj = new URL(url);
           const query = urlObj.searchParams.get("query") || "";
           return decodeURIComponent(query).replace(/\+/g, " ");
-        }) || [];
+        }) ||
+        [];
 
       // Navigate to deck with queries and default mode
       setThinkingMessage("Preparing your deck...");
