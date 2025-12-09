@@ -54,8 +54,24 @@ async function processQueue() {
   isProcessingQueue = false;
 }
 
+// Convert bioRxiv/medRxiv HTML URLs to PDF URLs
+function convertToPdfUrl(url: string): string {
+  // Handle bioRxiv/medRxiv - convert HTML page URL to PDF URL
+  if (url.includes('biorxiv.org') || url.includes('medrxiv.org')) {
+    // If it already ends with .pdf, return as-is
+    if (url.endsWith('.pdf')) {
+      return url;
+    }
+    // Otherwise append .full.pdf to get the PDF version
+    // Example: https://www.biorxiv.org/content/10.1101/2024.06.07.597893v2 -> https://www.biorxiv.org/content/10.1101/2024.06.07.597893v2.full.pdf
+    return `${url}.full.pdf`;
+  }
+  // For other sources, return as-is
+  return url;
+}
+
 // Fetch PDF with exponential backoff retry logic
-// Supports full PDF URLs (OpenAlex, bioRxiv, etc.) as well as arXiv IDs
+// Supports full PDF URLs (OpenAlex, bioRxiv, medRxiv, etc.) as well as arXiv IDs
 async function fetchPDFWithRetry(
   paperId: string,
   fullPdfUrl?: string,
@@ -64,7 +80,9 @@ async function fetchPDFWithRetry(
   const maxAttempts = 3;
 
   // Use provided full URL if available, otherwise construct arXiv URL
-  const pdfUrl = fullPdfUrl || `https://export.arxiv.org/pdf/${paperId}.pdf`;
+  let pdfUrl = fullPdfUrl || `https://export.arxiv.org/pdf/${paperId}.pdf`;
+  // Convert bioRxiv/medRxiv URLs to proper PDF format
+  pdfUrl = convertToPdfUrl(pdfUrl);
 
   try {
     console.log(`[pdf-proxy] Fetching PDF (attempt ${attempt}/${maxAttempts}):`, pdfUrl);
@@ -79,11 +97,14 @@ async function fetchPDFWithRetry(
     });
 
     const contentType = response.headers.get('content-type') || '';
+    const source = pdfUrl.includes('biorxiv.org') ? 'bioRxiv'
+                 : pdfUrl.includes('medrxiv.org') ? 'medRxiv'
+                 : 'arXiv';
 
-    // Check if arXiv returned HTML (reCAPTCHA page) instead of PDF
+    // Check if service returned HTML (reCAPTCHA page) instead of PDF
     if (contentType.includes('text/html') || !response.ok) {
       const statusCode = contentType.includes('text/html') ? 429 : response.status;
-      console.error(`[pdf-proxy] Request failed (attempt ${attempt}/${maxAttempts}):`, statusCode, contentType.includes('text/html') ? 'reCAPTCHA detected' : response.statusText);
+      console.error(`[pdf-proxy] Request failed (attempt ${attempt}/${maxAttempts}) from ${source}:`, statusCode, contentType.includes('text/html') ? 'reCAPTCHA/rate limiting detected' : response.statusText);
 
       // If we have attempts left and it's a rate limit error, retry with exponential backoff
       if (attempt < maxAttempts && (statusCode === 429 || contentType.includes('text/html'))) {
@@ -101,8 +122,8 @@ async function fetchPDFWithRetry(
       });
 
       throw new Error(contentType.includes('text/html')
-        ? 'ArXiv rate limiting detected. Please try again in a moment.'
-        : 'Failed to fetch PDF from arXiv');
+        ? `${source} is temporarily unavailable (rate limiting). Please try again in a moment.`
+        : `Failed to fetch PDF from ${source}`);
     }
 
     // Get the PDF as a buffer

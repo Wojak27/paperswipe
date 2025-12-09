@@ -27,6 +27,19 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
   const [showMetadata, setShowMetadata] = useState(true);
   const [alwaysShowMetadata, setAlwaysShowMetadata] = useState(false);
 
+  // Determine the fallback URL for when PDF fails to load
+  // For bioRxiv/medRxiv, use the paper page URL (without .full.pdf)
+  const getFallbackUrl = () => {
+    if (paper.abs_url) {
+      return paper.abs_url;
+    }
+    // For bioRxiv/medRxiv papers, derive the page URL from pdf_url
+    if (paper.pdf_url.includes('biorxiv.org') || paper.pdf_url.includes('medrxiv.org')) {
+      return paper.pdf_url.replace(/\.full\.pdf$/, '');
+    }
+    return undefined;
+  };
+
   // Use proxy for PDF URL to avoid CORS issues and handle rate limiting
   // Prioritize local storage path if available
   const pdfUrl = paper.pdf_path
@@ -181,7 +194,7 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
 
           <PdfViewer
             pdfUrl={pdfUrl}
-            paperAbsUrl={paper.abs_url}
+            paperAbsUrl={getFallbackUrl()}
             className="w-full"
             onLoadSuccess={handleLoadSuccess}
           />
