@@ -32,6 +32,20 @@ export default function SwipeCard({
   const fs = (remSize: number) => `${remSize * fontScale}rem`;
   const sp = (pxSize: number) => `${pxSize * fontScale}px`;
 
+  // Helper function to get ID label based on source
+  const getIdLabel = () => {
+    switch (paper.source) {
+      case 'arxiv':
+        return 'arXiv ID';
+      case 'biorxiv':
+        return 'bioRxiv ID';
+      case 'medrxiv':
+        return 'medRxiv ID';
+      default:
+        return 'Paper ID';
+    }
+  };
+
   // Check if mobile on mount
   const [isMobile, setIsMobile] = useState(false);
 
@@ -580,7 +594,7 @@ export default function SwipeCard({
               <div className="space-y-1 text-xs sm:text-sm">
                 <div className="flex items-start gap-2">
                   <span className="text-muted-foreground font-medium">
-                    arXiv ID:
+                    {getIdLabel()}:
                   </span>
                   <a
                     href={paper.abs_url}
@@ -839,7 +853,7 @@ export default function SwipeCard({
               <div className="space-y-1 text-xs sm:text-sm">
                 <div className="flex items-start gap-2">
                   <span className="text-muted-foreground font-medium">
-                    arXiv ID:
+                    {getIdLabel()}:
                   </span>
                   <a
                     href={paper.abs_url}
