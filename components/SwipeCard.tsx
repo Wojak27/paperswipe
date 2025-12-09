@@ -150,7 +150,7 @@ export default function SwipeCard({
         if (!pdf) {
           // Get or fetch the PDF blob (automatically handles caching and deduplication)
           const blob = await pdfCache.getOrFetch(paper.id, async () => {
-            const pdfUrl = `/api/pdf-proxy?paperId=${paper.id}`;
+            const pdfUrl = `/api/pdf-proxy?paperId=${paper.id}&pdfUrl=${encodeURIComponent(paper.pdf_url)}`;
             const response = await fetch(pdfUrl);
 
             if (!response.ok) {

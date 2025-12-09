@@ -54,10 +54,17 @@ async function processQueue() {
   isProcessingQueue = false;
 }
 
-// Fetch PDF from arXiv with exponential backoff retry logic
-async function fetchPDFWithRetry(paperId: string, attempt: number = 1): Promise<ArrayBuffer> {
+// Fetch PDF with exponential backoff retry logic
+// Supports full PDF URLs (OpenAlex, bioRxiv, etc.) as well as arXiv IDs
+async function fetchPDFWithRetry(
+  paperId: string,
+  fullPdfUrl?: string,
+  attempt: number = 1
+): Promise<ArrayBuffer> {
   const maxAttempts = 3;
-  const pdfUrl = `https://export.arxiv.org/pdf/${paperId}.pdf`;
+
+  // Use provided full URL if available, otherwise construct arXiv URL
+  const pdfUrl = fullPdfUrl || `https://export.arxiv.org/pdf/${paperId}.pdf`;
 
   try {
     console.log(`[pdf-proxy] Fetching PDF (attempt ${attempt}/${maxAttempts}):`, pdfUrl);
@@ -83,7 +90,7 @@ async function fetchPDFWithRetry(paperId: string, attempt: number = 1): Promise<
         const backoffDelay = Math.pow(2, attempt) * 1000; // 2s, 4s, 8s
         console.log(`[pdf-proxy] Retrying in ${backoffDelay}ms...`);
         await new Promise(resolve => setTimeout(resolve, backoffDelay));
-        return fetchPDFWithRetry(paperId, attempt + 1);
+        return fetchPDFWithRetry(paperId, fullPdfUrl, attempt + 1);
       }
 
       // Record failed request
@@ -114,7 +121,7 @@ async function fetchPDFWithRetry(paperId: string, attempt: number = 1): Promise<
       const backoffDelay = Math.pow(2, attempt) * 1000;
       console.log(`[pdf-proxy] Retrying in ${backoffDelay}ms...`);
       await new Promise(resolve => setTimeout(resolve, backoffDelay));
-      return fetchPDFWithRetry(paperId, attempt + 1);
+      return fetchPDFWithRetry(paperId, fullPdfUrl, attempt + 1);
     }
 
     throw error;
@@ -124,6 +131,7 @@ async function fetchPDFWithRetry(paperId: string, attempt: number = 1): Promise<
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const paperId = searchParams.get('paperId');
+  const pdfUrl = searchParams.get('pdfUrl');
 
   if (!paperId) {
     return NextResponse.json(
@@ -190,7 +198,7 @@ export async function GET(request: NextRequest) {
       // Add to queue with rate limiting
       requestQueue.push(async () => {
         try {
-          const result = await fetchPDFWithRetry(paperId);
+          const result = await fetchPDFWithRetry(paperId, pdfUrl || undefined);
           resolve(result);
         } catch (error) {
           console.error('[pdf-proxy] Error in queue processing:', error);

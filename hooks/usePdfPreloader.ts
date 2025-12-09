@@ -64,7 +64,7 @@ export function usePdfPreloader({
         // Preload asynchronously without blocking
         (async () => {
           try {
-            const pdfUrl = `/api/pdf-proxy?paperId=${paperId}`;
+            const pdfUrl = `/api/pdf-proxy?paperId=${paperId}&pdfUrl=${encodeURIComponent(paper.pdf_url)}`;
 
             await pdfCache.getOrFetch(paperId, async () => {
               const response = await fetch(pdfUrl, {

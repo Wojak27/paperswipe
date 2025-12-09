@@ -27,12 +27,11 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
   const [showMetadata, setShowMetadata] = useState(true);
   const [alwaysShowMetadata, setAlwaysShowMetadata] = useState(false);
 
-  // Use proxy for PDF URL to avoid CORS issues
-  // Use proxy for PDF URL to avoid CORS issues
+  // Use proxy for PDF URL to avoid CORS issues and handle rate limiting
   // Prioritize local storage path if available
-  const pdfUrl = paper.pdf_path 
+  const pdfUrl = paper.pdf_path
     ? getStorageUrl(paper.pdf_path)
-    : `/api/pdf-proxy?paperId=${paper.id}`;
+    : `/api/pdf-proxy?paperId=${paper.id}&pdfUrl=${encodeURIComponent(paper.pdf_url)}`;
 
   // Load preference from localStorage
   useEffect(() => {
