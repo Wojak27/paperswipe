@@ -80,7 +80,7 @@ async function fetchPDFWithRetry(
   const maxAttempts = 3;
 
   // Use provided full URL if available, otherwise construct arXiv URL
-  let pdfUrl = fullPdfUrl || `https://export.arxiv.org/pdf/${paperId}.pdf`;
+  let pdfUrl = fullPdfUrl || `https://arxiv.org/pdf/${paperId}.pdf`;
   // Convert bioRxiv/medRxiv URLs to proper PDF format
   pdfUrl = convertToPdfUrl(pdfUrl);
 
@@ -98,8 +98,8 @@ async function fetchPDFWithRetry(
 
     const contentType = response.headers.get('content-type') || '';
     const source = pdfUrl.includes('biorxiv.org') ? 'bioRxiv'
-                 : pdfUrl.includes('medrxiv.org') ? 'medRxiv'
-                 : 'arXiv';
+      : pdfUrl.includes('medrxiv.org') ? 'medRxiv'
+        : 'arXiv';
 
     // Check if service returned HTML (reCAPTCHA page) instead of PDF
     if (contentType.includes('text/html') || !response.ok) {

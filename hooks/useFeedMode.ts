@@ -12,7 +12,7 @@ export type FeedMode = 'new' | 'relevant' | 'smart';
  */
 export function useFeedMode() {
   const searchParams = useSearchParams();
-  const [mode, setModeState] = useState<FeedMode>('new');
+  const [mode, setModeState] = useState<FeedMode>('relevant');
   const [loading, setLoading] = useState(true);
   const [isPro, setIsPro] = useState(false);
 
@@ -49,21 +49,21 @@ export function useFeedMode() {
 
           // URL parameter takes precedence over database
           if (urlMode && (urlMode === 'new' || urlMode === 'relevant' || urlMode === 'smart')) {
-            // If user is free tier and URL has smart mode, fall back to 'new'
+            // If user is free tier and URL has smart mode, fall back to 'relevant'
             if (urlMode === 'smart' && profile.subscription_tier !== 'pro' && profile.subscription_tier !== 'lifetime') {
-              console.log('[useFeedMode] Setting mode to new (smart mode not allowed for free tier)');
-              setModeState('new');
+              console.log('[useFeedMode] Setting mode to relevant (smart mode not allowed for free tier)');
+              setModeState('relevant');
             } else {
               console.log('[useFeedMode] Setting mode from URL:', urlMode);
               setModeState(urlMode);
             }
           } else {
             // No URL parameter, use database preference
-            const savedMode = profile.feed_mode as FeedMode || 'new';
+            const savedMode = profile.feed_mode as FeedMode || 'relevant';
 
-            // If user is free tier and tries to use smart mode, fall back to 'new'
+            // If user is free tier and tries to use smart mode, fall back to 'relevant'
             if (savedMode === 'smart' && profile.subscription_tier !== 'pro' && profile.subscription_tier !== 'lifetime') {
-              setModeState('new');
+              setModeState('relevant');
             } else {
               setModeState(savedMode);
             }

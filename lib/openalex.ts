@@ -102,7 +102,7 @@ async function fetchWithRetry(
       const response = await fetch(url, {
         // Skip caching to avoid "Failed to set Next.js data cache" errors
         // OpenAlex responses can be large (1-3MB+ for search results)
-        next: { revalidate: false },
+        cache: 'no-store',
       });
 
       // Retry on 5xx errors
@@ -141,8 +141,18 @@ async function fetchWithRetry(
 function parseOpenAlexWork(work: any): OpenAlexPaper | null {
   try {
     // Extract ID - OpenAlex uses W followed by numbers
-    const openalexId = work.id?.split('/works/')[1];
-    if (!openalexId) return null;
+    // Work ID can be full URL "https://openalex.org/W123" or just "W123"
+    let openalexId = work.id;
+    if (openalexId && openalexId.includes('/works/')) {
+      openalexId = openalexId.split('/works/')[1];
+    } else if (openalexId && openalexId.startsWith('https://openalex.org/')) {
+      openalexId = openalexId.replace('https://openalex.org/', '');
+    }
+
+    if (!openalexId) {
+      console.warn('[OpenAlex] Skipping work with missing ID:', work.id);
+      return null; // Must have an ID
+    }
 
     // Try to get arXiv ID if available
     const arxivId = work.ids?.arxiv || (work.ids?.doi ? undefined : undefined);
@@ -400,7 +410,7 @@ export async function searchByKeyword(
     .trim();
 
   if (!sanitizedQuery) {
-    console.log('[OpenAlex] Query empty after sanitization, skipping search');
+    console.log('[OpenAlex] Query empty after sanitization, skipping search. Original:', query);
     return [];
   }
 

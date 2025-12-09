@@ -28,6 +28,7 @@ export interface ArxivPaper {
   cited_by_count?: number;
   source?: 'arxiv' | 'openalex' | 'biorxiv' | 'medrxiv';
   venue?: string; // Conference, journal, or preprint server name
+  topics?: Array<{ name: string; score: number }>;
 }
 
 /**
@@ -61,6 +62,7 @@ function convertOpenAlexToArxiv(paper: openalex.OpenAlexPaper): ArxivPaper {
     cited_by_count: paper.cited_by_count,
     source,
     venue: paper.venue || undefined,
+    topics: paper.topics,
   };
 }
 
@@ -98,6 +100,7 @@ export function convertDatabasePaperToArxiv(dbPaper: any): ArxivPaper {
     cited_by_count: dbPaper.citation_count, // Map database column to interface field
     source,
     venue: dbPaper.venue,
+    topics: dbPaper.topics || [],
   };
 }
 
@@ -232,7 +235,9 @@ export async function searchByKeyword(
   query: string,
   categories?: string[],
   maxResults = 50,
-  start = 0
+  start = 0,
+  sinceDate?: Date,
+  sortBy: 'relevance' | 'lastUpdatedDate' | 'submittedDate' | 'citations' = 'relevance'
 ): Promise<ArxivPaper[]> {
   const sanitizedQuery = query
     .replace(/["'""`´''""]/g, '')
@@ -257,11 +262,21 @@ export async function searchByKeyword(
       }
     }
 
+    // Map arXiv sort param to OpenAlex sort param
+    let oaSortBy = 'relevance';
+
+    if (sortBy === 'submittedDate' || sortBy === 'lastUpdatedDate') {
+      oaSortBy = 'publication_date';
+    } else if (sortBy === 'citations') {
+      oaSortBy = 'cited_by_count';
+    }
+
     const papers = await openalex.advancedSearch({
       keywords: searchQuery,
       maxResults: Math.min(maxResults + start, 200),
       page: Math.floor(start / 200) + 1,
-      sortBy: 'publication_date',
+      sortBy: oaSortBy as any,
+      sinceDate,
     });
 
     const result = papers
