@@ -180,10 +180,10 @@ function buildOpenAlexUrl(endpoint: string, params: Record<string, string | numb
   url.searchParams.append('mailto', email);
 
   // Add per_page parameter for pagination
-  // Default to 25 to respect CORE API rate limits (25 requests/minute)
-  // when CORE enrichment is enabled
+  // We process papers sequentially to respect CORE rate limits, so we can fetch
+  // a reasonable batch size. Using 50 provides good UX while staying under limits.
   if (!url.searchParams.has('per_page')) {
-    url.searchParams.append('per_page', '25');
+    url.searchParams.append('per_page', '50');
   }
 
   // Add all custom parameters
@@ -545,9 +545,15 @@ export async function searchByKeyword(
     }
 
     const data = await response.json();
-    const parsedPapers = await Promise.all(
-      (data.results || []).map((work: any) => parseOpenAlexWork(work))
-    );
+
+    // Parse papers sequentially to respect CORE API rate limits (25 requests/minute)
+    // Using Promise.all() would hit CORE with all papers simultaneously
+    const parsedPapers: (OpenAlexPaper | null)[] = [];
+    for (const work of (data.results || [])) {
+      const paper = await parseOpenAlexWork(work);
+      parsedPapers.push(paper);
+    }
+
     const papers = parsedPapers.filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
 
     console.log(`[OpenAlex] Keyword search "${sanitizedQuery}" found ${papers.length} papers (meta: ${data.meta?.count || 'unknown'} total matches)`);
@@ -584,9 +590,15 @@ export async function searchByAuthor(
     }
 
     const data = await response.json();
-    const parsedPapers = await Promise.all(
-      (data.results || []).map((work: any) => parseOpenAlexWork(work))
-    );
+
+    // Parse papers sequentially to respect CORE API rate limits (25 requests/minute)
+    // Using Promise.all() would hit CORE with all papers simultaneously
+    const parsedPapers: (OpenAlexPaper | null)[] = [];
+    for (const work of (data.results || [])) {
+      const paper = await parseOpenAlexWork(work);
+      parsedPapers.push(paper);
+    }
+
     const papers = parsedPapers.filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
 
     console.log(`[OpenAlex] Author search "${authorName}" found ${papers.length} papers`);
@@ -620,9 +632,15 @@ export async function fetchByYear(
     }
 
     const data = await response.json();
-    const parsedPapers = await Promise.all(
-      (data.results || []).map((work: any) => parseOpenAlexWork(work))
-    );
+
+    // Parse papers sequentially to respect CORE API rate limits (25 requests/minute)
+    // Using Promise.all() would hit CORE with all papers simultaneously
+    const parsedPapers: (OpenAlexPaper | null)[] = [];
+    for (const work of (data.results || [])) {
+      const paper = await parseOpenAlexWork(work);
+      parsedPapers.push(paper);
+    }
+
     const papers = parsedPapers.filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
 
     console.log(`[OpenAlex] Fetched ${papers.length} papers from year ${year}`);
@@ -658,9 +676,15 @@ export async function fetchRecent(
     }
 
     const data = await response.json();
-    const parsedPapers = await Promise.all(
-      (data.results || []).map((work: any) => parseOpenAlexWork(work))
-    );
+
+    // Parse papers sequentially to respect CORE API rate limits (25 requests/minute)
+    // Using Promise.all() would hit CORE with all papers simultaneously
+    const parsedPapers: (OpenAlexPaper | null)[] = [];
+    for (const work of (data.results || [])) {
+      const paper = await parseOpenAlexWork(work);
+      parsedPapers.push(paper);
+    }
+
     const papers = parsedPapers.filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
 
     console.log(`[OpenAlex] Fetched ${papers.length} recent papers from last ${daysBack} days`);
@@ -848,9 +872,15 @@ export async function advancedSearch(params: OpenAlexSearchParams): Promise<Open
     }
 
     const data = await response.json();
-    const parsedPapers = await Promise.all(
-      (data.results || []).map((work: any) => parseOpenAlexWork(work))
-    );
+
+    // Parse papers sequentially to respect CORE API rate limits (25 requests/minute)
+    // Using Promise.all() would hit CORE with all papers simultaneously
+    const parsedPapers: (OpenAlexPaper | null)[] = [];
+    for (const work of (data.results || [])) {
+      const paper = await parseOpenAlexWork(work);
+      parsedPapers.push(paper);
+    }
+
     const papers = parsedPapers.filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
 
     console.log(`[OpenAlex] Advanced search found ${papers.length} papers`);
