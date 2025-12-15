@@ -442,25 +442,29 @@ async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
     const coreEnabled = process.env.ENABLE_CORE_ENRICHMENT === 'true';
     const shouldEnrich = coreEnabled && !isReliableSource && (isIeeeUrl(pdf_url) || !pdf_url || pdf_url.includes('doi.org'));
 
-    console.log(`[OpenAlex] "${title.substring(0, 50)}..." - PDF: ${pdf_url ? pdf_url.substring(0, 60) + '...' : 'NONE'}, Reliable: ${isReliableSource}, CORE: ${coreEnabled ? 'enabled' : 'disabled'}`);
+    console.log(`[OpenAlex] Paper: "${title.substring(0, 50)}..."`);
+    console.log(`[OpenAlex]   PDF URL: ${pdf_url ? pdf_url.substring(0, 80) + '...' : 'NONE'}`);
+    console.log(`[OpenAlex]   Reliable source: ${isReliableSource}, CORE enabled: ${coreEnabled}, Should enrich: ${shouldEnrich}`);
 
     if (shouldEnrich) {
       try {
         console.log(`[OpenAlex]   → Attempting CORE enrichment (DOI: ${work.doi || 'NONE'})`);
         const corePdfUrl = await enrichPdfUrlFromCore(work.doi, title);
         if (corePdfUrl) {
-          console.log(`[OpenAlex]   ✓ CORE found PDF: ${corePdfUrl.substring(0, 80)}...`);
+          console.log(`[OpenAlex]   ✓✓✓ CORE SUCCESS! Found PDF: ${corePdfUrl.substring(0, 80)}...`);
           // Add CORE URL to front of alternate list, or use as primary if none exists
           if (pdf_url) {
             alternate_pdf_urls = [corePdfUrl, ...alternate_pdf_urls];
+            console.log(`[OpenAlex]   → Added CORE URL to alternates (primary: ${pdf_url.substring(0, 50)}...)`);
           } else {
             pdf_url = corePdfUrl;
+            console.log(`[OpenAlex]   → Using CORE URL as primary PDF`);
           }
         } else {
           console.log(`[OpenAlex]   ✗ CORE found no PDF`);
         }
       } catch (error) {
-        console.warn('[OpenAlex]   ✗ CORE enrichment error:', error);
+        console.error('[OpenAlex]   ✗ CORE enrichment error:', error);
       }
     }
 
@@ -505,11 +509,42 @@ async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
       source: 'openalex' as const,
     };
 
-    console.log(`[OpenAlex]   → Parsed paper: ${result.id}, PDF: ${pdf_url ? 'YES' : 'NO'}, Alternates: ${alternate_pdf_urls.length}`);
+    console.log(`[OpenAlex]   ✓ Parsed successfully`);
+    console.log(`[OpenAlex]   Final PDF: ${pdf_url || 'NONE'}`);
+    console.log(`[OpenAlex]   Alternates: ${alternate_pdf_urls.length} URLs`);
+    if (alternate_pdf_urls.length > 0) {
+      console.log(`[OpenAlex]   Alternate URLs: ${alternate_pdf_urls.map(u => u.substring(0, 40)).join(', ')}`);
+    }
+    console.log(`[OpenAlex]   ════════════════════════════════════════`);
     return result;
   } catch (error) {
     console.error('Error parsing OpenAlex work:', error);
     return null;
+  }
+}
+
+/**
+ * Parse OpenAlex works array - uses sequential processing if CORE is enabled
+ */
+async function parseWorks(works: any[]): Promise<OpenAlexPaper[]> {
+  const coreEnabled = process.env.ENABLE_CORE_ENRICHMENT === 'true';
+
+  if (coreEnabled) {
+    console.log('[OpenAlex] CORE enrichment enabled - using sequential processing');
+    // Sequential processing to respect CORE rate limits
+    const parsedPapers: (OpenAlexPaper | null)[] = [];
+    for (const work of works) {
+      const paper = await parseOpenAlexWork(work);
+      parsedPapers.push(paper);
+    }
+    return parsedPapers.filter((p): p is OpenAlexPaper => p !== null);
+  } else {
+    console.log('[OpenAlex] CORE enrichment disabled - using parallel processing');
+    // Parallel processing for speed
+    const parsedPapers = await Promise.all(
+      works.map((work: any) => parseOpenAlexWork(work))
+    );
+    return parsedPapers.filter((p): p is OpenAlexPaper => p !== null);
   }
 }
 
@@ -545,13 +580,7 @@ export async function searchByKeyword(
     }
 
     const data = await response.json();
-
-    // Parse papers in parallel for speed (CORE enrichment is disabled by default)
-    // If CORE enrichment is enabled, this will hit rate limits - use sequential processing instead
-    const parsedPapers = await Promise.all(
-      (data.results || []).map((work: any) => parseOpenAlexWork(work))
-    );
-    const papers = parsedPapers.filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
+    const papers = await parseWorks(data.results || []);
 
     console.log(`[OpenAlex] Keyword search "${sanitizedQuery}" found ${papers.length} papers (meta: ${data.meta?.count || 'unknown'} total matches)`);
     return papers;
@@ -587,13 +616,7 @@ export async function searchByAuthor(
     }
 
     const data = await response.json();
-
-    // Parse papers in parallel for speed (CORE enrichment is disabled by default)
-    // If CORE enrichment is enabled, this will hit rate limits - use sequential processing instead
-    const parsedPapers = await Promise.all(
-      (data.results || []).map((work: any) => parseOpenAlexWork(work))
-    );
-    const papers = parsedPapers.filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
+    const papers = await parseWorks(data.results || []);
 
     console.log(`[OpenAlex] Author search "${authorName}" found ${papers.length} papers`);
     return papers;
@@ -626,13 +649,7 @@ export async function fetchByYear(
     }
 
     const data = await response.json();
-
-    // Parse papers in parallel for speed (CORE enrichment is disabled by default)
-    // If CORE enrichment is enabled, this will hit rate limits - use sequential processing instead
-    const parsedPapers = await Promise.all(
-      (data.results || []).map((work: any) => parseOpenAlexWork(work))
-    );
-    const papers = parsedPapers.filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
+    const papers = await parseWorks(data.results || []);
 
     console.log(`[OpenAlex] Fetched ${papers.length} papers from year ${year}`);
     return papers;
@@ -667,13 +684,7 @@ export async function fetchRecent(
     }
 
     const data = await response.json();
-
-    // Parse papers in parallel for speed (CORE enrichment is disabled by default)
-    // If CORE enrichment is enabled, this will hit rate limits - use sequential processing instead
-    const parsedPapers = await Promise.all(
-      (data.results || []).map((work: any) => parseOpenAlexWork(work))
-    );
-    const papers = parsedPapers.filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
+    const papers = await parseWorks(data.results || []);
 
     console.log(`[OpenAlex] Fetched ${papers.length} recent papers from last ${daysBack} days`);
     return papers;
@@ -860,13 +871,7 @@ export async function advancedSearch(params: OpenAlexSearchParams): Promise<Open
     }
 
     const data = await response.json();
-
-    // Parse papers in parallel for speed (CORE enrichment is disabled by default)
-    // If CORE enrichment is enabled, this will hit rate limits - use sequential processing instead
-    const parsedPapers = await Promise.all(
-      (data.results || []).map((work: any) => parseOpenAlexWork(work))
-    );
-    const papers = parsedPapers.filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
+    const papers = await parseWorks(data.results || []);
 
     console.log(`[OpenAlex] Advanced search found ${papers.length} papers`);
     return papers;
