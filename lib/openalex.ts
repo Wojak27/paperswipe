@@ -434,9 +434,13 @@ async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
       pdf_url.includes('medrxiv.org')
     );
 
-    // Enrich with CORE if URL is problematic (IEEE, missing, or other sources)
-    const shouldEnrich = !isReliableSource && (isIeeeUrl(pdf_url) || !pdf_url || pdf_url.includes('doi.org'));
-    console.log(`[OpenAlex] "${title.substring(0, 50)}..." - PDF: ${pdf_url ? pdf_url.substring(0, 60) + '...' : 'NONE'}, Reliable: ${isReliableSource}, Enrich: ${shouldEnrich}`);
+    // CORE enrichment is disabled by default to avoid rate limiting
+    // CORE API has strict rate limits (25 requests/minute free tier)
+    // Enable by setting ENABLE_CORE_ENRICHMENT=true in environment
+    const coreEnabled = process.env.ENABLE_CORE_ENRICHMENT === 'true';
+    const shouldEnrich = coreEnabled && !isReliableSource && (isIeeeUrl(pdf_url) || !pdf_url || pdf_url.includes('doi.org'));
+
+    console.log(`[OpenAlex] "${title.substring(0, 50)}..." - PDF: ${pdf_url ? pdf_url.substring(0, 60) + '...' : 'NONE'}, Reliable: ${isReliableSource}, CORE: ${coreEnabled ? 'enabled' : 'DISABLED'}`);
 
     if (shouldEnrich) {
       try {
