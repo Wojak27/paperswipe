@@ -24,6 +24,7 @@ export interface Paper {
   pdf_url: string;
   abs_url: string;
   code_url?: string;
+  doi?: string; // Digital Object Identifier for Unpaywall lookup
   // Additional fields from OpenAlex
   cited_by_count?: number;
   source?: 'arxiv' | 'openalex' | 'biorxiv' | 'medrxiv';
@@ -63,6 +64,7 @@ function convertOpenAlexToPaper(paper: openalex.OpenAlexPaper): Paper {
     pdf_url: paper.pdf_url,
     abs_url: paper.abs_url,
     code_url: paper.code_url,
+    doi: paper.doi,
     cited_by_count: paper.cited_by_count,
     source,
     venue: paper.venue || undefined,

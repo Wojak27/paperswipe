@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readFile } from 'fs/promises';
 import { join } from 'path';
+import { enrichPdfUrl as enrichPdfUrlFromUnpaywall } from '@/lib/unpaywall';
 
 // Map demo paper IDs to local PDF files
 const DEMO_PDFS: Record<string, string> = {
@@ -122,6 +123,7 @@ async function extractPdfUrlFromHtml(html: string, baseUrl: string): Promise<str
 async function fetchPDFWithRetry(
   paperId: string,
   fullPdfUrl?: string,
+  doi?: string,
   attempt: number = 1,
   redirectCount: number = 0
 ): Promise<ArrayBuffer> {
@@ -167,7 +169,7 @@ async function fetchPDFWithRetry(
         if (deepLink) {
           console.log(`[pdf-proxy] Found PDF deep link: ${deepLink}`);
           // Reset attempts for the new URL, but increment redirect count
-          return fetchPDFWithRetry(paperId, deepLink, 1, redirectCount + 1);
+          return fetchPDFWithRetry(paperId, deepLink, doi, 1, redirectCount + 1);
         } else {
           console.log(`[pdf-proxy] No PDF deep link found in HTML from ${source}`);
           // If it's IEEE and we failed to find a link in the stamp page, it might require JS.
@@ -190,12 +192,53 @@ async function fetchPDFWithRetry(
 
       console.error(`[pdf-proxy] Request failed (attempt ${attempt}/${maxAttempts}) from ${source}:`, statusCode, isRateLimit ? 'reCAPTCHA/rate limiting detected' : response.statusText);
 
-      // If we have attempts left and it's a rate limit error, retry with exponential backoff
-      if (attempt < maxAttempts && isRateLimit) {
+      // If it's a rate limit error, skip retries and try Unpaywall immediately
+      // No point retrying when we're rate limited - go straight to fallback
+      if (isRateLimit && doi) {
+        console.log(`[pdf-proxy] Rate limit detected, skipping retries and trying Unpaywall immediately for DOI: ${doi}`);
+        try {
+          const unpaywallPdfUrl = await enrichPdfUrlFromUnpaywall(doi);
+          if (unpaywallPdfUrl && unpaywallPdfUrl !== fullPdfUrl) {
+            console.log(`[pdf-proxy] Unpaywall found alternative PDF: ${unpaywallPdfUrl}`);
+            // Try fetching from Unpaywall URL (start fresh with attempt 1)
+            return fetchPDFWithRetry(paperId, unpaywallPdfUrl, doi, 1, 0);
+          } else {
+            console.log(`[pdf-proxy] Unpaywall did not find an alternative PDF`);
+          }
+        } catch (unpaywallError) {
+          console.error('[pdf-proxy] Unpaywall fallback failed:', unpaywallError);
+        }
+        // After trying Unpaywall for rate limit, fail immediately - no point retrying
+        console.log(`[pdf-proxy] Rate limit + no Unpaywall alternative, failing immediately`);
+        failedRequests.set(paperId, {
+          timestamp: Date.now(),
+          attempts: maxAttempts, // Mark as exhausted
+          nextRetryTime: Date.now() + (60 * 1000),
+        });
+        throw new Error(`${source} is temporarily unavailable (rate limiting) and no Unpaywall alternative found.`);
+      }
+
+      // For non-rate-limit errors, retry with exponential backoff if we have attempts left
+      if (attempt < maxAttempts && !isRateLimit) {
         const backoffDelay = Math.pow(2, attempt) * 1000; // 2s, 4s, 8s
         console.log(`[pdf-proxy] Retrying in ${backoffDelay}ms...`);
         await new Promise(resolve => setTimeout(resolve, backoffDelay));
-        return fetchPDFWithRetry(paperId, fullPdfUrl, attempt + 1, redirectCount);
+        return fetchPDFWithRetry(paperId, fullPdfUrl, doi, attempt + 1, redirectCount);
+      }
+
+      // Try Unpaywall as last resort for non-rate-limit errors
+      if (doi && attempt === maxAttempts && !isRateLimit) {
+        console.log(`[pdf-proxy] All attempts failed, trying Unpaywall as fallback for DOI: ${doi}`);
+        try {
+          const unpaywallPdfUrl = await enrichPdfUrlFromUnpaywall(doi);
+          if (unpaywallPdfUrl && unpaywallPdfUrl !== fullPdfUrl) {
+            console.log(`[pdf-proxy] Unpaywall found alternative PDF: ${unpaywallPdfUrl}`);
+            // Try fetching from Unpaywall URL (start fresh with attempt 1)
+            return fetchPDFWithRetry(paperId, unpaywallPdfUrl, doi, 1, 0);
+          }
+        } catch (unpaywallError) {
+          console.error('[pdf-proxy] Unpaywall fallback failed:', unpaywallError);
+        }
       }
 
       // Record failed request
@@ -221,12 +264,27 @@ async function fetchPDFWithRetry(
   } catch (error) {
     console.error(`[pdf-proxy] Error fetching PDF (attempt ${attempt}/${maxAttempts}):`, error);
 
+    // Try Unpaywall as last resort before failing
+    if (doi && attempt === maxAttempts && !fullPdfUrl?.includes('unpaywall.org')) {
+      console.log(`[pdf-proxy] All attempts failed, trying Unpaywall as final fallback for DOI: ${doi}`);
+      try {
+        const unpaywallPdfUrl = await enrichPdfUrlFromUnpaywall(doi);
+        if (unpaywallPdfUrl && unpaywallPdfUrl !== fullPdfUrl) {
+          console.log(`[pdf-proxy] Unpaywall found alternative PDF: ${unpaywallPdfUrl}`);
+          // Try fetching from Unpaywall URL (start fresh with attempt 1)
+          return fetchPDFWithRetry(paperId, unpaywallPdfUrl, doi, 1, 0);
+        }
+      } catch (unpaywallError) {
+        console.error('[pdf-proxy] Unpaywall fallback failed:', unpaywallError);
+      }
+    }
+
     // Retry on network errors
     if (attempt < maxAttempts) {
       const backoffDelay = Math.pow(2, attempt) * 1000;
       console.log(`[pdf-proxy] Retrying in ${backoffDelay}ms...`);
       await new Promise(resolve => setTimeout(resolve, backoffDelay));
-      return fetchPDFWithRetry(paperId, fullPdfUrl, attempt + 1, redirectCount);
+      return fetchPDFWithRetry(paperId, fullPdfUrl, doi, attempt + 1, redirectCount);
     }
 
     throw error;
@@ -237,6 +295,7 @@ export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const paperId = searchParams.get('paperId');
   const pdfUrl = searchParams.get('pdfUrl');
+  const doi = searchParams.get('doi');
 
   if (!paperId) {
     return NextResponse.json(
@@ -303,7 +362,7 @@ export async function GET(request: NextRequest) {
       // Add to queue with rate limiting
       requestQueue.push(async () => {
         try {
-          const result = await fetchPDFWithRetry(paperId, pdfUrl || undefined);
+          const result = await fetchPDFWithRetry(paperId, pdfUrl || undefined, doi || undefined);
           resolve(result);
         } catch (error) {
           console.error('[pdf-proxy] Error in queue processing:', error);

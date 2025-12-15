@@ -16,7 +16,7 @@
  */
 
 import { normalizeArxivId } from './ids';
-import { enrichPdfUrl as enrichPdfUrlFromCore } from './core';
+import { enrichPdfUrl as enrichPdfUrlFromUnpaywall } from './unpaywall';
 
 export interface OpenAlexPaper {
   id: string;
@@ -436,35 +436,36 @@ async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
       pdf_url.includes('medrxiv.org')
     );
 
-    // CORE enrichment is disabled by default because it's too slow for real-time requests
-    // Even with sequential processing, enriching 50 papers takes 2+ minutes
-    // Enable by setting ENABLE_CORE_ENRICHMENT=true in environment
-    const coreEnabled = process.env.ENABLE_CORE_ENRICHMENT === 'true';
-    const shouldEnrich = coreEnabled && !isReliableSource && (isIeeeUrl(pdf_url) || !pdf_url || pdf_url.includes('doi.org'));
+    // Unpaywall enrichment: enabled by default for papers without reliable PDF sources
+    // Unpaywall is fast (no rate limits), reliable, and finds many open access PDFs
+    // Disable by setting ENABLE_UNPAYWALL_ENRICHMENT=false in environment
+    const unpaywallEnabled = process.env.ENABLE_UNPAYWALL_ENRICHMENT !== 'false';
+    const shouldEnrich = unpaywallEnabled && !isReliableSource && work.doi;
 
     console.log(`[OpenAlex] Paper: "${title.substring(0, 50)}..."`);
     console.log(`[OpenAlex]   PDF URL: ${pdf_url ? pdf_url.substring(0, 80) + '...' : 'NONE'}`);
-    console.log(`[OpenAlex]   Reliable source: ${isReliableSource}, CORE enabled: ${coreEnabled}, Should enrich: ${shouldEnrich}`);
+    console.log(`[OpenAlex]   Reliable source: ${isReliableSource}, Unpaywall enabled: ${unpaywallEnabled}, Should enrich: ${shouldEnrich}`);
 
     if (shouldEnrich) {
       try {
-        console.log(`[OpenAlex]   → Attempting CORE enrichment (DOI: ${work.doi || 'NONE'})`);
-        const corePdfUrl = await enrichPdfUrlFromCore(work.doi, title);
-        if (corePdfUrl) {
-          console.log(`[OpenAlex]   ✓✓✓ CORE SUCCESS! Found PDF: ${corePdfUrl.substring(0, 80)}...`);
-          // Add CORE URL to front of alternate list, or use as primary if none exists
+        console.log(`[OpenAlex]   → Attempting Unpaywall enrichment (DOI: ${work.doi})`);
+        const unpaywallPdfUrl = await enrichPdfUrlFromUnpaywall(work.doi);
+        if (unpaywallPdfUrl) {
+          console.log(`[OpenAlex]   ✓✓✓ UNPAYWALL SUCCESS! Found PDF: ${unpaywallPdfUrl.substring(0, 80)}...`);
+          // SWAP PRIORITY: Make Unpaywall primary, move unreliable OpenAlex URL to alternates
           if (pdf_url) {
-            alternate_pdf_urls = [corePdfUrl, ...alternate_pdf_urls];
-            console.log(`[OpenAlex]   → Added CORE URL to alternates (primary: ${pdf_url.substring(0, 50)}...)`);
+            alternate_pdf_urls = [pdf_url, ...alternate_pdf_urls];
+            pdf_url = unpaywallPdfUrl;
+            console.log(`[OpenAlex]   → REPLACED unreliable URL with Unpaywall as primary`);
           } else {
-            pdf_url = corePdfUrl;
-            console.log(`[OpenAlex]   → Using CORE URL as primary PDF`);
+            pdf_url = unpaywallPdfUrl;
+            console.log(`[OpenAlex]   → Using Unpaywall URL as primary PDF`);
           }
         } else {
-          console.log(`[OpenAlex]   ✗ CORE found no PDF`);
+          console.log(`[OpenAlex]   ✗ Unpaywall found no PDF`);
         }
       } catch (error) {
-        console.error('[OpenAlex]   ✗ CORE enrichment error:', error);
+        console.error('[OpenAlex]   ✗ Unpaywall enrichment error:', error);
       }
     }
 
@@ -524,28 +525,18 @@ async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
 }
 
 /**
- * Parse OpenAlex works array - uses sequential processing if CORE is enabled
+ * Parse OpenAlex works array - uses parallel processing for speed
+ * Unpaywall has no rate limiting issues, so we can process all papers concurrently
  */
 async function parseWorks(works: any[]): Promise<OpenAlexPaper[]> {
-  const coreEnabled = process.env.ENABLE_CORE_ENRICHMENT === 'true';
+  console.log('[OpenAlex] Using parallel processing for fast paper parsing');
 
-  if (coreEnabled) {
-    console.log('[OpenAlex] CORE enrichment enabled - using sequential processing');
-    // Sequential processing to respect CORE rate limits
-    const parsedPapers: (OpenAlexPaper | null)[] = [];
-    for (const work of works) {
-      const paper = await parseOpenAlexWork(work);
-      parsedPapers.push(paper);
-    }
-    return parsedPapers.filter((p): p is OpenAlexPaper => p !== null);
-  } else {
-    console.log('[OpenAlex] CORE enrichment disabled - using parallel processing');
-    // Parallel processing for speed
-    const parsedPapers = await Promise.all(
-      works.map((work: any) => parseOpenAlexWork(work))
-    );
-    return parsedPapers.filter((p): p is OpenAlexPaper => p !== null);
-  }
+  // Parallel processing for speed - Unpaywall has generous 100k/day limit
+  const parsedPapers = await Promise.all(
+    works.map((work: any) => parseOpenAlexWork(work))
+  );
+
+  return parsedPapers.filter((p): p is OpenAlexPaper => p !== null);
 }
 
 /**

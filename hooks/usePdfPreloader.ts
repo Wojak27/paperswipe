@@ -65,11 +65,20 @@ export function usePdfPreloader({
         (async () => {
           try {
             await pdfCache.getOrFetch(paperId, async () => {
-              // Fetch PDF directly from source
-              const response = await fetch(paper.pdf_url, {
+              // Fetch PDF via proxy to avoid CORS issues
+              const proxyParams = new URLSearchParams({
+                paperId: paperId,
+                pdfUrl: paper.pdf_url,
+              });
+
+              // Add DOI if available for Unpaywall fallback
+              if (paper.doi) {
+                proxyParams.append('doi', paper.doi);
+              }
+
+              const proxyUrl = `/api/pdf-proxy?${proxyParams.toString()}`;
+              const response = await fetch(proxyUrl, {
                 signal: controller.signal,
-                mode: 'cors',
-                credentials: 'omit',
               });
 
               if (!response.ok) {

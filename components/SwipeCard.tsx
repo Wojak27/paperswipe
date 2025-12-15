@@ -172,15 +172,25 @@ export default function SwipeCard({
           const blob = await pdfCache.getOrFetch(cacheKey, async () => {
             console.log(`[SwipeCard] Fetching PDF from source ${urlIndex + 1}/${allPdfUrls.length}: ${currentPdfUrl}`);
 
-            // Fetch PDF directly from source (client-side)
-            console.log(`[SwipeCard] Fetching PDF directly: ${currentPdfUrl}`);
-            const response = await fetch(currentPdfUrl, {
-              mode: 'cors',
-              credentials: 'omit',
+            // Use PDF proxy to avoid CORS issues
+            const proxyParams = new URLSearchParams({
+              paperId: paper.id,
+              pdfUrl: currentPdfUrl,
             });
 
+            // Add DOI if available for Unpaywall fallback
+            if (paper.doi) {
+              proxyParams.append('doi', paper.doi);
+            }
+
+            const proxyUrl = `/api/pdf-proxy?${proxyParams.toString()}`;
+            console.log(`[SwipeCard] Fetching PDF via proxy: ${proxyUrl}`);
+
+            const response = await fetch(proxyUrl);
+
             if (!response.ok) {
-              throw new Error(`Failed to fetch PDF: ${response.status} ${response.statusText}`);
+              const errorText = await response.text().catch(() => 'Unknown error');
+              throw new Error(`Failed to fetch PDF: ${response.status} ${errorText}`);
             }
 
             const contentType = response.headers.get('content-type');
@@ -189,7 +199,7 @@ export default function SwipeCard({
               throw new Error(`Not a PDF: ${contentType}`);
             }
 
-            console.log(`[SwipeCard] PDF fetched successfully`);
+            console.log(`[SwipeCard] PDF fetched successfully via proxy`);
             return await response.blob();
           });
 
