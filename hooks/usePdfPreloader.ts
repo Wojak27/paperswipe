@@ -64,11 +64,12 @@ export function usePdfPreloader({
         // Preload asynchronously without blocking
         (async () => {
           try {
-            const pdfUrl = `/api/pdf-proxy?paperId=${paperId}&pdfUrl=${encodeURIComponent(paper.pdf_url)}`;
-
             await pdfCache.getOrFetch(paperId, async () => {
-              const response = await fetch(pdfUrl, {
+              // Fetch PDF directly from source
+              const response = await fetch(paper.pdf_url, {
                 signal: controller.signal,
+                mode: 'cors',
+                credentials: 'omit',
               });
 
               if (!response.ok) {

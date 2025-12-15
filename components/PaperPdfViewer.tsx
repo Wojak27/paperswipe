@@ -40,11 +40,10 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
     return undefined;
   };
 
-  // Use proxy for PDF URL to avoid CORS issues and handle rate limiting
-  // Prioritize local storage path if available
+  // Prioritize local storage path if available, otherwise use direct PDF URL
   const pdfUrl = paper.pdf_path
     ? getStorageUrl(paper.pdf_path)
-    : `/api/pdf-proxy?paperId=${paper.id}&pdfUrl=${encodeURIComponent(paper.pdf_url)}`;
+    : paper.pdf_url;
 
   // Load preference from localStorage
   useEffect(() => {

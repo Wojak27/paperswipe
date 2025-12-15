@@ -38,32 +38,55 @@ export interface OpenAlexPaper {
 }
 
 /**
- * Extract PDF URL from OpenAlex work
+ * Check if URL is from IEEE (which requires browser/reCAPTCHA)
+ */
+function isIeeeUrl(url: string): boolean {
+  return url.includes('ieeexplore.ieee.org') ||
+         url.includes('doi.org/10.1109/') ||
+         url.includes('doi.ieeecomputersociety.org');
+}
+
+/**
+ * Extract PDF URL from OpenAlex work, avoiding IEEE URLs when possible
  */
 function getPdfUrl(work: any): string {
-  // Try best OA location first
+  const candidateUrls: string[] = [];
+
+  // Collect all possible PDF URLs
   if (work.best_oa_location?.pdf_url) {
-    return work.best_oa_location.pdf_url;
+    candidateUrls.push(work.best_oa_location.pdf_url);
   }
 
-  // Try primary location
   if (work.primary_location?.pdf_url) {
-    return work.primary_location.pdf_url;
+    candidateUrls.push(work.primary_location.pdf_url);
   }
 
-  // Try locations array
   if (work.locations && Array.isArray(work.locations)) {
-    for (const loc of work.locations) {
-      if (loc.pdf_url) return loc.pdf_url;
-    }
+    work.locations.forEach((loc: any) => {
+      if (loc.pdf_url) {
+        candidateUrls.push(loc.pdf_url);
+      }
+    });
   }
 
-  // Fallback to arXiv PDF URL if arXiv ID available
+  // Prefer arXiv if available (most reliable)
   if (work.ids?.arxiv) {
-    return `https://arxiv.org/pdf/${work.ids.arxiv}.pdf`;
+    const arxivUrl = `https://arxiv.org/pdf/${work.ids.arxiv}.pdf`;
+    candidateUrls.unshift(arxivUrl); // Add to front
   }
 
-  // Fallback to DOI PDF (might not work for all)
+  // Filter and prioritize: non-IEEE URLs first
+  const nonIeeeUrls = candidateUrls.filter(url => !isIeeeUrl(url));
+  const ieeeUrls = candidateUrls.filter(url => isIeeeUrl(url));
+
+  // Return first non-IEEE URL, or first IEEE URL if no alternatives
+  if (nonIeeeUrls.length > 0) {
+    return nonIeeeUrls[0];
+  } else if (ieeeUrls.length > 0) {
+    return ieeeUrls[0];
+  }
+
+  // Last resort: try DOI
   if (work.doi) {
     if (work.doi.startsWith('http')) {
       return work.doi;
@@ -75,7 +98,7 @@ function getPdfUrl(work: any): string {
 }
 
 /**
- * Extract all unique PDF URLs from OpenAlex work
+ * Extract all unique PDF URLs from OpenAlex work, sorted with non-IEEE URLs first
  */
 function getAlternatePdfUrls(work: any): string[] {
   const urls = new Set<string>();
@@ -112,7 +135,12 @@ function getAlternatePdfUrls(work: any): string[] {
     addUrl(doiUrl);
   }
 
-  return Array.from(urls);
+  // Sort: non-IEEE URLs first, then IEEE URLs
+  const urlArray = Array.from(urls);
+  const nonIeee = urlArray.filter(url => !isIeeeUrl(url));
+  const ieee = urlArray.filter(url => isIeeeUrl(url));
+
+  return [...nonIeee, ...ieee];
 }
 
 /**

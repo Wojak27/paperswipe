@@ -171,32 +171,25 @@ export default function SwipeCard({
           
           const blob = await pdfCache.getOrFetch(cacheKey, async () => {
             console.log(`[SwipeCard] Fetching PDF from source ${urlIndex + 1}/${allPdfUrls.length}: ${currentPdfUrl}`);
-            
-            // 1. Try direct fetch (client-side) first to save server bandwidth
-            try {
-              console.log(`[SwipeCard] Attempting direct fetch: ${currentPdfUrl}`);
-              const directResponse = await fetch(currentPdfUrl, { mode: 'cors' });
-              if (directResponse.ok) {
-                const contentType = directResponse.headers.get('content-type');
-                if (contentType && contentType.includes('application/pdf')) {
-                  console.log(`[SwipeCard] Direct fetch successful`);
-                  return await directResponse.blob();
-                }
-              }
-              console.warn(`[SwipeCard] Direct fetch failed or not PDF (status: ${directResponse.status})`);
-            } catch (directError) {
-              console.warn(`[SwipeCard] Direct fetch failed (likely CORS), falling back to proxy:`, directError);
-            }
 
-            // 2. Fallback to proxy
-            console.log(`[SwipeCard] Falling back to proxy for: ${currentPdfUrl}`);
-            const pdfUrl = `/api/pdf-proxy?paperId=${paper.id}&pdfUrl=${encodeURIComponent(currentPdfUrl)}`;
-            const response = await fetch(pdfUrl);
+            // Fetch PDF directly from source (client-side)
+            console.log(`[SwipeCard] Fetching PDF directly: ${currentPdfUrl}`);
+            const response = await fetch(currentPdfUrl, {
+              mode: 'cors',
+              credentials: 'omit',
+            });
 
             if (!response.ok) {
-              throw new Error(`Failed to fetch PDF: ${response.status}`);
+              throw new Error(`Failed to fetch PDF: ${response.status} ${response.statusText}`);
             }
 
+            const contentType = response.headers.get('content-type');
+            if (contentType && !contentType.includes('application/pdf')) {
+              console.warn(`[SwipeCard] Response is not a PDF (${contentType}), trying next alternate URL`);
+              throw new Error(`Not a PDF: ${contentType}`);
+            }
+
+            console.log(`[SwipeCard] PDF fetched successfully`);
             return await response.blob();
           });
 
