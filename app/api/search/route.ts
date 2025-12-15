@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { fetchById, ArxivPaper, searchByKeyword, convertDatabasePaperToArxiv } from '@/lib/arxiv';
+import { fetchById, ArxivPaper, searchByKeyword, convertDatabasePaperToArxiv } from '@/lib/papers';
 
 export const runtime = 'nodejs';
 
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
 
     const body = await request.json();
-    const { query, maxResults = 5, sortBy = 'relevance' } = body;
+    const { query, maxResults = 5, sortBy = 'relevance', sources = [] } = body;
 
     if (!query || query.trim().length < 2) {
       return NextResponse.json({
@@ -72,8 +72,9 @@ export async function POST(request: NextRequest) {
 
     // DATABASE-FIRST APPROACH: Try to search database before hitting arXiv API
     // This dramatically reduces API calls and improves response time
-    // BUT: If sorting by citations (relevance), we must skip DB to get global top papers
-    const shouldCheckDb = sortBy === 'date';
+    // BUT: If sorting by citations (relevance) OR filtering by source, we must skip DB to get global results
+    // OpenAlex is the source of truth for citations and multi-source filtering
+    const shouldCheckDb = sortBy === 'date' && (!sources || sources.length === 0);
 
     if (shouldCheckDb) {
       try {
@@ -111,11 +112,11 @@ export async function POST(request: NextRequest) {
       if (categoryMatch && sortBy === 'date') {
         // For category-based searches with date sorting, use the specialized function
         const categories = categoryMatch[1].split(' OR ').map((c: string) => c.replace('cat:', '').trim());
-        const { fetchRecentByCategoriesPaginated } = await import('@/lib/arxiv');
+        const { fetchRecentByCategoriesPaginated } = await import('@/lib/papers');
         papers = await fetchRecentByCategoriesPaginated(categories, fetchMaxResults, 0);
       } else {
         // For keyword queries, use searchByKeyword with appropriate sorting
-        papers = await searchByKeyword(query, undefined, fetchMaxResults, 0, undefined, arxivSortBy);
+        papers = await searchByKeyword(query, undefined, fetchMaxResults, 0, undefined, arxivSortBy, sources);
       }
     }
 
@@ -148,8 +149,15 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Filter out seen papers
-    const filteredPapers = papers.filter(p => !seenPaperIds.includes(p.id));
+    // Filter out seen papers AND papers without valid abstracts
+    const filteredPapers = papers.filter(p => {
+      // Must have abstract with reasonable length (e.g. > 50 chars)
+      const hasAbstract = p.abstract && p.abstract.trim().length > 50;
+      // Must not be seen
+      const notSeen = !seenPaperIds.includes(p.id);
+
+      return hasAbstract && notSeen;
+    });
 
     // Return the requested number of papers
     const finalPapers = filteredPapers.slice(0, maxResults);

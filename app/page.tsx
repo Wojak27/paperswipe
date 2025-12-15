@@ -20,7 +20,7 @@ import SimpleSwipeCard, {
 } from "@/components/SimpleSwipeCard";
 import AnimatedText from "@/components/AnimatedText";
 import LandingChatbot from "@/components/LandingChatbot";
-import { ArxivPaper } from "@/lib/arxiv";
+import { ArxivPaper } from "@/lib/papers";
 import { PDFCacheProvider } from "@/lib/pdfCache";
 
 const DEMO_PAPERS: ArxivPaper[] = [

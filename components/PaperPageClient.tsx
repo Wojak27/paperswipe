@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { ExternalLink, GitBranch, Bot, ChevronDown, ChevronUp, Check } from 'lucide-react';
 import Image from 'next/image';
-import { ArxivPaper } from '@/lib/arxiv';
+import { ArxivPaper } from '@/lib/papers';
 import { extractRepositoryLinks, getRepoDisplayName } from '@/lib/extractRepositoryLinks';
 import AuthGateModal from './AuthGateModal';
 import PaperPdfViewer from './PaperPdfViewer';

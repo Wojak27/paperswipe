@@ -1,6 +1,6 @@
 import DeckTabs from "@/components/DeckTabs";
 import DeckSmartLoader from "@/components/DeckSmartLoader";
-import { ArxivPaper } from "@/lib/arxiv";
+import { ArxivPaper } from "@/lib/papers";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {

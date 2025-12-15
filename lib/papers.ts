@@ -2,18 +2,18 @@ import { normalizeArxivId } from './ids';
 import * as openalex from './openalex';
 
 /**
- * Backward compatibility layer for arXiv API
- * Now powered by OpenAlex for broader paper coverage and better availability
+ * Paper API - Unified interface for academic paper discovery
+ * Powered by OpenAlex for broad coverage and scalability
  *
- * This module maintains the same interface as the original arXiv module,
- * but uses OpenAlex as the underlying data source. OpenAlex provides:
+ * This module provides a unified interface for fetching academic papers
+ * from multiple sources using OpenAlex as the backend. OpenAlex provides:
  * - 100,000 requests per day (vs arXiv's 3 requests per second)
- * - Coverage of papers from arXiv, PubMed, CrossRef, and more
+ * - Coverage of papers from arXiv, bioRxiv, medRxiv, PubMed, CrossRef, and more
  * - No authentication required
- * - Better metadata and citation information
+ * - Rich metadata including citations, venues, and topics
  */
 
-export interface ArxivPaper {
+export interface Paper {
   id: string;
   version: number;
   title: string;
@@ -29,12 +29,16 @@ export interface ArxivPaper {
   source?: 'arxiv' | 'openalex' | 'biorxiv' | 'medrxiv';
   venue?: string; // Conference, journal, or preprint server name
   topics?: Array<{ name: string; score: number }>;
+  alternate_pdf_urls?: string[]; // Backup URLs if primary fails
 }
 
+// Backward compatibility alias
+export type ArxivPaper = Paper;
+
 /**
- * Convert OpenAlex paper to ArxivPaper format for backward compatibility
+ * Convert OpenAlex paper to Paper format
  */
-function convertOpenAlexToArxiv(paper: openalex.OpenAlexPaper): ArxivPaper {
+function convertOpenAlexToPaper(paper: openalex.OpenAlexPaper): Paper {
   // Extract version from arxiv_id if available, otherwise default to 1
   const version = paper.arxiv_id ? (parseInt(paper.arxiv_id.split('v')[1] || '1', 10) || 1) : 1;
 
@@ -63,14 +67,15 @@ function convertOpenAlexToArxiv(paper: openalex.OpenAlexPaper): ArxivPaper {
     source,
     venue: paper.venue || undefined,
     topics: paper.topics,
+    alternate_pdf_urls: paper.alternate_pdf_urls,
   };
 }
 
 /**
- * Convert database paper to ArxivPaper format
- * Handles the mapping from database column names (citation_count) to ArxivPaper interface field names (cited_by_count)
+ * Convert database paper to Paper format
+ * Handles the mapping from database column names (citation_count) to Paper interface field names (cited_by_count)
  */
-export function convertDatabasePaperToArxiv(dbPaper: any): ArxivPaper {
+export function convertDatabasePaper(dbPaper: any): Paper {
   // Extract version from ID if it contains version suffix (e.g., "2301.12345v1")
   const version = dbPaper.version || 1;
 
@@ -104,6 +109,9 @@ export function convertDatabasePaperToArxiv(dbPaper: any): ArxivPaper {
   };
 }
 
+// Backward compatibility alias
+export const convertDatabasePaperToArxiv = convertDatabasePaper;
+
 /**
  * Fetch papers from OpenAlex by category with pagination support
  * Note: OpenAlex doesn't have category filtering like arXiv, so we search by keywords
@@ -112,7 +120,7 @@ export async function fetchRecentByCategoriesPaginated(
   categories: string[],
   maxResults = 20,
   start = 0
-): Promise<ArxivPaper[]> {
+): Promise<Paper[]> {
   // For backward compatibility, we'll search by category keywords
   // Maps arXiv categories to OpenAlex search terms
   const categoryKeywords = categories
@@ -134,7 +142,7 @@ export async function fetchRecentByCategoriesPaginated(
 
     return papers
       .slice(start % 200, (start % 200) + maxResults)
-      .map(convertOpenAlexToArxiv);
+      .map(convertOpenAlexToPaper);
   } catch (error) {
     console.error('[arXiv] Error fetching papers by categories:', error);
     return [];
@@ -147,7 +155,7 @@ export async function fetchRecentByCategoriesPaginated(
 export async function fetchRecentByCategories(
   categories: string[],
   maxResults = 100
-): Promise<ArxivPaper[]> {
+): Promise<Paper[]> {
   const categoryKeywords = categories
     .map(cat => getCategoryKeyword(cat))
     .filter(Boolean)
@@ -165,7 +173,7 @@ export async function fetchRecentByCategories(
     });
 
     console.log(`[arXiv] Fetched ${papers.length} papers for categories ${categories.join(',')}`);
-    return papers.map(convertOpenAlexToArxiv);
+    return papers.map(convertOpenAlexToPaper);
   } catch (error) {
     console.error('Error fetching from arXiv:', error);
     return [];
@@ -176,7 +184,7 @@ export async function fetchRecentByCategories(
  * Fetch a single paper by ID from OpenAlex
  * Tries arXiv ID first, then falls back to OpenAlex ID
  */
-export async function fetchById(arxivId: string): Promise<ArxivPaper | null> {
+export async function fetchById(arxivId: string): Promise<Paper | null> {
   const normalizedId = normalizeArxivId(arxivId);
   if (!normalizedId) return null;
 
@@ -184,13 +192,13 @@ export async function fetchById(arxivId: string): Promise<ArxivPaper | null> {
     // Try to fetch by arXiv ID
     const paper = await openalex.fetchByArxivId(normalizedId);
     if (paper) {
-      return convertOpenAlexToArxiv(paper);
+      return convertOpenAlexToPaper(paper);
     }
 
     // Fallback: try as OpenAlex ID
     const paper2 = await openalex.fetchById(normalizedId);
     if (paper2) {
-      return convertOpenAlexToArxiv(paper2);
+      return convertOpenAlexToPaper(paper2);
     }
 
     return null;
@@ -203,7 +211,7 @@ export async function fetchById(arxivId: string): Promise<ArxivPaper | null> {
 /**
  * Fetch multiple papers by IDs (batch fetch)
  */
-export async function fetchByIds(arxivIds: string[]): Promise<ArxivPaper[]> {
+export async function fetchByIds(arxivIds: string[]): Promise<Paper[]> {
   const normalizedIds = arxivIds
     .map(normalizeArxivId)
     .filter((id): id is string => id !== null);
@@ -211,7 +219,7 @@ export async function fetchByIds(arxivIds: string[]): Promise<ArxivPaper[]> {
   if (normalizedIds.length === 0) return [];
 
   try {
-    const papers: ArxivPaper[] = [];
+    const papers: Paper[] = [];
 
     for (const id of normalizedIds) {
       const paper = await fetchById(id);
@@ -237,8 +245,9 @@ export async function searchByKeyword(
   maxResults = 50,
   start = 0,
   sinceDate?: Date,
-  sortBy: 'relevance' | 'lastUpdatedDate' | 'submittedDate' | 'citations' = 'relevance'
-): Promise<ArxivPaper[]> {
+  sortBy: 'relevance' | 'lastUpdatedDate' | 'submittedDate' | 'citations' = 'relevance',
+  sources?: string[]
+): Promise<Paper[]> {
   const sanitizedQuery = query
     .replace(/["'""`´''""]/g, '')
     .trim();
@@ -277,11 +286,12 @@ export async function searchByKeyword(
       page: Math.floor(start / 200) + 1,
       sortBy: oaSortBy as any,
       sinceDate,
+      sources,
     });
 
     const result = papers
       .slice(start % 200, (start % 200) + maxResults)
-      .map(convertOpenAlexToArxiv);
+      .map(convertOpenAlexToPaper);
 
     console.log(`[arXiv] Keyword search "${query}" found ${result.length} papers`);
     return result;
@@ -298,7 +308,7 @@ export async function searchByAuthor(
   authorName: string,
   maxResults = 50,
   start = 0
-): Promise<ArxivPaper[]> {
+): Promise<Paper[]> {
   try {
     const papers = await openalex.searchByAuthor(
       authorName,
@@ -308,7 +318,7 @@ export async function searchByAuthor(
 
     const result = papers
       .slice(start % 200, (start % 200) + maxResults)
-      .map(convertOpenAlexToArxiv);
+      .map(convertOpenAlexToPaper);
 
     console.log(`[arXiv] Author search "${authorName}" found ${result.length} papers`);
     return result;
@@ -330,7 +340,7 @@ export interface ArxivSearchParams {
   start?: number;
 }
 
-export async function advancedSearch(params: ArxivSearchParams): Promise<ArxivPaper[]> {
+export async function advancedSearch(params: ArxivSearchParams): Promise<Paper[]> {
   const {
     keywords,
     author,
@@ -373,7 +383,7 @@ export async function advancedSearch(params: ArxivSearchParams): Promise<ArxivPa
 
     const result = papers
       .slice(start % 200, (start % 200) + maxResults)
-      .map(convertOpenAlexToArxiv);
+      .map(convertOpenAlexToPaper);
 
     console.log(`[arXiv] Advanced search found ${result.length} papers`);
     return result;
@@ -390,33 +400,174 @@ function getCategoryKeyword(category: string): string {
   const categoryMap: Record<string, string> = {
     // Computer Science
     'cs.AI': 'artificial intelligence',
-    'cs.LG': 'machine learning',
+    'cs.AR': 'hardware architecture',
+    'cs.CC': 'computational complexity',
+    'cs.CE': 'computational engineering',
+    'cs.CG': 'computational geometry',
     'cs.CL': 'natural language processing',
+    'cs.CR': 'cryptography security',
     'cs.CV': 'computer vision',
-    'cs.NE': 'neural networks',
-    'cs.DB': 'database',
-    'cs.CR': 'security',
-    'cs.DC': 'distributed systems',
+    'cs.CY': 'computers society',
+    'cs.DB': 'databases',
+    'cs.DC': 'distributed computing',
+    'cs.DL': 'digital libraries',
+    'cs.DM': 'discrete mathematics',
+    'cs.DS': 'data structures algorithms',
+    'cs.ET': 'emerging technologies',
+    'cs.FL': 'formal languages',
+    'cs.GL': 'computer science literature',
+    'cs.GR': 'graphics',
+    'cs.GT': 'game theory',
+    'cs.HC': 'human computer interaction',
     'cs.IR': 'information retrieval',
+    'cs.IT': 'information theory',
+    'cs.LG': 'machine learning',
+    'cs.LO': 'logic computer science',
+    'cs.MA': 'multiagent systems',
+    'cs.MM': 'multimedia',
+    'cs.MS': 'mathematical software',
+    'cs.NA': 'numerical analysis',
+    'cs.NE': 'neural networks evolutionary computing',
+    'cs.NI': 'networking internet',
+    'cs.OH': 'computer science',
+    'cs.OS': 'operating systems',
+    'cs.PF': 'performance',
+    'cs.PL': 'programming languages',
     'cs.RO': 'robotics',
+    'cs.SC': 'symbolic computation',
+    'cs.SD': 'sound audio',
+    'cs.SE': 'software engineering',
+    'cs.SI': 'social networks',
+    'cs.SY': 'systems control',
+
+    // Economics
+    'econ.EM': 'econometrics',
+    'econ.GN': 'economics',
+    'econ.TH': 'economic theory',
+
+    // Electrical Engineering
+    'eess.AS': 'audio speech processing',
+    'eess.IV': 'image video processing',
+    'eess.SP': 'signal processing',
+    'eess.SY': 'systems control',
 
     // Mathematics
-    'math.ST': 'statistics',
-    'math.NA': 'numerical analysis',
+    'math.AC': 'commutative algebra',
+    'math.AG': 'algebraic geometry',
+    'math.AP': 'analysis PDEs',
+    'math.AT': 'algebraic topology',
+    'math.CA': 'classical analysis ODEs',
+    'math.CO': 'combinatorics',
+    'math.CT': 'category theory',
+    'math.CV': 'complex variables',
+    'math.DG': 'differential geometry',
+    'math.DS': 'dynamical systems',
+    'math.FA': 'functional analysis',
     'math.GM': 'mathematics',
+    'math.GN': 'general topology',
+    'math.GR': 'group theory',
+    'math.GT': 'geometric topology',
+    'math.HO': 'history mathematics',
+    'math.IT': 'information theory',
+    'math.KT': 'K-theory homology',
+    'math.LO': 'mathematical logic',
+    'math.MG': 'metric geometry',
+    'math.MP': 'mathematical physics',
+    'math.NA': 'numerical analysis',
+    'math.NT': 'number theory',
+    'math.OA': 'operator algebras',
+    'math.OC': 'optimization control',
+    'math.PR': 'probability',
+    'math.QA': 'quantum algebra',
+    'math.RA': 'rings algebras',
+    'math.RT': 'representation theory',
+    'math.SG': 'symplectic geometry',
+    'math.SP': 'spectral theory',
+    'math.ST': 'statistics theory',
 
     // Physics
-    'quant-ph': 'quantum physics',
+    'astro-ph.CO': 'cosmology astrophysics',
+    'astro-ph.EP': 'planetary astrophysics',
+    'astro-ph.GA': 'galaxies astrophysics',
+    'astro-ph.HE': 'high energy astrophysics',
+    'astro-ph.IM': 'astrophysics instrumentation',
+    'astro-ph.SR': 'stellar astrophysics',
+    'cond-mat.dis-nn': 'disordered systems neural networks',
+    'cond-mat.mes-hall': 'mesoscale nanoscale physics',
+    'cond-mat.mtrl-sci': 'materials science',
+    'cond-mat.other': 'condensed matter',
+    'cond-mat.quant-gas': 'quantum gases',
+    'cond-mat.soft': 'soft condensed matter',
+    'cond-mat.stat-mech': 'statistical mechanics',
+    'cond-mat.str-el': 'strongly correlated electrons',
+    'cond-mat.supr-con': 'superconductivity',
+    'gr-qc': 'general relativity quantum cosmology',
+    'hep-ex': 'high energy physics experiment',
+    'hep-lat': 'lattice field theory',
+    'hep-ph': 'high energy physics phenomenology',
+    'hep-th': 'high energy physics theory',
+    'math-ph': 'mathematical physics',
+    'nlin.AO': 'adaptation self-organizing',
+    'nlin.CD': 'chaotic dynamics',
+    'nlin.CG': 'cellular automata',
+    'nlin.PS': 'pattern formation solitons',
+    'nlin.SI': 'integrable systems',
+    'nucl-ex': 'nuclear experiment',
+    'nucl-th': 'nuclear theory',
+    'physics.acc-ph': 'accelerator physics',
+    'physics.ao-ph': 'atmospheric oceanic physics',
+    'physics.app-ph': 'applied physics',
+    'physics.atm-clus': 'atomic molecular clusters',
+    'physics.atom-ph': 'atomic physics',
+    'physics.bio-ph': 'biological physics',
+    'physics.chem-ph': 'chemical physics',
+    'physics.class-ph': 'classical physics',
+    'physics.comp-ph': 'computational physics',
+    'physics.data-an': 'data analysis statistics',
+    'physics.ed-ph': 'physics education',
+    'physics.flu-dyn': 'fluid dynamics',
     'physics.gen-ph': 'physics',
+    'physics.geo-ph': 'geophysics',
+    'physics.hist-ph': 'history philosophy physics',
+    'physics.ins-det': 'instrumentation detectors',
+    'physics.med-ph': 'medical physics',
+    'physics.optics': 'optics',
+    'physics.plasm-ph': 'plasma physics',
+    'physics.pop-ph': 'popular physics',
+    'physics.soc-ph': 'physics society',
+    'physics.space-ph': 'space physics',
+    'quant-ph': 'quantum physics',
 
-    // Biology
-    'q-bio.GN': 'genomics',
-    'q-bio.NC': 'neuroscience',
+    // Quantitative Biology
     'q-bio.BM': 'biomolecules',
-    'q-bio.OT': 'biology',
+    'q-bio.CB': 'cell behavior',
+    'q-bio.GN': 'genomics',
+    'q-bio.MN': 'molecular networks',
+    'q-bio.NC': 'neuroscience cognition',
+    'q-bio.OT': 'quantitative biology',
+    'q-bio.PE': 'populations evolution',
+    'q-bio.QM': 'quantitative methods biology',
+    'q-bio.SC': 'subcellular processes',
+    'q-bio.TO': 'tissues organs',
+
+    // Quantitative Finance
+    'q-fin.CP': 'computational finance',
+    'q-fin.EC': 'economics',
+    'q-fin.GN': 'finance',
+    'q-fin.MF': 'mathematical finance',
+    'q-fin.PM': 'portfolio management',
+    'q-fin.PR': 'pricing securities',
+    'q-fin.RM': 'risk management',
+    'q-fin.ST': 'statistical finance',
+    'q-fin.TR': 'trading market microstructure',
 
     // Statistics
-    'stat.ML': 'statistical learning',
+    'stat.AP': 'statistics applications',
+    'stat.CO': 'computational statistics',
+    'stat.ME': 'statistical methodology',
+    'stat.ML': 'statistical machine learning',
+    'stat.OT': 'statistics',
+    'stat.TH': 'statistics theory',
   };
 
   return categoryMap[category] || '';

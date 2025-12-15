@@ -11,7 +11,7 @@ import {
   searchByKeyword,
   searchByAuthor,
   fetchRecentByCategories,
-} from '@/lib/arxiv';
+} from '@/lib/papers';
 import type { AlertConfig } from '../route';
 
 interface PreviewRequest {

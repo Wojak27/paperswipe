@@ -13,7 +13,7 @@ import PaywallCard from "./PaywallCard";
 import BookmarkDialog from "./BookmarkDialog";
 import DeckSettings, { DeckSettingsType } from "./DeckSettings";
 import FeedModeToggle from "./FeedModeToggle";
-import { ArxivPaper, ARXIV_CATEGORIES } from "@/lib/arxiv";
+import { ArxivPaper, ARXIV_CATEGORIES } from "@/lib/papers";
 import { useAuthStore, useQuotaStore } from "@/lib/store";
 import { useToast } from "@/components/ui/toast";
 import { PDFCacheProvider } from "@/lib/pdfCache";

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Deck from './Deck';
-import { ArxivPaper } from '@/lib/arxiv';
+import { ArxivPaper } from '@/lib/papers';
 import { Sparkles } from 'lucide-react';
 
 interface DeckLoaderProps {

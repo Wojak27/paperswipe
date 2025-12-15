@@ -11,11 +11,12 @@ import {
 } from './ui/sheet';
 import { Checkbox } from './ui/checkbox';
 import { Tabs, TabsList, TabsTrigger } from './ui/tabs';
-import { ARXIV_CATEGORIES } from '@/lib/arxiv';
+import { ARXIV_CATEGORIES } from '@/lib/papers';
 
 export interface DeckSettingsType {
   sortBy: 'newest' | 'relevant';
   categories: string[];
+  sources: string[];
 }
 
 interface DeckSettingsProps {
@@ -27,6 +28,7 @@ interface DeckSettingsProps {
 export default function DeckSettings({ open, onOpenChange, onApply }: DeckSettingsProps) {
   const [sortBy, setSortBy] = useState<'newest' | 'relevant'>('newest');
   const [selectedCategories, setSelectedCategories] = useState<string[]>(['cs.AI', 'cs.LG']);
+  const [selectedSources, setSelectedSources] = useState<string[]>([]);
 
   // Load settings from localStorage on mount
   useEffect(() => {
@@ -37,6 +39,8 @@ export default function DeckSettings({ open, onOpenChange, onApply }: DeckSettin
           const settings = JSON.parse(saved) as DeckSettingsType;
           setSortBy(settings.sortBy);
           setSelectedCategories(settings.categories);
+          // Default to empty array (all sources) if not present
+          setSelectedSources(settings.sources || []);
         } catch (e) {
           console.error('Error loading deck settings:', e);
         }
@@ -48,6 +52,7 @@ export default function DeckSettings({ open, onOpenChange, onApply }: DeckSettin
     const settings: DeckSettingsType = {
       sortBy,
       categories: selectedCategories,
+      sources: selectedSources,
     };
 
     // Save to localStorage
@@ -64,6 +69,14 @@ export default function DeckSettings({ open, onOpenChange, onApply }: DeckSettin
       prev.includes(categoryId)
         ? prev.filter(id => id !== categoryId)
         : [...prev, categoryId]
+    );
+  };
+
+  const toggleSource = (source: string) => {
+    setSelectedSources(prev => 
+      prev.includes(source)
+        ? prev.filter(s => s !== source)
+        : [...prev, source]
     );
   };
 
@@ -99,7 +112,54 @@ export default function DeckSettings({ open, onOpenChange, onApply }: DeckSettin
             </p>
           </div>
 
-          {/* Categories Section */}
+          {/* Sources Section */}
+          <div>
+            <h3 className="text-sm font-semibold mb-3">Sources</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="source-arxiv"
+                  checked={selectedSources.includes('arxiv')}
+                  onCheckedChange={() => toggleSource('arxiv')}
+                />
+                <label
+                  htmlFor="source-arxiv"
+                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                >
+                  arXiv
+                </label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="source-biorxiv"
+                  checked={selectedSources.includes('biorxiv')}
+                  onCheckedChange={() => toggleSource('biorxiv')}
+                />
+                <label
+                  htmlFor="source-biorxiv"
+                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                >
+                  bioRxiv
+                </label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="source-medrxiv"
+                  checked={selectedSources.includes('medrxiv')}
+                  onCheckedChange={() => toggleSource('medrxiv')}
+                />
+                <label
+                  htmlFor="source-medrxiv"
+                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                >
+                  medRxiv
+                </label>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground mt-2">
+              Select specific sources or leave empty for all
+            </p>
+          </div>
           <div>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-semibold">Categories</h3>

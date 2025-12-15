@@ -2,7 +2,7 @@
 
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
-import { ArxivPaper } from '@/lib/arxiv';
+import { ArxivPaper } from '@/lib/papers';
 import { timeAgo } from '@/lib/time';
 import { ExternalLink } from 'lucide-react';
 

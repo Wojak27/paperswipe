@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { X, Search, User, FolderTree, Network, Eye, Loader2 } from 'lucide-react';
-import { ARXIV_CATEGORIES } from '@/lib/arxiv';
+import { ARXIV_CATEGORIES } from '@/lib/papers';
 import AuthorAutocomplete from './AuthorAutocomplete';
 import PaperAutocomplete from './PaperAutocomplete';
 

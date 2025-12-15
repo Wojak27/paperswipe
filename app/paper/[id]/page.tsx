@@ -1,4 +1,4 @@
-import { ArxivPaper } from '@/lib/arxiv';
+import { ArxivPaper } from '@/lib/papers';
 import { timeAgo } from '@/lib/time';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';

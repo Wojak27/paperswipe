@@ -98,6 +98,18 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
     }
   };
 
+  // Retry logic
+  const [retryCount, setRetryCount] = useState(0);
+
+  const handleRetry = () => {
+    setIsLoading(true);
+    setRetryCount(prev => prev + 1);
+  };
+
+  // Re-fetch PDF when retryCount changes (by updating the key or similar mechanism)
+  // Actually, we can just append a timestamp to the proxy URL to bypass browser cache?
+  // Or simpler: change the key of the PdfViewer component to force full remount
+  
   return (
     <div className="h-full flex flex-col overflow-hidden">
       {/* PDF viewer */}
@@ -193,10 +205,13 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
           )}
 
           <PdfViewer
+            key={`${paper.id}-${retryCount}`}
             pdfUrl={pdfUrl}
             paperAbsUrl={getFallbackUrl()}
+            originalPdfUrl={paper.pdf_url}
             className="w-full"
             onLoadSuccess={handleLoadSuccess}
+            onRetry={handleRetry}
           />
         </div>
       </div>

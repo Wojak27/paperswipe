@@ -96,7 +96,7 @@ async function rateLimitedFetch(url: string, options?: RequestInit): Promise<Res
   lastRequestTime = Date.now();
 
   // Add API key if available
-  const headers: HeadersInit = {
+  const headers: any = {
     ...options?.headers,
   };
 
@@ -548,4 +548,4 @@ export async function getCVFPapers(year: number, limit: number = 1000): Promise<
   return allPapers;
 }
 
-export { SemanticScholarPaper };
+export type { SemanticScholarPaper };

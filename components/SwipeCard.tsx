@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { timeAgo } from "@/lib/time";
-import { ArxivPaper, ARXIV_CATEGORIES } from "@/lib/arxiv";
+import { ArxivPaper, ARXIV_CATEGORIES } from "@/lib/papers";
 import { usePDFCache } from "@/lib/pdfCache";
 import * as pdfjsLib from "pdfjs-dist";
 import { Maximize2, ChevronLeft, ChevronRight, ExternalLink, Zap, BookOpen, Home } from "lucide-react";
@@ -85,6 +85,7 @@ export default function SwipeCard({
   const mobileCanvasRef = useRef<HTMLCanvasElement>(null); // Mobile preview canvas
   const expandedCanvasRef = useRef<HTMLCanvasElement>(null); // Expanded PDF canvas
   const pdfDocRef = useRef<any>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   // Sync cache ready state without triggering re-renders from pdfCache object changes
   useEffect(() => {
@@ -93,21 +94,13 @@ export default function SwipeCard({
     }
   }, [pdfCache.isReady, cacheReady]);
 
-  // Notify parent when scroll lock should be enabled/disabled (mobile only)
-  // DISABLED: We want natural scroll-through behavior on mobile now
-  // useEffect(() => {
-  //   if (typeof window !== "undefined" && window.innerWidth < 1024) {
-  //     // lg breakpoint
-  //     onScrollLockChange?.(expanded);
-  //   }
-  // }, [expanded, onScrollLockChange]);
-
   // Reset pagination when paper changes
   useEffect(() => {
     setCurrentPage(1);
     setTotalPages(1);
     pdfDocRef.current = null;
     setPdfError(false);
+    setRetryCount(0);
 
     // Check if we have cached data to avoid showing loading state
     const checkCache = async () => {
@@ -129,6 +122,9 @@ export default function SwipeCard({
     };
     checkCache();
   }, [paper.id, cacheReady]);
+
+  const allPdfUrls = [paper.pdf_url, ...(paper.alternate_pdf_urls || [])].filter(Boolean);
+  const currentPdfUrl = allPdfUrls[retryCount % allPdfUrls.length];
 
   // Render PDF page to canvas
   useEffect(() => {
@@ -169,8 +165,32 @@ export default function SwipeCard({
         let pdf = pdfDocRef.current;
         if (!pdf) {
           // Get or fetch the PDF blob (automatically handles caching and deduplication)
-          const blob = await pdfCache.getOrFetch(paper.id, async () => {
-            const pdfUrl = `/api/pdf-proxy?paperId=${paper.id}&pdfUrl=${encodeURIComponent(paper.pdf_url)}`;
+          // We use the current URL index as part of the cache key to separate primary vs alternates
+          const urlIndex = retryCount % allPdfUrls.length;
+          const cacheKey = `${paper.id}-source-${urlIndex}`;
+          
+          const blob = await pdfCache.getOrFetch(cacheKey, async () => {
+            console.log(`[SwipeCard] Fetching PDF from source ${urlIndex + 1}/${allPdfUrls.length}: ${currentPdfUrl}`);
+            
+            // 1. Try direct fetch (client-side) first to save server bandwidth
+            try {
+              console.log(`[SwipeCard] Attempting direct fetch: ${currentPdfUrl}`);
+              const directResponse = await fetch(currentPdfUrl, { mode: 'cors' });
+              if (directResponse.ok) {
+                const contentType = directResponse.headers.get('content-type');
+                if (contentType && contentType.includes('application/pdf')) {
+                  console.log(`[SwipeCard] Direct fetch successful`);
+                  return await directResponse.blob();
+                }
+              }
+              console.warn(`[SwipeCard] Direct fetch failed or not PDF (status: ${directResponse.status})`);
+            } catch (directError) {
+              console.warn(`[SwipeCard] Direct fetch failed (likely CORS), falling back to proxy:`, directError);
+            }
+
+            // 2. Fallback to proxy
+            console.log(`[SwipeCard] Falling back to proxy for: ${currentPdfUrl}`);
+            const pdfUrl = `/api/pdf-proxy?paperId=${paper.id}&pdfUrl=${encodeURIComponent(currentPdfUrl)}`;
             const response = await fetch(pdfUrl);
 
             if (!response.ok) {
@@ -236,7 +256,7 @@ export default function SwipeCard({
     return () => {
       cancelled = true;
     };
-  }, [paper.id, cacheReady, currentPage, loadPdf, pdfExpanded]);
+  }, [paper.id, cacheReady, currentPage, loadPdf, pdfExpanded, retryCount, currentPdfUrl]);
 
   const handleCardClick = () => {
     if (!expanded) {
@@ -494,7 +514,54 @@ export default function SwipeCard({
             </div>
 
             {/* PDF Preview - Full Width */}
-            {!pdfError && (
+            {pdfError ? (
+              <div
+                className="bg-muted relative w-full overflow-hidden border border-border flex flex-col items-center justify-center p-6 text-center"
+                style={{
+                  height: sp(300),
+                  marginBottom: sp(12),
+                  marginLeft: sp(-16),
+                  marginRight: sp(-16),
+                  width: `calc(100% + ${sp(32)})`,
+                }}
+              >
+                <div className="flex flex-col items-center gap-3">
+                  <div className="bg-destructive/10 p-2 rounded-full">
+                    <Zap className="w-6 h-6 text-destructive" />
+                  </div>
+                  <h3 className="font-semibold text-foreground">Preview Unavailable</h3>
+                  <p className="text-sm text-muted-foreground max-w-[240px]">
+                    {allPdfUrls.length > 1 
+                      ? `Failed to load source ${retryCount % allPdfUrls.length + 1} of ${allPdfUrls.length}. Try the next one.`
+                      : "We couldn't load the PDF preview."}
+                  </p>
+                  <div className="flex gap-2 mt-2">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPdfError(false);
+                        setPdfLoading(true);
+                        pdfDocRef.current = null;
+                        setRetryCount(c => c + 1);
+                      }}
+                      className="px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-md hover:bg-primary/90 transition-colors"
+                    >
+                      {allPdfUrls.length > 1 ? "Try Next Source" : "Try Again"}
+                    </button>
+                    <a
+                      href={currentPdfUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="px-4 py-2 bg-secondary text-secondary-foreground text-sm font-medium rounded-md hover:bg-secondary/80 transition-colors flex items-center justify-center gap-1"
+                    >
+                      <span>Open Source</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+              </div>
+            ) : (
               <div
                 className="bg-muted relative w-full overflow-hidden border border-border"
                 style={{

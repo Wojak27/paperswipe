@@ -70,14 +70,63 @@ function convertToPdfUrl(url: string): string {
   return url;
 }
 
+// Helper to extract PDF URL from HTML
+async function extractPdfUrlFromHtml(html: string, baseUrl: string): Promise<string | null> {
+  // Look for: <meta name="citation_pdf_url" content="...">
+  const citationMatch = html.match(/<meta\s+name=["']citation_pdf_url["']\s+content=["']([^"']+)["']/i);
+  if (citationMatch && citationMatch[1]) {
+    return citationMatch[1];
+  }
+
+  // Look for: <meta property="og:url" content="..."> if it looks like a PDF
+  const ogMatch = html.match(/<meta\s+property=["']og:url["']\s+content=["']([^"']+)["']/i);
+  if (ogMatch && ogMatch[1] && ogMatch[1].toLowerCase().endsWith('.pdf')) {
+    return ogMatch[1];
+  }
+
+  // IEEE: Look for stamp/stamp.jsp?tp=&arnumber=...
+  const stampMatch = html.match(/stamp\/stamp\.jsp\?tp=&arnumber=(\d+)/);
+  if (stampMatch) {
+    try {
+      // Construct absolute URL from relative path
+      // IEEE links are usually relative to the domain root, not the current path
+      // e.g. /stamp/stamp.jsp...
+      const base = new URL(baseUrl);
+      const stampUrl = `${base.origin}/stamp/stamp.jsp?tp=&arnumber=${stampMatch[1]}`;
+      // Only return if it's different from the current URL to avoid loops
+      if (stampUrl !== baseUrl) {
+        console.log(`[pdf-proxy] Found IEEE stamp link: ${stampUrl}`);
+        return stampUrl;
+      }
+    } catch (e) {
+      console.error('[pdf-proxy] Error parsing IEEE stamp URL:', e);
+    }
+  }
+
+  // Generic iframe frame extraction (common for IEEE stamp pages and others)
+  const iframeMatch = html.match(/<iframe\s+src=["']([^"']+)["']/i);
+  if (iframeMatch && iframeMatch[1] && iframeMatch[1].toLowerCase().endsWith('.pdf')) {
+    return iframeMatch[1];
+  }
+
+  // IEEE specific iframe in stamp.jsp (sometimes doesn't end in .pdf but is the PDF content)
+  if (baseUrl.includes('ieeexplore.ieee.org/stamp/stamp.jsp') && iframeMatch && iframeMatch[1]) {
+    return iframeMatch[1];
+  }
+
+  return null;
+}
+
 // Fetch PDF with exponential backoff retry logic
 // Supports full PDF URLs (OpenAlex, bioRxiv, medRxiv, etc.) as well as arXiv IDs
 async function fetchPDFWithRetry(
   paperId: string,
   fullPdfUrl?: string,
-  attempt: number = 1
+  attempt: number = 1,
+  redirectCount: number = 0
 ): Promise<ArrayBuffer> {
   const maxAttempts = 3;
+  const maxRedirects = 3; // Increased to 3 to handle DOI -> Landing -> Stamp -> PDF
 
   // Use provided full URL if available, otherwise construct arXiv URL
   let pdfUrl = fullPdfUrl || `https://arxiv.org/pdf/${paperId}.pdf`;
@@ -85,33 +134,68 @@ async function fetchPDFWithRetry(
   pdfUrl = convertToPdfUrl(pdfUrl);
 
   try {
-    console.log(`[pdf-proxy] Fetching PDF (attempt ${attempt}/${maxAttempts}):`, pdfUrl);
+    console.log(`[pdf-proxy] Fetching PDF (attempt ${attempt}/${maxAttempts}, redirect ${redirectCount}):`, pdfUrl);
 
     const response = await fetch(pdfUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'application/pdf,*/*',
+        'Accept': 'application/pdf,text/html,*/*', // Accept HTML to check for meta tags
         'Accept-Language': 'en-US,en;q=0.9',
         'Cache-Control': 'no-cache',
       },
+      redirect: 'follow', // Follow HTTP redirects
     });
 
     const contentType = response.headers.get('content-type') || '';
-    const source = pdfUrl.includes('biorxiv.org') ? 'bioRxiv'
-      : pdfUrl.includes('medrxiv.org') ? 'medRxiv'
-        : 'arXiv';
 
-    // Check if service returned HTML (reCAPTCHA page) instead of PDF
+    // Determine source
+    let source = 'Other';
+    if (pdfUrl.includes('arxiv.org')) source = 'arXiv';
+    else if (pdfUrl.includes('biorxiv.org')) source = 'bioRxiv';
+    else if (pdfUrl.includes('medrxiv.org')) source = 'medRxiv';
+    else if (pdfUrl.includes('ieeexplore.ieee.org')) source = 'IEEE';
+    else if (pdfUrl.includes('openalex.org')) source = 'OpenAlex';
+
+    // Handle HTML response - might be a landing page with a meta tag
+    if (contentType.includes('text/html') && response.ok) {
+      if (redirectCount < maxRedirects) {
+        console.log(`[pdf-proxy] HTML response detected from ${source}, looking for deep link...`);
+        const html = await response.text();
+        const finalUrl = response.url; // Capture the final URL after redirects
+        const deepLink = await extractPdfUrlFromHtml(html, finalUrl);
+
+        if (deepLink) {
+          console.log(`[pdf-proxy] Found PDF deep link: ${deepLink}`);
+          // Reset attempts for the new URL, but increment redirect count
+          return fetchPDFWithRetry(paperId, deepLink, 1, redirectCount + 1);
+        } else {
+          console.log(`[pdf-proxy] No PDF deep link found in HTML from ${source}`);
+          // If it's IEEE and we failed to find a link in the stamp page, it might require JS.
+          // We can't do much more here without a headless browser.
+        }
+      } else {
+        console.log(`[pdf-proxy] Max redirects reached, aborting HTML fallback`);
+      }
+    }
+
+    // Check if service returned HTML (reCAPTCHA page) instead of PDF (if it wasn't handled above or failed fallback)
     if (contentType.includes('text/html') || !response.ok) {
       const statusCode = contentType.includes('text/html') ? 429 : response.status;
-      console.error(`[pdf-proxy] Request failed (attempt ${attempt}/${maxAttempts}) from ${source}:`, statusCode, contentType.includes('text/html') ? 'reCAPTCHA/rate limiting detected' : response.statusText);
+
+      // Only treat HTML as rate-limit for arXiv
+      let isRateLimit = statusCode === 429;
+      if (source === 'arXiv' && contentType.includes('text/html')) {
+        isRateLimit = true;
+      }
+
+      console.error(`[pdf-proxy] Request failed (attempt ${attempt}/${maxAttempts}) from ${source}:`, statusCode, isRateLimit ? 'reCAPTCHA/rate limiting detected' : response.statusText);
 
       // If we have attempts left and it's a rate limit error, retry with exponential backoff
-      if (attempt < maxAttempts && (statusCode === 429 || contentType.includes('text/html'))) {
+      if (attempt < maxAttempts && isRateLimit) {
         const backoffDelay = Math.pow(2, attempt) * 1000; // 2s, 4s, 8s
         console.log(`[pdf-proxy] Retrying in ${backoffDelay}ms...`);
         await new Promise(resolve => setTimeout(resolve, backoffDelay));
-        return fetchPDFWithRetry(paperId, fullPdfUrl, attempt + 1);
+        return fetchPDFWithRetry(paperId, fullPdfUrl, attempt + 1, redirectCount);
       }
 
       // Record failed request
@@ -121,7 +205,7 @@ async function fetchPDFWithRetry(
         nextRetryTime: Date.now() + (60 * 1000), // Wait 1 minute before allowing retry
       });
 
-      throw new Error(contentType.includes('text/html')
+      throw new Error(isRateLimit
         ? `${source} is temporarily unavailable (rate limiting). Please try again in a moment.`
         : `Failed to fetch PDF from ${source}`);
     }
@@ -142,7 +226,7 @@ async function fetchPDFWithRetry(
       const backoffDelay = Math.pow(2, attempt) * 1000;
       console.log(`[pdf-proxy] Retrying in ${backoffDelay}ms...`);
       await new Promise(resolve => setTimeout(resolve, backoffDelay));
-      return fetchPDFWithRetry(paperId, fullPdfUrl, attempt + 1);
+      return fetchPDFWithRetry(paperId, fullPdfUrl, attempt + 1, redirectCount);
     }
 
     throw error;

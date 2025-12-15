@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { extractArxivIds } from '@/lib/ids';
-import { fetchByIds } from '@/lib/arxiv';
+import { fetchByIds } from '@/lib/papers';
 import { createClient } from '@/lib/supabase/server';
 
 export const runtime = 'edge';

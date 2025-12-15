@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Deck from './Deck';
-import { ArxivPaper } from '@/lib/arxiv';
+import { ArxivPaper } from '@/lib/papers';
 import { Sparkles } from 'lucide-react';
 import { useDeckCache } from '@/lib/deckCache';
 import { createClient } from '@/lib/supabase/client';
@@ -65,6 +65,24 @@ export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckS
       const supabase = createClient();
       const { data: { session } } = await supabase.auth.getSession();
 
+      // Get sources from localStorage if available
+      let sources: string[] = [];
+      if (typeof window !== 'undefined') {
+        try {
+          const savedSettings = localStorage.getItem('deckSettings');
+          if (savedSettings) {
+            const parsed = JSON.parse(savedSettings);
+            if (parsed.sources && Array.isArray(parsed.sources)) {
+              sources = parsed.sources;
+            }
+          }
+        } catch (e) {
+          console.error('[DeckSmartLoader] Error reading settings:', e);
+        }
+      }
+
+      console.log(`[DeckSmartLoader] Fetching 10 papers for query: "${randomQuery}" with sources:`, sources);
+
       const headers: HeadersInit = { 'Content-Type': 'application/json' };
       if (session) {
         headers['Authorization'] = `Bearer ${session.access_token}`;
@@ -77,6 +95,7 @@ export default function DeckSmartLoader({ queries, sortBy = 'relevance' }: DeckS
           query: randomQuery,
           maxResults: 10,
           sortBy,
+          sources,
         }),
       });
 

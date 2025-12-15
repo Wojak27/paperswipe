@@ -12,7 +12,7 @@ import {
   searchByKeyword,
   searchByAuthor,
   fetchRecentByCategories,
-} from '@/lib/arxiv';
+} from '@/lib/papers';
 import { getVectorSearchService } from '@/lib/vectorSearch';
 
 export async function POST(

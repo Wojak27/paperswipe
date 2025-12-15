@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchRecentByCategories, fetchRecentByCategoriesPaginated, searchByKeyword, convertDatabasePaperToArxiv } from '@/lib/arxiv';
+import { fetchRecentByCategories, fetchRecentByCategoriesPaginated, searchByKeyword, convertDatabasePaperToArxiv } from '@/lib/papers';
 import { rankBySeeds, deduplicatePapers } from '@/lib/recs';
 import { createClient } from '@/lib/supabase/server';
 import { generateAndStoreSlates } from '@/lib/slate-generator';
@@ -177,11 +177,14 @@ export async function GET(request: NextRequest) {
 
       // Also fetch from overlapping categories as fallback
       const seedCats = Array.from(new Set(seeds.flatMap(s => s.categories)));
-      const candidatesFromCategories = await fetchRecentByCategories(
+      let candidatesFromCategories = await fetchRecentByCategories(
         seedCats.length > 0 ? seedCats : ['cs.AI', 'cs.LG'],
-        50,
-        14
+        50
       );
+      // Filter by date manually (last 14 days)
+      const fourteenDaysAgo = new Date();
+      fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
+      candidatesFromCategories = candidatesFromCategories.filter(p => new Date(p.published_at) >= fourteenDaysAgo);
 
       // Combine all candidates
       const allCandidates = [...candidatesFromQueries, ...candidatesFromCategories];
@@ -214,7 +217,11 @@ export async function GET(request: NextRequest) {
 
     // Category-based browse
     if (categories.length > 0) {
-      const papers = await fetchRecentByCategories(categories, 100, 14);
+      let papers = await fetchRecentByCategories(categories, 100);
+      // Filter by date manually (last 14 days) to maintain behavior
+      const fourteenDaysAgo = new Date();
+      fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
+      papers = papers.filter(p => new Date(p.published_at) >= fourteenDaysAgo);
       const filteredPapers = papers.filter(
         paper => !excludedPaperIds.has(paper.id)
       );
@@ -235,7 +242,11 @@ export async function GET(request: NextRequest) {
     }
 
     // Default: recent AI/ML papers
-    const papers = await fetchRecentByCategories(['cs.AI', 'cs.LG'], 50, 7);
+    let papers = await fetchRecentByCategories(['cs.AI', 'cs.LG'], 50);
+    // Filter by date manually (last 7 days)
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+    papers = papers.filter(p => new Date(p.published_at) >= sevenDaysAgo);
     const filteredPapers = papers.filter(
       paper => !excludedPaperIds.has(paper.id)
     );

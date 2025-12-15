@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCachedOrGenerateQueries } from "@/lib/arxiv-query-generator";
-import { fetchRecentByCategoriesPaginated } from "@/lib/arxiv";
+import { fetchRecentByCategoriesPaginated } from "@/lib/papers";
 import { deduplicatePapers } from "@/lib/recs";
 
 export const runtime = "edge";
@@ -195,12 +195,16 @@ async function fetchPapersForQuery(
 
   // For now, use category-based fetching
   // TODO: Enhance to support full arXiv query syntax
-  const papers = await fetchRecentByCategoriesPaginated(
+  let papers = await fetchRecentByCategoriesPaginated(
     categories,
     20,
-    offset,
-    30 // Look back 30 days for more variety
+    offset
   );
+
+  // Filter by date manually (last 30 days)
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  papers = papers.filter(p => new Date(p.published_at) >= thirtyDaysAgo);
 
   return papers;
 }

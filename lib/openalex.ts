@@ -27,6 +27,7 @@ export interface OpenAlexPaper {
   categories: string[];
   published_at: string;
   pdf_url: string;
+  alternate_pdf_urls: string[];
   abs_url: string;
   code_url?: string;
   cited_by_count: number;
@@ -34,6 +35,84 @@ export interface OpenAlexPaper {
   topics?: Array<{ name: string; score: number }>;
   venue?: string; // Conference, journal, or preprint server name
   source: 'openalex';
+}
+
+/**
+ * Extract PDF URL from OpenAlex work
+ */
+function getPdfUrl(work: any): string {
+  // Try best OA location first
+  if (work.best_oa_location?.pdf_url) {
+    return work.best_oa_location.pdf_url;
+  }
+
+  // Try primary location
+  if (work.primary_location?.pdf_url) {
+    return work.primary_location.pdf_url;
+  }
+
+  // Try locations array
+  if (work.locations && Array.isArray(work.locations)) {
+    for (const loc of work.locations) {
+      if (loc.pdf_url) return loc.pdf_url;
+    }
+  }
+
+  // Fallback to arXiv PDF URL if arXiv ID available
+  if (work.ids?.arxiv) {
+    return `https://arxiv.org/pdf/${work.ids.arxiv}.pdf`;
+  }
+
+  // Fallback to DOI PDF (might not work for all)
+  if (work.doi) {
+    if (work.doi.startsWith('http')) {
+      return work.doi;
+    }
+    return `https://doi.org/${work.doi}`;
+  }
+
+  return '';
+}
+
+/**
+ * Extract all unique PDF URLs from OpenAlex work
+ */
+function getAlternatePdfUrls(work: any): string[] {
+  const urls = new Set<string>();
+  const primaryPdf = getPdfUrl(work);
+
+  // Helper to add URL if valid and not primary
+  const addUrl = (url: string | null | undefined) => {
+    if (url && url !== primaryPdf) {
+      urls.add(url);
+    }
+  };
+
+  // Check all locations
+  if (work.locations && Array.isArray(work.locations)) {
+    work.locations.forEach((loc: any) => {
+      addUrl(loc.pdf_url);
+    });
+  }
+
+  // Check best_oa_location specifically (though usually in locations)
+  addUrl(work.best_oa_location?.pdf_url);
+
+  // Check primary_location
+  addUrl(work.primary_location?.pdf_url);
+
+  // Fallback arXiv
+  if (work.ids?.arxiv) {
+    addUrl(`https://arxiv.org/pdf/${work.ids.arxiv}.pdf`);
+  }
+
+  // Add DOI as fallback if not present (OpenAlex often doesn't list DOI URL as PDF URL, but it might resolve to one)
+  if (work.doi) {
+    const doiUrl = work.doi.startsWith('http') ? work.doi : `https://doi.org/${work.doi}`;
+    addUrl(doiUrl);
+  }
+
+  return Array.from(urls);
 }
 
 /**
@@ -136,103 +215,6 @@ async function fetchWithRetry(
 }
 
 /**
- * Convert OpenAlex Work object to our standardized paper format
- */
-function parseOpenAlexWork(work: any): OpenAlexPaper | null {
-  try {
-    // Extract ID - OpenAlex uses W followed by numbers
-    // Work ID can be full URL "https://openalex.org/W123" or just "W123"
-    let openalexId = work.id;
-    if (openalexId && openalexId.includes('/works/')) {
-      openalexId = openalexId.split('/works/')[1];
-    } else if (openalexId && openalexId.startsWith('https://openalex.org/')) {
-      openalexId = openalexId.replace('https://openalex.org/', '');
-    }
-
-    if (!openalexId) {
-      console.warn('[OpenAlex] Skipping work with missing ID:', work.id);
-      return null; // Must have an ID
-    }
-
-    // Try to get arXiv ID if available
-    const arxivId = work.ids?.arxiv || (work.ids?.doi ? undefined : undefined);
-
-    // Extract title
-    const title = work.title || '';
-    if (!title) return null;
-
-    // Extract abstract - OpenAlex provides abstract_inverted_index which we need to reconstruct
-    let abstract = '';
-    if (work.abstract_inverted_index) {
-      abstract = reconstructAbstractFromInvertedIndex(work.abstract_inverted_index);
-    }
-
-    // Extract authors from authorships array
-    const authors: string[] = [];
-    if (work.authorships && Array.isArray(work.authorships)) {
-      for (const authorship of work.authorships.slice(0, 100)) {
-        if (authorship.author?.display_name) {
-          authors.push(authorship.author.display_name);
-        }
-      }
-    }
-
-    // Extract and map topics to arXiv-like categories
-    const categories = extractCategories(work);
-
-    // Get publication date
-    const published_at = work.publication_date || work.created_date || new Date().toISOString();
-
-    // Build URLs
-    const pdf_url = getPdfUrl(work);
-    const abs_url = getAbstractUrl(work, openalexId);
-
-    // Extract citation count
-    const cited_by_count = work.cited_by_count || 0;
-
-    // Extract concepts
-    const concepts = (work.concepts || [])
-      .slice(0, 10)
-      .map((c: any) => ({ name: c.display_name, score: c.score }));
-
-    // Extract topics
-    const topics = (work.topics || [])
-      .slice(0, 3)
-      .map((t: any) => ({ name: t.display_name, score: t.score }));
-
-    // Extract venue (conference or journal name)
-    let venue: string | undefined;
-    if (work.primary_location?.source?.display_name) {
-      venue = work.primary_location.source.display_name;
-    } else if (work.host_venue?.display_name) {
-      venue = work.host_venue.display_name;
-    }
-
-    return {
-      id: openalexId,
-      arxiv_id: arxivId,
-      doi: work.doi,
-      title,
-      abstract: abstract || null,
-      authors,
-      categories,
-      published_at,
-      pdf_url,
-      abs_url,
-      code_url: work.code_repository_urls?.[0],
-      cited_by_count,
-      concepts,
-      topics,
-      venue,
-      source: 'openalex',
-    };
-  } catch (error) {
-    console.error('Error parsing OpenAlex work:', error);
-    return null;
-  }
-}
-
-/**
  * Reconstruct abstract from OpenAlex's inverted index format
  * The abstract_inverted_index is a map of words to their positions
  */
@@ -256,43 +238,6 @@ function reconstructAbstractFromInvertedIndex(invertedIndex: Record<string, numb
   }
 
   return words.join(' ');
-}
-
-/**
- * Extract and map OpenAlex topics/concepts to arXiv-like categories
- */
-function extractCategories(work: any): string[] {
-  const categories: Set<string> = new Set();
-
-  // First, check if this is an arXiv paper - if so, use its native categories
-  if (work.ids?.arxiv) {
-    const primaryTopic = work.topics?.[0]?.display_name || '';
-    const categories_str = mapTopicToArxivCategories(primaryTopic);
-    return categories_str;
-  }
-
-  // Try to extract from topics
-  if (work.topics && Array.isArray(work.topics)) {
-    for (const topic of work.topics.slice(0, 2)) {
-      const mapped = mapTopicToArxivCategories(topic.display_name);
-      mapped.forEach(cat => categories.add(cat));
-    }
-  }
-
-  // Try to extract from concepts (more granular)
-  if (work.concepts && Array.isArray(work.concepts)) {
-    for (const concept of work.concepts.slice(0, 5)) {
-      const mapped = mapConceptToCategory(concept.display_name);
-      if (mapped) categories.add(mapped);
-    }
-  }
-
-  // Default categories if nothing else worked
-  if (categories.size === 0) {
-    categories.add('cs.LG'); // Default to Machine Learning
-  }
-
-  return Array.from(categories);
 }
 
 /**
@@ -346,37 +291,40 @@ function mapConceptToCategory(conceptName: string): string | null {
 }
 
 /**
- * Extract PDF URL from OpenAlex work
+ * Extract and map OpenAlex topics/concepts to arXiv-like categories
  */
-function getPdfUrl(work: any): string {
-  // Try best OA location first
-  if (work.best_oa_location?.pdf_url) {
-    return work.best_oa_location.pdf_url;
+function extractCategories(work: any): string[] {
+  const categories: Set<string> = new Set();
+
+  // First, check if this is an arXiv paper - if so, use its native categories
+  if (work.ids?.arxiv) {
+    const primaryTopic = work.topics?.[0]?.display_name || '';
+    const categories_str = mapTopicToArxivCategories(primaryTopic);
+    return categories_str;
   }
 
-  // Try primary location
-  if (work.primary_location?.pdf_url) {
-    return work.primary_location.pdf_url;
-  }
-
-  // Try locations array
-  if (work.locations && Array.isArray(work.locations)) {
-    for (const loc of work.locations) {
-      if (loc.pdf_url) return loc.pdf_url;
+  // Try to extract from topics
+  if (work.topics && Array.isArray(work.topics)) {
+    for (const topic of work.topics.slice(0, 2)) {
+      const mapped = mapTopicToArxivCategories(topic.display_name);
+      mapped.forEach(cat => categories.add(cat));
     }
   }
 
-  // Fallback to arXiv PDF URL if arXiv ID available
-  if (work.ids?.arxiv) {
-    return `https://arxiv.org/pdf/${work.ids.arxiv}.pdf`;
+  // Try to extract from concepts (more granular)
+  if (work.concepts && Array.isArray(work.concepts)) {
+    for (const concept of work.concepts.slice(0, 5)) {
+      const mapped = mapConceptToCategory(concept.display_name);
+      if (mapped) categories.add(mapped);
+    }
   }
 
-  // Fallback to DOI PDF (might not work for all)
-  if (work.doi) {
-    return `https://doi.org/${work.doi}`;
+  // Default categories if nothing else worked
+  if (categories.size === 0) {
+    categories.add('cs.LG'); // Default to Machine Learning
   }
 
-  return '';
+  return Array.from(categories);
 }
 
 /**
@@ -395,6 +343,105 @@ function getAbstractUrl(work: any, openalexId: string): string {
 
   // OpenAlex work page
   return `https://openalex.org/W${openalexId}`;
+}
+
+/**
+ * Convert OpenAlex Work object to our standardized paper format
+ */
+function parseOpenAlexWork(work: any): OpenAlexPaper | null {
+  try {
+    // Extract ID - OpenAlex uses W followed by numbers
+    // Work ID can be full URL "https://openalex.org/W123" or just "W123"
+    let openalexId = work.id;
+    if (openalexId && openalexId.includes('/works/')) {
+      openalexId = openalexId.split('/works/')[1];
+    } else if (openalexId && openalexId.startsWith('https://openalex.org/')) {
+      openalexId = openalexId.replace('https://openalex.org/', '');
+    }
+
+    if (!openalexId) {
+      console.warn('[OpenAlex] Skipping work with missing ID:', work.id);
+      return null; // Must have an ID
+    }
+
+    // Try to get arXiv ID if available
+    const arxivId = work.ids?.arxiv || (work.ids?.doi ? undefined : undefined);
+
+    // Extract title
+    const title = work.title || '';
+    if (!title) return null;
+
+    // Extract abstract - OpenAlex provides abstract_inverted_index which we need to reconstruct
+    let abstract = '';
+    if (work.abstract_inverted_index) {
+      abstract = reconstructAbstractFromInvertedIndex(work.abstract_inverted_index);
+    }
+
+    // Extract authors from authorships array
+    const authors: string[] = [];
+    if (work.authorships && Array.isArray(work.authorships)) {
+      for (const authorship of work.authorships.slice(0, 100)) {
+        if (authorship.author?.display_name) {
+          authors.push(authorship.author.display_name);
+        }
+      }
+    }
+
+    // Extract and map topics to arXiv-like categories
+    const categories = extractCategories(work);
+
+    // Get publication date
+    const published_at = work.publication_date || work.created_date || new Date().toISOString();
+
+    // Build URLs
+    const pdf_url = getPdfUrl(work);
+    const alternate_pdf_urls = getAlternatePdfUrls(work);
+    const abs_url = getAbstractUrl(work, openalexId);
+
+    // Extract citation count
+    const cited_by_count = work.cited_by_count || 0;
+
+    // Extract concepts
+    const concepts = (work.concepts || [])
+      .slice(0, 10)
+      .map((c: any) => ({ name: c.display_name, score: c.score }));
+
+    // Extract topics
+    const topics = (work.topics || [])
+      .slice(0, 3)
+      .map((t: any) => ({ name: t.display_name, score: t.score }));
+
+    // Extract venue (conference or journal name)
+    let venue: string | undefined;
+    if (work.primary_location?.source?.display_name) {
+      venue = work.primary_location.source.display_name;
+    } else if (work.host_venue?.display_name) {
+      venue = work.host_venue.display_name;
+    }
+
+    return {
+      id: openalexId,
+      arxiv_id: arxivId,
+      doi: work.doi,
+      title,
+      abstract: abstract || null,
+      authors,
+      categories,
+      published_at,
+      pdf_url,
+      alternate_pdf_urls,
+      abs_url,
+      code_url: work.code_repository_urls?.[0],
+      cited_by_count,
+      concepts,
+      topics,
+      venue,
+      source: 'openalex',
+    };
+  } catch (error) {
+    console.error('Error parsing OpenAlex work:', error);
+    return null;
+  }
 }
 
 /**
@@ -651,6 +698,7 @@ export interface OpenAlexSearchParams {
   maxResults?: number;
   page?: number;
   sortBy?: 'publication_date' | 'cited_by_count' | 'relevance';
+  sources?: string[];
 }
 
 export async function advancedSearch(params: OpenAlexSearchParams): Promise<OpenAlexPaper[]> {
@@ -662,6 +710,7 @@ export async function advancedSearch(params: OpenAlexSearchParams): Promise<Open
     maxResults = 50,
     page = 1,
     sortBy = 'relevance',
+    sources,
   } = params;
 
   try {
@@ -678,6 +727,22 @@ export async function advancedSearch(params: OpenAlexSearchParams): Promise<Open
     if (sinceDate) {
       const dateStr = sinceDate.toISOString().split('T')[0];
       filters.push(`publication_date:>${dateStr}`);
+    }
+
+    if (sources && sources.length > 0) {
+      // Map friendly names to OpenAlex source display names or search terms
+      // OpenAlex allows OR logic with pipe |
+      const sourceTerms = sources.map(s => {
+        const lower = s.toLowerCase();
+        if (lower === 'arxiv') return 'arxiv';
+        if (lower === 'biorxiv') return 'biorxiv';
+        if (lower === 'medrxiv') return 'medrxiv';
+        return s; // custom source
+      }).join('|');
+
+      if (sourceTerms) {
+        filters.push(`locations.source.display_name.search:${sourceTerms}`);
+      }
     }
 
     const url = new URL('https://api.openalex.org/works');

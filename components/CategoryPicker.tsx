@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ARXIV_CATEGORIES } from '@/lib/arxiv';
+import { ARXIV_CATEGORIES } from '@/lib/papers';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

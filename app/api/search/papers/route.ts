@@ -7,7 +7,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { searchByKeyword } from '@/lib/arxiv';
+import { searchByKeyword } from '@/lib/papers';
 
 export async function GET(request: NextRequest) {
   try {

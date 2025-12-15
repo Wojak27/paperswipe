@@ -1,6 +1,6 @@
 'use client';
 
-import { ArxivPaper } from '@/lib/arxiv';
+import { ArxivPaper } from '@/lib/papers';
 import { timeAgo } from '@/lib/time';
 import { Calendar, FileText, Users } from 'lucide-react';
 

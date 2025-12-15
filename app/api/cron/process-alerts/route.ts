@@ -20,7 +20,7 @@ import {
   searchByKeyword,
   searchByAuthor,
   fetchRecentByCategories,
-} from '@/lib/arxiv';
+} from '@/lib/papers';
 
 /**
  * POST /api/cron/process-alerts
@@ -148,9 +148,10 @@ async function processAlert(
       newPapers = await searchByAuthor(
         config.author_name,
         50,
-        0,
-        sinceDate
+        0
       );
+      // Filter by date manually as searchByAuthor doesn't support sinceDate param
+      newPapers = newPapers.filter(p => new Date(p.published_at) >= sinceDate);
       break;
 
     case 'category':

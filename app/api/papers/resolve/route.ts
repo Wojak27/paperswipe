@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchById, searchByKeyword } from '@/lib/arxiv';
+import { fetchById, searchByKeyword } from '@/lib/papers';
 
 export const runtime = 'edge';
 

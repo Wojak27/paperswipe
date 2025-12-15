@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { ArxivPaper } from '@/lib/arxiv';
+import { ArxivPaper } from '@/lib/papers';
 import { usePDFCache } from '@/lib/pdfCache';
 
 interface UsePdfPreloaderOptions {

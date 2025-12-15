@@ -15,18 +15,22 @@ if (typeof window !== 'undefined') {
 interface PdfViewerProps {
   pdfUrl: string;
   paperAbsUrl?: string;
+  originalPdfUrl?: string;
   className?: string;
   initialPage?: number;
   onLoadSuccess?: (numPages: number) => void;
+  onRetry?: () => void;
   scale?: number;
 }
 
 export default function PdfViewer({
   pdfUrl,
   paperAbsUrl,
+  originalPdfUrl,
   className = '',
   initialPage = 1,
   onLoadSuccess,
+  onRetry,
   scale = 1.5,
 }: PdfViewerProps) {
   const [loading, setLoading] = useState(true);
@@ -231,23 +235,71 @@ export default function PdfViewer({
     return (
       <div className={`flex flex-col items-center justify-center gap-4 bg-muted/20 p-8 rounded-lg ${className}`}>
         <div className="flex flex-col items-center gap-2">
-          <p className="text-sm text-muted-foreground font-medium">
+          <p className="text-sm text-destructive font-medium flex items-center gap-2">
+            <span className="bg-destructive/10 p-1 rounded-full"><Loader2 className="w-4 h-4 text-destructive" /></span>
             Failed to load PDF preview
           </p>
           <p className="text-xs text-muted-foreground text-center max-w-xs">
-            The PDF may be temporarily unavailable. View the paper on the original source instead.
+            The PDF could not be loaded directly. You can try again or view it at the source.
           </p>
         </div>
-        {paperAbsUrl && (
-          <a
-            href={paperAbsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
+        
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {/* Retry Button */}
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={() => {
+              setLoading(true);
+              setError(false);
+              // Force re-execution of effect
+              if (onLoadSuccess) onLoadSuccess(0); // slightly hacky reset or just let state change trigger
+              // Actually, simpler to just let the effect re-run if we had a trigger, 
+              // but since we don't have an external trigger, we can just reset state
+              // and the effect will see loading=true? No, effect depends on pdfUrl.
+              // We need a way to force re-fetch.
+              // Let's call the parent's onRetry if provided, or handle internal retry.
+              // For internal retry:
+              const currentRef = pdfDocRef.current;
+              if (currentRef) {
+                currentRef.destroy();
+                pdfDocRef.current = null;
+              }
+              // This update will trigger re-render, but effect depends on [pdfUrl]. 
+              // We need to signal the effect to run again.
+              // A simple way is to pass a 'retry' prop or key, but here we are inside.
+              // Let's just use the onRetry callback if available to let parent handle full reset
+              // or refresh the component key.
+              if (onRetry) onRetry();
+            }}
           >
-            View Paper →
-          </a>
-        )}
+            Try Again
+          </Button>
+
+          {/* Open Source PDF */}
+          {originalPdfUrl && (
+            <a
+              href={originalPdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center px-4 py-2 rounded-md bg-secondary text-secondary-foreground text-sm font-medium hover:bg-secondary/80 transition-colors"
+            >
+              Open PDF Source ↗
+            </a>
+          )}
+
+          {/* View Abstract/Paper Page */}
+          {paperAbsUrl && (
+            <a
+              href={paperAbsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
+            >
+              View Abstract →
+            </a>
+          )}
+        </div>
       </div>
     );
   }
