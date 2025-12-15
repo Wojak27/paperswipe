@@ -479,7 +479,7 @@ async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
       venue = work.host_venue.display_name;
     }
 
-    return {
+    const result: OpenAlexPaper = {
       id: openalexId,
       arxiv_id: arxivId,
       doi: work.doi,
@@ -496,8 +496,11 @@ async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
       concepts,
       topics,
       venue,
-      source: 'openalex',
+      source: 'openalex' as const,
     };
+
+    console.log(`[OpenAlex]   → Parsed paper: ${result.id}, PDF: ${pdf_url ? 'YES' : 'NO'}, Alternates: ${alternate_pdf_urls.length}`);
+    return result;
   } catch (error) {
     console.error('Error parsing OpenAlex work:', error);
     return null;
