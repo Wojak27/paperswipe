@@ -16,6 +16,7 @@
  */
 
 import { normalizeArxivId } from './ids';
+import { enrichPdfUrl as enrichPdfUrlFromCore } from './core';
 
 export interface OpenAlexPaper {
   id: string;
@@ -376,7 +377,7 @@ function getAbstractUrl(work: any, openalexId: string): string {
 /**
  * Convert OpenAlex Work object to our standardized paper format
  */
-function parseOpenAlexWork(work: any): OpenAlexPaper | null {
+async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
   try {
     // Extract ID - OpenAlex uses W followed by numbers
     // Work ID can be full URL "https://openalex.org/W123" or just "W123"
@@ -422,9 +423,27 @@ function parseOpenAlexWork(work: any): OpenAlexPaper | null {
     const published_at = work.publication_date || work.created_date || new Date().toISOString();
 
     // Build URLs
-    const pdf_url = getPdfUrl(work);
-    const alternate_pdf_urls = getAlternatePdfUrls(work);
+    let pdf_url = getPdfUrl(work);
+    let alternate_pdf_urls = getAlternatePdfUrls(work);
     const abs_url = getAbstractUrl(work, openalexId);
+
+    // If primary PDF URL is from IEEE or otherwise problematic, try enriching with CORE
+    if (isIeeeUrl(pdf_url) || !pdf_url) {
+      try {
+        const corePdfUrl = await enrichPdfUrlFromCore(work.doi, title);
+        if (corePdfUrl) {
+          console.log(`[OpenAlex] Enriched with CORE PDF URL: ${corePdfUrl}`);
+          // Add CORE URL to front of alternate list, or use as primary if none exists
+          if (pdf_url) {
+            alternate_pdf_urls = [corePdfUrl, ...alternate_pdf_urls];
+          } else {
+            pdf_url = corePdfUrl;
+          }
+        }
+      } catch (error) {
+        console.warn('[OpenAlex] CORE enrichment failed:', error);
+      }
+    }
 
     // Extract citation count
     const cited_by_count = work.cited_by_count || 0;
@@ -504,9 +523,10 @@ export async function searchByKeyword(
     }
 
     const data = await response.json();
-    const papers = (data.results || [])
-      .map((work: any) => parseOpenAlexWork(work))
-      .filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
+    const parsedPapers = await Promise.all(
+      (data.results || []).map((work: any) => parseOpenAlexWork(work))
+    );
+    const papers = parsedPapers.filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
 
     console.log(`[OpenAlex] Keyword search "${sanitizedQuery}" found ${papers.length} papers (meta: ${data.meta?.count || 'unknown'} total matches)`);
     return papers;
@@ -542,9 +562,10 @@ export async function searchByAuthor(
     }
 
     const data = await response.json();
-    const papers = (data.results || [])
-      .map((work: any) => parseOpenAlexWork(work))
-      .filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
+    const parsedPapers = await Promise.all(
+      (data.results || []).map((work: any) => parseOpenAlexWork(work))
+    );
+    const papers = parsedPapers.filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
 
     console.log(`[OpenAlex] Author search "${authorName}" found ${papers.length} papers`);
     return papers;
@@ -577,9 +598,10 @@ export async function fetchByYear(
     }
 
     const data = await response.json();
-    const papers = (data.results || [])
-      .map((work: any) => parseOpenAlexWork(work))
-      .filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
+    const parsedPapers = await Promise.all(
+      (data.results || []).map((work: any) => parseOpenAlexWork(work))
+    );
+    const papers = parsedPapers.filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
 
     console.log(`[OpenAlex] Fetched ${papers.length} papers from year ${year}`);
     return papers;
@@ -614,9 +636,10 @@ export async function fetchRecent(
     }
 
     const data = await response.json();
-    const papers = (data.results || [])
-      .map((work: any) => parseOpenAlexWork(work))
-      .filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
+    const parsedPapers = await Promise.all(
+      (data.results || []).map((work: any) => parseOpenAlexWork(work))
+    );
+    const papers = parsedPapers.filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
 
     console.log(`[OpenAlex] Fetched ${papers.length} recent papers from last ${daysBack} days`);
     return papers;
@@ -644,7 +667,7 @@ export async function fetchById(workId: string): Promise<OpenAlexPaper | null> {
     }
 
     const work = await response.json();
-    return parseOpenAlexWork(work);
+    return await parseOpenAlexWork(work);
   } catch (error) {
     console.error(`[OpenAlex] Error fetching work ${workId}:`, error);
     return null;
@@ -672,7 +695,7 @@ export async function fetchByDoi(doi: string): Promise<OpenAlexPaper | null> {
 
     const data = await response.json();
     if (data.results?.length > 0) {
-      return parseOpenAlexWork(data.results[0]);
+      return await parseOpenAlexWork(data.results[0]);
     }
 
     return null;
@@ -705,7 +728,7 @@ export async function fetchByArxivId(arxivId: string): Promise<OpenAlexPaper | n
 
     const data = await response.json();
     if (data.results?.length > 0) {
-      return parseOpenAlexWork(data.results[0]);
+      return await parseOpenAlexWork(data.results[0]);
     }
 
     return null;
@@ -803,9 +826,10 @@ export async function advancedSearch(params: OpenAlexSearchParams): Promise<Open
     }
 
     const data = await response.json();
-    const papers = (data.results || [])
-      .map((work: any) => parseOpenAlexWork(work))
-      .filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
+    const parsedPapers = await Promise.all(
+      (data.results || []).map((work: any) => parseOpenAlexWork(work))
+    );
+    const papers = parsedPapers.filter((p: OpenAlexPaper | null): p is OpenAlexPaper => p !== null);
 
     console.log(`[OpenAlex] Advanced search found ${papers.length} papers`);
     return papers;
