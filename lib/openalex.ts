@@ -437,7 +437,7 @@ async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
     );
 
     // CORE enrichment is enabled by default for non-reliable sources
-    // CORE API has rate limits (25 requests/minute free tier), so we fetch 25 papers at a time
+    // Papers are processed sequentially, so CORE rate limiter handles throttling
     // Disable by setting ENABLE_CORE_ENRICHMENT=false in environment
     const coreEnabled = process.env.ENABLE_CORE_ENRICHMENT !== 'false';
     const shouldEnrich = coreEnabled && !isReliableSource && (isIeeeUrl(pdf_url) || !pdf_url || pdf_url.includes('doi.org'));
