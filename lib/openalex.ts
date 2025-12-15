@@ -179,9 +179,11 @@ function buildOpenAlexUrl(endpoint: string, params: Record<string, string | numb
   const email = process.env.OPENALEX_EMAIL || 'noreply@paperswipe.co';
   url.searchParams.append('mailto', email);
 
-  // Add per_page parameter for pagination (max 200)
+  // Add per_page parameter for pagination
+  // Default to 25 to respect CORE API rate limits (25 requests/minute)
+  // when CORE enrichment is enabled
   if (!url.searchParams.has('per_page')) {
-    url.searchParams.append('per_page', '200');
+    url.searchParams.append('per_page', '25');
   }
 
   // Add all custom parameters
@@ -434,13 +436,13 @@ async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
       pdf_url.includes('medrxiv.org')
     );
 
-    // CORE enrichment is disabled by default to avoid rate limiting
-    // CORE API has strict rate limits (25 requests/minute free tier)
-    // Enable by setting ENABLE_CORE_ENRICHMENT=true in environment
-    const coreEnabled = process.env.ENABLE_CORE_ENRICHMENT === 'true';
+    // CORE enrichment is enabled by default for non-reliable sources
+    // CORE API has rate limits (25 requests/minute free tier), so we fetch 25 papers at a time
+    // Disable by setting ENABLE_CORE_ENRICHMENT=false in environment
+    const coreEnabled = process.env.ENABLE_CORE_ENRICHMENT !== 'false';
     const shouldEnrich = coreEnabled && !isReliableSource && (isIeeeUrl(pdf_url) || !pdf_url || pdf_url.includes('doi.org'));
 
-    console.log(`[OpenAlex] "${title.substring(0, 50)}..." - PDF: ${pdf_url ? pdf_url.substring(0, 60) + '...' : 'NONE'}, Reliable: ${isReliableSource}, CORE: ${coreEnabled ? 'enabled' : 'DISABLED'}`);
+    console.log(`[OpenAlex] "${title.substring(0, 50)}..." - PDF: ${pdf_url ? pdf_url.substring(0, 60) + '...' : 'NONE'}, Reliable: ${isReliableSource}, CORE: ${coreEnabled ? 'enabled' : 'disabled'}`);
 
     if (shouldEnrich) {
       try {
