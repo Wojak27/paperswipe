@@ -427,21 +427,34 @@ async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
     let alternate_pdf_urls = getAlternatePdfUrls(work);
     const abs_url = getAbstractUrl(work, openalexId);
 
-    // If primary PDF URL is from IEEE or otherwise problematic, try enriching with CORE
-    if (isIeeeUrl(pdf_url) || !pdf_url) {
+    // Check if URL is from a reliable source (arXiv, bioRxiv, medRxiv)
+    const isReliableSource = pdf_url && (
+      pdf_url.includes('arxiv.org') ||
+      pdf_url.includes('biorxiv.org') ||
+      pdf_url.includes('medrxiv.org')
+    );
+
+    // Enrich with CORE if URL is problematic (IEEE, missing, or other sources)
+    const shouldEnrich = !isReliableSource && (isIeeeUrl(pdf_url) || !pdf_url || pdf_url.includes('doi.org'));
+    console.log(`[OpenAlex] "${title.substring(0, 50)}..." - PDF: ${pdf_url ? pdf_url.substring(0, 60) + '...' : 'NONE'}, Reliable: ${isReliableSource}, Enrich: ${shouldEnrich}`);
+
+    if (shouldEnrich) {
       try {
+        console.log(`[OpenAlex]   → Attempting CORE enrichment (DOI: ${work.doi || 'NONE'})`);
         const corePdfUrl = await enrichPdfUrlFromCore(work.doi, title);
         if (corePdfUrl) {
-          console.log(`[OpenAlex] Enriched with CORE PDF URL: ${corePdfUrl}`);
+          console.log(`[OpenAlex]   ✓ CORE found PDF: ${corePdfUrl.substring(0, 80)}...`);
           // Add CORE URL to front of alternate list, or use as primary if none exists
           if (pdf_url) {
             alternate_pdf_urls = [corePdfUrl, ...alternate_pdf_urls];
           } else {
             pdf_url = corePdfUrl;
           }
+        } else {
+          console.log(`[OpenAlex]   ✗ CORE found no PDF`);
         }
       } catch (error) {
-        console.warn('[OpenAlex] CORE enrichment failed:', error);
+        console.warn('[OpenAlex]   ✗ CORE enrichment error:', error);
       }
     }
 
