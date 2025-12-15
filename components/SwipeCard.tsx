@@ -528,27 +528,39 @@ export default function SwipeCard({
                       ? `Failed to load source ${retryCount % allPdfUrls.length + 1} of ${allPdfUrls.length}. Try the next one.`
                       : "We couldn't load the PDF preview."}
                   </p>
-                  <div className="flex gap-2 mt-2">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setPdfError(false);
-                        setPdfLoading(true);
-                        pdfDocRef.current = null;
-                        setRetryCount(c => c + 1);
-                      }}
-                      className="px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-md hover:bg-primary/90 transition-colors"
-                    >
-                      {allPdfUrls.length > 1 ? "Try Next Source" : "Try Again"}
-                    </button>
+                  <div className="flex flex-col gap-2 mt-2 w-full max-w-[280px]">
+                    <div className="flex gap-2">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPdfError(false);
+                          setPdfLoading(true);
+                          pdfDocRef.current = null;
+                          setRetryCount(c => c + 1);
+                        }}
+                        className="flex-1 px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-md hover:bg-primary/90 transition-colors"
+                      >
+                        {allPdfUrls.length > 1 ? "Try Next Source" : "Try Again"}
+                      </button>
+                      <a
+                        href={currentPdfUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex-1 px-4 py-2 bg-secondary text-secondary-foreground text-sm font-medium rounded-md hover:bg-secondary/80 transition-colors flex items-center justify-center gap-1"
+                      >
+                        <span>Open PDF</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
                     <a
-                      href={currentPdfUrl}
+                      href={paper.abs_url}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="px-4 py-2 bg-secondary text-secondary-foreground text-sm font-medium rounded-md hover:bg-secondary/80 transition-colors flex items-center justify-center gap-1"
+                      className="w-full px-4 py-2 bg-accent text-accent-foreground text-sm font-medium rounded-md hover:bg-accent/80 transition-colors flex items-center justify-center gap-1"
                     >
-                      <span>Open Source</span>
+                      <span>View on Publisher Site</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
@@ -710,7 +722,51 @@ export default function SwipeCard({
             className="flex-shrink-0 flex flex-col lg:h-full lg:aspect-[3/4] hover:bg-muted/50 transition-colors rounded-lg"
             style={{ marginRight: sp(24) }}
           >
-            {!pdfError && (
+            {pdfError ? (
+              <div
+                className="relative rounded-lg overflow-hidden border border-border flex-1 bg-muted flex flex-col items-center justify-center p-6 text-center"
+                style={{
+                  minHeight: sp(400),
+                  marginBottom: sp(0),
+                }}
+              >
+                <div className="flex flex-col items-center gap-3 max-w-[280px]">
+                  <div className="bg-destructive/10 p-2 rounded-full">
+                    <Zap className="w-6 h-6 text-destructive" />
+                  </div>
+                  <h3 className="font-semibold text-foreground">Preview Unavailable</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {allPdfUrls.length > 1
+                      ? `Failed to load source ${retryCount % allPdfUrls.length + 1} of ${allPdfUrls.length}.`
+                      : "We couldn't load the PDF preview."}
+                  </p>
+                  <div className="flex flex-col gap-2 mt-2 w-full">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPdfError(false);
+                        setPdfLoading(true);
+                        pdfDocRef.current = null;
+                        setRetryCount(c => c + 1);
+                      }}
+                      className="w-full px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-md hover:bg-primary/90 transition-colors"
+                    >
+                      {allPdfUrls.length > 1 ? "Try Next Source" : "Try Again"}
+                    </button>
+                    <a
+                      href={paper.abs_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-full px-4 py-2 bg-accent text-accent-foreground text-sm font-medium rounded-md hover:bg-accent/80 transition-colors flex items-center justify-center gap-1"
+                    >
+                      <span>View on Publisher Site</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+              </div>
+            ) : (
               <div
                 className="relative rounded-lg overflow-hidden border border-border flex-1"
                 style={{
