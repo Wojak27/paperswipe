@@ -26,10 +26,10 @@ import { ArxivPaper } from "@/lib/papers";
 import { PDFCacheProvider } from "@/lib/pdfCache";
 
 const EXAMPLE_TAGS: SearchTag[] = [
-  { id: 'T1', label: 'Large Language Models', type: 'topic' },
-  { id: 'T2', label: 'Computer Vision', type: 'topic' },
-  { id: 'A1', label: 'Yann LeCun', type: 'author' },
-  { id: 'A2', label: 'Geoffrey Hinton', type: 'author' },
+  { id: 'C119857082', label: 'Machine Learning', type: 'topic' },
+  { id: 'C138885662', label: 'Computer Vision', type: 'topic' },
+  { id: 'A5003403567', label: 'Yann LeCun', type: 'author' },
+  { id: 'A6690558', label: 'Geoffrey Hinton', type: 'author' },
 ];
 
 const DEMO_PAPERS: ArxivPaper[] = [

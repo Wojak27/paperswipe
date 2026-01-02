@@ -141,23 +141,62 @@ export async function POST(request: NextRequest) {
     if (papers.length === 0 && !filters) {
       console.log(`[Search] Fetching from arXiv API (DB skipped or empty)`);
 
-      // Use different search methods based on sortBy parameter
-      // Map 'relevance' (from frontend 'relevant' mode) to 'citations' for actual citation count sorting
-      // arxivSortBy matches the expected type for searchByKeyword and advancedSearch logic
-      // Map 'relevance' (from frontend 'relevant' mode) to 'citations' for actual citation count sorting
-      // const arxivSortBy = sortBy === 'date' ? 'submittedDate' : 'citations'; // Already defined above
+      // Special handling for prefixed queries (often coming from DeckSmartLoader which sends single strings)
+      const prefixMatch = query.match(/^(topic|author|related_to):(.+)$/);
 
+      if (prefixMatch) {
+        const params: any = {
+          maxResults: fetchMaxResults,
+          sortBy: arxivSortBy === 'submittedDate' ? 'publication_date' : 'relevance',
+        };
 
-      // Parse the query to extract categories if it's a category-based search
-      const categoryMatch = query.match(/^cat:(.+)$/);
-      if (categoryMatch && sortBy === 'date') {
-        // For category-based searches with date sorting, use the specialized function
-        const categories = categoryMatch[1].split(' OR ').map((c: string) => c.replace('cat:', '').trim());
-        const { fetchRecentByCategoriesPaginated } = await import('@/lib/papers');
-        papers = await fetchRecentByCategoriesPaginated(categories, fetchMaxResults, 0);
-      } else {
-        // For keyword queries, use searchByKeyword with appropriate sorting
-        papers = await searchByKeyword(query, undefined, fetchMaxResults, 0, undefined, arxivSortBy, sources);
+        const type = prefixMatch[1];
+        const id = prefixMatch[2].trim();
+
+        let validHelper = false;
+
+        if (type === 'topic') {
+          if (id.startsWith('T')) {
+            params['topics.id'] = id;
+            validHelper = true;
+          } else if (id.startsWith('C') || /^\d+$/.test(id)) {
+            // OpenAlex Concepts (legacy or numerical)
+            // If numerical, assume Concept (OpenAlex IDs used to be just numbers or https://openalex.org/C...)
+            // But safer to assume C prefix if passing through system.
+            // If purely numeric, might be old ID -> treat as Concept ID (C...)
+            const cid = id.startsWith('C') ? id : `C${id}`;
+            params['concepts.id'] = cid;
+            validHelper = true;
+          }
+        } else if (type === 'author') {
+          params['authorships.author.id'] = id;
+          validHelper = true;
+        } else if (type === 'related_to') {
+          params['related_to'] = id;
+          validHelper = true;
+        }
+
+        if (validHelper) {
+          console.log('[Search] Parsed prefixed query:', { type, id });
+          const { advancedSearch } = await import('@/lib/openalex');
+          const oaPapers = await advancedSearch(params);
+          papers = oaPapers.map(require('@/lib/papers').convertOpenAlexToPaper);
+        }
+      }
+
+      // If still no papers (or not a prefixed query), fall back to standard search
+      if (papers.length === 0) {
+        // Parse the query to extract categories if it's a category-based search
+        const categoryMatch = query.match(/^cat:(.+)$/);
+        if (categoryMatch && sortBy === 'date') {
+          // For category-based searches with date sorting, use the specialized function
+          const categories = categoryMatch[1].split(' OR ').map((c: string) => c.replace('cat:', '').trim());
+          const { fetchRecentByCategoriesPaginated } = await import('@/lib/papers');
+          papers = await fetchRecentByCategoriesPaginated(categories, fetchMaxResults, 0);
+        } else {
+          // For keyword queries, use searchByKeyword with appropriate sorting
+          papers = await searchByKeyword(query, undefined, fetchMaxResults, 0, undefined, arxivSortBy, sources);
+        }
       }
     }
 
