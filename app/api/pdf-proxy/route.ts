@@ -157,24 +157,6 @@ async function recordBlockedDomain(urlStr: string, statusCode: number) {
   }
 }
 
-// DEBUG HELPERS
-async function debugLogOpenAlexData(paperId: string) {
-  try {
-    console.log(`[pdf-proxy-debug] Fetching raw OpenAlex data for ${paperId}...`);
-    const response = await fetch(`https://api.openalex.org/works/${paperId}`);
-    if (response.ok) {
-      const data = await response.json();
-      console.log(`[pdf-proxy-debug] 🔍 RAW OPENALEX OBJECT FOR ${paperId}:`);
-      console.log(JSON.stringify(data, null, 2));
-      console.log(`[pdf-proxy-debug] ════════════════════════════════════════`);
-    } else {
-      console.warn(`[pdf-proxy-debug] Failed to fetch OpenAlex data: ${response.status}`);
-    }
-  } catch (e) {
-    console.error(`[pdf-proxy-debug] Error fetching debug data:`, e);
-  }
-}
-
 // Helper to resolve indirect repository URLs (like pub.dzne.de)
 async function resolveRepositoryPdfUrl(urlStr: string): Promise<string> {
   const url = new URL(urlStr);
@@ -249,11 +231,29 @@ async function fetchPDFWithRetry(
   const pdfUrl = normalizePdfUrl(resolvedFullPdfUrl);
 
   // Check Blocklist before first attempt
-  if (attempt === 1) {
-    const blocked = await isDomainBlocked(pdfUrl);
-    if (blocked) {
-      throw new Error(`HTTP Error 403: Forbidden (Known Blocked Domain: ${new URL(pdfUrl).hostname})`);
+  try {
+    const urlObj = new URL(pdfUrl);
+    if (urlObj.hostname.includes('doi.org')) {
+      // USER REQUEST: Never try to fetch from doi.org directly as it is just a resolver
+      // Throwing a 400 or generic error here will cause the frontend to fail gracefully
+      // and show the "Read on Publisher" button.
+      // We DO NOT record this as a blocked domain because it's a structural limitation, not a block.
+      console.log(`[pdf-proxy] 🛑 Skipping DOI fetch: ${pdfUrl} (Resolver only)`);
+      throw new Error('DOI Resolver URL - Cannot fetch PDF directly');
     }
+
+    if (attempt === 1) {
+      const blocked = await isDomainBlocked(pdfUrl);
+      if (blocked) {
+        throw new Error(`HTTP Error 403: Forbidden (Known Blocked Domain: ${urlObj.hostname})`);
+      }
+    }
+  } catch (e: any) {
+    // Re-throw if it is our specific DOI error or blocked error
+    if (e.message.includes('DOI Resolver') || e.message.includes('Known Blocked Domain')) {
+      throw e;
+    }
+    // Otherwise ignore URL parsing errors (let fetch fail naturally)
   }
 
   try {
@@ -410,9 +410,6 @@ export async function GET(request: NextRequest) {
       { status: 400 }
     );
   }
-
-  // DEBUG: Log the source data for this paper
-  debugLogOpenAlexData(paperId);
 
   try {
     // Check if this is a demo paper - serve from local files (no rate limiting needed)
