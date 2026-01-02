@@ -196,8 +196,8 @@ const SmartSearchInput = forwardRef<SmartSearchInputHandle, SmartSearchInputProp
         if (filters.works.length) params.set('works', filters.works.join(','));
         if (filters.keywords.length) params.set('keywords', filters.keywords.join(','));
         
-        // Default to relevant if searching by work, otherwise new
-        const defaultMode = filters.works.length > 0 ? 'relevant' : 'new';
+        // Default to relevant (cited) mode for all searches as requested
+        const defaultMode = 'relevant';
         params.set('mode', defaultMode); 
 
         router.push(`/deck?${params.toString()}`);

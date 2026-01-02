@@ -79,10 +79,26 @@ export async function GET(request: NextRequest) {
 
         const results = await Promise.all(promises);
 
+        // Define priority order: topics > authors > works
+        const typePriority = { 'topic': 0, 'author': 1, 'work': 2 };
+
+        // Sort groups by priority
+        results.sort((a, b) => {
+            const typeA = a.type as 'topic' | 'author' | 'work';
+            const typeB = b.type as 'topic' | 'author' | 'work';
+            return typePriority[typeA] - typePriority[typeB];
+        });
+
         // Process and merge results
         for (const group of results) {
             const type = group.type as 'author' | 'topic' | 'work';
-            const items = (group.results as AutocompleteResult[])
+
+            // Sort items by works_count (popularity) to prioritize "what user might like"
+            const sortedItems = (group.results as AutocompleteResult[]).sort((a, b) =>
+                (b.works_count || 0) - (a.works_count || 0)
+            );
+
+            const items = sortedItems
                 .slice(0, 3) // Limit to top 3 per category to keep it concise
                 .map(item => ({
                     id: item.id.replace('https://openalex.org/', ''), // Store as ID (e.g., A123, T456)
