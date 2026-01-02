@@ -551,6 +551,12 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     const queries = searchParams.get("queries");
     const query = searchParams.get("query");
     const tab = searchParams.get("tab");
+    
+    // Get structured parameters
+    const authors = searchParams.get("authors");
+    const topics = searchParams.get("topics");
+    const works = searchParams.get("works");
+    const keywords = searchParams.get("keywords");
 
     // Save mode preference for this tab
     if (tab) {
@@ -565,14 +571,16 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
     // Build new URL with updated mode
     const params = new URLSearchParams();
-    if (queries) {
-      params.set("queries", queries);
-    } else if (query) {
-      params.set("query", query);
-    }
-    if (tab) {
-      params.set("tab", tab);
-    }
+    if (queries) params.set("queries", queries);
+    if (query) params.set("query", query);
+    if (tab) params.set("tab", tab);
+    
+    // Preserve structured parameters
+    if (authors) params.set("authors", authors);
+    if (topics) params.set("topics", topics);
+    if (works) params.set("works", works);
+    if (keywords) params.set("keywords", keywords);
+    
     params.set("mode", newMode);
 
     // Navigate to update the URL and trigger a re-fetch with the new sortBy
