@@ -35,13 +35,19 @@ async function getDeckQueries(searchParams: {
   seeds?: string;
   query?: string;
   queries?: string;
+  authors?: string;
+  topics?: string;
+  works?: string;
+  keywords?: string;
   sortBy?: "relevance" | "date";
   mode?: "new" | "relevant";
 }): Promise<{ queries: string[]; sortBy?: "relevance" | "date" } | { papers: ArxivPaper[] }> {
-  const { query, queries, mode } = searchParams;
+  const { query, queries, mode, authors, topics, works, keywords } = searchParams;
+
+  const hasStructuredParams = authors || topics || works || keywords;
 
   // If queries are provided, return them for client-side smart loading
-  if (query || queries) {
+  if (query || queries || hasStructuredParams) {
     let queryList: string[] = [];
 
     if (queries) {
@@ -53,6 +59,12 @@ async function getDeckQueries(searchParams: {
       }
     } else if (query) {
       queryList = [decodeURIComponent(query)];
+    } else if (hasStructuredParams) {
+       // Parse structured params
+       if (authors) authors.split(',').forEach(id => queryList.push(`author:${id}`));
+       if (topics) topics.split(',').forEach(id => queryList.push(`topic:${id}`));
+       if (works) works.split(',').forEach(id => queryList.push(`related_to:${id}`));
+       if (keywords) keywords.split(',').forEach(kw => queryList.push(kw));
     }
 
     // Determine sortBy based on mode
@@ -75,6 +87,10 @@ export default async function DeckPage({
     seeds?: string;
     query?: string;
     queries?: string;
+    authors?: string;
+    topics?: string;
+    works?: string;
+    keywords?: string;
     sortBy?: "relevance" | "date";
     mode?: "new" | "relevant";
   }>;
@@ -82,7 +98,7 @@ export default async function DeckPage({
   const params = await searchParams;
   const result = await getDeckQueries(params);
 
-  const hasQueries = !!(params.query || params.queries);
+  const hasQueries = !!(params.query || params.queries || params.authors || params.topics || params.works || params.keywords);
 
   return (
     <div className="h-[calc(100vh-3.5rem)] flex flex-col">

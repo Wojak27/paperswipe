@@ -76,7 +76,45 @@ export async function POST(request: NextRequest) {
     // OpenAlex is the source of truth for citations and multi-source filtering
     const shouldCheckDb = sortBy === 'date' && (!sources || sources.length === 0);
 
-    if (shouldCheckDb) {
+    // Parse filters from request body
+    const { filters } = body; // { authors: string[], topics: string[], keywords: string[] }
+
+    // Use different search methods based on sortBy parameter
+    // Map 'relevance' (from frontend 'relevant' mode) to 'citations' for actual citation count sorting
+    // arxivSortBy matches the expected type for searchByKeyword and advancedSearch logic
+    const arxivSortBy = sortBy === 'date' ? 'submittedDate' : 'citations';
+
+    // If we have specific filters, use advanced OpenAlex search immediately
+    if (filters && (filters.authors?.length || filters.topics?.length)) {
+      console.log('[Search] Using structured filters:', filters);
+      const { advancedSearch } = await import('@/lib/openalex');
+
+      // Build OpenAlex params
+      const oaParams: any = {
+        maxResults: fetchMaxResults,
+        sortBy: arxivSortBy === 'submittedDate' ? 'publication_date' : 'relevance',
+      };
+
+      if (filters.keywords?.length) {
+        oaParams.keywords = filters.keywords.join(' OR ');
+      }
+
+      // Add explicit filters
+      // OpenAlex advancedSearch handles arbitrary keys as filters if they match
+      if (filters.authors?.length) {
+        // support multiple authors? advancedSearch might expect single `author` param or we need to pass `authorships.author.id`
+        // The current advancedSearch has `author` helper but it maps to display_name.search.
+        // We have IDs. So we should pass generic filter.
+        // Multiple authors in OpenAlex filter is usually OR-ed with pipe |
+        oaParams['authorships.author.id'] = filters.authors.join('|');
+      }
+      if (filters.topics?.length) {
+        oaParams['topics.id'] = filters.topics.join('|');
+      }
+
+      const oaPapers = await advancedSearch(oaParams);
+      papers = oaPapers.map(require('@/lib/papers').convertOpenAlexToPaper);
+    } else if (shouldCheckDb) {
       try {
         // Determine sort column for database query
         // If sortBy is 'relevance' (Citations mode), sort by citation_count
@@ -99,13 +137,16 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // If not found in DB or skipped DB, fetch from API
-    if (papers.length === 0) {
+    // If not found in DB or skipped DB (and no filters used), fetch from API
+    if (papers.length === 0 && !filters) {
       console.log(`[Search] Fetching from arXiv API (DB skipped or empty)`);
 
       // Use different search methods based on sortBy parameter
       // Map 'relevance' (from frontend 'relevant' mode) to 'citations' for actual citation count sorting
-      const arxivSortBy = sortBy === 'date' ? 'submittedDate' : 'citations';
+      // arxivSortBy matches the expected type for searchByKeyword and advancedSearch logic
+      // Map 'relevance' (from frontend 'relevant' mode) to 'citations' for actual citation count sorting
+      // const arxivSortBy = sortBy === 'date' ? 'submittedDate' : 'citations'; // Already defined above
+
 
       // Parse the query to extract categories if it's a category-based search
       const categoryMatch = query.match(/^cat:(.+)$/);

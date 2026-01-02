@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useRef } from "react";
 import { X, Pencil, Check, Plus } from "lucide-react";
-import QueryChatbot from "./QueryChatbot";
+import SmartSearchInput from "@/components/SmartSearchInput";
 import { useRouter, useSearchParams } from "next/navigation";
+import { SearchTag } from "@/components/SmartSearchInput";
 
 interface DeckTab {
   id: string;
@@ -381,14 +382,29 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
 
       {/* Tab Content */}
       {activeDeck?.isNew && !hasQueries ? (
-        <div className="flex-1 overflow-hidden min-h-0">
-          {/* Show chatbot for new tabs */}
-          <div className="h-full w-full max-w-4xl mx-auto px-4">
-            <QueryChatbot
-              onDeckCreated={createDeckFromQueries(activeDeck.id)}
-            />
+          <div className="h-full w-full max-w-4xl mx-auto px-4 py-8">
+            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                 <h2 className="text-xl font-semibold mb-4 text-center">Create a New Deck</h2>
+                 <p className="text-gray-500 text-center mb-6">
+                    Search for authors, topics, or keywords to build a custom feed of papers.
+                 </p>
+                 <SmartSearchInput 
+                    variant="hero"
+                    onSearch={(tags: SearchTag[]) => {
+                        // Convert tags to string queries for deck persistence
+                        const queries = tags.map((tag: SearchTag) => {
+                            if (tag.type === 'author') return `author:${tag.id}`;
+                            if (tag.type === 'topic') return `topic:${tag.id}`;
+                            if (tag.type === 'work') return `related_to:${tag.id}`;
+                            return tag.label;
+                        });
+                        if (activeDeck?.id) {
+                            createDeckFromQueries(activeDeck.id)(queries);
+                        }
+                    }}
+                 />
+            </div>
           </div>
-        </div>
       ) : null}
     </>
   );

@@ -13,15 +13,24 @@ import {
   X,
   ChevronRight,
   ChevronDown,
+  User,
+  Hash,
 } from "lucide-react";
 import SwipeCard from "@/components/SwipeCard";
 import SimpleSwipeCard, {
   SimpleSwipeCardRef,
 } from "@/components/SimpleSwipeCard";
 import AnimatedText from "@/components/AnimatedText";
-import LandingChatbot from "@/components/LandingChatbot";
+import SmartSearchInput, { SmartSearchInputHandle, SearchTag } from "@/components/SmartSearchInput";
 import { ArxivPaper } from "@/lib/papers";
 import { PDFCacheProvider } from "@/lib/pdfCache";
+
+const EXAMPLE_TAGS: SearchTag[] = [
+  { id: 'T1', label: 'Large Language Models', type: 'topic' },
+  { id: 'T2', label: 'Computer Vision', type: 'topic' },
+  { id: 'A1', label: 'Yann LeCun', type: 'author' },
+  { id: 'A2', label: 'Geoffrey Hinton', type: 'author' },
+];
 
 const DEMO_PAPERS: ArxivPaper[] = [
   {
@@ -76,6 +85,7 @@ export default function LandingPage() {
   const [currentCard, setCurrentCard] = useState(0);
   const [showFinalCTA, setShowFinalCTA] = useState(false);
   const cardRef = useRef<SimpleSwipeCardRef>(null);
+  const searchRef = useRef<SmartSearchInputHandle>(null);
 
   const handleSkip = () => {
     cardRef.current?.swipeLeft();
@@ -133,8 +143,30 @@ export default function LandingPage() {
                 field.
               </p>
 
-              <div className="pt-4">
-                <LandingChatbot />
+              <div className="pt-4 max-w-xl mx-auto">
+                <SmartSearchInput ref={searchRef} variant="hero" />
+                
+                {/* Example Tags */}
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm text-slate-500">
+                    <span className="text-xs font-semibold uppercase tracking-wide opacity-70">Try:</span>
+                    {EXAMPLE_TAGS.map(tag => (
+                        <button
+                            key={tag.id}
+                            onClick={() => searchRef.current?.addTag(tag)}
+                            className={`
+                                flex items-center gap-1 px-2.5 py-1 rounded-full border transition-all duration-200
+                                hover:-translate-y-0.5 hover:shadow-sm
+                                ${tag.type === 'author' 
+                                    ? 'bg-blue-50 text-blue-600 border-blue-100 hover:bg-blue-100' 
+                                    : 'bg-purple-50 text-purple-600 border-purple-100 hover:bg-purple-100'
+                                }
+                            `}
+                        >
+                            {tag.type === 'author' ? <User className="w-3 h-3" /> : <Hash className="w-3 h-3" />}
+                            {tag.label}
+                        </button>
+                    ))}
+                </div>
               </div>
 
               {/* See How It Works CTA */}
@@ -434,7 +466,7 @@ export default function LandingPage() {
             the latest research in their fields.
           </p>
           <div className="max-w-3xl mx-auto">
-            <LandingChatbot />
+            <SmartSearchInput variant="hero" />
           </div>
           <p className="mt-6 text-sm text-white/80">
             No credit card required • Free forever tier
