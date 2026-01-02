@@ -7,8 +7,6 @@ import * as openalex from './openalex';
  *
  * This module provides a unified interface for fetching academic papers
  * from multiple sources using OpenAlex as the backend. OpenAlex provides:
- * - 100,000 requests per day (vs arXiv's 3 requests per second)
- * - Coverage of papers from arXiv, bioRxiv, medRxiv, PubMed, CrossRef, and more
  * - No authentication required
  * - Rich metadata including citations, venues, and topics
  */
@@ -39,7 +37,7 @@ export type ArxivPaper = Paper;
 /**
  * Convert OpenAlex paper to Paper format
  */
-function convertOpenAlexToPaper(paper: openalex.OpenAlexPaper): Paper {
+export function convertOpenAlexToPaper(paper: openalex.OpenAlexPaper): Paper {
   // Extract version from arxiv_id if available, otherwise default to 1
   const version = paper.arxiv_id ? (parseInt(paper.arxiv_id.split('v')[1] || '1', 10) || 1) : 1;
 
@@ -152,9 +150,10 @@ export async function fetchRecentByCategoriesPaginated(
 }
 
 /**
- * Fetch papers from OpenAlex by category
+ * Fetch papers from OpenAlex by mapping arXiv categories to keywords
+ * Legacy compatibility layer. Prefer using discovery.ts for native topic search.
  */
-export async function fetchRecentByCategories(
+export async function fetchPapersByArxivCategoryKeywords(
   categories: string[],
   maxResults = 100
 ): Promise<Paper[]> {

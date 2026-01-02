@@ -43,8 +43,8 @@ export interface OpenAlexPaper {
  */
 function isIeeeUrl(url: string): boolean {
   return url.includes('ieeexplore.ieee.org') ||
-         url.includes('doi.org/10.1109/') ||
-         url.includes('doi.ieeecomputersociety.org');
+    url.includes('doi.org/10.1109/') ||
+    url.includes('doi.ieeecomputersociety.org');
 }
 
 /**
@@ -774,6 +774,7 @@ export async function fetchByArxivId(arxivId: string): Promise<OpenAlexPaper | n
   }
 }
 
+
 /**
  * Advanced search with multiple filters
  */
@@ -786,6 +787,8 @@ export interface OpenAlexSearchParams {
   page?: number;
   sortBy?: 'publication_date' | 'cited_by_count' | 'relevance';
   sources?: string[];
+  // Allow arbitrary strings for direct API parameter mapping (e.g. 'related_to', 'topics.id')
+  [key: string]: any;
 }
 
 export async function advancedSearch(params: OpenAlexSearchParams): Promise<OpenAlexPaper[]> {
@@ -798,76 +801,94 @@ export async function advancedSearch(params: OpenAlexSearchParams): Promise<Open
     page = 1,
     sortBy = 'relevance',
     sources,
+    ...otherParams
   } = params;
 
+  // Build standard filters
+  const filters: string[] = [];
+
+  if (author) filters.push(`authorships.author.display_name.search:${encodeURIComponent(author)}`);
+  if (publicationYear) filters.push(`publication_year:${publicationYear}`);
+  if (sinceDate) {
+    const dateStr = sinceDate.toISOString().split('T')[0];
+    filters.push(`from_publication_date:${dateStr}`);
+  }
+  if (sources && sources.length > 0) {
+    // OpenAlex source filtering
+  }
+
+  // Handle "otherParams" which might be direct filters like topics.id, related_to, etc.
+  // or direct API params. 
+  // For simplicity in this codebase, we will treat unknown keys i "otherParams" 
+  // as things that should be added to the URL parameters directly OR as filters if they match filter patterns.
+  // But wait, the previous implementation built the URL differently.
+
+  // Let's look at how we construct the URL.
+  // We want to construct a 'filter' query param that combines everything.
+
+  // Extract explicit filters from otherParams if they are meant to be filters
+  // OpenAlex filters are passed as a single comma-separated string in the 'filter' param.
+
+  const explicitFilters: Record<string, string> = { ...otherParams };
+
+  // Special keys that are NOT filters but top-level params (like 'search', 'sort', 'page', 'per_page')
+  // We already handle page, per_page (via maxResults). 
+  // 'keywords' maps to 'search'.
+
+  // Let's identify which of otherParams are actual filters vs top-level.
+  // related_to is a filter? No, related_to is actually a filter: filter=related_to:W123
+  // topics.id is a filter.
+  // from_publication_date is a filter.
+
+  Object.entries(explicitFilters).forEach(([key, value]) => {
+    // If the key is likely a filter (contains dot, or is a known filter key)
+    // For safety, let's assume anything passed here that isn't a top-level param is a filter
+    filters.push(`${key}:${value}`);
+  });
+
+  const urlParams: Record<string, string | number | boolean> = {
+    per_page: Math.min(maxResults, 200),
+    page,
+  };
+
+  if (keywords) {
+    urlParams.search = keywords;
+  }
+
+  if (sortBy !== 'relevance') {
+    if (sortBy === 'publication_date') urlParams.sort = 'publication_date:desc';
+    else if (sortBy === 'cited_by_count') urlParams.sort = 'cited_by_count:desc';
+    else urlParams.sort = sortBy;
+  }
+
+  if (filters.length > 0) {
+    urlParams.filter = filters.join(',');
+  }
+
   try {
-    const filters: string[] = [];
+    const url = buildOpenAlexUrl('/works', urlParams);
 
-    if (author) {
-      filters.push(`authorships.author.display_name.search:${encodeURIComponent(author)}`);
+    // Log only if it's a "special" search to avoid noise
+    if (keywords || author || filters.length > 0) {
+      console.log(`[OpenAlex] Search: ${JSON.stringify(params)}`);
     }
 
-    if (publicationYear) {
-      filters.push(`publication_year:${publicationYear}`);
-    }
-
-    if (sinceDate) {
-      const dateStr = sinceDate.toISOString().split('T')[0];
-      filters.push(`publication_date:>${dateStr}`);
-    }
-
-    if (sources && sources.length > 0) {
-      // Map friendly names to OpenAlex source display names or search terms
-      // OpenAlex allows OR logic with pipe |
-      const sourceTerms = sources.map(s => {
-        const lower = s.toLowerCase();
-        if (lower === 'arxiv') return 'arxiv';
-        if (lower === 'biorxiv') return 'biorxiv';
-        if (lower === 'medrxiv') return 'medrxiv';
-        return s; // custom source
-      }).join('|');
-
-      if (sourceTerms) {
-        filters.push(`locations.source.display_name.search:${sourceTerms}`);
-      }
-    }
-
-    const url = new URL('https://api.openalex.org/works');
-    const email = process.env.OPENALEX_EMAIL || 'noreply@paperswipe.co';
-    url.searchParams.append('mailto', email);
-
-    if (keywords) {
-      url.searchParams.append('search', keywords);
-    }
-
-    if (filters.length > 0) {
-      url.searchParams.append('filter', filters.join(','));
-    }
-
-    url.searchParams.append('per_page', String(Math.min(maxResults, 200)));
-    url.searchParams.append('page', String(page));
-
-    // Map sort parameter
-    const sortMapping: Record<string, string> = {
-      publication_date: 'publication_date:desc',
-      cited_by_count: 'cited_by_count:desc',
-      relevance: '-relevance_score',
-    };
-    url.searchParams.append('sort', sortMapping[sortBy] || '-relevance_score');
-
-    const response = await fetchWithRetry(url.toString());
+    const response = await fetchWithRetry(url);
 
     if (!response.ok) {
+      // If 404, it might just be empty for related_to if ID is bad
+      if (response.status === 404) return [];
       throw new Error(`OpenAlex API error: ${response.status}`);
     }
 
     const data = await response.json();
     const papers = await parseWorks(data.results || []);
 
-    console.log(`[OpenAlex] Advanced search found ${papers.length} papers`);
     return papers;
   } catch (error) {
-    console.error('[OpenAlex] Error in advanced search:', error);
+    console.error('[OpenAlex] Error in advancedSearch:', error);
     return [];
   }
 }
+
+

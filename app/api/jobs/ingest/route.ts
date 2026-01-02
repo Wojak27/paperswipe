@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchRecentByCategories, ARXIV_CATEGORIES } from '@/lib/papers';
+import { fetchPapersByArxivCategoryKeywords, ARXIV_CATEGORIES } from '@/lib/papers';
 import { createServiceClient } from '@/lib/supabase/server';
 import { Logger } from '@/lib/logger';
 
@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     await logger.info(`Starting ingest. Fetching recent papers for categories: ${categories.join(', ')}`);
 
     // Increased from 200→1000 papers and 2→7 days to ensure comprehensive coverage
-    let papers = await fetchRecentByCategories(categories, 1000);
+    let papers = await fetchPapersByArxivCategoryKeywords(categories, 1000);
 
     // Filter by date manually (last 7 days)
     const sevenDaysAgo = new Date();

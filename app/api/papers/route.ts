@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchRecentByCategories, fetchRecentByCategoriesPaginated, searchByKeyword, convertDatabasePaperToArxiv } from '@/lib/papers';
+import { fetchPapersByArxivCategoryKeywords, fetchRecentByCategoriesPaginated, searchByKeyword, convertDatabasePaperToArxiv } from '@/lib/papers';
 import { rankBySeeds, deduplicatePapers } from '@/lib/recs';
 import { createClient } from '@/lib/supabase/server';
 import { generateAndStoreSlates } from '@/lib/slate-generator';
@@ -241,8 +241,17 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Default: recent AI/ML papers
-    let papers = await fetchRecentByCategories(['cs.AI', 'cs.LG'], 50);
+    // Default: recent AI/ML papers using Discovery service
+    // Fallback to legacy keyword search if discovery fails or for specific cats
+    let papers: any[] = [];
+    if (categories.length === 0) {
+      // Use Discovery (OpenAlex Native Concepts/Topics) for the "General" feed
+      const { getTrendingPapers } = await import('@/lib/discovery');
+      // AI = C154945302 (handled by default in getTrendingPapers)
+      papers = await getTrendingPapers([], 50);
+    } else {
+      papers = await fetchPapersByArxivCategoryKeywords(categories, 100);
+    }
     // Filter by date manually (last 7 days)
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
