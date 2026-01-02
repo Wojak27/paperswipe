@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { ArxivPaper } from '@/lib/papers';
+import { Paper } from '@/lib/papers';
 import { usePDFCache } from '@/lib/pdfCache';
 
 interface UsePdfPreloaderOptions {
-  papers: ArxivPaper[];
+  papers: Paper[];
   currentIndex: number;
   preloadCount?: number; // How many papers ahead to preload (default: 10)
   enabled?: boolean; // Whether preloading is enabled (default: true)
@@ -30,7 +30,7 @@ export function usePdfPreloader({
 
     const preloadPdfs = async () => {
       // Calculate which papers to preload
-      const papersToPreload: ArxivPaper[] = [];
+      const papersToPreload: Paper[] = [];
       for (let i = 0; i < preloadCount; i++) {
         const index = currentIndex + i;
         if (index < papers.length) {

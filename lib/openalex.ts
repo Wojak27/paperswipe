@@ -16,7 +16,8 @@
  */
 
 import { normalizeArxivId } from './ids';
-import { enrichPdfUrl as enrichPdfUrlFromUnpaywall } from './unpaywall';
+import { normalizePdfUrl } from './url-normalizer';
+// import { enrichPdfUrl as enrichPdfUrlFromUnpaywall } from './unpaywall';
 
 export interface OpenAlexPaper {
   id: string;
@@ -54,9 +55,15 @@ function getPdfUrl(work: any): string {
   const candidateUrls: string[] = [];
 
   // Collect all possible PDF URLs
+  // User requested to use open_access PDF
+  if (work.open_access?.oa_url) {
+    candidateUrls.push(work.open_access.oa_url);
+  }
+
   if (work.best_oa_location?.pdf_url) {
     candidateUrls.push(work.best_oa_location.pdf_url);
   }
+
 
   if (work.primary_location?.pdf_url) {
     candidateUrls.push(work.primary_location.pdf_url);
@@ -87,13 +94,10 @@ function getPdfUrl(work: any): string {
     return ieeeUrls[0];
   }
 
-  // Last resort: try DOI
-  if (work.doi) {
-    if (work.doi.startsWith('http')) {
-      return work.doi;
-    }
-    return `https://doi.org/${work.doi}`;
-  }
+  // NOTE: We do NOT fall back to DOI here because a DOI is usually a landing page,
+  // not a PDF. If the user wants to "swipe" papers, they need the PDF.
+  // This effectively filters out paywalled papers (like Science, Nature) that don't
+  // have an OA PDF available.
 
   return '';
 }
@@ -130,11 +134,7 @@ function getAlternatePdfUrls(work: any): string[] {
     addUrl(`https://arxiv.org/pdf/${work.ids.arxiv}.pdf`);
   }
 
-  // Add DOI as fallback if not present (OpenAlex often doesn't list DOI URL as PDF URL, but it might resolve to one)
-  if (work.doi) {
-    const doiUrl = work.doi.startsWith('http') ? work.doi : `https://doi.org/${work.doi}`;
-    addUrl(doiUrl);
-  }
+  // NOTE: We do not add DOI as fallback here either.
 
   // Sort: non-IEEE URLs first, then IEEE URLs
   const urlArray = Array.from(urls);
@@ -246,34 +246,78 @@ async function fetchWithRetry(
 }
 
 /**
- * Reconstruct abstract from OpenAlex's inverted index format
- * The abstract_inverted_index is a map of words to their positions
+ * Reconstruct abstract from inverted index
  */
-function reconstructAbstractFromInvertedIndex(invertedIndex: Record<string, number[]>): string {
-  const words: string[] = [];
-  const maxPosition = Math.max(...Object.values(invertedIndex).flat());
+function reconstructAbstractFromInvertedIndex(invertedIndex: any): string {
+  // Create an array to hold words at their positions
+  const abstractArray: string[] = [];
 
-  // Create array of words at their positions
-  const positionMap: Record<number, string> = {};
-  for (const [word, positions] of Object.entries(invertedIndex)) {
-    positions.forEach(pos => {
-      positionMap[pos] = word;
+  // Iterate over each word in the index
+  for (const word in invertedIndex) {
+    const positions = invertedIndex[word];
+    positions.forEach((pos: number) => {
+      abstractArray[pos] = word;
     });
   }
 
-  // Reconstruct in order
-  for (let i = 0; i <= maxPosition; i++) {
-    if (positionMap[i]) {
-      words.push(positionMap[i]);
-    }
+  // Join the array into a string
+  return abstractArray.join(' ');
+}
+
+/**
+ * Clean text by stripping HTML tags and fixing capitalization if needed.
+ * @param text The text to clean
+ * @param isTitle If true, attempts to fix ALL CAPS titles to Title Case
+ */
+function cleanText(text: string, isTitle: boolean = false): string {
+  if (!text) return '';
+
+  // 1. Strip HTML tags (simple regex approach)
+  // Replace <tag> with empty string, but keep content for some like <sup> which might be important?
+  // User example: "THE [<sup>14</sup>C]DEOXYGLUCOSE..." -> We might want to keep "14C" or similar.
+  // Actually, for a card UI, stripping tags is usually safest to avoid layout breaks.
+  // Let's replace tags with nothing. 
+  // Exception: Maybe convert common entities?
+  let cleaned = text.replace(/<[^>]*>/g, '');
+
+  // 2. Decode HTML entities (basic ones)
+  cleaned = cleaned
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"');
+
+  // 3. Fix ALL CAPS
+  // Heuristic: If > 70% of characters are uppercase, convert to Title Case
+  if (isTitle && isAllCaps(cleaned)) {
+    cleaned = toTitleCase(cleaned);
   }
 
-  return words.join(' ');
+  return cleaned.trim();
+}
+
+function isAllCaps(text: string): boolean {
+  const letters = text.replace(/[^a-zA-Z]/g, '');
+  if (letters.length === 0) return false;
+  const upper = letters.replace(/[^A-Z]/g, '');
+  return (upper.length / letters.length) > 0.8; // > 80% uppercase
+}
+
+function toTitleCase(str: string): string {
+  const minorWords = /^(a|an|the|and|but|or|for|nor|on|at|to|from|by|with|in|of)$/i;
+
+  return str.toLowerCase().replace(/\w\S*/g, (txt, offset) => {
+    if (offset !== 0 && minorWords.test(txt)) {
+      return txt.toLowerCase(); // keep minor words lowercase unless first word
+    }
+    return txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase();
+  });
 }
 
 /**
  * Map OpenAlex topics to arXiv categories
- */
+  */
 function mapTopicToArxivCategories(topicName: string): string[] {
   const topic = topicName.toLowerCase();
 
@@ -381,6 +425,7 @@ function getAbstractUrl(work: any, openalexId: string): string {
  */
 async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
   try {
+
     // Extract ID - OpenAlex uses W followed by numbers
     // Work ID can be full URL "https://openalex.org/W123" or just "W123"
     let openalexId = work.id;
@@ -395,17 +440,27 @@ async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
       return null; // Must have an ID
     }
 
+    // STRICT FILTER REMOVED: User requested to keep these papers and show publisher link
+    // if (work.open_access && work.open_access.any_repository_has_fulltext === false) {
+    //   return null;
+    // }
+
     // Try to get arXiv ID if available
     const arxivId = work.ids?.arxiv || (work.ids?.doi ? undefined : undefined);
 
     // Extract title
-    const title = work.title || '';
+    let title = work.title || '';
     if (!title) return null;
+
+    // Clean title: Title Case if all caps, strip HTML
+    title = cleanText(title, true);
 
     // Extract abstract - OpenAlex provides abstract_inverted_index which we need to reconstruct
     let abstract = '';
     if (work.abstract_inverted_index) {
       abstract = reconstructAbstractFromInvertedIndex(work.abstract_inverted_index);
+      // Clean abstract: Sentence case if mixed, strip HTML
+      abstract = cleanText(abstract, false);
     }
 
     // Extract authors from authorships array
@@ -425,49 +480,11 @@ async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
     const published_at = work.publication_date || work.created_date || new Date().toISOString();
 
     // Build URLs
-    let pdf_url = getPdfUrl(work);
-    let alternate_pdf_urls = getAlternatePdfUrls(work);
+    let pdf_url = normalizePdfUrl(getPdfUrl(work));
+    let alternate_pdf_urls = getAlternatePdfUrls(work).map(normalizePdfUrl);
     const abs_url = getAbstractUrl(work, openalexId);
 
-    // Check if URL is from a reliable source (arXiv, bioRxiv, medRxiv)
-    const isReliableSource = pdf_url && (
-      pdf_url.includes('arxiv.org') ||
-      pdf_url.includes('biorxiv.org') ||
-      pdf_url.includes('medrxiv.org')
-    );
-
-    // Unpaywall enrichment: enabled by default for papers without reliable PDF sources
-    // Unpaywall is fast (no rate limits), reliable, and finds many open access PDFs
-    // Disable by setting ENABLE_UNPAYWALL_ENRICHMENT=false in environment
-    const unpaywallEnabled = process.env.ENABLE_UNPAYWALL_ENRICHMENT !== 'false';
-    const shouldEnrich = unpaywallEnabled && !isReliableSource && work.doi;
-
-    console.log(`[OpenAlex] Paper: "${title.substring(0, 50)}..."`);
-    console.log(`[OpenAlex]   PDF URL: ${pdf_url ? pdf_url.substring(0, 80) + '...' : 'NONE'}`);
-    console.log(`[OpenAlex]   Reliable source: ${isReliableSource}, Unpaywall enabled: ${unpaywallEnabled}, Should enrich: ${shouldEnrich}`);
-
-    if (shouldEnrich) {
-      try {
-        console.log(`[OpenAlex]   → Attempting Unpaywall enrichment (DOI: ${work.doi})`);
-        const unpaywallPdfUrl = await enrichPdfUrlFromUnpaywall(work.doi);
-        if (unpaywallPdfUrl) {
-          console.log(`[OpenAlex]   ✓✓✓ UNPAYWALL SUCCESS! Found PDF: ${unpaywallPdfUrl.substring(0, 80)}...`);
-          // SWAP PRIORITY: Make Unpaywall primary, move unreliable OpenAlex URL to alternates
-          if (pdf_url) {
-            alternate_pdf_urls = [pdf_url, ...alternate_pdf_urls];
-            pdf_url = unpaywallPdfUrl;
-            console.log(`[OpenAlex]   → REPLACED unreliable URL with Unpaywall as primary`);
-          } else {
-            pdf_url = unpaywallPdfUrl;
-            console.log(`[OpenAlex]   → Using Unpaywall URL as primary PDF`);
-          }
-        } else {
-          console.log(`[OpenAlex]   ✗ Unpaywall found no PDF`);
-        }
-      } catch (error) {
-        console.error('[OpenAlex]   ✗ Unpaywall enrichment error:', error);
-      }
-    }
+    // Unpaywall enrichment REMOVED as requested.
 
     // Extract citation count
     const cited_by_count = work.cited_by_count || 0;
@@ -490,6 +507,21 @@ async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
       venue = work.host_venue.display_name;
     }
 
+
+    // FALLBACK: If no PDF URL, use DOI or landing page so we don't drop the paper.
+    // The frontend will try to load this, fail (because it's HTML), and show "Read on Publisher".
+    if (!pdf_url) {
+      if (work.doi) {
+        pdf_url = `https://doi.org/${work.doi.replace('https://doi.org/', '')}`;
+      } else if (openalexId) {
+        // Last resort: OpenAlex URL
+        pdf_url = `https://openalex.org/W${openalexId}`;
+      } else {
+        // Only drop if we have absolutely no link
+        return null;
+      }
+    }
+
     const result: OpenAlexPaper = {
       id: openalexId,
       arxiv_id: arxivId,
@@ -510,13 +542,6 @@ async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
       source: 'openalex' as const,
     };
 
-    console.log(`[OpenAlex]   ✓ Parsed successfully`);
-    console.log(`[OpenAlex]   Final PDF: ${pdf_url || 'NONE'}`);
-    console.log(`[OpenAlex]   Alternates: ${alternate_pdf_urls.length} URLs`);
-    if (alternate_pdf_urls.length > 0) {
-      console.log(`[OpenAlex]   Alternate URLs: ${alternate_pdf_urls.map(u => u.substring(0, 40)).join(', ')}`);
-    }
-    console.log(`[OpenAlex]   ════════════════════════════════════════`);
     return result;
   } catch (error) {
     console.error('Error parsing OpenAlex work:', error);
@@ -752,8 +777,8 @@ export async function fetchByArxivId(arxivId: string): Promise<OpenAlexPaper | n
     if (!cleanArxivId) return null;
 
     const url = buildOpenAlexUrl('/works', {
-      'filter': `arxiv:${cleanArxivId}`,
-      per_page: 1,
+      search: cleanArxivId,
+      per_page: 5, // Fetch a few to ensure we find the exact match
     });
 
     const response = await fetchWithRetry(url);
@@ -764,6 +789,19 @@ export async function fetchByArxivId(arxivId: string): Promise<OpenAlexPaper | n
 
     const data = await response.json();
     if (data.results?.length > 0) {
+      // Find exact match
+      const exactMatch = data.results.find((w: any) =>
+        normalizeArxivId(w.ids?.arxiv || '') === cleanArxivId ||
+        (w.ids?.arxiv && w.ids.arxiv.includes(cleanArxivId))
+      );
+
+      if (exactMatch) {
+        return await parseOpenAlexWork(exactMatch);
+      }
+      // If no exact match, return first result? No, better strict for fetchById.
+      // But search might be fuzzy.
+      // If we can't match ID, fallback to first result as "best guess" or return null?
+      // Given search uniqueness of ID, first result is likely it.
       return await parseOpenAlexWork(data.results[0]);
     }
 

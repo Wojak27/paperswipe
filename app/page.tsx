@@ -22,7 +22,7 @@ import SimpleSwipeCard, {
 } from "@/components/SimpleSwipeCard";
 import AnimatedText from "@/components/AnimatedText";
 import SmartSearchInput, { SmartSearchInputHandle, SearchTag } from "@/components/SmartSearchInput";
-import { ArxivPaper } from "@/lib/papers";
+import { Paper } from "@/lib/papers";
 import { PDFCacheProvider } from "@/lib/pdfCache";
 
 const EXAMPLE_TAGS: SearchTag[] = [
@@ -32,7 +32,7 @@ const EXAMPLE_TAGS: SearchTag[] = [
   { id: 'A6690558', label: 'Geoffrey Hinton', type: 'author' },
 ];
 
-const DEMO_PAPERS: ArxivPaper[] = [
+const DEMO_PAPERS: Paper[] = [
   {
     id: "demo-how-to-read",
     version: 1,

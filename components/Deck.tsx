@@ -5,15 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import confetti from "canvas-confetti";
 import SimpleSwipeCard, { SimpleSwipeCardRef } from "./SimpleSwipeCard";
 import SwipeCard from "./SwipeCard";
-import BottomBar from "./BottomBar";
-import SwipeMeter from "./SwipeMeter";
 import AuthGateModal from "./AuthGateModal";
 import DetailSheet from "./DetailSheet";
 import PaywallCard from "./PaywallCard";
 import BookmarkDialog from "./BookmarkDialog";
 import DeckSettings, { DeckSettingsType } from "./DeckSettings";
 import FeedModeToggle from "./FeedModeToggle";
-import { ArxivPaper, ARXIV_CATEGORIES } from "@/lib/papers";
+import { Paper } from "@/lib/papers";
 import { useAuthStore, useQuotaStore } from "@/lib/store";
 import { useToast } from "@/components/ui/toast";
 import { PDFCacheProvider } from "@/lib/pdfCache";
@@ -23,7 +21,7 @@ import { Filter, X, Bookmark } from "lucide-react";
 import Image from "next/image";
 
 interface DeckProps {
-  initialPapers: ArxivPaper[];
+  initialPapers: Paper[];
   initialIndex?: number;
   onIndexChange?: (index: number) => void;
   onLowPapers?: () => void;
@@ -53,10 +51,10 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
   }, [currentIndex, onIndexChange]);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
-  const [selectedPaper, setSelectedPaper] = useState<ArxivPaper | null>(null);
+  const [selectedPaper, setSelectedPaper] = useState<Paper | null>(null);
   const [showPaywall, setShowPaywall] = useState(false);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
-  const [paperToBookmark, setPaperToBookmark] = useState<ArxivPaper | null>(
+  const [paperToBookmark, setPaperToBookmark] = useState<Paper | null>(
     null
   );
   const [isLoadingPapers, setIsLoadingPapers] = useState(false);
@@ -297,7 +295,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
         setPapers((prev) => {
           const existingIds = new Set(prev.map((p) => p.id));
           const uniqueNew = newPapers.filter(
-            (p: ArxivPaper) => !existingIds.has(p.id)
+            (p: Paper) => !existingIds.has(p.id)
           );
 
           // If no new unique papers were added, stop fetching more
@@ -328,7 +326,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     async (
       paperId: string,
       action: "hot" | "skip" | "bookmark",
-      paper?: ArxivPaper,
+      paper?: Paper,
       skipAuth = false
     ) => {
       // Skip actions should still be tracked to avoid showing the same paper
@@ -498,7 +496,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     }
   };
 
-  const handleDetailOpen = (paper: ArxivPaper) => {
+  const handleDetailOpen = (paper: Paper) => {
     setSelectedPaper(paper);
     setShowDetail(true);
   };

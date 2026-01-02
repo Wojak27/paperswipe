@@ -1,9 +1,9 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { ArxivPaper } from './arxiv';
+import { Paper } from './papers';
 
 interface DeckCacheEntry {
-  papers: ArxivPaper[];
+  papers: Paper[];
   currentIndex: number;
   usedQueries: Set<string>;
   seenPaperIds: Set<string>;

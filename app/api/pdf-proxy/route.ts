@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readFile } from 'fs/promises';
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import { cookies } from 'next/headers';
+import { normalizePdfUrl } from '@/lib/url-normalizer';
 import { join } from 'path';
-import { enrichPdfUrl as enrichPdfUrlFromUnpaywall } from '@/lib/unpaywall';
+import { createServiceClient } from '@/lib/supabase/server';
+// import { enrichPdfUrl as enrichPdfUrlFromUnpaywall } from '@/lib/unpaywall';
+
+export const maxDuration = 60; // Set max duration to 60 seconds (max for Hobby plan)
 
 // Map demo paper IDs to local PDF files
 const DEMO_PDFS: Record<string, string> = {
@@ -10,11 +16,74 @@ const DEMO_PDFS: Record<string, string> = {
   'demo-unet': '1505.04597v1.pdf',
 };
 
+// Helper to sanitize headers for the proxy response
+function getSafeHeaders(headers: Headers): Record<string, string> {
+  const safeHeaders: Record<string, string> = {};
+  const allowedHeaders = [
+    'content-type',
+    'content-length',
+    'content-disposition',
+    'cache-control',
+    'last-modified',
+    'etag',
+    'accept-ranges',
+    'date',
+  ];
+
+  headers.forEach((value, key) => {
+    if (allowedHeaders.includes(key.toLowerCase())) {
+      safeHeaders[key] = value;
+    }
+  });
+
+  return safeHeaders;
+}
+
 // Rate limiting configuration
-const MIN_REQUEST_DELAY = 1500; // 1.5 seconds between requests to arXiv
+const MIN_REQUEST_DELAY = 2000; // 2 seconds minimum between requests
+const MAX_REQUEST_DELAY = 4000; // 4 seconds max
 let lastRequestTime = 0;
 const requestQueue: Array<() => Promise<void>> = [];
 let isProcessingQueue = false;
+
+// Cookie Jar for session persistence (to avoid looking like a new bot every time)
+const cookieJar = new Map<string, string>(); // domain -> cookie string
+
+// User Agent Rotation
+const USER_AGENTS = [
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (Macintosh; Intel OS X 10.15; rv:123.0) Gecko/20100101 Firefox/123.0',
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.3 Safari/605.1.15',
+];
+
+function getRandomUserAgent(): string {
+  return USER_AGENTS[Math.floor(Math.random() * USER_AGENTS.length)];
+}
+
+function getCookiesForUrl(urlStr: string): string {
+  try {
+    const url = new URL(urlStr);
+    return cookieJar.get(url.hostname) || '';
+  } catch {
+    return '';
+  }
+}
+
+function saveCookiesFromResponse(urlStr: string, response: Response) {
+  try {
+    const url = new URL(urlStr);
+    const setCookie = response.headers.get('set-cookie');
+    if (setCookie) {
+      // Simple cookie storage - just keeping the last set-cookie header for the domain
+      // A more robust implementation would parse and merge cookies, but this often suffices for simple session IDs
+      cookieJar.set(url.hostname, setCookie);
+    }
+  } catch (e) {
+    // Ignore cookie errors
+  }
+}
 
 // In-flight requests map to prevent duplicate fetches
 const inflightRequests = new Map<string, Promise<ArrayBuffer>>();
@@ -39,9 +108,12 @@ async function processQueue() {
     const now = Date.now();
     const timeSinceLastRequest = now - lastRequestTime;
 
+    // Add some jitter to the delay to look more human
+    const currentDelay = MIN_REQUEST_DELAY + Math.random() * (MAX_REQUEST_DELAY - MIN_REQUEST_DELAY);
+
     // Wait if we need to respect rate limit
-    if (timeSinceLastRequest < MIN_REQUEST_DELAY) {
-      const delay = MIN_REQUEST_DELAY - timeSinceLastRequest;
+    if (timeSinceLastRequest < currentDelay) {
+      const delay = currentDelay - timeSinceLastRequest;
       await new Promise(resolve => setTimeout(resolve, delay));
     }
 
@@ -55,241 +127,276 @@ async function processQueue() {
   isProcessingQueue = false;
 }
 
-// Convert bioRxiv/medRxiv HTML URLs to PDF URLs
-function convertToPdfUrl(url: string): string {
-  // Handle bioRxiv/medRxiv - convert HTML page URL to PDF URL
-  if (url.includes('biorxiv.org') || url.includes('medrxiv.org')) {
-    // If it already ends with .pdf, return as-is
-    if (url.endsWith('.pdf')) {
-      return url;
+// Function to record a blocked domain
+async function recordBlockedDomain(urlStr: string, statusCode: number) {
+  try {
+    const url = new URL(urlStr);
+    const hostname = url.hostname;
+
+    // NEVER block resolving services like doi.org
+    if (hostname.includes('doi.org')) {
+      console.warn(`[pdf-proxy] Skipping block for resolving service: ${hostname}`);
+      return;
     }
-    // Otherwise append .full.pdf to get the PDF version
-    // Example: https://www.biorxiv.org/content/10.1101/2024.06.07.597893v2 -> https://www.biorxiv.org/content/10.1101/2024.06.07.597893v2.full.pdf
-    return `${url}.full.pdf`;
+
+    const supabase = await createServiceClient();
+
+    // Upsert to update last_error_code and increment stats if we wanted to track counts
+    // For now simple insert/ignore or update
+    await supabase
+      .from('blocked_pdf_domains')
+      .upsert({
+        domain: hostname,
+        last_error_code: statusCode,
+      }, { onConflict: 'domain' });
+
+    console.log(`[pdf-proxy] Recorded blocked domain: ${hostname} (Status: ${statusCode})`);
+  } catch (error) {
+    console.error('[pdf-proxy] Failed to record blocked domain:', error);
+    // We don't throw here to avoid crashing the whole request just because tracking failed
   }
-  // For other sources, return as-is
-  return url;
 }
 
-// Helper to extract PDF URL from HTML
-async function extractPdfUrlFromHtml(html: string, baseUrl: string): Promise<string | null> {
-  // Look for: <meta name="citation_pdf_url" content="...">
-  const citationMatch = html.match(/<meta\s+name=["']citation_pdf_url["']\s+content=["']([^"']+)["']/i);
-  if (citationMatch && citationMatch[1]) {
-    return citationMatch[1];
+// DEBUG HELPERS
+async function debugLogOpenAlexData(paperId: string) {
+  try {
+    console.log(`[pdf-proxy-debug] Fetching raw OpenAlex data for ${paperId}...`);
+    const response = await fetch(`https://api.openalex.org/works/${paperId}`);
+    if (response.ok) {
+      const data = await response.json();
+      console.log(`[pdf-proxy-debug] 🔍 RAW OPENALEX OBJECT FOR ${paperId}:`);
+      console.log(JSON.stringify(data, null, 2));
+      console.log(`[pdf-proxy-debug] ════════════════════════════════════════`);
+    } else {
+      console.warn(`[pdf-proxy-debug] Failed to fetch OpenAlex data: ${response.status}`);
+    }
+  } catch (e) {
+    console.error(`[pdf-proxy-debug] Error fetching debug data:`, e);
   }
+}
 
-  // Look for: <meta property="og:url" content="..."> if it looks like a PDF
-  const ogMatch = html.match(/<meta\s+property=["']og:url["']\s+content=["']([^"']+)["']/i);
-  if (ogMatch && ogMatch[1] && ogMatch[1].toLowerCase().endsWith('.pdf')) {
-    return ogMatch[1];
-  }
+// Helper to resolve indirect repository URLs (like pub.dzne.de)
+async function resolveRepositoryPdfUrl(urlStr: string): Promise<string> {
+  const url = new URL(urlStr);
 
-  // IEEE: Look for stamp/stamp.jsp?tp=&arnumber=...
-  const stampMatch = html.match(/stamp\/stamp\.jsp\?tp=&arnumber=(\d+)/);
-  if (stampMatch) {
+  // DZNE Repository (Invenio based)
+  if (url.hostname.includes('pub.dzne.de')) {
+    console.log(`[pdf-proxy] Resolving repository URL: ${urlStr}`);
     try {
-      // Construct absolute URL from relative path
-      // IEEE links are usually relative to the domain root, not the current path
-      // e.g. /stamp/stamp.jsp...
-      const base = new URL(baseUrl);
-      const stampUrl = `${base.origin}/stamp/stamp.jsp?tp=&arnumber=${stampMatch[1]}`;
-      // Only return if it's different from the current URL to avoid loops
-      if (stampUrl !== baseUrl) {
-        console.log(`[pdf-proxy] Found IEEE stamp link: ${stampUrl}`);
-        return stampUrl;
+      const response = await fetch(urlStr, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; PaperSwipe/1.0; +http://localhost:3000)'
+        }
+      });
+      const html = await response.text();
+
+      // Look for link pattern: href=".../files/....pdf"
+      // <a  href="https://pub.dzne.de/record/282573/files/DZNE-2025-01333.pdf">
+      const match = html.match(/href="([^"]+\/files\/[^"]+\.pdf)"/i);
+
+      if (match && match[1]) {
+        const resolvedUrl = match[1];
+        console.log(`[pdf-proxy] ✅ Resolved PDF URL: ${resolvedUrl}`);
+        return resolvedUrl;
       }
     } catch (e) {
-      console.error('[pdf-proxy] Error parsing IEEE stamp URL:', e);
+      console.warn(`[pdf-proxy] Failed to resolve repository URL ${urlStr}:`, e);
     }
   }
 
-  // Generic iframe frame extraction (common for IEEE stamp pages and others)
-  const iframeMatch = html.match(/<iframe\s+src=["']([^"']+)["']/i);
-  if (iframeMatch && iframeMatch[1] && iframeMatch[1].toLowerCase().endsWith('.pdf')) {
-    return iframeMatch[1];
-  }
+  return urlStr;
+}
 
-  // IEEE specific iframe in stamp.jsp (sometimes doesn't end in .pdf but is the PDF content)
-  if (baseUrl.includes('ieeexplore.ieee.org/stamp/stamp.jsp') && iframeMatch && iframeMatch[1]) {
-    return iframeMatch[1];
-  }
+// Check if domain is known to be blocked
+async function isDomainBlocked(urlStr: string): Promise<boolean> {
+  try {
+    const url = new URL(urlStr);
+    const hostname = url.hostname;
+    const supabase = await createServiceClient();
 
-  return null;
+    const { data } = await supabase
+      .from('blocked_pdf_domains')
+      .select('domain')
+      .eq('domain', hostname)
+      .single();
+
+    return !!data;
+  } catch (error) {
+    return false; // Fail open if check fails (e.g. DB error)
+  }
 }
 
 // Fetch PDF with exponential backoff retry logic
-// Supports full PDF URLs (OpenAlex, bioRxiv, medRxiv, etc.) as well as arXiv IDs
+// Only handles the provided URL, trusting it is a direct link or handles redirects
 async function fetchPDFWithRetry(
   paperId: string,
   fullPdfUrl?: string,
-  doi?: string,
-  attempt: number = 1,
-  redirectCount: number = 0
+  attempt: number = 1
 ): Promise<ArrayBuffer> {
   const maxAttempts = 3;
-  const maxRedirects = 3; // Increased to 3 to handle DOI -> Landing -> Stamp -> PDF
 
-  // Use provided full URL if available, otherwise construct arXiv URL
-  let pdfUrl = fullPdfUrl || `https://arxiv.org/pdf/${paperId}.pdf`;
-  // Convert bioRxiv/medRxiv URLs to proper PDF format
-  pdfUrl = convertToPdfUrl(pdfUrl);
+  // STRICT CHECK: We must have a PDF URL.
+  if (!fullPdfUrl) {
+    throw new Error('No PDF URL provided. Proxy requires an explicit PDF URL.');
+  }
+
+  // RESOLVE REPOSITORY URLS (e.g. pub.dzne.de)
+  // This happens before normalization because the resolved URL might need normalization too
+  // or it might be the final direct link.
+  const resolvedFullPdfUrl = await resolveRepositoryPdfUrl(fullPdfUrl);
+
+  // Normalize URL to fix common issues (e.g. bioRxiv landing pages)
+  const pdfUrl = normalizePdfUrl(resolvedFullPdfUrl);
+
+  // Check Blocklist before first attempt
+  if (attempt === 1) {
+    const blocked = await isDomainBlocked(pdfUrl);
+    if (blocked) {
+      throw new Error(`HTTP Error 403: Forbidden (Known Blocked Domain: ${new URL(pdfUrl).hostname})`);
+    }
+  }
 
   try {
-    console.log(`[pdf-proxy] Fetching PDF (attempt ${attempt}/${maxAttempts}, redirect ${redirectCount}):`, pdfUrl);
+    console.log(`[pdf-proxy] Fetching PDF (attempt ${attempt}/${maxAttempts}):`, pdfUrl);
+
+    const userAgent = getRandomUserAgent();
+    const cookies = getCookiesForUrl(pdfUrl);
+
+    const headers: Record<string, string> = {
+      'User-Agent': userAgent,
+      'Accept': 'application/pdf,text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      'Accept-Language': 'en-US,en;q=0.9',
+      'Accept-Encoding': 'gzip, deflate, br',
+      'Referer': new URL(pdfUrl).origin,
+      'Sec-Fetch-Dest': 'document',
+      'Sec-Fetch-Mode': 'navigate',
+      'Sec-Fetch-Site': 'cross-site',
+      'Sec-Fetch-User': '?1',
+      'Upgrade-Insecure-Requests': '1',
+      'Cache-Control': 'no-cache',
+    };
+
+    if (cookies) {
+      headers['Cookie'] = cookies;
+    }
 
     const response = await fetch(pdfUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'application/pdf,text/html,*/*', // Accept HTML to check for meta tags
-        'Accept-Language': 'en-US,en;q=0.9',
-        'Cache-Control': 'no-cache',
-      },
+      headers,
       redirect: 'follow', // Follow HTTP redirects
     });
 
+    // Save any cookies for future requests
+    saveCookiesFromResponse(pdfUrl, response);
+
     const contentType = response.headers.get('content-type') || '';
 
-    // Determine source
-    let source = 'Other';
-    if (pdfUrl.includes('arxiv.org')) source = 'arXiv';
-    else if (pdfUrl.includes('biorxiv.org')) source = 'bioRxiv';
-    else if (pdfUrl.includes('medrxiv.org')) source = 'medRxiv';
-    else if (pdfUrl.includes('ieeexplore.ieee.org')) source = 'IEEE';
-    else if (pdfUrl.includes('openalex.org')) source = 'OpenAlex';
+    // Check for success
+    if (response.ok) {
+      // Simple check if we actually got a PDF (or binary stream), not HTML
+      if (contentType.includes('text/html')) {
+        console.error(`[pdf-proxy] Received HTML instead of PDF from ${pdfUrl}`);
 
-    // Handle HTML response - might be a landing page with a meta tag
-    if (contentType.includes('text/html') && response.ok) {
-      if (redirectCount < maxRedirects) {
-        console.log(`[pdf-proxy] HTML response detected from ${source}, looking for deep link...`);
-        const html = await response.text();
-        const finalUrl = response.url; // Capture the final URL after redirects
-        const deepLink = await extractPdfUrlFromHtml(html, finalUrl);
+        // SMART RECOVERY: Check if we were redirected to a bioRxiv landing page
+        // The original URL might have been a DOI (doi.org/...) which redirected to biorxiv.org/...
+        const finalUrl = response.url;
+        if (finalUrl && finalUrl !== pdfUrl) {
+          console.log(`[pdf-proxy] Redirect detected: ${pdfUrl} -> ${finalUrl}`);
+          const normalizedFinal = normalizePdfUrl(finalUrl);
 
-        if (deepLink) {
-          console.log(`[pdf-proxy] Found PDF deep link: ${deepLink}`);
-          // Reset attempts for the new URL, but increment redirect count
-          return fetchPDFWithRetry(paperId, deepLink, doi, 1, redirectCount + 1);
-        } else {
-          console.log(`[pdf-proxy] No PDF deep link found in HTML from ${source}`);
-          // If it's IEEE and we failed to find a link in the stamp page, it might require JS.
-          // We can't do much more here without a headless browser.
+          // If normalization changed the URL (e.g. added .full.pdf), try one more time with the NEW url
+          if (normalizedFinal !== finalUrl) {
+            console.log(`[pdf-proxy] 🔄 Smart Recovery: Attempting to fetch normalized redirect URL: ${normalizedFinal}`);
+            return fetchPDFWithRetry(paperId, normalizedFinal, attempt); // Don't increment attempt, this is a recovery step
+          }
         }
-      } else {
-        console.log(`[pdf-proxy] Max redirects reached, aborting HTML fallback`);
+
+        if (response.status === 429) {
+          throw new Error('Rate limit exceeded (429)');
+        }
+        // If generic HTML, treat as failure (likely a landing page or paywall)
+        throw new Error('Received HTML content instead of PDF');
       }
+
+      const blob = await response.arrayBuffer();
+      console.log('[pdf-proxy] PDF fetched successfully, size:', blob.byteLength);
+
+      // Clear any failed request record
+      failedRequests.delete(paperId);
+
+      return blob;
     }
 
-    // Check if service returned HTML (reCAPTCHA page) instead of PDF (if it wasn't handled above or failed fallback)
-    if (contentType.includes('text/html') || !response.ok) {
-      const statusCode = contentType.includes('text/html') ? 429 : response.status;
+    // Handle non-200 responses
+    console.error(`[pdf-proxy] Request failed (attempt ${attempt}/${maxAttempts}):`, response.status, response.statusText);
 
-      // Only treat HTML as rate-limit for arXiv
-      let isRateLimit = statusCode === 429;
-      if (source === 'arXiv' && contentType.includes('text/html')) {
-        isRateLimit = true;
+    // RATE LIMITING (429) - Do NOT block the domain, just backoff
+    if (response.status === 429) {
+      console.warn(`[pdf-proxy] Rate limit exceeded (429) for ${pdfUrl} - Backing off but NOT blocking domain.`);
+      // Fall through to 429 handler below
+    } else {
+      // AGGRESSIVE BLOCKING POLICY: Block on ANY other non-200 error
+      console.warn(`[pdf-proxy] ${response.status} Error from ${pdfUrl} - Recording blocked domain (Policy: Strict Blocking)...`);
+      try {
+        await recordBlockedDomain(pdfUrl, response.status);
+        console.log(`[pdf-proxy] ✅ DATABASE UPDATE SUCCESSFUL: Recorded blocked domain for ${new URL(pdfUrl).hostname} (Status: ${response.status})`);
+      } catch (dbError) {
+        console.error(`[pdf-proxy] ❌ CRITICAL: Failed to record blocked domain for ${pdfUrl}`, dbError);
       }
 
-      console.error(`[pdf-proxy] Request failed (attempt ${attempt}/${maxAttempts}) from ${source}:`, statusCode, isRateLimit ? 'reCAPTCHA/rate limiting detected' : response.statusText);
+      const error = new Error(`HTTP Error ${response.status}: ${response.statusText}`);
+      // @ts-ignore
+      error.status = response.status;
+      // @ts-ignore
+      error.noRetry = true; // Stop retries immediately for blocked domains
+      throw error;
+    }
 
-      // If it's a rate limit error, skip retries and try Unpaywall immediately
-      // No point retrying when we're rate limited - go straight to fallback
-      if (isRateLimit && doi) {
-        console.log(`[pdf-proxy] Rate limit detected, skipping retries and trying Unpaywall immediately for DOI: ${doi}`);
-        try {
-          const unpaywallPdfUrl = await enrichPdfUrlFromUnpaywall(doi);
-          if (unpaywallPdfUrl && unpaywallPdfUrl !== fullPdfUrl) {
-            console.log(`[pdf-proxy] Unpaywall found alternative PDF: ${unpaywallPdfUrl}`);
-            // Try fetching from Unpaywall URL (start fresh with attempt 1)
-            return fetchPDFWithRetry(paperId, unpaywallPdfUrl, doi, 1, 0);
-          } else {
-            console.log(`[pdf-proxy] Unpaywall did not find an alternative PDF`);
-          }
-        } catch (unpaywallError) {
-          console.error('[pdf-proxy] Unpaywall fallback failed:', unpaywallError);
-        }
-        // After trying Unpaywall for rate limit, fail immediately - no point retrying
-        console.log(`[pdf-proxy] Rate limit + no Unpaywall alternative, failing immediately`);
-        failedRequests.set(paperId, {
-          timestamp: Date.now(),
-          attempts: maxAttempts, // Mark as exhausted
-          nextRetryTime: Date.now() + (60 * 1000),
-        });
-        throw new Error(`${source} is temporarily unavailable (rate limiting) and no Unpaywall alternative found.`);
-      }
+    // Record failed request logic for rate limiting (429 handling)
+    if (response.status === 429) {
+      failedRequests.set(paperId, {
+        timestamp: Date.now(),
+        attempts: maxAttempts,
+        nextRetryTime: Date.now() + (60 * 1000),
+      });
+      const error = new Error('Rate limiting detected (429)');
+      // @ts-ignore
+      error.status = 429;
+      // @ts-ignore
+      error.noRetry = true;
+      throw error;
+    }
 
-      // For non-rate-limit errors, retry with exponential backoff if we have attempts left
-      if (attempt < maxAttempts && !isRateLimit) {
-        const backoffDelay = Math.pow(2, attempt) * 1000; // 2s, 4s, 8s
-        console.log(`[pdf-proxy] Retrying in ${backoffDelay}ms...`);
-        await new Promise(resolve => setTimeout(resolve, backoffDelay));
-        return fetchPDFWithRetry(paperId, fullPdfUrl, doi, attempt + 1, redirectCount);
-      }
+    throw new Error(`HTTP Error ${response.status}: ${response.statusText}`);
 
-      // Try Unpaywall as last resort for non-rate-limit errors
-      if (doi && attempt === maxAttempts && !isRateLimit) {
-        console.log(`[pdf-proxy] All attempts failed, trying Unpaywall as fallback for DOI: ${doi}`);
-        try {
-          const unpaywallPdfUrl = await enrichPdfUrlFromUnpaywall(doi);
-          if (unpaywallPdfUrl && unpaywallPdfUrl !== fullPdfUrl) {
-            console.log(`[pdf-proxy] Unpaywall found alternative PDF: ${unpaywallPdfUrl}`);
-            // Try fetching from Unpaywall URL (start fresh with attempt 1)
-            return fetchPDFWithRetry(paperId, unpaywallPdfUrl, doi, 1, 0);
-          }
-        } catch (unpaywallError) {
-          console.error('[pdf-proxy] Unpaywall fallback failed:', unpaywallError);
-        }
-      }
+  } catch (error: any) {
+    // Check if we should skip retry
+    if (error.noRetry) {
+      throw error;
+    }
 
-      // Record failed request
+    console.error(`[pdf-proxy] Error fetching PDF (attempt ${attempt}/${maxAttempts}):`, error);
+
+    // Record failure for rate limiting/backoff management
+    if (attempt === maxAttempts) {
       failedRequests.set(paperId, {
         timestamp: Date.now(),
         attempts: attempt,
-        nextRetryTime: Date.now() + (60 * 1000), // Wait 1 minute before allowing retry
+        nextRetryTime: Date.now() + (60 * 1000),
       });
-
-      throw new Error(isRateLimit
-        ? `${source} is temporarily unavailable (rate limiting). Please try again in a moment.`
-        : `Failed to fetch PDF from ${source}`);
     }
 
-    // Get the PDF as a buffer
-    const pdfBuffer = await response.arrayBuffer();
-    console.log('[pdf-proxy] PDF fetched successfully, size:', pdfBuffer.byteLength);
-
-    // Clear any failed request record on success
-    failedRequests.delete(paperId);
-
-    return pdfBuffer;
-  } catch (error) {
-    console.error(`[pdf-proxy] Error fetching PDF (attempt ${attempt}/${maxAttempts}):`, error);
-
-    // Try Unpaywall as last resort before failing
-    if (doi && attempt === maxAttempts && !fullPdfUrl?.includes('unpaywall.org')) {
-      console.log(`[pdf-proxy] All attempts failed, trying Unpaywall as final fallback for DOI: ${doi}`);
-      try {
-        const unpaywallPdfUrl = await enrichPdfUrlFromUnpaywall(doi);
-        if (unpaywallPdfUrl && unpaywallPdfUrl !== fullPdfUrl) {
-          console.log(`[pdf-proxy] Unpaywall found alternative PDF: ${unpaywallPdfUrl}`);
-          // Try fetching from Unpaywall URL (start fresh with attempt 1)
-          return fetchPDFWithRetry(paperId, unpaywallPdfUrl, doi, 1, 0);
-        }
-      } catch (unpaywallError) {
-        console.error('[pdf-proxy] Unpaywall fallback failed:', unpaywallError);
-      }
-    }
-
-    // Retry on network errors
+    // Retry on network errors or non-fatal HTTP errors
     if (attempt < maxAttempts) {
       const backoffDelay = Math.pow(2, attempt) * 1000;
       console.log(`[pdf-proxy] Retrying in ${backoffDelay}ms...`);
       await new Promise(resolve => setTimeout(resolve, backoffDelay));
-      return fetchPDFWithRetry(paperId, fullPdfUrl, doi, attempt + 1, redirectCount);
+      return fetchPDFWithRetry(paperId, fullPdfUrl, attempt + 1);
     }
 
     throw error;
   }
 }
+
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -303,6 +410,9 @@ export async function GET(request: NextRequest) {
       { status: 400 }
     );
   }
+
+  // DEBUG: Log the source data for this paper
+  debugLogOpenAlexData(paperId);
 
   try {
     // Check if this is a demo paper - serve from local files (no rate limiting needed)
@@ -362,7 +472,7 @@ export async function GET(request: NextRequest) {
       // Add to queue with rate limiting
       requestQueue.push(async () => {
         try {
-          const result = await fetchPDFWithRetry(paperId, pdfUrl || undefined, doi || undefined);
+          const result = await fetchPDFWithRetry(paperId, pdfUrl || undefined);
           resolve(result);
         } catch (error) {
           console.error('[pdf-proxy] Error in queue processing:', error);
@@ -389,10 +499,11 @@ export async function GET(request: NextRequest) {
           'Access-Control-Allow-Origin': '*',
         },
       });
-    } catch (error) {
+    } catch (error: any) {
+      const status = error.status || 500;
       return NextResponse.json(
         { error: error instanceof Error ? error.message : 'Failed to proxy PDF' },
-        { status: 500 }
+        { status }
       );
     }
   } catch (error) {

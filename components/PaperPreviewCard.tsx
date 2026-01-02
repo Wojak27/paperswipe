@@ -1,11 +1,11 @@
 'use client';
 
-import { ArxivPaper } from '@/lib/papers';
+import { Paper } from '@/lib/papers';
 import { timeAgo } from '@/lib/time';
 import { Calendar, FileText, Users } from 'lucide-react';
 
 interface PaperPreviewCardProps {
-  paper: ArxivPaper;
+  paper: Paper;
 }
 
 export default function PaperPreviewCard({ paper }: PaperPreviewCardProps) {

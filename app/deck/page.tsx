@@ -1,6 +1,6 @@
 import DeckTabs from "@/components/DeckTabs";
-import DeckSmartLoader from "@/components/DeckSmartLoader";
-import { ArxivPaper } from "@/lib/papers";
+import DeckLoader from "@/components/DeckLoader";
+import { Paper } from "@/lib/papers";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -41,7 +41,7 @@ async function getDeckQueries(searchParams: {
   keywords?: string;
   sortBy?: "relevance" | "date";
   mode?: "new" | "relevant";
-}): Promise<{ queries: string[]; sortBy?: "relevance" | "date" } | { papers: ArxivPaper[] }> {
+}): Promise<{ queries: string[]; sortBy?: "relevance" | "date" } | { papers: Paper[] }> {
   const { query, queries, mode, authors, topics, works, keywords } = searchParams;
 
   const hasStructuredParams = authors || topics || works || keywords;
@@ -109,7 +109,7 @@ export default async function DeckPage({
       {hasQueries && (
         <>
           {'queries' in result && result.queries.length > 0 ? (
-            <DeckSmartLoader
+            <DeckLoader
               queries={result.queries}
               sortBy={result.sortBy || 'relevance'}
             />

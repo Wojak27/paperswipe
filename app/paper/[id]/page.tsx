@@ -1,4 +1,4 @@
-import { ArxivPaper } from '@/lib/papers';
+import { Paper } from '@/lib/papers';
 import { timeAgo } from '@/lib/time';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -6,7 +6,7 @@ import { Metadata } from 'next';
 import PaperPageClient from '@/components/PaperPageClient';
 import { createClient } from '@/lib/supabase/server';
 
-async function getPaper(id: string): Promise<ArxivPaper | null> {
+async function getPaper(id: string): Promise<Paper | null> {
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
   try {

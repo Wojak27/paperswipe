@@ -32,7 +32,6 @@ export interface Paper {
 }
 
 // Backward compatibility alias
-export type ArxivPaper = Paper;
 
 /**
  * Convert OpenAlex paper to Paper format

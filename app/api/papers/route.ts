@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchPapersByArxivCategoryKeywords, fetchRecentByCategoriesPaginated, searchByKeyword, convertDatabasePaperToArxiv } from '@/lib/papers';
+import { fetchPapersByArxivCategoryKeywords, searchByKeyword, convertDatabasePaperToArxiv, Paper } from '@/lib/papers';
 import { rankBySeeds, deduplicatePapers } from '@/lib/recs';
 import { createClient } from '@/lib/supabase/server';
 import { generateAndStoreSlates } from '@/lib/slate-generator';
@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      // Convert database papers to ArxivPaper format
+      // Convert database papers to Paper format
       let filteredPapers = (papers || []).map(convertDatabasePaperToArxiv);
 
       // If user is authenticated, filter out already-interacted papers
@@ -177,7 +177,7 @@ export async function GET(request: NextRequest) {
 
       // Also fetch from overlapping categories as fallback
       const seedCats = Array.from(new Set(seeds.flatMap(s => s.categories)));
-      let candidatesFromCategories = await fetchRecentByCategories(
+      let candidatesFromCategories: Paper[] = await fetchPapersByArxivCategoryKeywords(
         seedCats.length > 0 ? seedCats : ['cs.AI', 'cs.LG'],
         50
       );
@@ -217,7 +217,7 @@ export async function GET(request: NextRequest) {
 
     // Category-based browse
     if (categories.length > 0) {
-      let papers = await fetchRecentByCategories(categories, 100);
+      let papers = await fetchPapersByArxivCategoryKeywords(categories, 100);
       // Filter by date manually (last 14 days) to maintain behavior
       const fourteenDaysAgo = new Date();
       fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);

@@ -46,6 +46,8 @@ export default function SwipeCard({
     }
   };
 
+                console.log(paper)
+
   // Helper to get category name
   const getCategoryName = (catId: string) => {
     const category = ARXIV_CATEGORIES.find(c => c.id === catId);
@@ -166,6 +168,14 @@ export default function SwipeCard({
         if (!pdf) {
           // Get or fetch the PDF blob (automatically handles caching and deduplication)
           // We use the current URL index as part of the cache key to separate primary vs alternates
+          
+          if (!currentPdfUrl) {
+             console.log('[SwipeCard] No PDF URL available, skipping fetch');
+             setPdfLoading(false);
+             pdfLoadingRef.current = false;
+             return;
+          }
+
           const urlIndex = retryCount % allPdfUrls.length;
           const cacheKey = `${paper.id}-source-${urlIndex}`;
           
@@ -395,7 +405,6 @@ export default function SwipeCard({
                   </span>
                 </div>
               )}
-
               {/* Source badge */}
               {paper.source && (
                 <div className={`flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
@@ -528,47 +537,44 @@ export default function SwipeCard({
                   width: `calc(100% + ${sp(32)})`,
                 }}
               >
-                <div className="flex flex-col items-center gap-3">
+                {/* Blurred Background Image */}
+                <div 
+                  className="absolute inset-0 z-0"
+                  style={{
+                    backgroundImage: 'url(/generic_paper_bg.png)',
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'top center',
+                    filter: 'blur(4px)',
+                    opacity: 0.6,
+                  }}
+                />
+                <div className="absolute inset-0 bg-white/40 dark:bg-black/40 z-0" />
+
+                <div className="flex flex-col items-center gap-3 relative z-10 glass-panel p-6 rounded-xl border border-white/20 shadow-lg backdrop-blur-md">
                   <div className="bg-destructive/10 p-2 rounded-full">
                     <Zap className="w-6 h-6 text-destructive" />
                   </div>
-                  <h3 className="font-semibold text-foreground">Preview Unavailable</h3>
+                  <h3 className="font-semibold text-foreground">Publisher blocked this PDF preview</h3>
                   <p className="text-sm text-muted-foreground max-w-[240px]">
-                    {allPdfUrls.length > 1 
-                      ? `Failed to load source ${retryCount % allPdfUrls.length + 1} of ${allPdfUrls.length}. Try the next one.`
-                      : "We couldn't load the PDF preview."}
+                    You can still view the PDF directly.
                   </p>
-                  <div className="flex flex-col gap-2 mt-2 w-full max-w-[280px]">
-                    <div className="flex gap-2">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setPdfError(false);
-                          setPdfLoading(true);
-                          pdfDocRef.current = null;
-                          setRetryCount(c => c + 1);
-                        }}
-                        className="flex-1 px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-md hover:bg-primary/90 transition-colors"
-                      >
-                        {allPdfUrls.length > 1 ? "Try Next Source" : "Try Again"}
-                      </button>
-                      <a
+                  <div className="flex flex-col gap-2 mt-2 w-full">
+                    <a
                         href={currentPdfUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="flex-1 px-4 py-2 bg-secondary text-secondary-foreground text-sm font-medium rounded-md hover:bg-secondary/80 transition-colors flex items-center justify-center gap-1"
+                        className="w-full px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-md hover:bg-primary/90 transition-colors flex items-center justify-center gap-1 shadow-sm"
                       >
                         <span>Open PDF</span>
-                        <ExternalLink className="w-3 h-3" />
+                        <ExternalLink className="w-4 h-4" />
                       </a>
-                    </div>
                     <a
                       href={paper.abs_url}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="w-full px-4 py-2 bg-accent text-accent-foreground text-sm font-medium rounded-md hover:bg-accent/80 transition-colors flex items-center justify-center gap-1"
+                      className="w-full px-4 py-2 bg-white/50 dark:bg-black/50 hover:bg-white/70 dark:hover:bg-black/70 text-foreground text-sm font-medium rounded-md transition-colors flex items-center justify-center gap-1 border border-border/50"
                     >
                       <span>View on Publisher Site</span>
                       <ExternalLink className="w-3 h-3" />
@@ -740,35 +746,44 @@ export default function SwipeCard({
                   marginBottom: sp(0),
                 }}
               >
-                <div className="flex flex-col items-center gap-3 max-w-[280px]">
+                 {/* Blurred Background Image */}
+                <div 
+                  className="absolute inset-0 z-0"
+                  style={{
+                    backgroundImage: 'url(/generic_paper_bg.png)',
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'top center',
+                    filter: 'blur(4px)',
+                    opacity: 0.6,
+                  }}
+                />
+                <div className="absolute inset-0 bg-white/40 dark:bg-black/40 z-0" />
+
+                <div className="flex flex-col items-center gap-3 max-w-[280px] relative z-10 glass-panel p-6 rounded-xl border border-white/20 shadow-lg backdrop-blur-md">
                   <div className="bg-destructive/10 p-2 rounded-full">
                     <Zap className="w-6 h-6 text-destructive" />
                   </div>
-                  <h3 className="font-semibold text-foreground">Preview Unavailable</h3>
+                  <h3 className="font-semibold text-foreground">Publisher blocked this PDF preview</h3>
                   <p className="text-sm text-muted-foreground">
-                    {allPdfUrls.length > 1
-                      ? `Failed to load source ${retryCount % allPdfUrls.length + 1} of ${allPdfUrls.length}.`
-                      : "We couldn't load the PDF preview."}
+                    You can still view the PDF directly.
                   </p>
                   <div className="flex flex-col gap-2 mt-2 w-full">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setPdfError(false);
-                        setPdfLoading(true);
-                        pdfDocRef.current = null;
-                        setRetryCount(c => c + 1);
-                      }}
-                      className="w-full px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-md hover:bg-primary/90 transition-colors"
-                    >
-                      {allPdfUrls.length > 1 ? "Try Next Source" : "Try Again"}
-                    </button>
+                    <a
+                        href={currentPdfUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-md hover:bg-primary/90 transition-colors flex items-center justify-center gap-1 shadow-sm"
+                      >
+                        <span>Open PDF</span>
+                        <ExternalLink className="w-4 h-4" />
+                      </a>
                     <a
                       href={paper.abs_url}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="w-full px-4 py-2 bg-accent text-accent-foreground text-sm font-medium rounded-md hover:bg-accent/80 transition-colors flex items-center justify-center gap-1"
+                      className="w-full px-4 py-2 bg-white/50 dark:bg-black/50 hover:bg-white/70 dark:hover:bg-black/70 text-foreground text-sm font-medium rounded-md transition-colors flex items-center justify-center gap-1 border border-border/50"
                     >
                       <span>View on Publisher Site</span>
                       <ExternalLink className="w-3 h-3" />
