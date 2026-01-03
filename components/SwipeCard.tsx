@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { timeAgo } from "@/lib/time";
-import { ArxivPaper, ARXIV_CATEGORIES } from "@/lib/papers";
+import { Paper } from "@/lib/papers";
 import { usePDFCache } from "@/lib/pdfCache";
 import * as pdfjsLib from "pdfjs-dist";
 import { Maximize2, ChevronLeft, ChevronRight, ExternalLink, Zap, BookOpen, Home } from "lucide-react";
@@ -14,7 +14,7 @@ if (typeof window !== "undefined") {
 }
 
 interface SwipeCardProps {
-  paper: ArxivPaper;
+  paper: Paper;
   onDetail: () => void;
   fontScale?: number;
   loadPdf?: boolean; // If false, skip PDF loading (for background cards)
@@ -34,24 +34,7 @@ export default function SwipeCard({
 
   // Helper function to get ID label based on source
   const getIdLabel = () => {
-    switch (paper.source) {
-      case 'arxiv':
-        return 'arXiv ID';
-      case 'biorxiv':
-        return 'bioRxiv ID';
-      case 'medrxiv':
-        return 'medRxiv ID';
-      default:
-        return 'Paper ID';
-    }
-  };
-
-                console.log(paper)
-
-  // Helper to get category name
-  const getCategoryName = (catId: string) => {
-    const category = ARXIV_CATEGORIES.find(c => c.id === catId);
-    return category ? category.name : catId;
+    return paper.primary_location?.source?.display_name || '';
   };
 
   // Check if mobile on mount
@@ -125,7 +108,7 @@ export default function SwipeCard({
     checkCache();
   }, [paper.id, cacheReady]);
 
-  const allPdfUrls = [paper.pdf_url, ...(paper.alternate_pdf_urls || [])].filter(Boolean);
+  const allPdfUrls = paper.best_oa_location?.is_oa ? [paper.best_oa_location?.pdf_url!] : [];
   const currentPdfUrl = allPdfUrls[retryCount % allPdfUrls.length];
 
   // Render PDF page to canvas
@@ -278,12 +261,12 @@ export default function SwipeCard({
   };
 
   const authorsDisplay =
-    paper.authors.slice(0, 3).join(", ") +
-    (paper.authors.length > 3 ? ` +${paper.authors.length - 3}` : "");
+    paper.authorships.map((authorship) => authorship.author.display_name).slice(0, 3).join(", ") +
+    (paper.authorships.length > 3 ? ` +${paper.authorships.length - 3}` : "");
 
   // Check if paper is "NEW" (published within last year)
   const isNew = () => {
-    const publishedDate = new Date(paper.published_at);
+    const publishedDate = new Date(paper.publication_date);
     const oneYearAgo = new Date();
     oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
     return publishedDate > oneYearAgo;
@@ -368,9 +351,7 @@ export default function SwipeCard({
               )}
               {/* Primary Category Tag */}
               <span className="font-semibold text-primary/90">
-                {paper.topics && paper.topics.length > 0
-                  ? paper.topics[0].name
-                  : getCategoryName(paper.categories[0])}
+                {paper.primary_topic?.display_name || ''}
               </span>
 
               {/* Citations Count */}
@@ -384,7 +365,7 @@ export default function SwipeCard({
               <span>•</span>
               <span>{totalPages}p</span>
               <span>•</span>
-              <span>{timeAgo(paper.published_at)}</span>
+              <span>{timeAgo(paper.publication_date)}</span>
             </div>
 
             {/* OpenAlex metadata: Venue and Source only now, since citations are promoted */}
@@ -397,27 +378,27 @@ export default function SwipeCard({
               }}
             >
               {/* Venue badge */}
-              {paper.venue && (
+              {paper.primary_location?.source?.display_name && (
                 <div className="flex items-center gap-1 bg-blue-500/10 text-blue-700 dark:text-blue-400 px-2 py-0.5 rounded">
                   <BookOpen size={12} />
-                  <span className="font-medium truncate" title={paper.venue} style={{ maxWidth: sp(120) }}>
-                    {paper.venue}
+                  <span className="font-medium truncate" title={paper.primary_location?.source?.display_name} style={{ maxWidth: sp(120) }}>
+                    {paper.primary_location?.source?.display_name}
                   </span>
                 </div>
               )}
               {/* Source badge */}
-              {paper.source && (
+              {paper.primary_location?.source?.display_name && (
                 <div className={`flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
-                  paper.source === 'arxiv'
+                  paper.primary_location?.source?.display_name === 'arxiv'
                     ? 'bg-red-500/10 text-red-700 dark:text-red-400'
-                    : paper.source === 'biorxiv'
+                    : paper.primary_location?.source?.display_name === 'biorxiv'
                       ? 'bg-green-500/10 text-green-700 dark:text-green-400'
-                      : paper.source === 'medrxiv'
+                      : paper.primary_location?.source?.display_name === 'medrxiv'
                         ? 'bg-purple-500/10 text-purple-700 dark:text-purple-400'
                         : 'bg-gray-500/10 text-gray-700 dark:text-gray-400'
                 }`}>
                   <Home size={12} />
-                  <span>{paper.source === 'arxiv' ? 'arxiv' : paper.source === 'biorxiv' ? 'biorxiv' : paper.source === 'medrxiv' ? 'medrxiv' : 'openalex'}</span>
+                  <span>{paper.primary_location?.source?.display_name === 'arxiv' ? 'arxiv' : paper.primary_location?.source?.display_name === 'biorxiv' ? 'biorxiv' : paper.primary_location?.source?.display_name === 'medrxiv' ? 'medrxiv' : 'openalex'}</span>
                 </div>
               )}
             </div>
@@ -569,8 +550,10 @@ export default function SwipeCard({
                         <span>Open PDF</span>
                         <ExternalLink className="w-4 h-4" />
                       </a>
+                    {
+                      paper.primary_location?.landing_page_url && (
                     <a
-                      href={paper.abs_url}
+                      href={paper.primary_location?.landing_page_url}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
@@ -579,6 +562,9 @@ export default function SwipeCard({
                       <span>View on Publisher Site</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
+
+                      )
+                    }
                   </div>
                 </div>
               </div>
@@ -696,22 +682,28 @@ export default function SwipeCard({
                   <span className="text-muted-foreground font-medium">
                     {getIdLabel()}:
                   </span>
-                  <a
-                    href={paper.abs_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  {
+                    paper.primary_location?.landing_page_url ? (
+                      <a
+                        href={paper.primary_location?.landing_page_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
                     className="text-primary hover:underline"
                   >
                     {paper.id}
                   </a>
+                  ) : (
+                    <span className="text-foreground">{paper.id}</span>
+                  )
+                  }
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="text-muted-foreground font-medium">
                     Published:
                   </span>
                   <span className="text-foreground">
-                    {new Date(paper.published_at).toLocaleDateString('en-US', {
+                    {new Date(paper.publication_date).toLocaleDateString('en-US', {
                       year: 'numeric',
                       month: 'long',
                       day: 'numeric'
@@ -723,7 +715,7 @@ export default function SwipeCard({
                     Categories:
                   </span>
                   <span className="text-foreground">
-                    {paper.categories.join(', ')}
+                    {paper.topics.map((topic) => topic.display_name).join(', ')}
                   </span>
                 </div>
               </div>
@@ -778,16 +770,20 @@ export default function SwipeCard({
                         <span>Open PDF</span>
                         <ExternalLink className="w-4 h-4" />
                       </a>
-                    <a
-                      href={paper.abs_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="w-full px-4 py-2 bg-white/50 dark:bg-black/50 hover:bg-white/70 dark:hover:bg-black/70 text-foreground text-sm font-medium rounded-md transition-colors flex items-center justify-center gap-1 border border-border/50"
-                    >
-                      <span>View on Publisher Site</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
+                      {
+                        paper.primary_location?.landing_page_url && (
+                          <a
+                            href={paper.primary_location?.landing_page_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-full px-4 py-2 bg-white/50 dark:bg-black/50 hover:bg-white/70 dark:hover:bg-black/70 text-foreground text-sm font-medium rounded-md transition-colors flex items-center justify-center gap-1 border border-border/50"
+                          >
+                            <span>View on Publisher Site</span>
+                            <ExternalLink className="w-4 h-4" />
+                          </a>
+                        )
+                      }
                   </div>
                 </div>
               </div>
@@ -903,9 +899,7 @@ export default function SwipeCard({
               )}
               {/* Primary Category Tag */}
               <span className="font-semibold text-primary/90">
-                {paper.topics && paper.topics.length > 0
-                  ? paper.topics[0].name
-                  : getCategoryName(paper.categories[0])}
+                {paper.primary_topic?.display_name || ""}
               </span>
 
               {/* Citations Count */}
@@ -919,7 +913,7 @@ export default function SwipeCard({
               <span>•</span>
               <span>{totalPages}p</span>
               <span>•</span>
-              <span>{timeAgo(paper.published_at)}</span>
+              <span>{timeAgo(paper.publication_date)}</span>
             </div>
 
             {/* OpenAlex metadata: Venue and Source (Desktop) */}
@@ -932,28 +926,28 @@ export default function SwipeCard({
               }}
             >
               {/* Venue badge */}
-              {paper.venue && (
+              {paper.primary_location?.source?.host_organization && (
                 <div className="flex items-center gap-1 bg-blue-500/10 text-blue-700 dark:text-blue-400 px-2 py-0.5 rounded">
                   <BookOpen size={12} />
-                  <span className="font-medium truncate" title={paper.venue} style={{ maxWidth: sp(200) }}>
-                    {paper.venue}
+                  <span className="font-medium truncate" title={paper.primary_location?.source?.host_organization} style={{ maxWidth: sp(200) }}>
+                    {paper.primary_location?.source?.host_organization}
                   </span>
                 </div>
               )}
 
               {/* Source badge */}
-              {paper.source && (
+              {paper.primary_location?.source?.display_name && (
                 <div className={`flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
-                  paper.source === 'arxiv'
+                  paper.primary_location?.source?.display_name === 'arxiv'
                     ? 'bg-red-500/10 text-red-700 dark:text-red-400'
-                    : paper.source === 'biorxiv'
+                    : paper.primary_location?.source?.display_name === 'biorxiv'
                       ? 'bg-green-500/10 text-green-700 dark:text-green-400'
-                      : paper.source === 'medrxiv'
+                      : paper.primary_location?.source?.display_name === 'medrxiv'
                         ? 'bg-purple-500/10 text-purple-700 dark:text-purple-400'
                         : 'bg-gray-500/10 text-gray-700 dark:text-gray-400'
                 }`}>
                   <Home size={12} />
-                  <span>{paper.source === 'arxiv' ? 'arxiv' : paper.source === 'biorxiv' ? 'biorxiv' : paper.source === 'medrxiv' ? 'medrxiv' : 'openalex'}</span>
+                  <span>{paper.primary_location?.source?.display_name}</span>
                 </div>
               )}
             </div>
@@ -1058,22 +1052,30 @@ export default function SwipeCard({
                   <span className="text-muted-foreground font-medium">
                     {getIdLabel()}:
                   </span>
-                  <a
-                    href={paper.abs_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
+                  {
+                    paper.primary_location?.landing_page_url ? (
+                      <a
+                        href={paper.primary_location?.landing_page_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
                     className="text-primary hover:underline"
                   >
                     {paper.id}
                   </a>
+                    ) : (
+                      <span className="text-foreground">
+                        {paper.id}
+                      </span>
+                    )
+                  }
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="text-muted-foreground font-medium">
                     Published:
                   </span>
                   <span className="text-foreground">
-                    {new Date(paper.published_at).toLocaleDateString('en-US', {
+                    {new Date(paper.publication_date).toLocaleDateString('en-US', {
                       year: 'numeric',
                       month: 'long',
                       day: 'numeric'
@@ -1085,7 +1087,7 @@ export default function SwipeCard({
                     Categories:
                   </span>
                   <span className="text-foreground">
-                    {paper.categories.join(', ')}
+                    {paper.topics.map((topic) => topic.display_name).join(', ')}
                   </span>
                 </div>
               </div>

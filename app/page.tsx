@@ -31,25 +31,146 @@ const EXAMPLE_TAGS: SearchTag[] = [
   { id: 'A6690558', label: 'Geoffrey Hinton', type: 'author' },
 ];
 
+// Helper to create valid OpenAlex Paper from minimal data
+const createDemoPaper = (
+  id: string,
+  title: string,
+  abstract: string,
+  authors: string[],
+  published_at: string,
+  pdf_url: string,
+  abs_url: string,
+  categories: string[]
+): Paper => {
+  return {
+    id,
+    doi: null,
+    ids: { openalex: id },
+    title,
+    display_name: title,
+    publication_year: new Date(published_at).getFullYear(),
+    publication_date: published_at.split("T")[0],
+    type: "article",
+    language: "en",
+    indexed_in: [],
+    is_retracted: false,
+    is_paratext: false,
+    is_xpac: false,
+    abstract_inverted_index: null, // Not needed for demo
+    abstract, // Added by Paper interface
+    authorships: authors.map((name, i) => ({
+      author_position: i === 0 ? "first" : "middle",
+      author: { id: "", display_name: name, orcid: null },
+      institutions: [],
+      is_corresponding: i === 0,
+      raw_author_name: name,
+      raw_affiliation_string: "",
+    })),
+    corresponding_author_ids: [],
+    corresponding_institution_ids: [],
+    countries_distinct_count: 0,
+    institutions_distinct_count: 0,
+    open_access: {
+      is_oa: true,
+      oa_status: "gold",
+      oa_url: pdf_url,
+      any_repository_has_fulltext: true,
+    },
+    primary_location: {
+        is_oa: true,
+        landing_page_url: abs_url,
+        pdf_url: pdf_url,
+        source: {
+            id: "src-1",
+            display_name: "Demo Source",
+            type: "repository",
+            issn_l: null,
+            issn: null,
+            host_organization: null
+        },
+        license: null,
+        version: "publishedVersion",
+        is_accepted: true,
+        is_published: true
+    },
+    best_oa_location: {
+      is_oa: true,
+      landing_page_url: abs_url,
+      pdf_url: pdf_url,
+      source: {
+          id: "src-1",
+          display_name: "Demo Source",
+          type: "repository",
+          issn_l: null,
+          issn: null,
+          host_organization: null
+      },
+      license: null,
+      version: "publishedVersion",
+      is_accepted: true,
+      is_published: true
+    },
+    locations: [],
+    locations_count: 0,
+    primary_topic: {
+        id: categories[0],
+        display_name: categories[0],
+        subfield: { id: "", display_name: "" },
+        field: { id: "", display_name: "" },
+        domain: { id: "", display_name: "" }
+    },
+    topics: categories.map(c => ({
+        id: c,
+        display_name: c,
+        score: 1,
+        subfield: { id: "", display_name: "" },
+        field: { id: "", display_name: "" },
+        domain: { id: "", display_name: "" }
+    })),
+    keywords: [],
+    concepts: [],
+    mesh: [],
+    sustainable_development_goals: [],
+    cited_by_count: 100, // Dummy
+    counts_by_year: [],
+    citation_normalized_percentile: null,
+    fwci: null,
+    funders: [],
+    awards: [],
+    referenced_works_count: 0,
+    referenced_works: [],
+    related_works: [],
+    biblio: {
+        volume: null,
+        issue: null,
+        first_page: null,
+        last_page: null
+    },
+    updated_date: new Date().toISOString(),
+    created_date: new Date().toISOString(),
+    has_content: {
+        pdf: true,
+        grobid_xml: false
+    }
+  };
+};
+
 const DEMO_PAPERS: Paper[] = [
-  {
-    id: "demo-how-to-read",
-    version: 1,
-    title: "How to Read Research Papers",
-    authors: ["S. Keshav"],
-    abstract:
-      "Researchers spend a great deal of time reading research papers, but this skill is rarely taught. This article outlines a practical three-pass method for reading research papers.\n\n**THE THREE-PASS APPROACH**\n\n**The First Pass** gives you a general idea about the paper. Scan the title, abstract, and section headings to decide if it's worth reading further (5-10 minutes).\n\n*PaperSwipe's **Deck** makes the first pass instant—swipe through papers in seconds.*\n\n**The Second Pass** lets you grasp the paper's content. Read with care, examine figures and diagrams (up to 1 hour).\n\n*Use **Today's Hot** to review papers you liked with more attention.*\n\n**The Third Pass** helps you understand the paper in depth. Virtually re-implement it and challenge every assumption (4-5 hours).\n\n*Organize deep-dive papers in **Projects** to manage your research.*",
-    categories: ["cs.DL"],
-    published_at: "2013-07-03T05:33:36Z",
-    pdf_url: "/HowtoReadPaper.pdf",
-    abs_url:
-      "https://web.stanford.edu/class/ee384m/Handouts/HowtoReadPaper.pdf",
-  },
-  {
-    id: "demo-attention",
-    version: 5,
-    title: "Attention Is All You Need",
-    authors: [
+  createDemoPaper(
+    "demo-how-to-read",
+    "How to Read Research Papers",
+    "Researchers spend a great deal of time reading research papers, but this skill is rarely taught. This article outlines a practical three-pass method for reading research papers.\n\n**THE THREE-PASS APPROACH**\n\n**The First Pass** gives you a general idea about the paper. Scan the title, abstract, and section headings to decide if it's worth reading further (5-10 minutes).\n\n*PaperSwipe's **Deck** makes the first pass instant—swipe through papers in seconds.*\n\n**The Second Pass** lets you grasp the paper's content. Read with care, examine figures and diagrams (up to 1 hour).\n\n*Use **Today's Hot** to review papers you liked with more attention.*\n\n**The Third Pass** helps you understand the paper in depth. Virtually re-implement it and challenge every assumption (4-5 hours).\n\n*Organize deep-dive papers in **Projects** to manage your research.*",
+    ["S. Keshav"],
+    "2013-07-03T05:33:36Z",
+    "/HowtoReadPaper.pdf",
+    "https://web.stanford.edu/class/ee384m/Handouts/HowtoReadPaper.pdf",
+    ["cs.DL"]
+  ),
+  createDemoPaper(
+    "demo-attention",
+    "Attention Is All You Need",
+    "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely. Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train. Our model achieves 28.4 BLEU on the WMT 2014 English-to-German translation task, improving over the existing best results, including ensembles, by over 2 BLEU. On the WMT 2014 English-to-French translation task, our model establishes a new single-model state-of-the-art BLEU score of 41.0 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature",
+    [
       "Ashish Vaswani",
       "Noam Shazeer",
       "Niki Parmar",
@@ -59,25 +180,21 @@ const DEMO_PAPERS: Paper[] = [
       "Lukasz Kaiser",
       "Illia Polosukhin",
     ],
-    abstract:
-      "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely. Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train. Our model achieves 28.4 BLEU on the WMT 2014 English-to-German translation task, improving over the existing best results, including ensembles, by over 2 BLEU. On the WMT 2014 English-to-French translation task, our model establishes a new single-model state-of-the-art BLEU score of 41.0 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature",
-    categories: ["cs.CL", "cs.LG"],
-    published_at: "2017-06-12T17:57:34Z",
-    pdf_url: "/NIPS-2017-attention-is-all-you-need-Paper.pdf",
-    abs_url: "https://arxiv.org/abs/1706.03762",
-  },
-  {
-    id: "demo-unet",
-    version: 1,
-    title: "U-Net: Convolutional Networks for Biomedical Image Segmentation",
-    authors: ["Olaf Ronneberger", "Philipp Fischer", "Thomas Brox"],
-    abstract:
-      "There is large consent that successful training of deep networks requires many thousand annotated training samples. In this paper, we present a network and training strategy that relies on the strong use of data augmentation to use the available annotated samples more efficiently. The architecture consists of a contracting path to capture context and a symmetric expanding path that enables precise localization. We show that such a network can be trained end-to-end from very few images and outperforms the prior best method (a sliding-window convolutional network) on the ISBI challenge for segmentation of neuronal structures in electron microscopic stacks. Using the same network trained on transmitted light microscopy images (phase contrast and DIC) we won the ISBI cell tracking challenge 2015 in these categories by a large margin. Moreover, the network is fast. Segmentation of a 512x512 image takes less than a second on a recent GPU. The full implementation (based on Caffe) and the trained networks are available at http://lmb.informatik.uni-freiburg.de/people/ronneber/u-net",
-    categories: ["cs.CV"],
-    published_at: "2015-05-18T20:32:03Z",
-    pdf_url: "/1505.04597v1.pdf",
-    abs_url: "https://arxiv.org/abs/1505.04597",
-  },
+    "2017-06-12T17:57:34Z",
+    "/NIPS-2017-attention-is-all-you-need-Paper.pdf",
+    "https://arxiv.org/abs/1706.03762",
+    ["cs.CL", "cs.LG"]
+  ),
+  createDemoPaper(
+    "demo-unet",
+    "U-Net: Convolutional Networks for Biomedical Image Segmentation",
+    "There is large consent that successful training of deep networks requires many thousand annotated training samples. In this paper, we present a network and training strategy that relies on the strong use of data augmentation to use the available annotated samples more efficiently. The architecture consists of a contracting path to capture context and a symmetric expanding path that enables precise localization. We show that such a network can be trained end-to-end from very few images and outperforms the prior best method (a sliding-window convolutional network) on the ISBI challenge for segmentation of neuronal structures in electron microscopic stacks. Using the same network trained on transmitted light microscopy images (phase contrast and DIC) we won the ISBI cell tracking challenge 2015 in these categories by a large margin. Moreover, the network is fast. Segmentation of a 512x512 image takes less than a second on a recent GPU. The full implementation (based on Caffe) and the trained networks are available at http://lmb.informatik.uni-freiburg.de/people/ronneber/u-net",
+    ["Olaf Ronneberger", "Philipp Fischer", "Thomas Brox"],
+    "2015-05-18T20:32:03Z",
+    "/1505.04597v1.pdf",
+    "https://arxiv.org/abs/1505.04597",
+    ["cs.CV"]
+  )
 ];
 
 export default function LandingPage() {
