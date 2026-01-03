@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchPapersByArxivCategoryKeywords, searchByKeyword, Paper } from '@/lib/papers';
+import { fetchPapersByArxivCategoryKeywords, searchByKeyword, DBPaper } from '@/lib/papers';
 import { rankBySeeds, deduplicatePapers } from '@/lib/recs';
 import { createClient } from '@/lib/supabase/server';
 import { generateAndStoreSlates } from '@/lib/slate-generator';

@@ -1,5 +1,5 @@
 import * as openalex from './openalex';
-import { Paper, convertOpenAlexToPaper } from './papers';
+import { DBPaper, convertOpenAlexToPaper } from './papers';
 import { createClient } from './supabase/server';
 
 /**
@@ -27,7 +27,7 @@ export async function getTrendingPapers(
     topicIds: string[] = [],
     limit = 20,
     offset = 0
-): Promise<Paper[]> {
+): Promise<DBPaper[]> {
     try {
         const filters: Record<string, string> = {
             from_publication_date: getRelativeDate(30), // Last 30 days
@@ -64,7 +64,7 @@ export async function getTrendingPapers(
 export async function getRelatedPapers(
     seedPaperId: string,
     limit = 20
-): Promise<Paper[]> {
+): Promise<DBPaper[]> {
     try {
         // OpenAlex ID format validation
         const cleanId = seedPaperId.replace(/^W/, '');
@@ -89,7 +89,7 @@ export async function getRecommendedPapers(
     projectId: string,
     userId: string,
     cursorOffset = 0
-): Promise<{ papers: Paper[], nextCursorString: string | null }> {
+): Promise<{ papers: DBPaper[], nextCursorString: string | null }> {
 
     const supabase = await createClient();
 
@@ -107,7 +107,7 @@ export async function getRecommendedPapers(
     // If we have papers, use Related/Graph strategy on the most recent one
     // If not, fall back to Trending Topics (AI by default)
 
-    let papers: Paper[] = [];
+    let papers: DBPaper[] = [];
 
     if (seedIds.length > 0 && cursorOffset < 100) { // arbitrary limit for related depth
         // Use the most recent paper as seed, cycle through seeds if paging

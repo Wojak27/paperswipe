@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { fetchById, searchByKeyword, Paper } from '@/lib/papers';
+import { fetchById, searchByKeyword, DBPaper } from '@/lib/papers';
 
 export const runtime = 'nodejs';
 
 // Search using OpenAlex API 
-async function searchOpenAlex(query: string): Promise<Paper[]> {
+async function searchOpenAlex(query: string): Promise<DBPaper[]> {
 
   // Search by title/keywords using OpenAlex API (respects rate limits)
   try {
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
     // Fetch more papers to account for filtering
     const fetchMaxResults = maxResults + seenPaperIds.length + 5;
 
-    let papers: Paper[] = [];
+    let papers: DBPaper[] = [];
 
     // DATABASE-FIRST APPROACH: Try to search database before hitting arXiv API
     // This dramatically reduces API calls and improves response time

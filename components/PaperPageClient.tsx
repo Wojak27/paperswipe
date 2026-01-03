@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { ExternalLink, GitBranch, Bot, ChevronDown, ChevronUp, Check } from 'lucide-react';
 import Image from 'next/image';
-import { Paper } from '@/lib/papers';
+import { DBPaper } from '@/lib/papers';
 import { extractRepositoryLinks, getRepoDisplayName } from '@/lib/extractRepositoryLinks';
 import AuthGateModal from './AuthGateModal';
 import PaperPdfViewer from './PaperPdfViewer';
@@ -13,7 +13,7 @@ import { PDFCacheProvider } from '@/lib/pdfCache';
 import { createClient } from '@/lib/supabase/client';
 
 interface PaperPageClientProps {
-  paper: Paper;
+  paper: DBPaper;
 }
 
 export default function PaperPageClient({ paper }: PaperPageClientProps) {

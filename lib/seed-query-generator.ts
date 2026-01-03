@@ -8,7 +8,7 @@
 
 import { ChatOpenAI } from '@langchain/openai';
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
-import { Paper } from './papers';
+import { DBPaper } from './papers';
 
 const model = new ChatOpenAI({
   modelName: 'x-ai/grok-4.1-fast',
@@ -26,7 +26,7 @@ const model = new ChatOpenAI({
  * @returns Array of search query strings
  */
 export async function generateQueriesFromSeeds(
-  seeds: Paper[]
+  seeds: DBPaper[]
 ): Promise<string[]> {
   if (seeds.length === 0) {
     return [];
@@ -89,7 +89,7 @@ Generate 5-7 arXiv search queries to find similar papers:`;
  * Generate a single comprehensive query from seeds (for simple use cases)
  */
 export async function generateSingleQueryFromSeeds(
-  seeds: Paper[]
+  seeds: DBPaper[]
 ): Promise<string> {
   const queries = await generateQueriesFromSeeds(seeds);
 

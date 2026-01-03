@@ -5,30 +5,18 @@ import { FolderPlus, Trash2, Bookmark, Share2, Tag as TagIcon } from 'lucide-rea
 import { timeAgo, timeRemaining, getTimeRemainingColor } from '@/lib/time';
 import { generateBadges, getBadgeClasses } from '@/lib/badges';
 import { TagList } from './TagChip';
-import { UserTag } from '@/lib/types/tags';
-
-export interface Paper {
-  id: string;
-  title: string;
-  abstract?: string;
-  authors: string[];
-  categories: string[];
-  pdf_url: string;
-  code_url?: string;
-  published_at?: string;
-  saved_at: string;
-  tags?: UserTag[];
-}
+import { DBPaper } from '@/lib/papers';
+import { UserSavedDBPaper } from './HotPapersList';
 
 interface PaperListItemProps {
-  paper: Paper;
+  paper: UserSavedDBPaper;
   isSelected: boolean;
   onClick: () => void;
-  onAddToProject: (paper: Paper) => void;
-  onAddToBookmarks?: (paper: Paper) => void;
-  onShare: (paper: Paper) => void;
-  onOpenTagSelector: (paper: Paper) => void;
-  onDelete: (paper: Paper) => void;
+  onAddToProject: (paper: DBPaper) => void;
+  onAddToBookmarks?: (paper: DBPaper) => void;
+  onShare: (paper: DBPaper) => void;
+  onOpenTagSelector: (paper: DBPaper) => void;
+  onDelete: (paper: DBPaper) => void;
   deletingPaper: string | null;
 }
 
@@ -54,8 +42,8 @@ export default function PaperListItem({
       <div onClick={onClick} className="cursor-pointer">
         <h3 className="font-semibold text-sm line-clamp-2">{paper.title}</h3>
         <p className="text-xs text-muted-foreground">
-          {paper.authors.slice(0, 2).join(', ')}
-          {paper.authors.length > 2 && ` +${paper.authors.length - 2}`}
+          {paper.authorships.map((authorship) => authorship.author.display_name).slice(0, 2).join(', ')}
+          {paper.authorships.length > 2 && ` +${paper.authorships.length - 2}`}
         </p>
 
         {/* Badges */}

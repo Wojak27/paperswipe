@@ -3,22 +3,12 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { ArrowLeft } from 'lucide-react';
 import ProjectDetailContent from '@/components/ProjectDetailContent';
-
-interface Paper {
-  id: string;
-  title: string;
-  abstract: string;
-  authors: string[];
-  categories: string[];
-  published_at: string;
-  abs_url: string;
-  pdf_url: string;
-}
+import { DBPaper } from '@/lib/papers';
 
 interface ProjectPaper {
   paper_id: string;
   added_at: string;
-  papers: Paper;
+  papers: DBPaper;
 }
 
 export default async function ProjectDetailPage({

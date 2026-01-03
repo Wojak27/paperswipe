@@ -9,32 +9,29 @@ import { generateBadges, getBadgeClasses } from '@/lib/badges';
 import BookmarkDialog from './BookmarkDialog';
 import { useToast } from './ui/toast';
 import { useQuotaStore } from '@/lib/store';
+import { DBPaper } from '@/lib/papers';
+import { UserTag } from '@/lib/types/tags';
 
-interface Paper {
-  id: string;
-  title: string;
-  abstract?: string;
-  authors: string[];
-  categories: string[];
-  pdf_url: string;
-  code_url?: string;
-  published_at?: string;
+export interface UserSavedDBPaper extends DBPaper {
   saved_at: string;
+  tags: UserTag[];
+}
+interface HotPapersListProps {
+  papers: UserSavedDBPaper[];
 }
 
-interface HotPapersListProps {
-  papers: Paper[];
-}
+  
+
 
 export default function HotPapersList({ papers: initialPapers }: HotPapersListProps) {
   const [papers, setPapers] = useState(initialPapers);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
-  const [selectedPaper, setSelectedPaper] = useState<Paper | null>(null);
+  const [selectedPaper, setSelectedPaper] = useState<UserSavedDBPaper | null>(null);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
   const { showToast } = useToast();
   const { setQuota } = useQuotaStore();
 
-  const handleAddToProject = (paper: Paper) => {
+  const handleAddToProject = (paper: UserSavedDBPaper) => {
     setSelectedPaper(paper);
     setShowBookmarkDialog(true);
   };
@@ -70,7 +67,7 @@ export default function HotPapersList({ papers: initialPapers }: HotPapersListPr
     }
   };
 
-  const handleDelete = async (paper: Paper) => {
+  const handleDelete = async (paper: UserSavedDBPaper) => {
     if (!confirm('Remove this paper from Hot? This cannot be undone.')) {
       return;
     }
@@ -131,8 +128,8 @@ export default function HotPapersList({ papers: initialPapers }: HotPapersListPr
                 {paper.title}
               </h3>
               <p className="text-sm text-muted-foreground">
-                {paper.authors.slice(0, 3).join(', ')}
-                {paper.authors.length > 3 && ` +${paper.authors.length - 3}`}
+                {paper.authorships.map((authorship) => authorship.author.display_name).slice(0, 3).join(', ')}
+                {paper.authorships.length > 3 && ` +${paper.authorships.length - 3}`}
               </p>
 
               {/* Badges */}
@@ -148,12 +145,12 @@ export default function HotPapersList({ papers: initialPapers }: HotPapersListPr
 
               {/* Categories */}
               <div className="flex flex-wrap gap-2">
-                {paper.categories.slice(0, 4).map((cat: string) => (
+                {paper.topics.map((topic) => topic.display_name).slice(0, 4).map((topic: string) => (
                   <span
-                    key={cat}
+                    key={topic}
                     className="px-2 py-1 bg-secondary text-secondary-foreground text-xs rounded-full"
                   >
-                    {cat}
+                    {topic}
                   </span>
                 ))}
               </div>
@@ -161,7 +158,7 @@ export default function HotPapersList({ papers: initialPapers }: HotPapersListPr
               {/* Actions */}
               <div className="flex items-center gap-3 pt-2 flex-wrap">
                 <Button asChild size="sm" variant="default" className="gap-1.5">
-                  <a href={paper.pdf_url} target="_blank" rel="noopener noreferrer" className="flex items-center">
+                  <a href={paper.best_oa_location?.pdf_url || ""} target="_blank" rel="noopener noreferrer" className="flex items-center">
                     <ExternalLink className="w-3 h-3" />
                     PDF
                   </a>

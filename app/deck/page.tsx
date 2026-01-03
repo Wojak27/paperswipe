@@ -1,6 +1,6 @@
 import DeckTabs from "@/components/DeckTabs";
 import DeckLoader from "@/components/DeckLoader";
-import { Paper } from "@/lib/papers";
+import { DBPaper } from "@/lib/papers";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -41,7 +41,7 @@ async function getDeckQueries(searchParams: {
   keywords?: string;
   sortBy?: "relevance" | "date";
   mode?: "new" | "relevant";
-}): Promise<{ queries: string[]; sortBy?: "relevance" | "date" } | { papers: Paper[] }> {
+}): Promise<{ queries: string[]; sortBy?: "relevance" | "date" } | { papers: DBPaper[] }> {
   const { query, queries, mode, authors, topics, works, keywords } = searchParams;
 
   const hasStructuredParams = authors || topics || works || keywords;

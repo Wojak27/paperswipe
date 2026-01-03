@@ -6,17 +6,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { useToast } from './ui/toast';
 import BookmarkDialog from './BookmarkDialog';
-
-interface Paper {
-  id: string;
-  title: string;
-  abstract: string;
-  authors: string[];
-  categories: string[];
-  published_at: string;
-  pdf_url: string;
-  abs_url: string;
-}
+import { DBPaper } from '@/lib/papers';
 
 interface SearchBarProps {
   isExpanded?: boolean;
@@ -38,11 +28,11 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
     }
   };
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Paper[]>([]);
+  const [results, setResults] = useState<DBPaper[]>([]);
   const [loading, setLoading] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
-  const [selectedPaper, setSelectedPaper] = useState<Paper | null>(null);
+  const [selectedPaper, setSelectedPaper] = useState<DBPaper | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const { showToast } = useToast();
@@ -120,7 +110,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
     }
   };
 
-  const handleAddToHot = async (paper: Paper) => {
+  const handleAddToHot = async (paper: DBPaper) => {
     try {
       const response = await fetch('/api/interactions', {
         method: 'POST',
@@ -152,7 +142,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
     }
   };
 
-  const handleAddToProject = (paper: Paper) => {
+  const handleAddToProject = (paper: DBPaper) => {
     setSelectedPaper(paper);
     setShowBookmarkDialog(true);
   };
@@ -269,16 +259,16 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
                       {paper.title}
                     </h3>
                     <p className="text-xs text-muted-foreground mb-2">
-                      {paper.authors.slice(0, 2).join(', ')}
-                      {paper.authors.length > 2 && ` +${paper.authors.length - 2}`}
+                      {paper.authorships.map((authorship) => authorship.author.display_name).slice(0, 2).join(', ')}
+                      {paper.authorships.length > 2 && ` +${paper.authorships.length - 2}`}
                     </p>
                     <div className="flex flex-wrap gap-1 mb-3">
-                      {paper.categories.slice(0, 3).map((cat) => (
+                      {paper.topics.map((topic) => topic.display_name).slice(0, 3).map((topic) => (
                         <span
-                          key={cat}
+                          key={topic}
                           className="px-2 py-0.5 bg-secondary text-secondary-foreground text-xs rounded-full"
                         >
-                          {cat}
+                          {topic}
                         </span>
                       ))}
                     </div>

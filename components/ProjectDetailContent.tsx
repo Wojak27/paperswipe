@@ -16,40 +16,30 @@ import PaperMetadataView from './PaperMetadataView';
 import { useLayoutPreference } from '@/hooks/useLayoutPreference';
 import { PDFCacheProvider } from '@/lib/pdfCache';
 import PaperList from './PaperList';
-import { Paper as PaperListPaper } from './PaperListItem';
+import { Paper } from './PaperListItem';
 import BookmarkDialog from './BookmarkDialog';
 import TagSelector from './TagSelector';
 import { useToast } from './ui/toast';
 import { useQuotaStore } from '@/lib/store';
 import SwappableResizableLayout from './SwappableResizableLayout';
 import ProjectNotes from './ProjectNotes';
-
-interface Paper {
-  id: string;
-  title: string;
-  abstract: string;
-  authors: string[];
-  categories: string[];
-  published_at: string;
-  abs_url: string;
-  pdf_url: string;
-}
+import { DBPaper } from '@/lib/papers';
 
 interface ProjectDetailContentProps {
   projectId: string;
-  papers: Paper[];
+  papers: DBPaper[];
 }
 
 export default function ProjectDetailContent({ projectId, papers: initialPapers }: ProjectDetailContentProps) {
   // Transform papers to match PaperListPaper format
-  const papersWithSavedAt: PaperListPaper[] = initialPapers.map(p => ({
+  const papersWithSavedAt: Paper[] = initialPapers.map(p => ({
     ...p,
-    saved_at: p.published_at, // Use published_at as fallback for saved_at
+    saved_at: p.publication_date, // Use published_at as fallback for saved_at
     tags: [],
   }));
 
-  const [papers, setPapers] = useState<PaperListPaper[]>(papersWithSavedAt);
-  const [selectedPaper, setSelectedPaper] = useState<PaperListPaper | null>(papersWithSavedAt[0] || null);
+  const [papers, setPapers] = useState<Paper[]>(papersWithSavedAt);
+  const [selectedPaper, setSelectedPaper] = useState<Paper | null>(papersWithSavedAt[0] || null);
   const [selectedExternalCitation, setSelectedExternalCitation] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'papers' | 'notes'>('papers');
   const [userTier, setUserTier] = useState<'free' | 'pro' | 'lifetime'>('free');
@@ -103,26 +93,27 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     const initialView = searchParams.get('view');
     if (initialView === 'graph' && !extractingCitations) {
       // Trigger extraction for initial graph view
-      const extractCitations = async () => {
-        setExtractingCitations(true);
-        try {
-          await fetch(`/api/projects/${projectId}/extract-citations`, {
-            method: 'POST',
-          });
-        } catch (error) {
-          console.error('[Citation Extraction] Error on initial load:', error);
-        } finally {
-          setExtractingCitations(false);
-        }
-      };
-      extractCitations();
+      // TODO: Implement with OpenAlex
+      // const extractCitations = async () => {
+      //   setExtractingCitations(true);
+      //   try {
+      //     await fetch(`/api/projects/${projectId}/extract-citations`, {
+      //       method: 'POST',
+      //     });
+      //   } catch (error) {
+      //     console.error('[Citation Extraction] Error on initial load:', error);
+      //   } finally {
+      //     setExtractingCitations(false);
+      //   }
+      // };
+      // extractCitations();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Only run on mount
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
   const [showTagSelector, setShowTagSelector] = useState(false);
-  const [selectedPaperForTags, setSelectedPaperForTags] = useState<PaperListPaper | null>(null);
+  const [selectedPaperForTags, setSelectedPaperForTags] = useState<Paper | null>(null);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
   const [sidePanelView, setSidePanelView] = useState<'info' | 'pdf'>('info');
   const [timeBasedLayout, setTimeBasedLayout] = useState(false);
@@ -131,47 +122,6 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   const { showToast } = useToast();
   const { setQuota } = useQuotaStore();
 
-  // Handle force refresh of citations
-  const handleForceRefresh = async () => {
-    if (!confirm('Force refresh will clear all citation data and re-extract from scratch. This may take a few minutes. Continue?')) {
-      return;
-    }
-
-    setExtractingCitations(true);
-
-    try {
-      const response = await fetch(`/api/projects/${projectId}/extract-citations/force`, {
-        method: 'POST',
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        console.log(`[Force Refresh] Result:`, data);
-
-        showToast({
-          message: `Force refreshed ${data.resetCount} papers: ${data.successCount} successful, ${data.failureCount} failed`,
-          type: data.failureCount > 0 ? 'error' : 'success'
-        });
-
-        // Refresh the page to show new data
-        window.location.reload();
-      } else {
-        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
-        showToast({
-          message: errorData.error || 'Failed to force refresh citations',
-          type: 'error'
-        });
-      }
-    } catch (error) {
-      console.error('[Force Refresh] Error:', error);
-      showToast({
-        message: 'Failed to force refresh citations',
-        type: 'error'
-      });
-    } finally {
-      setExtractingCitations(false);
-    }
-  };
 
   // Handle export of project papers as citations
   const handleExport = async (format: 'bibtex' | 'ris') => {
@@ -235,41 +185,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     if (!showGraph) {
       // Switching to graph view - show layout immediately, then extract citations
       setShowGraph(true);
-      setExtractingCitations(true);
 
-      try {
-        const response = await fetch(`/api/projects/${projectId}/extract-citations`, {
-          method: 'POST',
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          console.log(`[Citation Extraction] Result:`, data);
-
-          if (data.successCount > 0 || data.failureCount > 0) {
-            const message = data.failureCount > 0
-              ? `Extracted citations: ${data.successCount} successful, ${data.failureCount} failed`
-              : `Extracted citations from ${data.successCount} papers`;
-
-            showToast({
-              message,
-              type: data.failureCount > 0 ? 'error' : 'success'
-            });
-          }
-        } else {
-          // If extraction fails, still show the graph with existing data
-          console.error('[Citation Extraction] Failed to extract citations');
-          showToast({
-            message: 'Citation extraction encountered errors. Showing graph with existing data.',
-            type: 'error'
-          });
-        }
-      } catch (error) {
-        console.error('[Citation Extraction] Error:', error);
-        // Continue to show graph even if extraction fails
-      } finally {
-        setExtractingCitations(false);
-      }
     } else {
       // Switching back to list view
       setShowGraph(false);
@@ -277,12 +193,12 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   };
 
   // Handler functions for paper actions
-  const handleAddToProject = (paper: PaperListPaper) => {
+  const handleAddToProject = (paper: Paper) => {
     setSelectedPaper(paper);
     setShowBookmarkDialog(true);
   };
 
-  const handleAddToBookmarks = async (paper: PaperListPaper) => {
+  const handleAddToBookmarks = async (paper: Paper) => {
     try {
       const response = await fetch('/api/interactions', {
         method: 'POST',
@@ -304,7 +220,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     }
   };
 
-  const handleShare = async (paper: PaperListPaper) => {
+  const handleShare = async (paper: Paper) => {
     const shareText = `${paper.title}\n\nRead on PaperSwipe:\n${window.location.origin}/paper/${paper.id}`;
 
     if (navigator.share) {
@@ -327,12 +243,12 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     }
   };
 
-  const handleOpenTagSelector = (paper: PaperListPaper) => {
+  const handleOpenTagSelector = (paper: Paper) => {
     setSelectedPaperForTags(paper);
     setShowTagSelector(true);
   };
 
-  const handleDelete = async (paper: PaperListPaper) => {
+  const handleDelete = async (paper: Paper) => {
     if (!confirm('Remove this paper from the project? This cannot be undone.')) {
       return;
     }
@@ -393,7 +309,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
 
   const handlePaperAdded = (newPaper: any) => {
     // Add the new paper to the list
-    const paperWithSavedAt: PaperListPaper = {
+    const paperWithSavedAt: Paper = {
       ...newPaper,
       saved_at: newPaper.published_at,
       tags: [],
@@ -549,11 +465,6 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
                   <span>All References</span>
                   <span className="text-xs text-muted-foreground">Show all cited papers</span>
                 </div>
-              </DropdownMenuItem>
-              <div className="border-t my-1"></div>
-              <DropdownMenuItem onClick={handleForceRefresh} disabled={extractingCitations}>
-                <RotateCw className="h-4 w-4 mr-2" />
-                Force Refresh Citations
               </DropdownMenuItem>
               <div className="border-t my-1"></div>
               <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
@@ -728,11 +639,6 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
                       <span>Time-based Layout</span>
                       <span className="text-xs text-muted-foreground">Order by publication date (X-axis)</span>
                     </div>
-                  </DropdownMenuItem>
-                  <div className="border-t my-1"></div>
-                  <DropdownMenuItem onClick={handleForceRefresh} disabled={extractingCitations}>
-                    <RotateCw className="h-4 w-4 mr-2" />
-                    Force Refresh Citations
                   </DropdownMenuItem>
                   <div className="border-t my-1"></div>
                   <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">

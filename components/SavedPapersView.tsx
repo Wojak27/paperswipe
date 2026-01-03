@@ -13,9 +13,10 @@ import PaperList from './PaperList';
 import { Paper } from './PaperListItem';
 import { UserTag } from '@/lib/types/tags';
 import SwappableResizableLayout from './SwappableResizableLayout';
+import { DBPaper } from '@/lib/papers';
 
 interface SavedPapersViewProps {
-  papers: Paper[];
+  papers: DBPaper[];
   type: 'hot' | 'bookmark';
 }
 

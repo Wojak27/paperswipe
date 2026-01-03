@@ -2,12 +2,12 @@
 
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
-import { Paper } from '@/lib/papers';
+import { DBPaper } from '@/lib/papers';
 import { timeAgo } from '@/lib/time';
 import { ExternalLink } from 'lucide-react';
 
 interface DetailSheetProps {
-  paper: Paper;
+  paper: DBPaper;
   open: boolean;
   onClose: () => void;
 }

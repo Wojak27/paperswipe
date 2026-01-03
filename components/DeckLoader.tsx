@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Deck from './Deck';
-import { Paper } from '@/lib/papers';
+import { DBPaper } from '@/lib/papers';
 import { Sparkles } from 'lucide-react';
 import { useDeckCache } from '@/lib/deckCache';
 import { createClient } from '@/lib/supabase/client';
@@ -34,7 +34,7 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
     clearOldCaches();
   }, [clearOldCaches]);
 
-  const [papers, setPapers] = useState<Paper[]>([]);
+  const [papers, setPapers] = useState<DBPaper[]>([]);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
   const [usedQueries, setUsedQueries] = useState<Set<string>>(new Set());
@@ -108,13 +108,13 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
       const newPapers = data.papers || [];
 
       // Deduplicate: only add papers we haven't seen
-      const uniqueNewPapers = newPapers.filter((p: Paper) => !seenPaperIds.has(p.id));
+      const uniqueNewPapers = newPapers.filter((p: DBPaper) => !seenPaperIds.has(p.id));
 
       if (uniqueNewPapers.length > 0) {
         setPapers(prev => [...prev, ...uniqueNewPapers]);
         setSeenPaperIds(prev => {
           const newSet = new Set(prev);
-          uniqueNewPapers.forEach((p: Paper) => newSet.add(p.id));
+          uniqueNewPapers.forEach((p: DBPaper) => newSet.add(p.id));
           return newSet;
         });
 
@@ -124,7 +124,7 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
 
           // Track all papers in parallel (fire and forget)
           Promise.all(
-            uniqueNewPapers.map((paper: Paper) =>
+            uniqueNewPapers.map((paper: DBPaper) =>
               fetch('/api/impressions', {
                 method: 'POST',
                 headers,

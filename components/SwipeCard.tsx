@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { timeAgo } from "@/lib/time";
-import { Paper } from "@/lib/papers";
+import { DBPaper } from "@/lib/papers";
 import { usePDFCache } from "@/lib/pdfCache";
 import * as pdfjsLib from "pdfjs-dist";
 import { Maximize2, ChevronLeft, ChevronRight, ExternalLink, Zap, BookOpen, Home } from "lucide-react";
@@ -14,7 +14,7 @@ if (typeof window !== "undefined") {
 }
 
 interface SwipeCardProps {
-  paper: Paper;
+  paper: DBPaper;
   onDetail: () => void;
   fontScale?: number;
   loadPdf?: boolean; // If false, skip PDF loading (for background cards)

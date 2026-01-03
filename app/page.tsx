@@ -21,7 +21,7 @@ import SimpleSwipeCard, {
 } from "@/components/SimpleSwipeCard";
 import AnimatedText from "@/components/AnimatedText";
 import SmartSearchInput, { SmartSearchInputHandle, SearchTag } from "@/components/SmartSearchInput";
-import { Paper } from "@/lib/papers";
+import { DBPaper } from "@/lib/papers";
 import { PDFCacheProvider } from "@/lib/pdfCache";
 
 const EXAMPLE_TAGS: SearchTag[] = [
@@ -41,7 +41,7 @@ const createDemoPaper = (
   pdf_url: string,
   abs_url: string,
   categories: string[]
-): Paper => {
+): DBPaper => {
   return {
     id,
     doi: null,
@@ -155,7 +155,7 @@ const createDemoPaper = (
   };
 };
 
-const DEMO_PAPERS: Paper[] = [
+const DEMO_PAPERS: DBPaper[] = [
   createDemoPaper(
     "demo-how-to-read",
     "How to Read Research Papers",

@@ -10,7 +10,7 @@ import * as openalex from './openalex';
  * - Rich metadata including citations, venues, and topics
  */
 
-export interface Paper extends openalex.OpenAlexPaper {
+export interface DBPaper extends openalex.OpenAlexPaper {
   abstract: string;
 }
 
@@ -36,7 +36,7 @@ function reconstructAbstractFromInvertedIndex(invertedIndex: any): string {
 /**
  * Convert OpenAlex paper to Paper format
  */
-export function convertOpenAlexToPaper(paper: openalex.OpenAlexPaper): Paper {
+export function convertOpenAlexToPaper(paper: openalex.OpenAlexPaper): DBPaper {
   const abstract = reconstructAbstractFromInvertedIndex(paper.abstract_inverted_index);
   return {
     ...paper,
@@ -52,7 +52,7 @@ export async function fetchRecentByCategoriesPaginated(
   categories: string[],
   maxResults = 20,
   start = 0
-): Promise<Paper[]> {
+): Promise<DBPaper[]> {
   // For backward compatibility, we'll search by category keywords
   // Maps arXiv categories to OpenAlex search terms
   const categoryKeywords = categories
@@ -87,7 +87,7 @@ export async function fetchRecentByCategoriesPaginated(
 export async function fetchPapersByArxivCategoryKeywords(
   categories: string[],
   maxResults = 100
-): Promise<Paper[]> {
+): Promise<DBPaper[]> {
   const categoryKeywords = categories
     .filter(Boolean)
     .join(' OR ');
@@ -114,7 +114,7 @@ export async function fetchPapersByArxivCategoryKeywords(
 /**
  * Fetch a single paper by ID from OpenAlex
  */
-export async function fetchById(id: string): Promise<Paper | null> {
+export async function fetchById(id: string): Promise<DBPaper | null> {
 
 
   try {
@@ -134,14 +134,14 @@ export async function fetchById(id: string): Promise<Paper | null> {
 /**
  * Fetch multiple papers by IDs (batch fetch)
  */
-export async function fetchByIds(ids: string[]): Promise<Paper[]> {
+export async function fetchByIds(ids: string[]): Promise<DBPaper[]> {
   const normalizedIds = ids
     .filter((id): id is string => id !== null);
 
   if (normalizedIds.length === 0) return [];
 
   try {
-    const papers: Paper[] = [];
+    const papers: DBPaper[] = [];
 
     for (const id of normalizedIds) {
       const paper = await fetchById(id);
@@ -169,7 +169,7 @@ export async function searchByKeyword(
   sinceDate?: Date,
   sortBy: 'relevance' | 'lastUpdatedDate' | 'submittedDate' | 'citations' = 'relevance',
   sources?: string[]
-): Promise<Paper[]> {
+): Promise<DBPaper[]> {
   const sanitizedQuery = query
     .replace(/["'""`´''""]/g, '')
     .trim();
@@ -229,7 +229,7 @@ export async function searchByAuthor(
   authorName: string,
   maxResults = 50,
   start = 0
-): Promise<Paper[]> {
+): Promise<DBPaper[]> {
   try {
     const papers = await openalex.searchByAuthor(
       authorName,
@@ -261,7 +261,7 @@ export interface SearchParams {
   start?: number;
 }
 
-export async function advancedSearch(params: SearchParams): Promise<Paper[]> {
+export async function advancedSearch(params: SearchParams): Promise<DBPaper[]> {
   const {
     keywords,
     author,

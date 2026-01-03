@@ -6,24 +6,12 @@ import SavedPapersView from '@/components/SavedPapersView';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { createClient } from '@/lib/supabase/client';
 import { UserTag } from '@/lib/types/tags';
-
-interface Paper {
-  id: string;
-  title: string;
-  abstract?: string;
-  authors: string[];
-  categories: string[];
-  pdf_url: string;
-  code_url?: string;
-  published_at?: string;
-  saved_at: string;
-  tags?: UserTag[];
-}
+import { DBPaper } from '@/lib/papers';
 
 export default function SavedPage() {
   const router = useRouter();
-  const [hot, setHot] = useState<Paper[]>([]);
-  const [bookmarked, setBookmarked] = useState<Paper[]>([]);
+  const [hot, setHot] = useState<DBPaper[]>([]);
+  const [bookmarked, setBookmarked] = useState<DBPaper[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -122,8 +110,8 @@ export default function SavedPage() {
           });
         }
 
-        setHot(hotPapers as Paper[]);
-        setBookmarked(bookmarkedPapers as Paper[]);
+        setHot(hotPapers as DBPaper[]);
+        setBookmarked(bookmarkedPapers as DBPaper[]);
       } catch (error) {
         console.error('Error fetching papers:', error);
       } finally {

@@ -1,4 +1,4 @@
-import { Paper } from './papers';
+import { DBPaper } from './papers';
 
 /**
  * Simple stopwords for English
@@ -12,7 +12,7 @@ const STOPWORDS = new Set([
 /**
  * Build vocabulary from seed papers
  */
-export function buildSeedVocabulary(seedPapers: Paper[]): Map<string, number> {
+export function buildSeedVocabulary(seedPapers: DBPaper[]): Map<string, number> {
   const vocab = new Map<string, number>();
 
   for (const paper of seedPapers) {
@@ -52,7 +52,7 @@ function calculateTF(token: string, text: string): number {
 /**
  * Extract authors from paper
  */
-function extractAuthors(paper: Paper): Set<string> {
+function extractAuthors(paper: DBPaper): Set<string> {
   return new Set(paper.authorships.map(a => a.author.display_name.toLowerCase()));
 }
 
@@ -60,8 +60,8 @@ function extractAuthors(paper: Paper): Set<string> {
  * Score a candidate paper against seed papers
  */
 export function scorePaper(
-  candidate: Paper,
-  seedPapers: Paper[],
+  candidate: DBPaper,
+  seedPapers: DBPaper[],
   vocab: Map<string, number>
 ): number {
   const candidateText = `${candidate.title} ${candidate.abstract}`.toLowerCase();
@@ -113,9 +113,9 @@ function getDaysSince(dateStr: string): number {
  * Rank candidate papers by relevance to seed papers
  */
 export function rankBySeeds(
-  seedPapers: Paper[],
-  candidates: Paper[]
-): Paper[] {
+  seedPapers: DBPaper[],
+  candidates: DBPaper[]
+): DBPaper[] {
   if (seedPapers.length === 0) {
     // No seeds: just sort by recency
     return candidates.sort((a, b) => {
@@ -139,9 +139,9 @@ export function rankBySeeds(
 /**
  * Deduplicate papers by base ID (keep first occurrence)
  */
-export function deduplicatePapers(papers: Paper[]): Paper[] {
+export function deduplicatePapers(papers: DBPaper[]): DBPaper[] {
   const seen = new Set<string>();
-  const result: Paper[] = [];
+  const result: DBPaper[] = [];
 
   for (const paper of papers) {
     if (!seen.has(paper.id)) {

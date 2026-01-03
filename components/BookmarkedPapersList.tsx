@@ -12,19 +12,7 @@ import BookmarkDialog from './BookmarkDialog';
 import TagSelector from './TagSelector';
 import { TagList } from './TagChip';
 import { UserTag } from '@/lib/types/tags';
-
-interface Paper {
-  id: string;
-  title: string;
-  abstract?: string;
-  authors: string[];
-  categories: string[];
-  pdf_url: string;
-  code_url?: string;
-  published_at?: string;
-  saved_at: string;
-  tags?: UserTag[];
-}
+import { Paper } from './PaperListItem';
 
 interface BookmarkedPapersListProps {
   papers: Paper[];
