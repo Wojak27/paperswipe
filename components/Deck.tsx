@@ -9,7 +9,6 @@ import AuthGateModal from "./AuthGateModal";
 import DetailSheet from "./DetailSheet";
 import PaywallCard from "./PaywallCard";
 import BookmarkDialog from "./BookmarkDialog";
-import DeckSettings, { DeckSettingsType } from "./DeckSettings";
 import FeedModeToggle from "./FeedModeToggle";
 import { Paper } from "@/lib/papers";
 import { useAuthStore, useQuotaStore } from "@/lib/store";
@@ -102,17 +101,6 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     if (!hasFetchedQuotaRef.current) {
       hasFetchedQuotaRef.current = true;
       fetchQuota(controller.signal);
-    }
-
-    // Load categories from localStorage
-    const saved = localStorage.getItem("deckSettings");
-    if (saved) {
-      try {
-        const settings = JSON.parse(saved) as DeckSettingsType;
-        setCurrentCategories(settings.categories);
-      } catch (e) {
-        console.error("Error loading deck settings:", e);
-      }
     }
 
     // Check for pending hot action from localStorage
@@ -501,47 +489,6 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     setShowDetail(true);
   };
 
-  const handleSettingsApply = async (settings: DeckSettingsType) => {
-    setIsLoadingPapers(true);
-
-    try {
-      // Save categories for future fetches
-      setCurrentCategories(settings.categories);
-
-      // Build query params
-      const params = new URLSearchParams();
-      params.set("cats", settings.categories.join(","));
-      params.set("mode", feedMode);
-
-      // Fetch new papers based on settings
-      const response = await fetch(`/api/papers?${params.toString()}`);
-      if (!response.ok) {
-        throw new Error("Failed to fetch papers");
-      }
-
-      const data = await response.json();
-
-      // Reset deck with new papers and re-enable infinite loading
-      setPapers(data.items || []);
-      setCurrentIndex(0);
-      setHasMorePapers(true);
-      setNextCursor(data.nextCursor || null);
-
-      showToast({
-        message: `Loaded ${data.items?.length || 0} papers`,
-        type: "success",
-      });
-    } catch (error) {
-      console.error("Error fetching papers:", error);
-      showToast({
-        message: "Failed to load papers",
-        type: "error",
-      });
-    } finally {
-      setIsLoadingPapers(false);
-    }
-  };
-
   const handleFeedModeChange = async (newMode: FeedMode) => {
     console.log(`[Deck] Switching feed mode to: ${newMode}`);
 
@@ -594,11 +541,6 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
   return (
     <PDFCacheProvider>
-      <DeckSettings
-        open={showSettings}
-        onOpenChange={setShowSettings}
-        onApply={handleSettingsApply}
-      />
 
       {/* Main Flex Column Layout - A, B, C stacked vertically */}
       <div className="flex flex-col h-full overflow-hidden">
@@ -608,59 +550,6 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
             <FeedModeToggle
               onModeChange={handleFeedModeChange}
             />
-
-            {/* Category Pills Display - only show for authenticated users */}
-            {/* {isAuthenticated && (
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                {currentCategories.length === 0 ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowSettings(true)}
-                    className="gap-2 text-xs"
-                  >
-                    <Filter className="h-3 w-3" />
-                    Select Categories
-                  </Button>
-                ) : (
-                  <>
-                    {currentCategories.slice(0, 5).map((cat) => {
-                      const category = ARXIV_CATEGORIES.find(
-                        (c) => c.id === cat
-                      );
-                      return (
-                        <Button
-                          key={cat}
-                          variant="secondary"
-                          size="sm"
-                          className="gap-1 text-xs h-7 px-2 lg:block hidden"
-                        >
-                          {category?.name.split(" ")[0] || cat}
-                        </Button>
-                      );
-                    })}
-                    {currentCategories.length > 5 && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        className="text-xs h-7 px-2 lg:block hidden"
-                      >
-                        +{currentCategories.length - 5} more
-                      </Button>
-                    )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setShowSettings(true)}
-                      className="gap-1 text-xs h-7 px-2"
-                    >
-                      <Filter className="h-3 w-3" />
-                      Edit
-                    </Button>
-                  </>
-                )}
-              </div>
-            )} */}
           </div>
         </div>
 

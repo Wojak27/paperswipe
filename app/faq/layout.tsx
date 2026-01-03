@@ -7,7 +7,7 @@ export const metadata: Metadata = {
     'paperswipe faq',
     'research paper app help',
     'how to use paperswipe',
-    'arxiv app questions',
+    'app questions',
     'paper discovery help',
   ],
   openGraph: {

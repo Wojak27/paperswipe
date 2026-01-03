@@ -4,16 +4,8 @@ import { fetchById, searchByKeyword, Paper } from '@/lib/papers';
 
 export const runtime = 'nodejs';
 
-// Search using OpenAlex API (via lib/arxiv wrapper) instead of direct arXiv API
+// Search using OpenAlex API 
 async function searchOpenAlex(query: string): Promise<Paper[]> {
-  // Check if query looks like an arXiv ID (e.g., 2301.12345 or 2301.12345v1)
-  const arxivIdPattern = /^\d{4}\.\d{4,5}(v\d+)?$/;
-
-  if (arxivIdPattern.test(query.trim())) {
-    // Search by ID using OpenAlex wrapper
-    const paper = await fetchById(query.trim());
-    return paper ? [paper] : [];
-  }
 
   // Search by title/keywords using OpenAlex API (respects rate limits)
   try {
