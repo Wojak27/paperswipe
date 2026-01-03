@@ -12,11 +12,11 @@ interface PaperListItemProps {
   paper: UserSavedDBPaper;
   isSelected: boolean;
   onClick: () => void;
-  onAddToProject: (paper: DBPaper) => void;
-  onAddToBookmarks?: (paper: DBPaper) => void;
-  onShare: (paper: DBPaper) => void;
-  onOpenTagSelector: (paper: DBPaper) => void;
-  onDelete: (paper: DBPaper) => void;
+  onAddToProject: (paper: UserSavedDBPaper) => void;
+  onAddToBookmarks?: (paper: UserSavedDBPaper) => void;
+  onShare: (paper: UserSavedDBPaper) => void;
+  onOpenTagSelector: (paper: UserSavedDBPaper) => void;
+  onDelete: (paper: UserSavedDBPaper) => void;
   deletingPaper: string | null;
 }
 

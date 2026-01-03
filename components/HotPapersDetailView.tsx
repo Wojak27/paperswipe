@@ -10,27 +10,27 @@ import PaperPdfViewer from './PaperPdfViewer';
 import { useLayoutPreference } from '@/hooks/useLayoutPreference';
 import { PDFCacheProvider } from '@/lib/pdfCache';
 import PaperList from './PaperList';
-import { Paper } from './PaperListItem';
 import { UserTag } from '@/lib/types/tags';
 import SwappableResizableLayout from './SwappableResizableLayout';
+import { UserSavedDBPaper } from './HotPapersList';
 
 interface HotPapersDetailViewProps {
-  papers: Paper[];
+  papers: UserSavedDBPaper[];
 }
 
 export default function HotPapersDetailView({ papers: initialPapers }: HotPapersDetailViewProps) {
   const [papers, setPapers] = useState(initialPapers);
-  const [selectedPaper, setSelectedPaper] = useState<Paper | null>(initialPapers[0] || null);
+  const [selectedPaper, setSelectedPaper] = useState<UserSavedDBPaper | null>(initialPapers[0] || null);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
   const [showTagSelector, setShowTagSelector] = useState(false);
-  const [selectedPaperForTags, setSelectedPaperForTags] = useState<Paper | null>(null);
+  const [selectedPaperForTags, setSelectedPaperForTags] = useState<UserSavedDBPaper | null>(null);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
   const { showToast} = useToast();
   const { setQuota } = useQuotaStore();
   const { layout, swapLayout } = useLayoutPreference();
 
-  const handleAddToProject = (paper: Paper) => {
+  const handleAddToProject = (paper: UserSavedDBPaper) => {
     setSelectedPaper(paper);
     setShowBookmarkDialog(true);
   };
@@ -86,7 +86,7 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
     }
   };
 
-  const handleDelete = async (paper: Paper) => {
+  const handleDelete = async (paper: UserSavedDBPaper) => {
     if (!confirm('Remove this paper from Hot? This cannot be undone.')) {
       return;
     }
@@ -134,12 +134,12 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
     }
   };
 
-  const handlePaperClick = (paper: Paper) => {
+  const handlePaperClick = (paper: UserSavedDBPaper) => {
     setSelectedPaper(paper);
     setShowMobilePaperList(false);
   };
 
-  const handleAddToBookmarks = async (paper: Paper) => {
+  const handleAddToBookmarks = async (paper: UserSavedDBPaper) => {
     try {
       const response = await fetch('/api/interactions', {
         method: 'POST',
@@ -183,8 +183,10 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
     }
   };
 
-  const handleShare = async (paper: Paper) => {
-    const paperUrl = paper.pdf_url || `https://arxiv.org/abs/${paper.id}`;
+  const handleShare = async (paper: UserSavedDBPaper) => {
+    // Use our own URL if available
+    const paperUrl = `${process.env.NEXT_PUBLIC_APP_URL}/paper/${paper.id}`
+
     const shareText = `${paper.title}\n\n${paperUrl}`;
 
     try {
@@ -216,7 +218,7 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
     }
   };
 
-  const handleOpenTagSelector = (paper: Paper) => {
+  const handleOpenTagSelector = (paper: UserSavedDBPaper) => {
     setSelectedPaperForTags(paper);
     setShowTagSelector(true);
   };

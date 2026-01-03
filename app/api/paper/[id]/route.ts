@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchById } from '@/lib/papers';
+import { DBPaper, fetchById } from '@/lib/papers';
 import { createClient } from '@/lib/supabase/server';
 
 export const runtime = 'edge';
@@ -17,25 +17,10 @@ export async function GET(
       .from('papers')
       .select('*')
       .eq('id', id)
-      .single();
+      .single() as { data: DBPaper };
 
     if (dbPaper) {
-      return NextResponse.json({
-        id: dbPaper.id,
-        version: dbPaper.version,
-        title: dbPaper.title,
-        abstract: dbPaper.abstract,
-        authors: dbPaper.authors,
-        categories: dbPaper.categories,
-        published_at: dbPaper.published_at,
-        pdf_url: dbPaper.pdf_url,
-        abs_url: dbPaper.abs_url,
-        code_url: dbPaper.code_url,
-        preview_url: dbPaper.preview_url,
-        cited_by_count: dbPaper.citation_count,
-        source: dbPaper.source || 'arxiv',
-        venue: dbPaper.venue,
-      }, {
+      return NextResponse.json(dbPaper, {
         headers: {
           'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
         },
@@ -53,21 +38,7 @@ export async function GET(
     // Upsert to DB (fire and forget for edge runtime)
     void supabase
       .from('papers')
-      .upsert({
-        id: paper.id,
-        version: paper.version,
-        title: paper.title,
-        abstract: paper.abstract,
-        authors: paper.authors,
-        categories: paper.categories,
-        published_at: paper.published_at,
-        pdf_url: paper.pdf_url,
-        abs_url: paper.abs_url,
-        code_url: paper.code_url,
-        source: paper.source || 'arxiv',
-        venue: paper.venue,
-        citation_count: paper.cited_by_count,
-      });
+      .upsert(dbPaper);
 
     return NextResponse.json(paper, {
       headers: {

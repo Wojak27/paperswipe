@@ -3,19 +3,10 @@
 import { useState, useEffect } from 'react';
 import PdfViewer from './PdfViewer';
 import { Loader2, FileText, Users, Calendar } from 'lucide-react';
+import { DBPaper } from '@/lib/papers';
 
 interface PaperPdfViewerProps {
-  paper: {
-    id: string;
-    title: string;
-    authors: string[];
-    pdf_url: string;
-    abs_url?: string;
-    abstract?: string;
-    published_at?: string;
-    categories?: string[];
-    pdf_path?: string;
-  };
+  paper: DBPaper;
 }
 
 function getStorageUrl(path: string) {
@@ -30,20 +21,20 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
   // Determine the fallback URL for when PDF fails to load
   // For bioRxiv/medRxiv, use the paper page URL (without .full.pdf)
   const getFallbackUrl = () => {
-    if (paper.abs_url) {
-      return paper.abs_url;
+    if (paper.primary_location?.landing_page_url) {
+      return paper.primary_location.landing_page_url;
     }
     // For bioRxiv/medRxiv papers, derive the page URL from pdf_url
-    if (paper.pdf_url.includes('biorxiv.org') || paper.pdf_url.includes('medrxiv.org')) {
-      return paper.pdf_url.replace(/\.full\.pdf$/, '');
+    if (paper.best_oa_location?.pdf_url?.includes('biorxiv.org') || paper.best_oa_location?.pdf_url?.includes('medrxiv.org')) {
+      return paper.best_oa_location.pdf_url.replace(/\.full\.pdf$/, '');
     }
     return undefined;
   };
 
   // Prioritize local storage path if available, otherwise use direct PDF URL
-  const pdfUrl = paper.pdf_path
-    ? getStorageUrl(paper.pdf_path)
-    : paper.pdf_url;
+  const pdfUrl = paper.best_oa_location?.pdf_url
+    ? getStorageUrl(paper.best_oa_location.pdf_url)
+    : paper.best_oa_location?.pdf_url;
 
   // Load preference from localStorage
   useEffect(() => {
@@ -157,31 +148,31 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
                 <div className="flex items-start gap-2">
                   <Users className="h-4 w-4 text-muted-foreground mt-1 flex-shrink-0" />
                   <div className="text-sm text-muted-foreground">
-                    {paper.authors.join(', ')}
+                    {paper.authorships.map(authorship => authorship.author.display_name).join(', ')}
                   </div>
                 </div>
 
                 {/* Published date */}
-                {paper.published_at && (
+                {paper.publication_date && (
                   <div className="flex items-center gap-2">
                     <Calendar className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                     <div className="text-sm text-muted-foreground">
-                      Published: {formatDate(paper.published_at)}
+                      Published: {formatDate(paper.publication_date)}
                     </div>
                   </div>
                 )}
 
-                {/* Categories */}
-                {paper.categories && paper.categories.length > 0 && (
+                {/* Topics */}
+                {paper.topics && paper.topics.map(topic => topic.display_name).length > 0 && (
                   <div className="flex items-start gap-2">
                     <FileText className="h-4 w-4 text-muted-foreground mt-1 flex-shrink-0" />
                     <div className="flex flex-wrap gap-1">
-                      {paper.categories.map((category, index) => (
+                      {paper.topics.map((topic, index) => (
                         <span
                           key={index}
                           className="inline-block px-2 py-1 text-xs bg-muted text-muted-foreground rounded"
                         >
-                          {category}
+                          {topic.display_name}
                         </span>
                       ))}
                     </div>
@@ -205,9 +196,9 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
 
           <PdfViewer
             key={`${paper.id}-${retryCount}`}
-            pdfUrl={pdfUrl}
+            pdfUrl={pdfUrl ||""}
             paperAbsUrl={getFallbackUrl()}
-            originalPdfUrl={paper.pdf_url}
+            originalPdfUrl={paper.best_oa_location?.pdf_url || ""}
             className="w-full"
             onLoadSuccess={handleLoadSuccess}
             onRetry={handleRetry}

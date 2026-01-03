@@ -16,7 +16,6 @@ import PaperMetadataView from './PaperMetadataView';
 import { useLayoutPreference } from '@/hooks/useLayoutPreference';
 import { PDFCacheProvider } from '@/lib/pdfCache';
 import PaperList from './PaperList';
-import { Paper } from './PaperListItem';
 import BookmarkDialog from './BookmarkDialog';
 import TagSelector from './TagSelector';
 import { useToast } from './ui/toast';
@@ -24,6 +23,7 @@ import { useQuotaStore } from '@/lib/store';
 import SwappableResizableLayout from './SwappableResizableLayout';
 import ProjectNotes from './ProjectNotes';
 import { DBPaper } from '@/lib/papers';
+import { UserSavedDBPaper } from './HotPapersList';
 
 interface ProjectDetailContentProps {
   projectId: string;
@@ -32,14 +32,14 @@ interface ProjectDetailContentProps {
 
 export default function ProjectDetailContent({ projectId, papers: initialPapers }: ProjectDetailContentProps) {
   // Transform papers to match PaperListPaper format
-  const papersWithSavedAt: Paper[] = initialPapers.map(p => ({
+  const papersWithSavedAt: UserSavedDBPaper[] = initialPapers.map(p => ({
     ...p,
     saved_at: p.publication_date, // Use published_at as fallback for saved_at
     tags: [],
   }));
 
-  const [papers, setPapers] = useState<Paper[]>(papersWithSavedAt);
-  const [selectedPaper, setSelectedPaper] = useState<Paper | null>(papersWithSavedAt[0] || null);
+  const [papers, setPapers] = useState<UserSavedDBPaper[]>(papersWithSavedAt);
+  const [selectedPaper, setSelectedPaper] = useState<UserSavedDBPaper | null>(papersWithSavedAt[0] || null);
   const [selectedExternalCitation, setSelectedExternalCitation] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'papers' | 'notes'>('papers');
   const [userTier, setUserTier] = useState<'free' | 'pro' | 'lifetime'>('free');
@@ -91,29 +91,12 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   // Trigger citation extraction on initial load if graph view is requested
   useEffect(() => {
     const initialView = searchParams.get('view');
-    if (initialView === 'graph' && !extractingCitations) {
-      // Trigger extraction for initial graph view
-      // TODO: Implement with OpenAlex
-      // const extractCitations = async () => {
-      //   setExtractingCitations(true);
-      //   try {
-      //     await fetch(`/api/projects/${projectId}/extract-citations`, {
-      //       method: 'POST',
-      //     });
-      //   } catch (error) {
-      //     console.error('[Citation Extraction] Error on initial load:', error);
-      //   } finally {
-      //     setExtractingCitations(false);
-      //   }
-      // };
-      // extractCitations();
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Only run on mount
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
   const [showTagSelector, setShowTagSelector] = useState(false);
-  const [selectedPaperForTags, setSelectedPaperForTags] = useState<Paper | null>(null);
+  const [selectedPaperForTags, setSelectedPaperForTags] = useState<UserSavedDBPaper | null>(null);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
   const [sidePanelView, setSidePanelView] = useState<'info' | 'pdf'>('info');
   const [timeBasedLayout, setTimeBasedLayout] = useState(false);
@@ -193,12 +176,12 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   };
 
   // Handler functions for paper actions
-  const handleAddToProject = (paper: Paper) => {
+  const handleAddToProject = (paper: UserSavedDBPaper) => {
     setSelectedPaper(paper);
     setShowBookmarkDialog(true);
   };
 
-  const handleAddToBookmarks = async (paper: Paper) => {
+  const handleAddToBookmarks = async (paper: UserSavedDBPaper) => {
     try {
       const response = await fetch('/api/interactions', {
         method: 'POST',
@@ -220,8 +203,8 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     }
   };
 
-  const handleShare = async (paper: Paper) => {
-    const shareText = `${paper.title}\n\nRead on PaperSwipe:\n${window.location.origin}/paper/${paper.id}`;
+  const handleShare = async (paper: UserSavedDBPaper) => {
+    const shareText = `${paper.title}\n\nRead on PaperSwipe:\n${process.env.NEXT_PUBLIC_APP_URL}/paper/${paper.id}`;
 
     if (navigator.share) {
       try {
@@ -243,12 +226,12 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     }
   };
 
-  const handleOpenTagSelector = (paper: Paper) => {
+  const handleOpenTagSelector = (paper: UserSavedDBPaper) => {
     setSelectedPaperForTags(paper);
     setShowTagSelector(true);
   };
 
-  const handleDelete = async (paper: Paper) => {
+  const handleDelete = async (paper: UserSavedDBPaper) => {
     if (!confirm('Remove this paper from the project? This cannot be undone.')) {
       return;
     }
@@ -309,7 +292,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
 
   const handlePaperAdded = (newPaper: any) => {
     // Add the new paper to the list
-    const paperWithSavedAt: Paper = {
+    const paperWithSavedAt: UserSavedDBPaper = {
       ...newPaper,
       saved_at: newPaper.published_at,
       tags: [],
@@ -781,17 +764,17 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
                         {/* Authors */}
                         <div>
                           <h4 className="font-medium text-muted-foreground mb-1">Authors</h4>
-                          <p className="text-foreground">{selectedPaper.authors?.join(', ') || 'Unknown'}</p>
+                          <p className="text-foreground">{selectedPaper.authorships.map((authorship, i) => authorship.author.display_name).join(', ') || 'Unknown'}</p>
                         </div>
 
                         {/* Categories */}
-                        {selectedPaper.categories && selectedPaper.categories.length > 0 && (
+                        {selectedPaper.topics && selectedPaper.topics.length > 0 && (
                           <div>
                             <h4 className="font-medium text-muted-foreground mb-1">Categories</h4>
                             <div className="flex flex-wrap gap-1">
-                              {selectedPaper.categories.map((cat, i) => (
+                              {selectedPaper.topics.map((topic, i) => (
                                 <span key={i} className="px-2 py-0.5 bg-secondary text-secondary-foreground rounded text-xs">
-                                  {cat}
+                                  {topic.field.display_name}
                                 </span>
                               ))}
                             </div>
@@ -803,8 +786,8 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
                           <div>
                             <h4 className="font-medium text-muted-foreground mb-1">Published</h4>
                             <p className="text-foreground">
-                              {selectedPaper.published_at
-                                ? new Date(selectedPaper.published_at).toLocaleDateString('en-US', {
+                              {selectedPaper.publication_date
+                                ? new Date(selectedPaper.publication_date).toLocaleDateString('en-US', {
                                     year: 'numeric',
                                     month: 'long',
                                     day: 'numeric'

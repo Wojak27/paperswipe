@@ -104,7 +104,7 @@ export async function generateMetadata({
       publishedTime: paper.publication_date,
       authors: paper.authorships.map(authorship => authorship.author.display_name),
       tags: paper.topics.map(topic => topic.display_name),
-      url: `https://paperswipe.co/paper/${id}`,
+      url: `${process.env.NEXT_PUBLIC_APP_URL}/paper/${id}`,
       siteName: 'PaperSwipe',
     },
     twitter: {

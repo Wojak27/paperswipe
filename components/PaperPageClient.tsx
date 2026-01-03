@@ -272,15 +272,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
           <div className="border rounded-lg overflow-hidden bg-muted/20">
             <PDFCacheProvider>
               <PaperPdfViewer
-                paper={{
-                  id: paper.id,
-                  title: paper.title,
-                  authors: paper.authorships.map(a => a.author.display_name),
-                  pdf_url: paper.best_oa_location?.pdf_url || '',
-                  abstract: paper.abstract,
-                  published_at: paper.publication_date,
-                  categories: paper.topics.map(t => t.field.display_name),
-                }}
+                paper={paper}
               />
             </PDFCacheProvider>
           </div>

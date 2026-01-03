@@ -12,23 +12,23 @@ import BookmarkDialog from './BookmarkDialog';
 import TagSelector from './TagSelector';
 import { TagList } from './TagChip';
 import { UserTag } from '@/lib/types/tags';
-import { Paper } from './PaperListItem';
+import { UserSavedDBPaper } from './HotPapersList';
 
 interface BookmarkedPapersListProps {
-  papers: Paper[];
+  papers: UserSavedDBPaper[];
 }
 
 export default function BookmarkedPapersList({ papers: initialPapers }: BookmarkedPapersListProps) {
   const [papers, setPapers] = useState(initialPapers);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
-  const [selectedPaper, setSelectedPaper] = useState<Paper | null>(null);
+  const [selectedPaper, setSelectedPaper] = useState<UserSavedDBPaper | null>(null);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
   const [showTagSelector, setShowTagSelector] = useState(false);
-  const [selectedPaperForTags, setSelectedPaperForTags] = useState<Paper | null>(null);
+  const [selectedPaperForTags, setSelectedPaperForTags] = useState<UserSavedDBPaper | null>(null);
   const { showToast } = useToast();
   const { setQuota } = useQuotaStore();
 
-  const handleAddToProject = (paper: Paper) => {
+  const handleAddToProject = (paper: UserSavedDBPaper) => {
     setSelectedPaper(paper);
     setShowBookmarkDialog(true);
   };
@@ -80,8 +80,9 @@ export default function BookmarkedPapersList({ papers: initialPapers }: Bookmark
     }
   };
 
-  const handleShare = async (paper: Paper) => {
-    const paperUrl = paper.pdf_url || `https://arxiv.org/abs/${paper.id}`;
+  const handleShare = async (paper: UserSavedDBPaper) => {
+    // Use our own URL for the paper 
+    const paperUrl = `${process.env.NEXT_PUBLIC_APP_URL}/paper/${paper.id}`;
     const shareText = `${paper.title}\n\n${paperUrl}`;
 
     try {
@@ -113,7 +114,7 @@ export default function BookmarkedPapersList({ papers: initialPapers }: Bookmark
     }
   };
 
-  const handleOpenTagSelector = (paper: Paper) => {
+  const handleOpenTagSelector = (paper: UserSavedDBPaper) => {
     setSelectedPaperForTags(paper);
     setShowTagSelector(true);
   };
@@ -131,7 +132,7 @@ export default function BookmarkedPapersList({ papers: initialPapers }: Bookmark
     );
   };
 
-  const handleDelete = async (paper: Paper) => {
+  const handleDelete = async (paper: UserSavedDBPaper) => {
     if (!confirm('Remove this paper from bookmarks? This cannot be undone.')) {
       return;
     }
@@ -206,8 +207,8 @@ export default function BookmarkedPapersList({ papers: initialPapers }: Bookmark
               {paper.title}
             </h3>
             <p className="text-sm text-muted-foreground">
-              {paper.authors.slice(0, 3).join(', ')}
-              {paper.authors.length > 3 && ` +${paper.authors.length - 3}`}
+              {paper.authorships.map((authorship) => authorship.author.display_name).slice(0, 3).join(', ')}
+              {paper.authorships.length > 3 && ` +${paper.authorships.length - 3}`}
             </p>
 
             {/* Badges */}
@@ -223,7 +224,7 @@ export default function BookmarkedPapersList({ papers: initialPapers }: Bookmark
 
             {/* Categories */}
             <div className="flex flex-wrap gap-2">
-              {paper.categories.slice(0, 4).map((cat: string) => (
+              {paper.topics.map((topic) => topic.display_name).slice(0, 4).map((cat: string) => (
                 <span
                   key={cat}
                   className="px-2 py-1 bg-secondary text-secondary-foreground text-xs rounded-full"
@@ -241,10 +242,19 @@ export default function BookmarkedPapersList({ papers: initialPapers }: Bookmark
             {/* Actions */}
             <div className="flex items-center gap-3 pt-2 flex-wrap">
               <Button asChild size="sm" variant="default" className="gap-1.5">
-                <a href={paper.pdf_url} target="_blank" rel="noopener noreferrer" className="flex items-center">
+                {
+                  paper.best_oa_location?.pdf_url ?
+                  <a href={paper.best_oa_location?.pdf_url} target="_blank" rel="noopener noreferrer" className="flex items-center">
                   <ExternalLink className="w-3 h-3" />
                   PDF
-                </a>
+                </a>:
+                paper.primary_location?.landing_page_url ?
+                <a href={paper.primary_location?.landing_page_url} target="_blank" rel="noopener noreferrer" className="flex items-center">
+                  <ExternalLink className="w-3 h-3" />
+                  Publishers Page
+                </a> : ""
+
+                }
               </Button>
               <Button asChild size="sm" variant="outline">
                 <Link href={`/paper/${paper.id}`}>Details</Link>

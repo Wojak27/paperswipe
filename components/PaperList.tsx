@@ -1,16 +1,17 @@
 'use client';
 
-import PaperListItem, { Paper } from './PaperListItem';
+import { UserSavedDBPaper } from './HotPapersList';
+import PaperListItem from './PaperListItem';
 
 interface PaperListProps {
-  papers: Paper[];
+  papers: UserSavedDBPaper[];
   selectedPaperId: string | null;
-  onSelectPaper: (paper: Paper) => void;
-  onAddToProject: (paper: Paper) => void;
-  onAddToBookmarks?: (paper: Paper) => void;
-  onShare: (paper: Paper) => void;
-  onOpenTagSelector: (paper: Paper) => void;
-  onDelete: (paper: Paper) => void;
+  onSelectPaper: (paper: UserSavedDBPaper) => void;
+  onAddToProject: (paper: UserSavedDBPaper) => void;
+  onAddToBookmarks?: (paper: UserSavedDBPaper) => void;
+  onShare: (paper: UserSavedDBPaper) => void;
+  onOpenTagSelector: (paper: UserSavedDBPaper) => void;
+  onDelete: (paper: UserSavedDBPaper) => void;
   deletingPaper: string | null;
   className?: string;
 }
