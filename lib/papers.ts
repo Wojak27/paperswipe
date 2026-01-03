@@ -36,7 +36,7 @@ export interface Paper {
 /**
  * Convert OpenAlex paper to Paper format
  */
-export function convertOpenAlexToPaper(paper: openalex.OpenAlexPaper): Paper {
+export function convertOpenAlexToPaper(paper: openalex.OpenAlexPaper_deprecated): Paper {
   // Extract version from arxiv_id if available, otherwise default to 1
   const version = paper.arxiv_id ? (parseInt(paper.arxiv_id.split('v')[1] || '1', 10) || 1) : 1;
 

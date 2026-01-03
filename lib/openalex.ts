@@ -17,9 +17,8 @@
 
 import { normalizeArxivId } from './ids';
 import { normalizePdfUrl } from './url-normalizer';
-// import { enrichPdfUrl as enrichPdfUrlFromUnpaywall } from './unpaywall';
 
-export interface OpenAlexPaper {
+export interface OpenAlexPaper_deprecated {
   id: string;
   arxiv_id?: string;
   doi?: string;
@@ -37,6 +36,127 @@ export interface OpenAlexPaper {
   topics?: Array<{ name: string; score: number }>;
   venue?: string; // Conference, journal, or preprint server name
   source: 'openalex';
+}
+
+export interface OpenAlexPaper {
+  id: string;
+  doi?: string;
+  title?: string;
+  display_name?: string;
+  publication_year?: number;
+  publication_date?: string;
+  ids?: {
+    openalex?: string;
+    doi?: string;
+    mag?: string;
+    pmid?: string;
+    pmcid?: string;
+  };
+  language?: string;
+  primary_location?: {
+    is_oa?: boolean;
+    landing_page_url?: string;
+    pdf_url?: string;
+    source?: {
+      id: string;
+      display_name: string;
+      issn_l?: string;
+      issn?: string[];
+      host_organization?: string;
+      type?: string;
+    };
+    license?: string;
+    version?: string;
+  };
+  locations?: Array<{
+    is_oa?: boolean;
+    landing_page_url?: string;
+    pdf_url?: string;
+    source?: {
+      id: string;
+      display_name: string;
+      issn_l?: string;
+      issn?: string[];
+      host_organization?: string;
+      type?: string;
+    };
+    license?: string;
+    version?: string;
+  }>;
+  best_oa_location?: {
+    is_oa?: boolean;
+    landing_page_url?: string;
+    pdf_url?: string;
+    source?: {
+      id: string;
+      display_name: string;
+      issn_l?: string;
+      issn?: string[];
+      host_organization?: string;
+      type?: string;
+    };
+    license?: string;
+    version?: string;
+  } | null;
+  open_access?: {
+    is_oa: boolean;
+    oa_status: 'gold' | 'green' | 'bronze' | 'hybrid' | 'closed';
+    oa_url?: string;
+    any_repository_has_fulltext: boolean;
+  };
+  authorships?: Array<{
+    author_position: 'first' | 'middle' | 'last';
+    author: {
+      id: string;
+      display_name: string;
+      orcid?: string;
+    };
+    institutions: Array<{
+      id: string;
+      display_name: string;
+      ror?: string;
+      country_code?: string;
+      type?: string;
+    }>;
+    is_corresponding?: boolean;
+    raw_affiliation_string?: string;
+  }>;
+  cited_by_count?: number;
+  biblio?: {
+    volume?: string;
+    issue?: string;
+    first_page?: string;
+    last_page?: string;
+  };
+  is_retracted?: boolean;
+  is_paratext?: boolean;
+  concepts?: Array<{
+    id: string;
+    wikidata?: string;
+    display_name?: string;
+    level: number;
+    score: number;
+  }>;
+  mesh?: Array<{
+    descriptor_ui: string;
+    descriptor_name: string;
+    qualifier_ui: string;
+    qualifier_name: string;
+    is_major_topic: boolean;
+  }>;
+  locations_count?: number;
+  referenced_works?: string[];
+  referenced_works_count?: number;
+  related_works?: string[];
+  ngrams_url?: string;
+  abstract_inverted_index?: Record<string, number[]>;
+  cited_by_api_url?: string;
+  counts_by_year?: Array<{
+    year: number;
+    cited_by_count: number;
+  }>;
+  updated_date?: string;
+  created_date?: string;
 }
 
 /**
@@ -423,7 +543,7 @@ function getAbstractUrl(work: any, openalexId: string): string {
 /**
  * Convert OpenAlex Work object to our standardized paper format
  */
-async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
+async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper_deprecated | null> {
   try {
 
     // Extract ID - OpenAlex uses W followed by numbers
@@ -522,7 +642,7 @@ async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
       }
     }
 
-    const result: OpenAlexPaper = {
+    const result: OpenAlexPaper_deprecated = {
       id: openalexId,
       arxiv_id: arxivId,
       doi: work.doi,
@@ -553,7 +673,7 @@ async function parseOpenAlexWork(work: any): Promise<OpenAlexPaper | null> {
  * Parse OpenAlex works array - uses parallel processing for speed
  * Unpaywall has no rate limiting issues, so we can process all papers concurrently
  */
-async function parseWorks(works: any[]): Promise<OpenAlexPaper[]> {
+async function parseWorks(works: any[]): Promise<OpenAlexPaper_deprecated[]> {
   console.log('[OpenAlex] Using parallel processing for fast paper parsing');
 
   // Parallel processing for speed - Unpaywall has generous 100k/day limit
@@ -561,7 +681,7 @@ async function parseWorks(works: any[]): Promise<OpenAlexPaper[]> {
     works.map((work: any) => parseOpenAlexWork(work))
   );
 
-  return parsedPapers.filter((p): p is OpenAlexPaper => p !== null);
+  return parsedPapers.filter((p): p is OpenAlexPaper_deprecated => p !== null);
 }
 
 /**
@@ -571,7 +691,7 @@ export async function searchByKeyword(
   query: string,
   maxResults = 50,
   page = 1
-): Promise<OpenAlexPaper[]> {
+): Promise<OpenAlexPaper_deprecated[]> {
   const sanitizedQuery = query
     .replace(/["'""`´''""]/g, '')
     .trim();
@@ -613,7 +733,7 @@ export async function searchByAuthor(
   authorName: string,
   maxResults = 50,
   page = 1
-): Promise<OpenAlexPaper[]> {
+): Promise<OpenAlexPaper_deprecated[]> {
   if (!authorName?.trim()) {
     return [];
   }
@@ -649,7 +769,7 @@ export async function fetchByYear(
   year: number,
   maxResults = 100,
   page = 1
-): Promise<OpenAlexPaper[]> {
+): Promise<OpenAlexPaper_deprecated[]> {
   try {
     const url = buildOpenAlexUrl('/works', {
       'filter': `publication_year:${year}`,
@@ -681,7 +801,7 @@ export async function fetchByYear(
 export async function fetchRecent(
   daysBack = 7,
   maxResults = 100
-): Promise<OpenAlexPaper[]> {
+): Promise<OpenAlexPaper_deprecated[]> {
   try {
     const startDate = new Date();
     startDate.setDate(startDate.getDate() - daysBack);
@@ -713,7 +833,7 @@ export async function fetchRecent(
 /**
  * Fetch a single paper by OpenAlex ID
  */
-export async function fetchById(workId: string): Promise<OpenAlexPaper | null> {
+export async function fetchById(workId: string): Promise<OpenAlexPaper_deprecated | null> {
   if (!workId?.trim()) return null;
 
   try {
@@ -738,7 +858,7 @@ export async function fetchById(workId: string): Promise<OpenAlexPaper | null> {
 /**
  * Fetch papers by DOI
  */
-export async function fetchByDoi(doi: string): Promise<OpenAlexPaper | null> {
+export async function fetchByDoi(doi: string): Promise<OpenAlexPaper_deprecated | null> {
   if (!doi?.trim()) return null;
 
   try {
@@ -769,7 +889,7 @@ export async function fetchByDoi(doi: string): Promise<OpenAlexPaper | null> {
 /**
  * Fetch papers by arXiv ID
  */
-export async function fetchByArxivId(arxivId: string): Promise<OpenAlexPaper | null> {
+export async function fetchByArxivId(arxivId: string): Promise<OpenAlexPaper_deprecated | null> {
   if (!arxivId?.trim()) return null;
 
   try {
@@ -829,7 +949,7 @@ export interface OpenAlexSearchParams {
   [key: string]: any;
 }
 
-export async function advancedSearch(params: OpenAlexSearchParams): Promise<OpenAlexPaper[]> {
+export async function advancedSearch(params: OpenAlexSearchParams): Promise<OpenAlexPaper_deprecated[]> {
   const {
     keywords,
     author,

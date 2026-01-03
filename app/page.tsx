@@ -6,7 +6,6 @@ import { useState, useRef } from "react";
 import {
   Flame,
   Bookmark,
-  Sparkles,
   Zap,
   CheckCircle,
   Brain,
