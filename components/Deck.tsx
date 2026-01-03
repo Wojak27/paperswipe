@@ -224,7 +224,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
         case " ":
           e.preventDefault();
           // Open paper in new tab
-          window.open(currentPaper.pdf_url, "_blank");
+          window.open(currentPaper.best_oa_location?.pdf_url || '', "_blank");
           break;
       }
     };

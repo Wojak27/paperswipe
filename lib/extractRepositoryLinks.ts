@@ -12,18 +12,9 @@ export interface RepositoryLink {
 /**
  * Extract and deduplicate repository links from text
  */
-export function extractRepositoryLinks(text: string, codeUrl?: string | null): RepositoryLink[] {
+export function extractRepositoryLinks(text: string): RepositoryLink[] {
   const links: RepositoryLink[] = [];
   const seenUrls = new Set<string>();
-
-  // Add the primary code_url first if it exists
-  if (codeUrl) {
-    const link = categorizeRepoLink(codeUrl);
-    if (link) {
-      links.push(link);
-      seenUrls.add(normalizeUrl(codeUrl));
-    }
-  }
 
   // Regex patterns for different repository platforms
   const patterns = [

@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { fetchById, ArxivPaper, searchByKeyword, convertDatabasePaperToArxiv } from '@/lib/papers';
+import { fetchById, searchByKeyword, Paper } from '@/lib/papers';
 
 export const runtime = 'nodejs';
 
 // Search using OpenAlex API (via lib/arxiv wrapper) instead of direct arXiv API
-async function searchArxiv(query: string): Promise<ArxivPaper[]> {
+async function searchOpenAlex(query: string): Promise<Paper[]> {
   // Check if query looks like an arXiv ID (e.g., 2301.12345 or 2301.12345v1)
   const arxivIdPattern = /^\d{4}\.\d{4,5}(v\d+)?$/;
 
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
     // Fetch more papers to account for filtering
     const fetchMaxResults = maxResults + seenPaperIds.length + 5;
 
-    let papers: ArxivPaper[] = [];
+    let papers: Paper[] = [];
 
     // DATABASE-FIRST APPROACH: Try to search database before hitting arXiv API
     // This dramatically reduces API calls and improves response time
@@ -130,7 +130,7 @@ export async function POST(request: NextRequest) {
         if (!dbError && dbPapers && dbPapers.length >= maxResults) {
           // Found sufficient results in database - use these
           console.log(`[Search] Found ${dbPapers.length} papers in database for query: "${query}"`);
-          papers = dbPapers.map(convertDatabasePaperToArxiv);
+          papers = dbPapers;
         }
       } catch (dbError) {
         console.error('[Search] Database search error, bypassing:', dbError);
@@ -204,25 +204,13 @@ export async function POST(request: NextRequest) {
     // Proactively store all papers in database for SEO (before filtering)
     if (papers && papers.length > 0) {
       try {
-        const papersToStore = papers.map(paper => ({
-          id: paper.id,
-          version: paper.version || 1,
-          title: paper.title,
-          abstract: paper.abstract,
-          authors: paper.authors,
-          categories: paper.categories,
-          published_at: paper.published_at,
-          pdf_url: paper.pdf_url,
-          abs_url: paper.abs_url,
-          code_url: paper.code_url || null,
-        }));
 
-        await supabase.from('papers').upsert(papersToStore, {
+        await supabase.from('papers').upsert(papers, {
           onConflict: 'id',
           ignoreDuplicates: false
         });
 
-        console.log(`[SEO] Stored ${papersToStore.length} papers in database for indexing`);
+        console.log(`[SEO] Stored ${papers.length} papers in database for indexing`);
       } catch (storageError) {
         // Don't fail the request if storage fails, just log it
         console.error('[SEO] Failed to store papers:', storageError);
@@ -277,7 +265,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Search arXiv
-    const papers = await searchArxiv(query);
+    const papers = await searchOpenAlex(query);
 
     return NextResponse.json({
       papers: papers || [],

@@ -10,9 +10,9 @@ interface PaperPreviewCardProps {
 
 export default function PaperPreviewCard({ paper }: PaperPreviewCardProps) {
   // Format authors display (limit to 3 with et al.)
-  const authorsDisplay = paper.authors.length > 3
-    ? `${paper.authors.slice(0, 3).join(', ')} et al. (+${paper.authors.length - 3} more)`
-    : paper.authors.join(', ');
+  const authorsDisplay = paper.authorships.length > 3
+    ? `${paper.authorships.slice(0, 3).join(', ')} et al. (+${paper.authorships.length - 3} more)`
+    : paper.authorships.join(', ');
 
   return (
     <div className="border border-border rounded-lg overflow-hidden bg-gradient-to-br from-background to-muted/20 shadow-sm hover:shadow-md transition-shadow">
@@ -26,15 +26,11 @@ export default function PaperPreviewCard({ paper }: PaperPreviewCardProps) {
         <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
           <div className="flex items-center gap-1.5">
             <Calendar className="w-4 h-4" />
-            <span>{timeAgo(paper.published_at)}</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <FileText className="w-4 h-4" />
-            <span>v{paper.version}</span>
+            <span>{timeAgo(paper.publication_date)}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <Users className="w-4 h-4" />
-            <span>{paper.authors.length} author{paper.authors.length !== 1 ? 's' : ''}</span>
+            <span>{paper.authorships.length} author{paper.authorships.length !== 1 ? 's' : ''}</span>
           </div>
         </div>
       </div>
@@ -47,12 +43,12 @@ export default function PaperPreviewCard({ paper }: PaperPreviewCardProps) {
             Categories
           </h4>
           <div className="flex flex-wrap gap-2">
-            {paper.categories.map((cat) => (
+            {paper.topics.map((topic) => (
               <span
-                key={cat}
+                key={topic.id}
                 className="px-3 py-1 bg-primary/10 text-primary text-xs font-medium rounded-full border border-primary/20"
               >
-                {cat}
+                {topic.display_name}
               </span>
             ))}
           </div>
@@ -79,13 +75,12 @@ export default function PaperPreviewCard({ paper }: PaperPreviewCardProps) {
           </p>
         </div>
 
-        {/* arXiv ID */}
         <div className="pt-3 border-t border-border">
           <div className="flex items-center justify-between">
             <div>
-              <span className="text-xs font-medium text-muted-foreground">arXiv ID: </span>
+              <span className="text-xs font-medium text-muted-foreground">OpenAlex ID: </span>
               <a
-                href={paper.abs_url}
+                href={paper.id}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-sm font-mono text-primary hover:underline"
@@ -94,7 +89,7 @@ export default function PaperPreviewCard({ paper }: PaperPreviewCardProps) {
               </a>
             </div>
             <div className="text-xs text-muted-foreground">
-              Published {new Date(paper.published_at).toLocaleDateString('en-US', {
+              Published {new Date(paper.publication_date).toLocaleDateString('en-US', {
                 year: 'numeric',
                 month: 'short',
                 day: 'numeric',

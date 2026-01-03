@@ -68,7 +68,7 @@ export function usePdfPreloader({
               // Fetch PDF via proxy to avoid CORS issues
               const proxyParams = new URLSearchParams({
                 paperId: paperId,
-                pdfUrl: paper.pdf_url,
+                pdfUrl: paper.best_oa_location?.pdf_url || '',
               });
 
               // Add DOI if available for Unpaywall fallback

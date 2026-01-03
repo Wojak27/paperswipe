@@ -36,7 +36,7 @@ export async function generateQueriesFromSeeds(
   const seedInfo = seeds.map(paper => ({
     title: paper.title,
     abstract: paper.abstract?.substring(0, 300) || '', // Limit abstract length
-    categories: paper.categories.slice(0, 3), // Top 3 categories
+    categories: paper.topics, // only 3 topics in Open Alex
   }));
 
   const systemPrompt = `You are an expert at generating arXiv search queries. Given seed papers, generate 5-7 diverse search queries that will find similar or related papers.

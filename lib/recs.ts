@@ -53,7 +53,7 @@ function calculateTF(token: string, text: string): number {
  * Extract authors from paper
  */
 function extractAuthors(paper: Paper): Set<string> {
-  return new Set(paper.authors.map(a => a.toLowerCase()));
+  return new Set(paper.authorships.map(a => a.author.display_name.toLowerCase()));
 }
 
 /**
@@ -77,20 +77,20 @@ export function scorePaper(
   const candidateAuthors = extractAuthors(candidate);
   const seedAuthors = new Set<string>();
   for (const seed of seedPapers) {
-    for (const author of seed.authors) {
-      seedAuthors.add(author.toLowerCase());
+    for (const authorship of seed.authorships) {
+      seedAuthors.add(authorship.author.display_name.toLowerCase());
     }
   }
   const authorMatches = Array.from(candidateAuthors).filter(a => seedAuthors.has(a)).length;
   const authorBoost = authorMatches * 2;
 
   // 3. Category boost: +1 if primary category overlaps
-  const candidatePrimaryCat = candidate.categories[0];
-  const seedCategories = new Set(seedPapers.flatMap(s => s.categories));
+  const candidatePrimaryCat = candidate.topics[0];
+  const seedCategories = new Set(seedPapers.flatMap(s => s.topics));
   const catBoost = seedCategories.has(candidatePrimaryCat) ? 1 : 0;
 
   // 4. Recency boost: newer papers get slight preference
-  const daysSincePublished = getDaysSince(candidate.published_at);
+  const daysSincePublished = getDaysSince(candidate.publication_date);
   const recencyBoost = 1 + 1 / (1 + daysSincePublished);
 
   // Combine scores
@@ -119,7 +119,7 @@ export function rankBySeeds(
   if (seedPapers.length === 0) {
     // No seeds: just sort by recency
     return candidates.sort((a, b) => {
-      return new Date(b.published_at).getTime() - new Date(a.published_at).getTime();
+      return new Date(b.publication_date).getTime() - new Date(a.publication_date).getTime();
     });
   }
 

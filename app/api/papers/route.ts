@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchPapersByArxivCategoryKeywords, searchByKeyword, convertDatabasePaperToArxiv, Paper } from '@/lib/papers';
+import { fetchPapersByArxivCategoryKeywords, searchByKeyword, Paper } from '@/lib/papers';
 import { rankBySeeds, deduplicatePapers } from '@/lib/recs';
 import { createClient } from '@/lib/supabase/server';
 import { generateAndStoreSlates } from '@/lib/slate-generator';
@@ -66,7 +66,7 @@ export async function GET(request: NextRequest) {
       }
 
       // Convert database papers to Paper format
-      let filteredPapers = (papers || []).map(convertDatabasePaperToArxiv);
+      let filteredPapers = papers || [];
 
       // If user is authenticated, filter out already-interacted papers
       if (user) {
@@ -134,94 +134,13 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // If seeds provided, fetch them and rank by similarity
-    if (seedIds.length > 0) {
-      // Fetch seed papers from DB
-      const { data: seedPapers } = await supabase
-        .from('papers')
-        .select('*')
-        .in('id', seedIds);
-
-      const seeds = (seedPapers || []).map(p => ({
-        id: p.id,
-        version: p.version,
-        title: p.title,
-        abstract: p.abstract,
-        authors: p.authors,
-        categories: p.categories,
-        published_at: p.published_at,
-        pdf_url: p.pdf_url,
-        abs_url: p.abs_url,
-        code_url: p.code_url,
-      }));
-
-      if (seeds.length === 0) {
-        return NextResponse.json({ items: [], nextCursor: null });
-      }
-
-      // Generate search queries from seed papers using AI
-      console.log(`[Seed Papers] Generating queries from ${seeds.length} seed papers`);
-      const queries = await generateQueriesFromSeeds(seeds);
-      console.log(`[Seed Papers] Generated ${queries.length} queries:`, queries);
-
-      // Execute queries and collect results
-      let candidatesFromQueries: any[] = [];
-      for (const query of queries) {
-        try {
-          const results = await searchByKeyword(query, undefined, 15, 0);
-          candidatesFromQueries.push(...results);
-        } catch (error) {
-          console.error(`[Seed Papers] Error searching for "${query}":`, error);
-        }
-      }
-
-      // Also fetch from overlapping categories as fallback
-      const seedCats = Array.from(new Set(seeds.flatMap(s => s.categories)));
-      let candidatesFromCategories: Paper[] = await fetchPapersByArxivCategoryKeywords(
-        seedCats.length > 0 ? seedCats : ['cs.AI', 'cs.LG'],
-        50
-      );
-      // Filter by date manually (last 14 days)
-      const fourteenDaysAgo = new Date();
-      fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
-      candidatesFromCategories = candidatesFromCategories.filter(p => new Date(p.published_at) >= fourteenDaysAgo);
-
-      // Combine all candidates
-      const allCandidates = [...candidatesFromQueries, ...candidatesFromCategories];
-
-      // Filter out already-saved papers and seed papers themselves
-      const seedIdSet = new Set(seeds.map(s => s.id));
-      const filteredCandidates = allCandidates.filter(
-        paper => !excludedPaperIds.has(paper.id) && !seedIdSet.has(paper.id)
-      );
-
-      // Rank by similarity to seeds
-      const ranked = rankBySeeds(seeds, filteredCandidates);
-      const deduplicated = deduplicatePapers(ranked);
-      const items = deduplicated.slice(0, 20);
-
-      // Store papers for SEO
-      await storePapersForSEO(items, supabase);
-
-      console.log(`[Seed Papers] Returning ${items.length} papers`);
-
-      return NextResponse.json({
-        items,
-        nextCursor: null,
-      }, {
-        headers: {
-          'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300',
-        },
-      });
-    }
-
     // Category-based browse
     if (categories.length > 0) {
       let papers = await fetchPapersByArxivCategoryKeywords(categories, 100);
       // Filter by date manually (last 14 days) to maintain behavior
       const fourteenDaysAgo = new Date();
       fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
-      papers = papers.filter(p => new Date(p.published_at) >= fourteenDaysAgo);
+      papers = papers.filter(p => new Date(p.publication_date) >= fourteenDaysAgo);
       const filteredPapers = papers.filter(
         paper => !excludedPaperIds.has(paper.id)
       );

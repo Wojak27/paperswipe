@@ -83,27 +83,27 @@ export async function generateMetadata({
     : paper.abstract;
 
   // Format authors for display
-  const authorsText = paper.authors.slice(0, 3).join(', ') +
-    (paper.authors.length > 3 ? ` et al.` : '');
+  const authorsText = paper.authorships.slice(0, 3).join(', ') +
+    (paper.authorships.length > 3 ? ` et al.` : '');
 
   return {
     title: paper.title,
     description,
     keywords: [
-      ...paper.categories,
+      ...paper.topics.map(topic => topic.display_name),
       'arxiv',
       'research paper',
       'academic paper',
-      ...paper.authors.slice(0, 5),
+      ...paper.authorships.map(authorship => authorship.author.display_name).slice(0, 5),
     ],
-    authors: paper.authors.map(name => ({ name })),
+    authors: paper.authorships.map(authorship => ({ name: authorship.author.display_name })),
     openGraph: {
       title: paper.title,
       description,
       type: 'article',
-      publishedTime: paper.published_at,
-      authors: paper.authors,
-      tags: paper.categories,
+      publishedTime: paper.publication_date,
+      authors: paper.authorships.map(authorship => authorship.author.display_name),
+      tags: paper.topics.map(topic => topic.display_name),
       url: `https://paperswipe.co/paper/${id}`,
       siteName: 'PaperSwipe',
     },
@@ -118,8 +118,8 @@ export async function generateMetadata({
     },
     other: {
       'article:author': authorsText,
-      'article:published_time': paper.published_at,
-      'article:tag': paper.categories.join(', '),
+      'article:published_time': paper.publication_date,
+      'article:tag': paper.topics.map(topic => topic.display_name).join(', '),
     },
   };
 }
@@ -149,31 +149,30 @@ export default async function PaperPage({
     '@type': 'ScholarlyArticle',
     headline: paper.title,
     abstract: paper.abstract,
-    author: paper.authors.map(name => ({
+    author: paper.authorships.map(authorship => ({
       '@type': 'Person',
-      name,
+      name: authorship.author.display_name,
     })),
-    datePublished: paper.published_at,
+    datePublished: paper.publication_date,
     publisher: {
       '@type': 'Organization',
       name: 'arXiv',
       url: 'https://arxiv.org',
     },
-    about: paper.categories.map(cat => ({
+    about: paper.topics.map(topic => ({
       '@type': 'DefinedTerm',
-      name: cat,
+      name: topic.display_name,
       inDefinedTermSet: 'arXiv categories',
     })),
     url: `https://paperswipe.co/paper/${paper.id}`,
-    sameAs: paper.abs_url,
+    sameAs: paper,
     encoding: {
       '@type': 'MediaObject',
-      contentUrl: paper.pdf_url,
+      contentUrl: paper.primary_location?.landing_page_url ,
       encodingFormat: 'application/pdf',
     },
     identifier: {
       '@type': 'PropertyValue',
-      propertyID: 'arXiv',
       value: paper.id,
     },
   };
@@ -193,27 +192,26 @@ export default async function PaperPage({
 
           {/* Meta */}
           <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-            <span>Published {timeAgo(paper.published_at)}</span>
-            <span>Version {paper.version}</span>
+            <span>Published {timeAgo(paper.publication_date)}</span>
             <span>arXiv:{paper.id}</span>
           </div>
 
           {/* Authors */}
           <div>
             <h2 className="font-semibold mb-2">Authors</h2>
-            <p className="text-muted-foreground">{paper.authors.join(', ')}</p>
+            <p className="text-muted-foreground">{paper.authorships.map(authorship => authorship.author.display_name).join(', ')}</p>
           </div>
 
           {/* Categories */}
           <div>
             <h2 className="font-semibold mb-2">Categories</h2>
             <div className="flex flex-wrap gap-2">
-              {paper.categories.map((cat) => (
+              {paper.topics.map((topic) => (
                 <span
-                  key={cat}
+                  key={topic.id}
                   className="px-3 py-1 bg-secondary text-secondary-foreground text-sm rounded-full"
                 >
-                  {cat}
+                  {topic.display_name}
                 </span>
               ))}
             </div>

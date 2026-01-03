@@ -25,7 +25,7 @@ export default function DetailSheet({ paper, open, onClose }: DetailSheetProps) 
           <div>
             <h3 className="text-sm font-medium mb-1">Authors</h3>
             <p className="text-sm text-muted-foreground">
-              {paper.authors.join(', ')}
+              {paper.authorships.map(authorship => authorship.author.display_name).join(', ')}
             </p>
           </div>
 
@@ -33,12 +33,12 @@ export default function DetailSheet({ paper, open, onClose }: DetailSheetProps) 
           <div>
             <h3 className="text-sm font-medium mb-1">Categories</h3>
             <div className="flex flex-wrap gap-2">
-              {paper.categories.map(cat => (
+              {paper.topics.map(topic => (
                 <span
-                  key={cat}
+                  key={topic.id}
                   className="px-2 py-1 bg-secondary text-secondary-foreground text-xs rounded-full"
                 >
-                  {cat}
+                  {topic.display_name}
                 </span>
               ))}
             </div>
@@ -48,7 +48,7 @@ export default function DetailSheet({ paper, open, onClose }: DetailSheetProps) 
           <div>
             <h3 className="text-sm font-medium mb-1">Published</h3>
             <p className="text-sm text-muted-foreground">
-              {timeAgo(paper.published_at)} • v{paper.version}
+              {timeAgo(paper.publication_date)} • v{paper.publication_year}
             </p>
           </div>
 
@@ -59,7 +59,7 @@ export default function DetailSheet({ paper, open, onClose }: DetailSheetProps) 
               variant="default"
               className="flex-1"
             >
-              <a href={paper.pdf_url} target="_blank" rel="noopener noreferrer">
+              <a href={paper.best_oa_location?.pdf_url || ''} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="w-4 h-4 mr-2" />
                 Open PDF
               </a>
@@ -69,7 +69,7 @@ export default function DetailSheet({ paper, open, onClose }: DetailSheetProps) 
               variant="outline"
               className="flex-1"
             >
-              <a href={paper.abs_url} target="_blank" rel="noopener noreferrer">
+              <a href={paper.primary_location?.landing_page_url || ''} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="w-4 h-4 mr-2" />
                 Abstract
               </a>

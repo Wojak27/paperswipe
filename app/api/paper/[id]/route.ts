@@ -42,7 +42,6 @@ export async function GET(
       });
     }
 
-    // Fetch from arXiv
     const paper = await fetchById(id);
     if (!paper) {
       return NextResponse.json(

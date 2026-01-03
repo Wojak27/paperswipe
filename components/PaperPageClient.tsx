@@ -24,7 +24,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
   const [showPdfPreview, setShowPdfPreview] = useState(false);
 
   // Extract repository links
-  const repositoryLinks = extractRepositoryLinks(paper.abstract, paper.code_url);
+  const repositoryLinks = extractRepositoryLinks(paper.abstract);
 
   // Check authentication and interaction status
   useEffect(() => {
@@ -275,11 +275,11 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
                 paper={{
                   id: paper.id,
                   title: paper.title,
-                  authors: paper.authors,
-                  pdf_url: paper.pdf_url,
+                  authors: paper.authorships.map(a => a.author.display_name),
+                  pdf_url: paper.best_oa_location?.pdf_url || '',
                   abstract: paper.abstract,
-                  published_at: paper.published_at,
-                  categories: paper.categories,
+                  published_at: paper.publication_date,
+                  categories: paper.topics.map(t => t.field.display_name),
                 }}
               />
             </PDFCacheProvider>
@@ -296,15 +296,15 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
       {/* External Links */}
       <div className="flex gap-3 pt-4">
         <Button asChild size="lg">
-          <a href={paper.pdf_url} target="_blank" rel="noopener noreferrer">
+          <a href={paper.best_oa_location?.pdf_url || ''} target="_blank" rel="noopener noreferrer">
             <ExternalLink className="w-4 h-4 mr-2" />
             View PDF
           </a>
         </Button>
         <Button asChild variant="outline" size="lg">
-          <a href={paper.abs_url} target="_blank" rel="noopener noreferrer">
+          <a href={paper.primary_location?.landing_page_url || ''} target="_blank" rel="noopener noreferrer">
             <ExternalLink className="w-4 h-4 mr-2" />
-            arXiv Page
+            Publication Page
           </a>
         </Button>
       </div>
