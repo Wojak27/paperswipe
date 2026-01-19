@@ -133,9 +133,12 @@ async function recordBlockedDomain(urlStr: string, statusCode: number) {
     const url = new URL(urlStr);
     const hostname = url.hostname;
 
-    // NEVER block resolving services like doi.org
-    if (hostname.includes('doi.org')) {
-      console.warn(`[pdf-proxy] Skipping block for resolving service: ${hostname}`);
+    // NEVER block resolving services like doi.org OR core repositories
+    if (hostname.includes('doi.org') ||
+      hostname.includes('arxiv.org') ||
+      hostname.includes('biorxiv.org') ||
+      hostname.includes('medrxiv.org')) {
+      console.warn(`[pdf-proxy] Skipping block for core service: ${hostname}`);
       return;
     }
 
@@ -194,6 +197,14 @@ async function isDomainBlocked(urlStr: string): Promise<boolean> {
   try {
     const url = new URL(urlStr);
     const hostname = url.hostname;
+
+    // Core allowlist - these are never "blocked" even if in DB
+    if (hostname.includes('arxiv.org') ||
+      hostname.includes('biorxiv.org') ||
+      hostname.includes('medrxiv.org')) {
+      return false;
+    }
+
     const supabase = await createServiceClient();
 
     const { data } = await supabase

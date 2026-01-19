@@ -131,7 +131,7 @@ export async function GET(request: NextRequest) {
 
       return {
         ...p,
-        abstract: abstract || p.abstract || '', // Use reconstructed or existing
+        abstract: abstract || '', // Use reconstructed abstract
         // Ensure categories are present (some frontend components rely on it)
         categories: extractCategories(p),
         // Ensure ID is absolute URL if needed, or normalized
