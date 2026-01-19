@@ -399,7 +399,9 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                             return tag.label;
                         });
                         if (activeDeck?.id) {
-                            createDeckFromQueries(activeDeck.id)(queries);
+                            // Use the label(s) of the tags as the deck name if available
+                            const deckName = tags.length > 0 ? tags.map(t => t.label).join(', ') : undefined;
+                            createDeckFromQueries(activeDeck.id)(queries, deckName);
                         }
                     }}
                  />
