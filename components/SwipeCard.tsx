@@ -260,9 +260,11 @@ export default function SwipeCard({
     }
   };
 
+  const validAuthors = paper?.authorships?.filter((a) => a?.author?.display_name) || [];
+  
   const authorsDisplay =
-    paper?.authorships?.map((authorship) => authorship.author.display_name).slice(0, 3).join(", ") +
-    (paper?.authorships?.length > 3 ? ` +${paper.authorships.length - 3}` : "");
+    validAuthors.map((authorship) => authorship.author.display_name).slice(0, 3).join(", ") +
+    (validAuthors.length > 3 ? ` +${validAuthors.length - 3}` : "");
 
   // Check if paper is "NEW" (published within last year)
   const isNew = () => {
@@ -716,7 +718,7 @@ export default function SwipeCard({
                     Categories:
                   </span>
                   <span className="text-foreground">
-                    {paper.topics.map((topic) => topic.display_name).join(', ')}
+                    {paper.topics?.map((topic) => topic.display_name).join(', ')}
                   </span>
                 </div>
               </div>
@@ -1088,7 +1090,7 @@ export default function SwipeCard({
                     Categories:
                   </span>
                   <span className="text-foreground">
-                    {paper.topics.map((topic) => topic.display_name).join(', ')}
+                    {paper.topics?.map((topic) => topic.display_name).join(', ')}
                   </span>
                 </div>
               </div>
