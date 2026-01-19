@@ -1,20 +1,36 @@
 "use client";
 
 import { useFeedMode, FeedMode } from "@/hooks/useFeedMode";
-import { TrendingUp, Clock, Zap } from "lucide-react";
+import { TrendingUp, Clock, Zap, ChevronDown, Lock, BookOpen, Share2 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
+} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
 
 interface FeedModeToggleProps {
   className?: string;
   onModeChange?: (mode: FeedMode) => void;
+  currentPaperId?: string;
 }
 
 export default function FeedModeToggle({
   className,
   onModeChange,
+  currentPaperId,
 }: FeedModeToggleProps) {
   const { mode, setMode, loading, isPro } = useFeedMode();
 
   const handleModeChange = async (newMode: FeedMode) => {
+    // If selecting related/references but no paper context, ignore (should be disabled anyway)
+    if ((newMode === 'related' || newMode === 'references') && !currentPaperId) {
+       return;
+    }
+
     const success = await setMode(newMode);
     if (success && onModeChange) {
       onModeChange(newMode);
@@ -24,7 +40,7 @@ export default function FeedModeToggle({
   if (loading) {
     return (
       <div className={`flex items-center gap-2 ${className || ""}`}>
-        <div className="h-8 w-48 bg-muted/20 animate-pulse rounded-lg" />
+        <div className="h-8 w-32 bg-muted/20 animate-pulse rounded-lg" />
       </div>
     );
   }
@@ -46,59 +62,75 @@ export default function FeedModeToggle({
       available: true,
       proOnly: false,
     },
+    {
+      value: "related" as FeedMode,
+      label: "Related",
+      icon: Share2, 
+      description: "Papers similar to the current one",
+      available: !!currentPaperId,
+      proOnly: false,
+    },
+    {
+      value: "references" as FeedMode,
+      label: "References",
+      icon: BookOpen,
+      description: "Papers referenced by the current one",
+      available: !!currentPaperId,
+      proOnly: false,
+    },
   ];
+
+  const currentMode = modes.find((m) => m.value === mode) || modes[0];
 
   return (
     <div className={`flex items-center gap-2 ${className || ""}`}>
-      <span className="text-xs font-semibold text-muted-foreground">Sorting:</span>
-      <div className="flex items-center bg-muted/20 rounded-lg p-1">
-        {modes.map((modeConfig) => {
-          const Icon = modeConfig.icon;
-          const isActive = mode === modeConfig.value;
-          const isDisabled = !modeConfig.available;
-
-          return (
-            <button
-              key={modeConfig.value}
-              onClick={() => {
-                if (!isDisabled) {
-                  handleModeChange(modeConfig.value);
-                }
-              }}
-              disabled={isDisabled}
-              className={`
-                relative px-3 py-1.5 rounded-md text-xs font-semibold transition-all
-                flex items-center gap-1.5
-                ${
-                  isActive
-                    ? "bg-background shadow-md text-foreground border-2 border-primary/20 ring-1 ring-primary/10"
-                    : "text-muted-foreground hover:text-foreground hover:bg-background/50"
-                }
-                ${
-                  isDisabled
-                    ? "opacity-50 cursor-not-allowed"
-                    : "cursor-pointer"
-                }
-              `}
-              title={
-                isDisabled
-                  ? modeConfig.proOnly
-                    ? `${modeConfig.description} (Pro only)`
-                    : `${modeConfig.description} (Sign in required)`
-                  : modeConfig.description
-              }
-            >
-              <Icon className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{modeConfig.label}</span>
-              {modeConfig.proOnly && !isPro && (
-                <span className="text-[10px] px-1 py-0.5 bg-gradient-to-r from-indigo-500 to-purple-500 text-white rounded-full font-semibold hidden sm:inline">
-                  PRO
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <span className="text-xs font-semibold text-muted-foreground hidden sm:inline">Sorting:</span>
+      
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="h-8 gap-2 bg-muted/20 border-muted-foreground/10 hover:bg-muted/30 transition-colors"
+          >
+            <currentMode.icon className="h-3.5 w-3.5 text-primary" />
+            <span className="font-semibold text-xs">{currentMode.label}</span>
+            <ChevronDown className="h-3 w-3 opacity-50" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-[240px]">
+          <DropdownMenuLabel>Discover Papers</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          
+          {modes.map((modeConfig) => {
+             const Icon = modeConfig.icon;
+             const isDisabled = !modeConfig.available && !modeConfig.proOnly; 
+             
+             return (
+               <DropdownMenuItem
+                 key={modeConfig.value}
+                 disabled={isDisabled}
+                 onClick={() => handleModeChange(modeConfig.value)}
+                 className="flex flex-col items-start gap-1 py-2 cursor-pointer focus:bg-primary/5"
+               >
+                 <div className="flex items-center gap-2 w-full">
+                   <Icon className={`h-4 w-4 ${mode === modeConfig.value ? "text-primary" : "text-muted-foreground"}`} />
+                   <span className={`font-semibold text-sm ${mode === modeConfig.value ? "text-foreground" : "text-muted-foreground"}`}>
+                     {modeConfig.label}
+                   </span>
+                   {modeConfig.proOnly && !isPro && <Lock className="h-3 w-3 ml-auto text-muted-foreground" />}
+                   {mode === modeConfig.value && (
+                     <span className="h-1.5 w-1.5 rounded-full bg-primary ml-auto" />
+                   )}
+                 </div>
+                 <span className="text-[10px] text-muted-foreground pl-6">
+                   {isDisabled ? "Select a paper first" : modeConfig.description}
+                 </span>
+               </DropdownMenuItem>
+             );
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

@@ -18,7 +18,7 @@ interface SeedPaperMeta {
   abs_url: string;
 }
 
-type FeedMode = 'new' | 'relevant' | 'smart';
+type FeedMode = 'new' | 'relevant' | 'smart' | 'related' | 'references';
 
 export async function GET(request: NextRequest) {
   try {
@@ -118,13 +118,275 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Check if using feed mode (relevant/smart - requires authentication)
-    if (mode && ['relevant', 'smart'].includes(mode) && user) {
-      return await getFeedModeResponse(mode, user.id, supabase, excludedPaperIds, categories);
+    // Check if using feed mode (relevant/smart/related/references)
+    if (mode && ['relevant', 'smart', 'related', 'references'].includes(mode) && user) {
+      // For related/references, we need a seed paper ID
+      const seed = searchParams.get('seed');
+      if ((mode === 'related' || mode === 'references') && !seed) {
+        return NextResponse.json({ error: 'Seed paper required for this mode' }, { status: 400 });
+      }
+      return await getFeedModeResponse(mode, user.id, supabase, excludedPaperIds, categories, seed || undefined);
     }
 
     // Decode seeds if provided
     let seedIds: string[] = [];
+    // ... (existing code) ...
+
+    /**
+     * Get papers from pre-computed slate for the specified feed mode
+     */
+    async function getFeedModeResponse(
+      mode: FeedMode,
+      userId: string,
+      supabase: any,
+      excludedPaperIds: Set<string>,
+      categories: string[] = [],
+      seedId?: string
+    ): Promise<NextResponse> {
+      const today = new Date().toISOString().split('T')[0];
+
+      // handle related/references on-the-fly (no pre-computed slates for these context-dependent modes)
+      if (mode === 'related' || mode === 'references') {
+        return await generateFeedModeLive(mode, userId, supabase, excludedPaperIds, categories, seedId);
+      }
+
+      // Check if Smart mode is allowed for this user
+      if (mode === 'smart') {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('subscription_tier')
+          .eq('user_id', userId)
+          .single();
+
+        if (profile?.subscription_tier !== 'pro') {
+          return NextResponse.json(
+            { error: 'Smart mode requires Pro subscription' },
+            { status: 403 }
+          );
+        }
+      }
+
+      // Get today's slate for this user and mode
+      const { data: slate, error: slateError } = await supabase
+        .from('user_slates')
+        .select('paper_ids')
+        .eq('user_id', userId)
+        .eq('date', today)
+        .eq('mode', mode)
+        .single();
+
+      if (slateError || !slate || !slate.paper_ids || slate.paper_ids.length === 0) {
+        console.log(`[Feed Mode] No slate found for user ${userId}, mode ${mode}, date ${today}`);
+        if (slateError) console.log(`[Feed Mode] Error:`, slateError);
+
+        console.log(`[Feed Mode] Falling back to live generation`);
+
+        // Fallback: generate on-the-fly (this should rarely happen)
+        return await generateFeedModeLive(mode, userId, supabase, excludedPaperIds, categories);
+      }
+      // Use the slate we found
+      const { data: papers } = await supabase
+        .from('papers')
+        .select('*')
+        .in('id', slate.paper_ids.slice(0, 20));
+
+      if (!papers || papers.length === 0) {
+        console.log(`[Feed Mode] Papers not found for slate IDs`);
+        return await generateFeedModeLive(mode, userId, supabase, excludedPaperIds, categories);
+      }
+
+      // Preserve slate order
+      const paperMap = new Map(papers.map((p: any) => [p.id, p]));
+      let orderedPapers = slate.paper_ids
+        .slice(0, 20)
+        .map((id: string) => paperMap.get(id))
+        .filter(Boolean);
+
+      // Track impressions
+      await trackImpressions(userId, orderedPapers.map((p: any) => p.id), supabase);
+
+      return NextResponse.json({
+        items: orderedPapers,
+        nextCursor: null,
+        mode
+      });
+    }
+
+    /**
+     * Generate feed mode response live (fallback when slate doesn't exist)
+     * Actually generates the slate synchronously and returns the result
+     */
+    async function generateFeedModeLive(
+      mode: FeedMode,
+      userId: string,
+      supabase: any,
+      excludedPaperIds: Set<string>,
+      categories: string[] = [],
+      seedId?: string
+    ): Promise<NextResponse> {
+      console.log(`[On-Demand Generation] Generating slate for user ${userId}, mode ${mode}`);
+
+      // Special handling for Related/References modes
+      if (mode === 'related' || mode === 'references') {
+        if (!seedId) throw new Error('Seed ID missing for related/references mode');
+
+        // Fetch seed paper to get related/referenced works
+        const { data: seedPaper } = await supabase
+          .from('papers')
+          .select('openalex_data')
+          .eq('id', seedId)
+          .single();
+
+        if (!seedPaper || !seedPaper.openalex_data) {
+          throw new Error('Seed paper not found or missing OpenAlex data');
+        }
+
+        let targetIds: string[] = [];
+        if (mode === 'related') {
+          targetIds = (seedPaper.openalex_data.related_works || []).map((url: string) => url); // URLs are IDs
+        } else {
+          targetIds = (seedPaper.openalex_data.referenced_works || []).map((url: string) => url);
+        }
+
+        // Filter excluded
+        targetIds = targetIds.filter(id => !excludedPaperIds.has(id));
+
+        if (targetIds.length === 0) {
+          return NextResponse.json({
+            items: [],
+            nextCursor: null,
+            mode,
+            message: 'No more related papers found.'
+          });
+        }
+
+        // Fetch these papers from DB
+        let { data: papers } = await supabase
+          .from('papers')
+          .select('*')
+          .in('id', targetIds.slice(0, 50)); // Limit batch
+
+        // TODO: Ideally we'd fetch missing ones from OpenAlex API here, 
+        // but for now we only show what's in our DB.
+
+        if (!papers || papers.length === 0) {
+          return NextResponse.json({ items: [], nextCursor: null, mode });
+        }
+
+        // Track impressions
+        await trackImpressions(userId, papers.map((p: any) => p.id), supabase);
+
+        return NextResponse.json({
+          items: papers,
+          nextCursor: null,
+          mode
+        });
+      }
+
+      const today = new Date().toISOString().split('T')[0];
+
+      try {
+        // Generate slates synchronously (we need the result immediately)
+        await generateAndStoreSlates(userId, today, supabase, excludedPaperIds);
+
+        // Now fetch the generated slate
+        const { data: slate } = await supabase
+          .from('user_slates')
+          .select('paper_ids')
+          .eq('user_id', userId)
+          .eq('date', today)
+          .eq('mode', mode)
+          .single();
+
+        if (!slate || !slate.paper_ids || slate.paper_ids.length === 0) {
+          console.error('[On-Demand Generation] Slate generation succeeded but no paper IDs found');
+          throw new Error('No papers in generated slate');
+        }
+
+        // Get full paper data
+        const { data: papers } = await supabase
+          .from('papers')
+          .select('*')
+          .in('id', slate.paper_ids.slice(0, 20));
+
+        if (!papers || papers.length === 0) {
+          console.error('[On-Demand Generation] No papers found for generated slate IDs');
+          throw new Error('No papers found for slate');
+        }
+
+        // ... (rest of re-ordering logic) ...
+        // Preserve slate order
+        const paperMap = new Map(papers.map((p: any) => [p.id, p]));
+        let orderedPapers = slate.paper_ids
+          .slice(0, 20)
+          .map((id: string) => paperMap.get(id))
+          .filter(Boolean);
+
+        // ... (category filtering) ...
+
+        // Track impressions
+        await trackImpressions(userId, orderedPapers.map((p: any) => p.id), supabase);
+
+        return NextResponse.json({
+          items: orderedPapers,
+          nextCursor: null,
+          mode,
+          generated: true,
+        }, {
+          headers: {
+            'Cache-Control': 'private, s-maxage=60, stale-while-revalidate=120',
+          },
+        });
+
+      } catch (error) {
+        console.error('[On-Demand Generation] Error:', error);
+
+        // Fallback: Get recent papers, but at least respect the mode intent
+        console.log('[On-Demand Generation] Using emergency fallback');
+
+        // Stage 1: Recent papers
+        const cutoffDays = mode === 'new' ? 7 : 30;
+        let { data: papers } = await supabase
+          .from('papers')
+          .select('*')
+          .gte('published_at', new Date(Date.now() - cutoffDays * 24 * 60 * 60 * 1000).toISOString())
+          .order('published_at', { ascending: false })
+          .limit(50);
+
+        let filtered = (papers || [])
+          .filter((p: any) => !excludedPaperIds.has(p.id));
+
+        // Stage 2: Endless Feed Fallback (All time)
+        if (filtered.length < 5) {
+          console.log('[On-Demand Generation] Recent fallback returned few papers, trying all-time fallback');
+          const { data: olderPapers } = await supabase
+            .from('papers')
+            .select('*')
+            .order('published_at', { ascending: false })
+            .limit(100); // larger limit
+
+          if (olderPapers) {
+            const existingIds = new Set(filtered.map((p: any) => p.id));
+            const olderFiltered = olderPapers.filter((p: any) =>
+              !excludedPaperIds.has(p.id) && !existingIds.has(p.id)
+            );
+            filtered.push(...olderFiltered);
+          }
+        }
+
+        return NextResponse.json({
+          items: filtered.slice(0, 20),
+          nextCursor: null,
+          mode,
+          fallback: true,
+          message: 'Using fallback papers.',
+        }, {
+          headers: {
+            'Cache-Control': 'private, s-maxage=30',
+          },
+        });
+      }
+    }
     if (seedsParam) {
       try {
         const decoded = Buffer.from(seedsParam, 'base64url').toString('utf-8');

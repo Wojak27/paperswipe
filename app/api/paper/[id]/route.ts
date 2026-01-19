@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DBPaper, fetchById } from '@/lib/papers';
+import { extractCategories } from '@/lib/openalex';
 import { createClient } from '@/lib/supabase/server';
 
 export const runtime = 'edge';
@@ -35,13 +36,13 @@ export async function GET(
       );
     }
 
-      .upsert({
+    await supabase.from('papers').upsert({
       id: paper.id,
-      version: paper.version || 1,
+      version: 1,
       title: paper.title,
       abstract: paper.abstract,
       authorships: paper.authorships,
-      categories: paper.categories || [],
+      categories: extractCategories(paper),
       published_at: paper.publication_date,
       pdf_url: paper.primary_location?.pdf_url || paper.open_access?.oa_url || '',
       abs_url: paper.id, // Using ID as abs_url if not explicitly available, or construct arxiv url

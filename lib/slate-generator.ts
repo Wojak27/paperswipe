@@ -185,6 +185,40 @@ async function generateNewModeSlate(
   // Filter out excluded papers
   const filtered = ranked.filter(p => !excludePaperIds.has(p.id));
 
+  // START: Endless Feed Relaxation
+  if (filtered.length < SLATE_SIZE) {
+    console.log(`[Slate Generator] New mode strict query returned only ${filtered.length} papers. Trying relaxed query...`);
+
+    // Relaxation: Fetch papers from the last 90 days
+    const relaxedCutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+
+    // Simple fetch without extensive stats joining first for speed
+    const { data: relaxedPapers } = await supabase
+      .from('papers')
+      .select('id, published_at') // Get minimal fields, stats will be empty/default
+      .gte('published_at', relaxedCutoff)
+      .order('published_at', { ascending: false })
+      .limit(200);
+
+    if (relaxedPapers && relaxedPapers.length > 0) {
+      const existingIds = new Set(filtered.map(p => p.id));
+      const additionalPapers = relaxedPapers
+        .filter((p: any) => !excludePaperIds.has(p.id) && !existingIds.has(p.id))
+        .map((p: any) => ({
+          id: p.id,
+          score: 0.1, // Low score for fallback
+          // Default props
+          hot_count: 0,
+          bookmark_count: 0,
+          skip_count: 0,
+          popularity_score: 0
+        }));
+
+      filtered.push(...additionalPapers);
+    }
+  }
+  // END: Endless Feed Relaxation
+
   // Get exploration papers
   const explorationWeight = await getUserExplorationWeight(userId);
   const explorationPapers = await getExplorationPapers(
@@ -302,6 +336,33 @@ async function generateRelevantModeSlate(
 
   // Filter and add exploration
   const filtered = ranked.filter(p => !excludePaperIds.has(p.id));
+
+  // START: Endless Feed Relaxation (Relevant Mode)
+  if (filtered.length < SLATE_SIZE) {
+    console.log(`[Slate Generator] Relevant mode strict query returned only ${filtered.length} papers. Trying relaxed query...`);
+
+    // Fallback: Just get any papers with matching categories from all time
+    // We limit to 200 to give enough candidates
+    const { data: relaxedPapers } = await supabase
+      .from('papers')
+      .select('id, categories, published_at')
+      .overlaps('categories', Array.from(userCategories))
+      .order('published_at', { ascending: false })
+      .limit(200);
+
+    if (relaxedPapers && relaxedPapers.length > 0) {
+      const existingIds = new Set(filtered.map(p => p.id));
+      const additionalPapers = relaxedPapers
+        .filter((p: any) => !excludePaperIds.has(p.id) && !existingIds.has(p.id))
+        .map((p: any) => ({
+          id: p.id,
+          score: 0.5 // Default mid-score so they appear after highly relevant ones
+        }));
+
+      filtered.push(...additionalPapers);
+    }
+  }
+  // END: Endless Feed Relaxation
 
   const explorationWeight = await getUserExplorationWeight(userId);
   const explorationPapers = await getExplorationPapers(

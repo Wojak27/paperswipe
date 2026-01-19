@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 
-export type FeedMode = 'new' | 'relevant' | 'smart';
+export type FeedMode = 'new' | 'relevant' | 'smart' | 'related' | 'references';
 
 /**
  * Hook to manage feed mode preference
@@ -30,7 +30,7 @@ export function useFeedMode() {
 
         if (!user) {
           // Not authenticated, use URL mode or default
-          if (urlMode && (urlMode === 'new' || urlMode === 'relevant')) {
+          if (urlMode && ['new', 'relevant', 'related', 'references'].includes(urlMode)) {
             setModeState(urlMode);
           }
           setLoading(false);

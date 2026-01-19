@@ -492,7 +492,7 @@ function mapConceptToCategory(conceptName: string): string | null {
 /**
  * Extract and map OpenAlex topics/concepts to arXiv-like categories
  */
-function extractCategories(work: any): string[] {
+export function extractCategories(work: any): string[] {
   const categories: Set<string> = new Set();
 
   // First, check if this is an arXiv paper - if so, use its native categories

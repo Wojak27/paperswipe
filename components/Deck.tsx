@@ -528,13 +528,27 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     
     params.set("mode", newMode);
 
+    // If switching to related/references, add seed param
+    if (newMode === 'related' || newMode === 'references') {
+       if (papers[currentIndex]) {
+         params.set("seed", papers[currentIndex].id);
+         console.log(`[Deck] Setting seed to ${papers[currentIndex].id} for ${newMode} mode`);
+       }
+    } else {
+       // Clear seed if switching back to normal modes
+       params.delete("seed");
+    }
+
     // Navigate to update the URL and trigger a re-fetch with the new sortBy
     router.push(`/deck?${params.toString()}`);
 
+    let modeLabel = "newest papers";
+    if (newMode === 'relevant') modeLabel = "most cited papers";
+    if (newMode === 'related') modeLabel = "related papers";
+    if (newMode === 'references') modeLabel = "referenced papers";
+
     showToast({
-      message: `Switched to ${
-        newMode === "new" ? "newest papers" : "most cited papers"
-      }`,
+      message: `Switched to ${modeLabel}`,
       type: "success",
     });
   };
@@ -549,6 +563,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
           <div className="w-full max-w-2xl mx-auto py-3 px-2 sm:px-4 flex flex-row lg:flex-col justify-between lg:justify-normal items-center gap-3">
             <FeedModeToggle
               onModeChange={handleFeedModeChange}
+              currentPaperId={papers[currentIndex]?.id}
             />
           </div>
         </div>
