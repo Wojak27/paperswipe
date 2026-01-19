@@ -196,10 +196,32 @@ export async function POST(request: NextRequest) {
     // Proactively store all papers in database for SEO (before filtering)
     if (papers && papers.length > 0) {
       try {
+        // Map papers to DB schema
+        const dbPapers = papers.map(p => {
+          // Safe extraction of PDF URL
+          const pdf_url = p.open_access?.oa_url || p.primary_location?.pdf_url || p.best_oa_location?.pdf_url || '';
 
-        await supabase.from('papers').upsert(papers, {
+          // Extract categories from topics
+          const categories = p.topics?.map((t: any) => t.display_name) || [];
+
+          return {
+            id: p.id,
+            version: 1, // Default version
+            title: p.title,
+            abstract: p.abstract || '',
+            authorships: p.authorships || [],
+            categories: categories, // DB expects text[]
+            published_at: p.publication_date || new Date().toISOString(), // Fallback to now if missing? Or null if we relax constraint
+            pdf_url: pdf_url,
+            abs_url: p.id, // Use ID as generic abs url
+            openalex_data: p, // Store full object
+            // Other fields can be defaults or nulls as permitted by schema
+          };
+        });
+
+        await supabase.from('papers').upsert(dbPapers, {
           onConflict: 'id',
-          ignoreDuplicates: false
+          ignoreDuplicates: false // Update if exists
         });
 
         console.log(`[SEO] Stored ${papers.length} papers in database for indexing`);

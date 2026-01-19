@@ -60,15 +60,16 @@ export async function POST(request: NextRequest) {
         .upsert({
           id: paper.id,
           version: paper.version || 1,
-          title: paper.title,
-          abstract: paper.abstract,
-          authors: paper.authors,
-          categories: paper.categories,
-          published_at: paper.published_at,
-          pdf_url: paper.pdf_url,
-          abs_url: paper.abs_url,
+          title: paper.title || 'Untitled',
+          abstract: paper.abstract || '',
+          authorships: paper.authorships || [],
+          categories: paper.categories || [],
+          published_at: paper.publication_date || new Date().toISOString(), // Correct property is publication_date
+          pdf_url: paper.pdf_url || paper.open_access?.oa_url || '',
+          abs_url: paper.abs_url || paper.id,
           code_url: paper.code_url || null,
           preview_url: paper.preview_url || null,
+          openalex_data: paper,
         }, {
           onConflict: 'id', // Don't overwrite if paper already exists
           ignoreDuplicates: true,

@@ -35,10 +35,20 @@ export async function GET(
       );
     }
 
-    // Upsert to DB (fire and forget for edge runtime)
-    void supabase
-      .from('papers')
-      .upsert(dbPaper);
+      .upsert({
+      id: paper.id,
+      version: paper.version || 1,
+      title: paper.title,
+      abstract: paper.abstract,
+      authorships: paper.authorships,
+      categories: paper.categories || [],
+      published_at: paper.publication_date,
+      pdf_url: paper.primary_location?.pdf_url || paper.open_access?.oa_url || '',
+      abs_url: paper.id, // Using ID as abs_url if not explicitly available, or construct arxiv url
+      code_url: null,
+      preview_url: null,
+      openalex_data: paper,
+    });
 
     return NextResponse.json(paper, {
       headers: {
