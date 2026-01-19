@@ -717,6 +717,54 @@ export async function fetchById(workId: string): Promise<OpenAlexPaper | null> {
 }
 
 /**
+ * Fetch multiple papers by OpenAlex IDs (batch)
+ */
+export async function fetchByIds(workIds: string[]): Promise<OpenAlexPaper[]> {
+  if (!workIds || workIds.length === 0) return [];
+
+  // OpenAlex filter limit is roughly 50-100 items in a pipe-separated list.
+  // We'll chunk to 50 to be safe and use parallel requests if needed.
+  const batchSize = 50;
+  const chunks = [];
+
+  for (let i = 0; i < workIds.length; i += batchSize) {
+    chunks.push(workIds.slice(i, i + batchSize));
+  }
+
+  const allPapers: OpenAlexPaper[] = [];
+
+  for (const chunk of chunks) {
+    try {
+      // Clean IDs
+      const cleanIds = chunk.map(id =>
+        id.replace(/^https:\/\/openalex\.org\//, '') // Keep "W" prefix for filter
+      );
+
+      const filter = `openalex_id:${cleanIds.join('|')}`;
+      const url = buildOpenAlexUrl('/works', {
+        'filter': filter,
+        per_page: 50,
+      });
+
+      const response = await fetchWithRetry(url);
+      if (!response.ok) {
+        console.error(`[OpenAlex] Batch fetch failed: ${response.status}`);
+        continue; // skip this batch on error
+      }
+
+      const data = await response.json();
+      if (data.results) {
+        allPapers.push(...data.results);
+      }
+    } catch (error) {
+      console.error(`[OpenAlex] Error fetching batch:`, error);
+    }
+  }
+
+  return allPapers;
+}
+
+/**
  * Fetch papers by DOI
  */
 export async function fetchByDoi(doi: string): Promise<OpenAlexPaper | null> {
