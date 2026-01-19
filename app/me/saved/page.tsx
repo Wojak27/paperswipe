@@ -102,10 +102,10 @@ export default function SavedPage() {
           }
 
           // Add tags to papers
-          hotPapers.forEach((p: any) => {
+          hotPapers.forEach((p: UserSavedDBPaper) => {
             p.tags = tagsMap.get(p.id) || [];
           });
-          bookmarkedPapers.forEach((p: any) => {
+          bookmarkedPapers.forEach((p: UserSavedDBPaper) => {
             p.tags = tagsMap.get(p.id) || [];
           });
         }

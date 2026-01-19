@@ -180,26 +180,6 @@ export interface Concept {
   score: number;
 }
 
-export interface OpenAlexPaper_deprecated {
-  id: string;
-  arxiv_id?: string;
-  doi?: string;
-  title: string;
-  abstract: string | null;
-  authors: string[];
-  categories: string[];
-  published_at: string;
-  pdf_url: string;
-  alternate_pdf_urls: string[];
-  abs_url: string;
-  code_url?: string;
-  cited_by_count: number;
-  concepts?: Array<{ name: string; score: number }>;
-  topics?: Array<{ name: string; score: number }>;
-  venue?: string; // Conference, journal, or preprint server name
-  source: 'openalex';
-}
-
 /**
  * Check if URL is from IEEE (which requires browser/reCAPTCHA)
  */

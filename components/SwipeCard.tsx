@@ -261,11 +261,12 @@ export default function SwipeCard({
   };
 
   const authorsDisplay =
-    paper.authorships.map((authorship) => authorship.author.display_name).slice(0, 3).join(", ") +
-    (paper.authorships.length > 3 ? ` +${paper.authorships.length - 3}` : "");
+    paper?.authorships?.map((authorship) => authorship.author.display_name).slice(0, 3).join(", ") +
+    (paper?.authorships?.length > 3 ? ` +${paper.authorships.length - 3}` : "");
 
   // Check if paper is "NEW" (published within last year)
   const isNew = () => {
+    if (!paper?.publication_date) return false;
     const publishedDate = new Date(paper.publication_date);
     const oneYearAgo = new Date();
     oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
