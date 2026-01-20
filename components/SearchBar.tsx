@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import Link from 'next/link';
 import { Search, X, Heart, FolderPlus, Loader2 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -255,9 +256,11 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
               <div className="divide-y divide-border">
                 {results.map((paper) => (
                   <div key={paper.id} className="p-4 hover:bg-secondary/50 transition-colors">
-                    <h3 className="font-semibold text-sm mb-2 line-clamp-2">
-                      {paper.title}
-                    </h3>
+                    <Link href={`/paper/${paper.id.replace('https://openalex.org/', '')}`} onClick={() => setShowResults(false)}>
+                      <h3 className="font-semibold text-sm mb-2 line-clamp-2 hover:text-primary hover:underline cursor-pointer">
+                        {paper.title}
+                      </h3>
+                    </Link>
                     <p className="text-xs text-muted-foreground mb-2">
                       {paper.authorships.map((authorship) => authorship.author.display_name).slice(0, 2).join(', ')}
                       {paper.authorships.length > 2 && ` +${paper.authorships.length - 2}`}
