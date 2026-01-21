@@ -93,15 +93,15 @@ export async function getRecommendedPapers(
 
     const supabase = await createClient();
 
-    // 1. Get Project Context (Papers in the project)
-    const { data: projectPapers } = await supabase
-        .from('project_papers')
-        .select('paper_id')
+    // 1. Get Project Context (Works in the project)
+    const { data: projectWorks } = await supabase
+        .from('project_works')
+        .select('work_id')
         .eq('project_id', projectId)
         .order('added_at', { ascending: false })
         .limit(5);
 
-    const seedIds = projectPapers?.map((p: any) => p.paper_id) || [];
+    const seedIds = projectWorks?.map((w: any) => w.work_id) || [];
 
     // 2. Determine Strategy
     // If we have papers, use Related/Graph strategy on the most recent one

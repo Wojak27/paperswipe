@@ -6,10 +6,10 @@ import ProjectDetailContent from '@/components/ProjectDetailContent';
 import PublishButton from '@/components/PublishButton';
 import { DBPaper } from '@/lib/papers';
 
-interface ProjectPaper {
-  paper_id: string;
+interface ProjectWork {
+  work_id: string;
   added_at: string;
-  papers: DBPaper;
+  works: DBPaper;
 }
 
 export default async function ProjectDetailPage({
@@ -37,19 +37,19 @@ export default async function ProjectDetailPage({
     notFound();
   }
 
-  // Fetch papers in this project with full paper details
+  // Fetch papers in this project with full work details
   // Use * to get all columns including openalex_data for complete paper info
-  const { data: projectPapers } = await supabase
-    .from('project_papers')
+  const { data: projectWorks } = await supabase
+    .from('project_works')
     .select(`
-      paper_id,
+      work_id,
       added_at,
-      papers (*)
+      works (*)
     `)
     .eq('project_id', params.id)
     .order('added_at', { ascending: false });
 
-  const papers = (projectPapers as ProjectPaper[] | null)?.map(pp => pp.papers).filter(Boolean) || [];
+  const papers = (projectWorks as ProjectWork[] | null)?.map(pw => pw.works).filter(Boolean) || [];
 
   return (
     <div className="mx-auto px-4 py-6 max-w-full w-full">

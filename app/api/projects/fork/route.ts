@@ -41,10 +41,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Source project not found or not public' }, { status: 404 });
     }
 
-    // Get papers from source project
-    const { data: sourcePapers } = await supabaseAdmin
-      .from('project_papers')
-      .select('paper_id')
+    // Get works from source project
+    const { data: sourceWorks } = await supabaseAdmin
+      .from('project_works')
+      .select('work_id')
       .eq('project_id', sourceProjectId);
 
     // Create new project for user
@@ -66,26 +66,26 @@ export async function POST(request: NextRequest) {
       throw createError;
     }
 
-    // Copy papers to new project using service client to bypass RLS
-    if (sourcePapers && sourcePapers.length > 0) {
-      const paperInserts = sourcePapers.map((sp) => ({
+    // Copy works to new project using service client to bypass RLS
+    if (sourceWorks && sourceWorks.length > 0) {
+      const workInserts = sourceWorks.map((sw) => ({
         project_id: newProject.id,
-        paper_id: sp.paper_id,
+        work_id: sw.work_id,
       }));
 
       const { error: insertError } = await supabaseAdmin
-        .from('project_papers')
-        .insert(paperInserts);
+        .from('project_works')
+        .insert(workInserts);
 
       if (insertError) {
-        console.error('Error copying papers:', insertError);
+        console.error('Error copying works:', insertError);
         // Don't fail the whole operation, project was created
       }
     }
 
     return NextResponse.json({
       project: newProject,
-      paperCount: sourcePapers?.length || 0,
+      paperCount: sourceWorks?.length || 0,
     }, { status: 201 });
   } catch (error: unknown) {
     console.error('Error forking project:', error);

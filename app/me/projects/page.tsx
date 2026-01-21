@@ -19,7 +19,7 @@ export default async function ProjectsPage() {
       name,
       is_default,
       created_at,
-      project_papers (count)
+      project_works (count)
     `)
     .eq('user_id', user.id)
     .order('is_default', { ascending: false })
@@ -35,7 +35,7 @@ export default async function ProjectsPage() {
   const tier = (profile?.subscription_tier || 'free') as 'free' | 'pro' | 'lifetime';
   const projectsWithCounts = projects?.map(p => ({
     ...p,
-    paperCount: p.project_papers?.[0]?.count || 0,
+    paperCount: p.project_works?.[0]?.count || 0,
   })) || [];
 
   return (

@@ -48,36 +48,57 @@ export async function GET(
       );
     }
 
-    // Get all papers in the project
-    const { data: projectPapers, error: papersError } = await supabase
-      .from('project_papers')
+    // Get all works in the project
+    const { data: projectWorks, error: worksError } = await supabase
+      .from('project_works')
       .select(`
-        paper_id,
-        papers (
+        work_id,
+        works (
           id,
           title,
-          authors,
-          categories,
-          cited_papers,
-          published_at
+          publication_date,
+          openalex_data
         )
       `)
       .eq('project_id', params.id);
 
-    if (papersError) {
-      throw papersError;
+    if (worksError) {
+      throw worksError;
     }
 
-    if (!projectPapers || projectPapers.length === 0) {
+    if (!projectWorks || projectWorks.length === 0) {
       return NextResponse.json({
         nodes: [],
         links: []
       });
     }
 
-    // Extract papers (handle the nested structure from Supabase join)
-    const papers = projectPapers
-      .map((pp: any) => pp.papers)
+    // Extract works (handle the nested structure from Supabase join)
+    // Map works data to expected format using openalex_data
+    const papers = projectWorks
+      .map((pw: any) => {
+        const w = pw.works;
+        if (!w) return null;
+        const openalexData = w.openalex_data || {};
+        // Extract authors from openalex_data.authorships
+        const authors = (openalexData.authorships || [])
+          .map((a: any) => a?.author?.display_name)
+          .filter(Boolean);
+        // Extract categories/topics
+        const categories = (openalexData.topics || [])
+          .map((t: any) => t?.display_name)
+          .filter(Boolean);
+        // Extract referenced_works as cited_papers
+        const cited_papers = openalexData.referenced_works || [];
+        return {
+          id: w.id,
+          title: w.title,
+          authors,
+          categories,
+          cited_papers,
+          published_at: w.publication_date
+        };
+      })
       .filter((p: any) => p !== null);
 
     // Build complete citation network with grey nodes for external citations

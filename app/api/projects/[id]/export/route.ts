@@ -46,84 +46,85 @@ export async function GET(
       );
     }
 
-    // Fetch all papers in project with relevant metadata
-    const { data: projectPapers, error: papersError } = await supabase
-      .from('project_papers')
+    // Fetch all works in project with relevant metadata
+    const { data: projectWorks, error: worksError } = await supabase
+      .from('project_works')
       .select(`
-        paper_id,
-        papers (
+        work_id,
+        works (
           id,
           title,
           abstract,
-          authorships,
-          categories,
-          published_at,
-          abs_url,
+          doi,
+          publication_date,
+          publication_year,
+          cited_by_count,
           pdf_url,
-          year,
-          venue,
-          citation_count,
-          semantic_scholar_id,
-          external_ids
+          openalex_data
         )
       `)
       .eq('project_id', params.id)
       .order('added_at', { ascending: false });
 
-    if (papersError) {
-      console.error('Error fetching project papers:', papersError);
-      throw papersError;
+    if (worksError) {
+      console.error('Error fetching project works:', worksError);
+      throw worksError;
     }
 
-    if (!projectPapers || projectPapers.length === 0) {
+    if (!projectWorks || projectWorks.length === 0) {
       return NextResponse.json(
         { error: 'No papers in project' },
         { status: 400 }
       );
     }
 
-    // Transform papers to CitablePaper format
-    type ProjectPaperRow = {
-      paper_id: string;
-      papers: {
+    // Transform works to CitablePaper format
+    type ProjectWorkRow = {
+      work_id: string;
+      works: {
         id: string;
         title: string;
         abstract: string | null;
-        authorships: Array<{ author?: { display_name?: string } }> | null;
-        categories: string[] | null;
-        published_at: string;
-        abs_url: string;
+        doi: string | null;
+        publication_date: string | null;
+        publication_year: number | null;
+        cited_by_count: number | null;
         pdf_url: string | null;
-        year: number | null;
-        venue: string | null;
-        citation_count: number | null;
-        semantic_scholar_id: string | null;
-        external_ids: { DOI?: string } | null;
+        openalex_data: any;
       } | null;
     };
 
-    const citablePapers: CitablePaper[] = (projectPapers as unknown as ProjectPaperRow[])
-      .filter((pp) => pp.papers)
-      .map((pp) => {
-        const p = pp.papers!;
-        // Extract author names from authorships structure
-        const authors = (p.authorships || [])
-          .map((a) => a?.author?.display_name)
+    const citablePapers: CitablePaper[] = (projectWorks as unknown as ProjectWorkRow[])
+      .filter((pw) => pw.works)
+      .map((pw) => {
+        const w = pw.works!;
+        const openalexData = w.openalex_data || {};
+        // Extract author names from openalex_data.authorships
+        const authors = (openalexData.authorships || [])
+          .map((a: any) => a?.author?.display_name)
           .filter(Boolean) as string[];
+        // Extract topics/categories
+        const categories = (openalexData.topics || [])
+          .map((t: any) => t?.display_name)
+          .filter(Boolean) as string[];
+        // Get venue from primary_location
+        const venue = openalexData.primary_location?.source?.display_name || undefined;
+        // Get abstract URL
+        const abs_url = openalexData.id || `https://openalex.org/${w.id}`;
+
         return {
-          id: p.id,
-          title: p.title,
+          id: w.id,
+          title: w.title,
           authors,
-          published_at: p.published_at,
-          abs_url: p.abs_url,
-          pdf_url: p.pdf_url || undefined,
-          abstract: p.abstract || undefined,
-          categories: p.categories || [],
-          venue: p.venue || undefined,
-          year: p.year || undefined,
-          citation_count: p.citation_count || undefined,
-          semantic_scholar_id: p.semantic_scholar_id || undefined,
-          doi: p.external_ids?.DOI || undefined,
+          published_at: w.publication_date || '',
+          abs_url,
+          pdf_url: w.pdf_url || undefined,
+          abstract: w.abstract || undefined,
+          categories,
+          venue,
+          year: w.publication_year || undefined,
+          citation_count: w.cited_by_count || undefined,
+          doi: w.doi || undefined,
         } as CitablePaper;
       });
 

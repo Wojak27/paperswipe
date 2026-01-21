@@ -36,16 +36,16 @@ export async function GET(
       .eq('user_id', project.user_id)
       .single();
 
-    // Fetch only paper IDs from project_papers
-    const { data: projectPapers, error: papersError } = await supabase
-      .from('project_papers')
-      .select('paper_id')
+    // Fetch only work IDs from project_works
+    const { data: projectWorks, error: worksError } = await supabase
+      .from('project_works')
+      .select('work_id')
       .eq('project_id', project.id)
       .order('added_at', { ascending: false });
 
-    if (papersError) throw papersError;
+    if (worksError) throw worksError;
 
-    const paperIds = projectPapers?.map((pp) => pp.paper_id) || [];
+    const paperIds = projectWorks?.map((pw) => pw.work_id) || [];
 
     return NextResponse.json({
       readingList: {
