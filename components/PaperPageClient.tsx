@@ -2,18 +2,27 @@
 
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { ExternalLink, GitBranch, Bot, ChevronDown, ChevronUp, Check } from 'lucide-react';
+import { ExternalLink, GitBranch, Bot, Check, Loader2, FolderPlus } from 'lucide-react';
+import Link from 'next/link';
+import BookmarkDialog from './BookmarkDialog';
+import { useToast } from './ui/toast';
 import Image from 'next/image';
 import { DBPaper } from '@/lib/papers';
-import { extractRepositoryLinks, getRepoDisplayName } from '@/lib/extractRepositoryLinks';
+import { extractRepositoryLinks } from '@/lib/extractRepositoryLinks';
 import AuthGateModal from './AuthGateModal';
-import PaperPdfViewer from './PaperPdfViewer';
 import PaperPreviewCard from './PaperPreviewCard';
-import { PDFCacheProvider } from '@/lib/pdfCache';
 import { createClient } from '@/lib/supabase/client';
 
 interface PaperPageClientProps {
   paper: DBPaper;
+}
+
+interface RelatedPaper {
+  id: string;
+  title?: string | null;
+  publication_date?: string;
+  cited_by_count?: number;
+  authorships?: { author: { display_name: string } }[];
 }
 
 export default function PaperPageClient({ paper }: PaperPageClientProps) {
@@ -21,7 +30,10 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [interactionStatus, setInteractionStatus] = useState<'none' | 'hot' | 'bookmark'>('none');
   const [isLoading, setIsLoading] = useState(false);
-  const [showPdfPreview, setShowPdfPreview] = useState(false);
+  const [relatedPapers, setRelatedPapers] = useState<RelatedPaper[]>([]);
+  const [loadingRelated, setLoadingRelated] = useState(false);
+  const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
+  const { showToast } = useToast();
 
   // Extract repository links
   const repositoryLinks = extractRepositoryLinks(paper.abstract);
@@ -52,15 +64,15 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
     checkStatus();
   }, [paper.id]);
 
-  // Listen for auth state changes
+  // Listen for auth state changes - only auto-add when user signs in through auth modal
   useEffect(() => {
     const supabase = createClient();
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === 'SIGNED_IN' && session) {
+      if (event === 'SIGNED_IN' && session && showAuthModal) {
+        // Only auto-add to hot if user just signed in through the auth modal
         setIsAuthenticated(true);
         setShowAuthModal(false);
 
-        // Automatically add to hot after successful auth
         try {
           const response = await fetch('/api/interactions', {
             method: 'POST',
@@ -83,7 +95,94 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
     return () => {
       subscription.unsubscribe();
     };
-  }, [paper.id]);
+  }, [paper.id, showAuthModal]);
+
+  // Fetch related papers
+  useEffect(() => {
+    const fetchRelatedPapers = async () => {
+      if (!paper.related_works || paper.related_works.length === 0) return;
+
+      setLoadingRelated(true);
+      try {
+        // Take first 5 related work IDs
+        const relatedIds = paper.related_works.slice(0, 5);
+        const ids = relatedIds.map(id => id.replace('https://openalex.org/', '')).join('|');
+
+        // Note: Removed select parameter as OpenAlex can return incomplete data with select for multiple IDs
+        const response = await fetch(`https://api.openalex.org/works?filter=ids.openalex:${ids}`);
+        if (response.ok) {
+          const data = await response.json();
+          setRelatedPapers(data.results || []);
+        }
+      } catch (error) {
+        console.error('Error fetching related papers:', error);
+      } finally {
+        setLoadingRelated(false);
+      }
+    };
+
+    fetchRelatedPapers();
+  }, [paper.related_works]);
+
+  const handleAddToProject = () => {
+    if (!isAuthenticated) {
+      setShowAuthModal(true);
+      return;
+    }
+    setShowBookmarkDialog(true);
+  };
+
+  const handleProjectConfirm = async (projectId: string | null) => {
+    if (!projectId) return;
+
+    try {
+      // First save the bookmark interaction
+      const interactionResponse = await fetch('/api/interactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paperId: paper.id,
+          action: 'bookmark',
+          paper: paper
+        }),
+      });
+
+      if (interactionResponse.status === 402) {
+        const data = await interactionResponse.json();
+        if (data.reason === 'quota') {
+          showToast({ message: "You've hit your bookmark limit for today", type: 'error' });
+        }
+        return;
+      }
+
+      // Then add to the selected project
+      const response = await fetch(`/api/projects/${projectId}/papers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paperId: paper.id,
+          paper: paper
+        }),
+      });
+
+      if (response.ok) {
+        showToast({
+          message: 'Paper added to project',
+          type: 'success',
+        });
+        setInteractionStatus('bookmark');
+      } else {
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        showToast({
+          message: errorData.error || 'Failed to add to project',
+          type: 'error'
+        });
+      }
+    } catch (error) {
+      console.error('Error adding paper to project:', error);
+      showToast({ message: 'Failed to add to project', type: 'error' });
+    }
+  };
 
   const handleShowInterest = async () => {
     // If not authenticated, show auth modal
@@ -205,22 +304,46 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
         <PaperPreviewCard paper={paper} />
       </div>
 
-      {/* Interested Button */}
+      {/* Action Buttons */}
       <div className="mb-6">
-        <Button
-          onClick={handleShowInterest}
-          disabled={isLoading || interactionStatus !== 'none'}
-          className={`
-            w-full sm:w-auto h-[80px] px-8
-            ${interactionStatus !== 'none'
-              ? 'bg-green-500 hover:bg-green-600 text-white border-0'
-              : 'bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg hover:shadow-xl border-0'
-            }
-            transition-all rounded-xl
-          `}
-        >
-          {getInterestButtonContent()}
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          <Button
+            onClick={handleShowInterest}
+            disabled={isLoading || interactionStatus !== 'none'}
+            className={`
+              h-[80px] px-8
+              ${interactionStatus !== 'none'
+                ? 'bg-green-500 hover:bg-green-600 text-white border-0'
+                : 'bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg hover:shadow-xl border-0'
+              }
+              transition-all rounded-xl
+            `}
+          >
+            {getInterestButtonContent()}
+          </Button>
+
+          <Button
+            onClick={handleAddToProject}
+            disabled={interactionStatus === 'bookmark'}
+            variant="outline"
+            className="h-[80px] px-8 rounded-xl"
+          >
+            <div className="flex flex-col items-center gap-2">
+              {interactionStatus === 'bookmark' ? (
+                <>
+                  <Check className="w-8 h-8" />
+                  <span className="font-bold text-sm uppercase tracking-wide">In Project</span>
+                </>
+              ) : (
+                <>
+                  <FolderPlus className="w-8 h-8" />
+                  <span className="font-bold text-sm uppercase tracking-wide">Add to Project</span>
+                </>
+              )}
+            </div>
+          </Button>
+        </div>
+
         {interactionStatus === 'hot' && (
           <p className="text-sm text-muted-foreground mt-2">
             This paper has been added to your Today's Hot list. Visit{' '}
@@ -254,57 +377,51 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
         </div>
       )}
 
-      {/* PDF Preview */}
-      <div className="mb-6 border-t pt-6">
-        <button
-          onClick={() => setShowPdfPreview(!showPdfPreview)}
-          className="flex items-center justify-between w-full text-left mb-4"
-        >
-          <h2 className="font-semibold text-lg">PDF Preview</h2>
-          {showPdfPreview ? (
-            <ChevronUp className="w-5 h-5 text-muted-foreground" />
+      {/* Related Papers */}
+      {(relatedPapers.length > 0 || loadingRelated) && (
+        <div className="mt-8 pt-6 border-t">
+          <h2 className="font-semibold text-lg mb-4">Related Papers</h2>
+          {loadingRelated ? (
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Loading related papers...</span>
+            </div>
           ) : (
-            <ChevronDown className="w-5 h-5 text-muted-foreground" />
+            <div className="space-y-3">
+              {relatedPapers.map((relatedPaper) => (
+                <Link
+                  key={relatedPaper.id}
+                  href={`/paper/${relatedPaper.id.replace('https://openalex.org/', '')}`}
+                  className="block p-4 border rounded-lg hover:bg-secondary/50 transition-colors"
+                >
+                  <h3 className="font-medium text-sm mb-1 line-clamp-2 hover:text-primary">
+                    {relatedPaper.title || 'Untitled Paper'}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {relatedPaper.authorships?.slice(0, 2).map(a => a.author.display_name).join(', ')}
+                    {(relatedPaper.authorships?.length ?? 0) > 2 && ` +${(relatedPaper.authorships?.length ?? 0) - 2}`}
+                    {' · '}
+                    {relatedPaper.cited_by_count?.toLocaleString() || 0} citations
+                  </p>
+                </Link>
+              ))}
+            </div>
           )}
-        </button>
-
-        {showPdfPreview && (
-          <div className="border rounded-lg overflow-hidden bg-muted/20">
-            <PDFCacheProvider>
-              <PaperPdfViewer
-                paper={paper}
-              />
-            </PDFCacheProvider>
-          </div>
-        )}
-
-        {!showPdfPreview && (
-          <p className="text-sm text-muted-foreground">
-            Click to preview the PDF directly in your browser
-          </p>
-        )}
-      </div>
-
-      {/* External Links */}
-      <div className="flex gap-3 pt-4">
-        <Button asChild size="lg">
-          <a href={paper.best_oa_location?.pdf_url || ''} target="_blank" rel="noopener noreferrer">
-            <ExternalLink className="w-4 h-4 mr-2" />
-            View PDF
-          </a>
-        </Button>
-        <Button asChild variant="outline" size="lg">
-          <a href={paper.primary_location?.landing_page_url || ''} target="_blank" rel="noopener noreferrer">
-            <ExternalLink className="w-4 h-4 mr-2" />
-            Publication Page
-          </a>
-        </Button>
-      </div>
+        </div>
+      )}
 
       {/* Auth Modal */}
       <AuthGateModal
         open={showAuthModal}
         onClose={() => setShowAuthModal(false)}
+      />
+
+      {/* Bookmark Dialog */}
+      <BookmarkDialog
+        open={showBookmarkDialog}
+        onClose={() => setShowBookmarkDialog(false)}
+        onConfirm={handleProjectConfirm}
+        paperTitle={paper.title}
       />
     </>
   );

@@ -1,5 +1,4 @@
 import { DBPaper } from '@/lib/papers';
-import { timeAgo } from '@/lib/time';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Metadata } from 'next';
@@ -178,55 +177,69 @@ export default async function PaperPage({
   };
 
   return (
-    <>
+    <div className="flex flex-col min-h-screen">
       {/* Article Schema */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
       />
 
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
+      <main className="flex-1 container mx-auto px-4 py-8 max-w-4xl">
         <article className="space-y-6">
           {/* Title */}
           <h1 className="text-3xl md:text-4xl font-bold">{paper.title}</h1>
 
-          {/* Meta */}
-          <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-            <span>Published {timeAgo(paper.publication_date)}</span>
-            <span>arXiv:{paper.id}</span>
-          </div>
-
-          {/* Authors */}
-          <div>
-            <h2 className="font-semibold mb-2">Authors</h2>
-            <p className="text-muted-foreground">{paper.authorships.map(authorship => authorship.author.display_name).join(', ')}</p>
-          </div>
-
-          {/* Categories */}
-          <div>
-            <h2 className="font-semibold mb-2">Categories</h2>
-            <div className="flex flex-wrap gap-2">
-              {paper.topics.map((topic) => (
-                <span
-                  key={topic.id}
-                  className="px-3 py-1 bg-secondary text-secondary-foreground text-sm rounded-full"
-                >
-                  {topic.display_name}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          {/* Abstract */}
-          <div>
-            <h2 className="font-semibold mb-2">Abstract</h2>
-            <p className="text-muted-foreground leading-relaxed">{paper.abstract}</p>
-          </div>
-
           {/* Client-side interactive features */}
           <PaperPageClient paper={paper} />
         </article>
-      </div>
-    </>
+      </main>
+
+      {/* Footer */}
+      <footer className="border-t border-border bg-background mt-auto">
+        <div className="container mx-auto px-4 py-8 max-w-4xl">
+          <div className="flex flex-col items-center gap-6">
+            {/* Links */}
+            <div className="flex flex-wrap items-center justify-center gap-6 text-sm">
+              <Link
+                href="/faq"
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
+                FAQ
+              </Link>
+              <Link
+                href="/privacy"
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Privacy Policy
+              </Link>
+              <Link
+                href="/terms"
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Terms of Service
+              </Link>
+              <a
+                href="mailto:support@paperswipe.com"
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Contact
+              </a>
+            </div>
+
+            {/* Copyright and disclaimer */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 text-sm text-muted-foreground text-center">
+              <p>
+                © {new Date().getFullYear()} PaperSwipe • Fast research triage
+              </p>
+              <span className="hidden sm:inline">•</span>
+              <p className="max-w-md text-xs">
+                This product uses the OpenAlex API but is not endorsed by OpenAlex.
+                All rights to papers remain with their authors and publishers.
+              </p>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </div>
   );
 }

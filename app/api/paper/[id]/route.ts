@@ -21,7 +21,22 @@ export async function GET(
       .single() as { data: DBPaper };
 
     if (dbPaper) {
-      return NextResponse.json(dbPaper, {
+      // Extract fields from openalex_data JSONB that may not be in the main record
+      const openalexData = dbPaper.openalex_data as Record<string, unknown> | null;
+      const enrichedPaper = {
+        ...dbPaper,
+        cited_by_count: openalexData?.cited_by_count ?? dbPaper.cited_by_count ?? 0,
+        related_works: openalexData?.related_works ?? [],
+        locations: openalexData?.locations ?? [],
+        open_access: openalexData?.open_access ?? null,
+        created_date: openalexData?.created_date ?? null,
+        topics: openalexData?.topics ?? dbPaper.topics ?? [],
+        publication_date: openalexData?.publication_date ?? dbPaper.published_at,
+        primary_location: openalexData?.primary_location ?? null,
+        authorships: openalexData?.authorships ?? dbPaper.authorships ?? [],
+      };
+
+      return NextResponse.json(enrichedPaper, {
         headers: {
           'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
         },
