@@ -42,8 +42,12 @@ export default function PaperListItem({
       <div onClick={onClick} className="cursor-pointer">
         <h3 className="font-semibold text-sm line-clamp-2">{paper.title}</h3>
         <p className="text-xs text-muted-foreground">
-          {paper.authorships.map((authorship) => authorship.author.display_name).slice(0, 2).join(', ')}
-          {paper.authorships.length > 2 && ` +${paper.authorships.length - 2}`}
+          {(paper.authorships || [])
+            .map((authorship) => authorship?.author?.display_name)
+            .filter(Boolean)
+            .slice(0, 2)
+            .join(', ')}
+          {(paper.authorships?.length || 0) > 2 && ` +${paper.authorships.length - 2}`}
         </p>
 
         {/* Badges */}
@@ -62,14 +66,16 @@ export default function PaperListItem({
           <TagList tags={paper.tags} size="sm" maxTags={3} />
         )}
 
-        {/* Time remaining */}
-        <div className="flex items-center gap-2 text-xs">
-          <span className="text-muted-foreground">Saved {timeAgo(paper.saved_at)}</span>
-          <span>•</span>
-          <span className={getTimeRemainingColor(paper.saved_at)}>
-            {timeRemaining(paper.saved_at)}
-          </span>
-        </div>
+        {/* Time remaining - only show if saved_at exists */}
+        {paper.saved_at && (
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-muted-foreground">Saved {timeAgo(paper.saved_at)}</span>
+            <span>•</span>
+            <span className={getTimeRemainingColor(paper.saved_at)}>
+              {timeRemaining(paper.saved_at)}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Action buttons */}

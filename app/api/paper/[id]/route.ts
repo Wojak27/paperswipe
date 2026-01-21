@@ -13,16 +13,22 @@ export async function GET(
     const { id } = await params;
     const supabase = await createClient();
 
+    // Database record type - includes fields from papers table
+    interface DBPaperRecord extends DBPaper {
+      openalex_data?: Record<string, unknown>;
+      published_at?: string;
+    }
+
     // Try DB first
     const { data: dbPaper } = await supabase
       .from('papers')
       .select('*')
       .eq('id', id)
-      .single() as { data: DBPaper };
+      .single() as { data: DBPaperRecord };
 
     if (dbPaper) {
       // Extract fields from openalex_data JSONB that may not be in the main record
-      const openalexData = dbPaper.openalex_data as Record<string, unknown> | null;
+      const openalexData = dbPaper.openalex_data ?? null;
       const enrichedPaper = {
         ...dbPaper,
         cited_by_count: openalexData?.cited_by_count ?? dbPaper.cited_by_count ?? 0,
@@ -31,7 +37,7 @@ export async function GET(
         open_access: openalexData?.open_access ?? null,
         created_date: openalexData?.created_date ?? null,
         topics: openalexData?.topics ?? dbPaper.topics ?? [],
-        publication_date: openalexData?.publication_date ?? dbPaper.published_at,
+        publication_date: openalexData?.publication_date ?? dbPaper.published_at ?? dbPaper.publication_date,
         primary_location: openalexData?.primary_location ?? null,
         authorships: openalexData?.authorships ?? dbPaper.authorships ?? [],
       };

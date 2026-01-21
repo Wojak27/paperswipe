@@ -148,7 +148,10 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
                 <div className="flex items-start gap-2">
                   <Users className="h-4 w-4 text-muted-foreground mt-1 flex-shrink-0" />
                   <div className="text-sm text-muted-foreground">
-                    {paper.authorships.map(authorship => authorship.author.display_name).join(', ')}
+                    {(paper.authorships || [])
+                      .map(authorship => authorship?.author?.display_name)
+                      .filter(Boolean)
+                      .join(', ') || 'Unknown authors'}
                   </div>
                 </div>
 

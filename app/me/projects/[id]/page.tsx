@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { ArrowLeft } from 'lucide-react';
 import ProjectDetailContent from '@/components/ProjectDetailContent';
+import PublishButton from '@/components/PublishButton';
 import { DBPaper } from '@/lib/papers';
 
 interface ProjectPaper {
@@ -24,10 +25,10 @@ export default async function ProjectDetailPage({
     redirect('/');
   }
 
-  // Fetch project details
+  // Fetch project details including is_public and slug for reading list feature
   const { data: project, error: projectError } = await supabase
     .from('projects')
-    .select('id, name, is_default, created_at')
+    .select('id, name, is_default, is_public, slug, created_at')
     .eq('id', params.id)
     .eq('user_id', user.id)
     .single();
@@ -37,26 +38,18 @@ export default async function ProjectDetailPage({
   }
 
   // Fetch papers in this project with full paper details
+  // Use * to get all columns including openalex_data for complete paper info
   const { data: projectPapers } = await supabase
     .from('project_papers')
     .select(`
       paper_id,
       added_at,
-      papers (
-        id,
-        title,
-        abstract,
-        authors,
-        categories,
-        published_at,
-        abs_url,
-        pdf_url
-      )
+      papers (*)
     `)
     .eq('project_id', params.id)
     .order('added_at', { ascending: false });
 
-  const papers = (projectPapers as ProjectPaper[] | null)?.map(pp => pp.papers) || [];
+  const papers = (projectPapers as ProjectPaper[] | null)?.map(pp => pp.papers).filter(Boolean) || [];
 
   return (
     <div className="mx-auto px-4 py-6 max-w-full w-full">
@@ -82,6 +75,13 @@ export default async function ProjectDetailPage({
               )}
             </div>
           </div>
+          {/* Publish button for reading list feature */}
+          <PublishButton
+            projectId={project.id}
+            projectName={project.name}
+            isPublic={project.is_public || false}
+            slug={project.slug || null}
+          />
         </div>
       </div>
 

@@ -22,6 +22,7 @@ import { useToast } from './ui/toast';
 import { useQuotaStore } from '@/lib/store';
 import SwappableResizableLayout from './SwappableResizableLayout';
 import ProjectNotes from './ProjectNotes';
+import ExportDropdown from './ExportDropdown';
 import { DBPaper } from '@/lib/papers';
 import { UserSavedDBPaper } from './HotPapersList';
 
@@ -394,6 +395,9 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
               <span className="text-xs text-muted-foreground">
                 {papers.length} {papers.length === 1 ? 'paper' : 'papers'}
               </span>
+              {papers.length > 0 && (
+                <ExportDropdown projectId={projectId} variant="ghost" size="sm" />
+              )}
             </div>
 
         {/* Debug menu */}

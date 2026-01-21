@@ -55,7 +55,7 @@ export async function GET(
           id,
           title,
           abstract,
-          authors,
+          authorships,
           categories,
           published_at,
           abs_url,
@@ -64,11 +64,11 @@ export async function GET(
           venue,
           citation_count,
           semantic_scholar_id,
-          doi
+          external_ids
         )
       `)
       .eq('project_id', params.id)
-      .order('created_at', { ascending: false });
+      .order('added_at', { ascending: false });
 
     if (papersError) {
       console.error('Error fetching project papers:', papersError);
@@ -83,14 +83,37 @@ export async function GET(
     }
 
     // Transform papers to CitablePaper format
-    const citablePapers: CitablePaper[] = projectPapers
-      .filter((pp: any) => pp.papers) // Filter out any null papers
-      .map((pp: any) => {
-        const p = pp.papers;
+    type ProjectPaperRow = {
+      paper_id: string;
+      papers: {
+        id: string;
+        title: string;
+        abstract: string | null;
+        authorships: Array<{ author?: { display_name?: string } }> | null;
+        categories: string[] | null;
+        published_at: string;
+        abs_url: string;
+        pdf_url: string | null;
+        year: number | null;
+        venue: string | null;
+        citation_count: number | null;
+        semantic_scholar_id: string | null;
+        external_ids: { DOI?: string } | null;
+      } | null;
+    };
+
+    const citablePapers: CitablePaper[] = (projectPapers as unknown as ProjectPaperRow[])
+      .filter((pp) => pp.papers)
+      .map((pp) => {
+        const p = pp.papers!;
+        // Extract author names from authorships structure
+        const authors = (p.authorships || [])
+          .map((a) => a?.author?.display_name)
+          .filter(Boolean) as string[];
         return {
           id: p.id,
           title: p.title,
-          authors: p.authors || [],
+          authors,
           published_at: p.published_at,
           abs_url: p.abs_url,
           pdf_url: p.pdf_url || undefined,
@@ -100,7 +123,7 @@ export async function GET(
           year: p.year || undefined,
           citation_count: p.citation_count || undefined,
           semantic_scholar_id: p.semantic_scholar_id || undefined,
-          doi: p.doi || undefined,
+          doi: p.external_ids?.DOI || undefined,
         } as CitablePaper;
       });
 
@@ -127,10 +150,11 @@ export async function GET(
         'Cache-Control': 'no-cache, no-store, must-revalidate',
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error exporting project citations:', error);
+    const errorMessage = error instanceof Error ? error.message : 'Failed to export citations';
     return NextResponse.json(
-      { error: error.message || 'Failed to export citations' },
+      { error: errorMessage },
       { status: 500 }
     );
   }
