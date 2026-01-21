@@ -99,7 +99,7 @@ export async function GET(
           published_at: w.publication_date
         };
       })
-      .filter((p: any) => p !== null);
+      .filter((p): p is NonNullable<typeof p> => p !== null);
 
     // Build complete citation network with grey nodes for external citations
     const nodes: GraphNode[] = [];

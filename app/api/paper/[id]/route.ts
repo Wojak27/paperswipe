@@ -100,6 +100,24 @@ export async function GET(
     if (dbWork) {
       // Return the paper with full openalex_data merged
       const openalexData = dbWork.openalex_data as Record<string, unknown> | null;
+      const authorships = openalexData?.authorships as any[] | undefined;
+
+      // If openalex_data is missing or has no authorships, refetch from OpenAlex to get complete data
+      if (!openalexData || !authorships || authorships.length === 0) {
+        const freshPaper = isArxivId
+          ? await fetchByArxivId(id)
+          : await fetchById(`https://openalex.org/${shortId}`);
+
+        if (freshPaper && freshPaper.authorships?.length > 0) {
+          // Update the database with fresh data
+          await upsertWork(freshPaper);
+          return NextResponse.json(freshPaper, {
+            headers: {
+              'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+            },
+          });
+        }
+      }
 
       const enrichedPaper = {
         id: `https://openalex.org/${dbWork.id}`, // Return full URL for compatibility
@@ -116,7 +134,7 @@ export async function GET(
         open_access: openalexData?.open_access ?? { is_oa: dbWork.is_oa, oa_status: dbWork.oa_status, oa_url: dbWork.oa_url },
         primary_location: openalexData?.primary_location ?? null,
         locations: openalexData?.locations ?? [],
-        authorships: openalexData?.authorships ?? [],
+        authorships: authorships ?? [],
         topics: openalexData?.topics ?? [],
         related_works: openalexData?.related_works ?? [],
         referenced_works: openalexData?.referenced_works ?? [],

@@ -45,6 +45,62 @@ export function convertOpenAlexToPaper(paper: openalex.OpenAlexPaper): DBPaper {
 }
 
 /**
+ * Transform a raw works table row into a DBPaper object
+ * Flattens openalex_data fields to top level for component compatibility
+ *
+ * The works table stores OpenAlex data in a JSONB field called openalex_data,
+ * but components expect fields like authorships, topics at the top level.
+ */
+export function transformWorkToDBPaper(work: any): DBPaper {
+  if (!work) return work;
+
+  const openalexData = work.openalex_data || {};
+
+  // Reconstruct abstract if needed
+  const abstract = work.abstract ||
+    (openalexData.abstract_inverted_index
+      ? reconstructAbstractFromInvertedIndex(openalexData.abstract_inverted_index)
+      : '');
+
+  // Start with openalex_data as base, then override with explicit fields
+  return {
+    // Spread openalex_data first so our explicit fields override it
+    ...openalexData,
+
+    // Top-level fields from works table (override openalex_data)
+    id: work.id,
+    doi: work.doi,
+    title: work.title,
+    abstract,
+    publication_date: work.publication_date,
+    publication_year: work.publication_year,
+    type: work.type || openalexData.type,
+    language: work.language || openalexData.language,
+    cited_by_count: work.cited_by_count ?? openalexData.cited_by_count ?? 0,
+    is_retracted: work.is_retracted ?? openalexData.is_retracted ?? false,
+    is_oa: work.is_oa ?? openalexData.is_oa ?? false,
+    oa_status: work.oa_status || openalexData.oa_status,
+    pdf_url: work.pdf_url || openalexData.best_oa_location?.pdf_url,
+
+    // Flatten from openalex_data - these are critical for component rendering
+    authorships: openalexData.authorships || [],
+    topics: openalexData.topics || [],
+    concepts: openalexData.concepts || [],
+    primary_location: openalexData.primary_location || null,
+    best_oa_location: openalexData.best_oa_location || null,
+    locations: openalexData.locations || [],
+    referenced_works: openalexData.referenced_works || [],
+    related_works: openalexData.related_works || [],
+
+    // Additional OpenAlex fields that components may use
+    display_name: openalexData.display_name || work.title,
+    ids: openalexData.ids || {},
+    biblio: openalexData.biblio || {},
+    open_access: openalexData.open_access || {},
+  } as DBPaper;
+}
+
+/**
  * Fetch papers from OpenAlex by category with pagination support
  * Note: OpenAlex doesn't have category filtering like arXiv, so we search by keywords
  */

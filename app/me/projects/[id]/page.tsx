@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { ArrowLeft } from 'lucide-react';
 import ProjectDetailContent from '@/components/ProjectDetailContent';
 import PublishButton from '@/components/PublishButton';
-import { DBPaper } from '@/lib/papers';
+import { DBPaper, transformWorkToDBPaper, fetchById } from '@/lib/papers';
 
 interface ProjectWork {
   work_id: string;
@@ -49,7 +49,29 @@ export default async function ProjectDetailPage({
     .eq('project_id', params.id)
     .order('added_at', { ascending: false });
 
-  const papers = (projectWorks as ProjectWork[] | null)?.map(pw => pw.works).filter(Boolean) || [];
+  // Transform works to DBPaper format (flattens openalex_data for component compatibility)
+  // For papers missing openalex_data (legacy data), fetch fresh data from OpenAlex
+  const transformedPapers = (projectWorks as ProjectWork[] | null)
+    ?.map(pw => pw.works ? transformWorkToDBPaper(pw.works) : null)
+    .filter(Boolean) as DBPaper[] || [];
+
+  // Check for papers with missing authorships and refetch them
+  const papers = await Promise.all(
+    transformedPapers.map(async (paper) => {
+      // If authorships is empty, the paper might be missing openalex_data - refetch it
+      if (!paper.authorships || paper.authorships.length === 0) {
+        try {
+          const freshPaper = await fetchById(paper.id);
+          if (freshPaper && freshPaper.authorships?.length > 0) {
+            return freshPaper;
+          }
+        } catch (error) {
+          console.error(`Failed to refetch paper ${paper.id}:`, error);
+        }
+      }
+      return paper;
+    })
+  );
 
   return (
     <div className="mx-auto px-4 py-6 max-w-full w-full">
