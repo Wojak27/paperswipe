@@ -338,7 +338,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     // Show PDF viewer for project papers
     return (
       <PDFCacheProvider>
-        <PaperPdfViewer paper={selectedPaper} />
+        <PaperPdfViewer paper={selectedPaper} autoLoadPdf={false} />
       </PDFCacheProvider>
     );
   };
@@ -527,6 +527,8 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
             onOpenTagSelector={handleOpenTagSelector}
             onDelete={handleDelete}
             deletingPaper={deletingPaper}
+            hideProjectActions
+            hideTimeRemaining
           />
         )}
           </div>
@@ -820,7 +822,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
                 ) : (
                   // PDF view
                   <PDFCacheProvider>
-                    <PaperPdfViewer paper={selectedPaper!} />
+                    <PaperPdfViewer paper={selectedPaper!} autoLoadPdf={false} />
                   </PDFCacheProvider>
                 )}
               </div>
@@ -882,6 +884,8 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
             onOpenTagSelector={handleOpenTagSelector}
             onDelete={handleDelete}
             deletingPaper={deletingPaper}
+            hideProjectActions
+            hideTimeRemaining
           />
         }
         mobileButtonLabel="Papers"

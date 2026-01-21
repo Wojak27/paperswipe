@@ -33,11 +33,6 @@ export function generateBadges(paper: Paper): Badge[] {
     badges.push({ text: 'Has Code', variant: 'code' });
   }
 
-  // "Long Read" badge - if abstract is longer than 500 characters
-  if (paper.abstract && paper.abstract.length > 500) {
-    badges.push({ text: 'Long Read', variant: 'long' });
-  }
-
   // Limit to 3 badges max
   return badges.slice(0, 3);
 }

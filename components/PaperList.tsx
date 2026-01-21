@@ -14,6 +14,10 @@ interface PaperListProps {
   onDelete: (paper: UserSavedDBPaper) => void;
   deletingPaper: string | null;
   className?: string;
+  /** Hide project/bookmark buttons and time info (for project paper listing) */
+  hideProjectActions?: boolean;
+  /** Hide time remaining info (for both hot and project views) */
+  hideTimeRemaining?: boolean;
 }
 
 export default function PaperList({
@@ -27,6 +31,8 @@ export default function PaperList({
   onDelete,
   deletingPaper,
   className = '',
+  hideProjectActions = false,
+  hideTimeRemaining = false,
 }: PaperListProps) {
   return (
     <div className={`h-full overflow-y-auto p-4 space-y-3 ${className}`}>
@@ -42,6 +48,8 @@ export default function PaperList({
           onOpenTagSelector={onOpenTagSelector}
           onDelete={onDelete}
           deletingPaper={deletingPaper}
+          hideProjectActions={hideProjectActions}
+          hideTimeRemaining={hideTimeRemaining}
         />
       ))}
     </div>

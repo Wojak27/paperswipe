@@ -284,12 +284,13 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
             onOpenTagSelector={handleOpenTagSelector}
             onDelete={handleDelete}
             deletingPaper={deletingPaper}
+            hideTimeRemaining
           />
         }
         rightContent={
           selectedPaper ? (
             <PDFCacheProvider key={selectedPaper.id}>
-              <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper} />
+              <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper} autoLoadPdf={false} />
             </PDFCacheProvider>
           ) : (
             <div className="flex items-center justify-center h-full text-muted-foreground">
@@ -313,6 +314,7 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
             onOpenTagSelector={handleOpenTagSelector}
             onDelete={handleDelete}
             deletingPaper={deletingPaper}
+            hideTimeRemaining
           />
         }
         mobileButtonLabel="Papers"

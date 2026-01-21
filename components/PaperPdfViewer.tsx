@@ -2,19 +2,23 @@
 
 import { useState, useEffect } from 'react';
 import PdfViewer from './PdfViewer';
-import { Loader2, FileText, Users, Calendar } from 'lucide-react';
+import { Loader2, FileText, Users, Calendar, ExternalLink } from 'lucide-react';
+import { Button } from './ui/button';
 import { DBPaper } from '@/lib/papers';
 
 interface PaperPdfViewerProps {
   paper: DBPaper;
+  /** Whether to auto-load the PDF. Defaults to true */
+  autoLoadPdf?: boolean;
 }
 
 function getStorageUrl(path: string) {
   return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/papers/${path}`;
 }
 
-export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
-  const [isLoading, setIsLoading] = useState(true);
+export default function PaperPdfViewer({ paper, autoLoadPdf = true }: PaperPdfViewerProps) {
+  const [isLoading, setIsLoading] = useState(autoLoadPdf);
+  const [shouldLoadPdf, setShouldLoadPdf] = useState(autoLoadPdf);
   const [showMetadata, setShowMetadata] = useState(true);
   const [alwaysShowMetadata, setAlwaysShowMetadata] = useState(false);
 
@@ -127,8 +131,8 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
                 </label>
               </div>
 
-              {/* Loading indicator */}
-              {isLoading && (
+              {/* Loading indicator - only show when actually loading PDF */}
+              {isLoading && shouldLoadPdf && (
                 <div className="flex items-center gap-2 mb-4 text-primary">
                   <Loader2 className="h-5 w-5 animate-spin" />
                   <span className="font-medium">Loading PDF...</span>
@@ -197,15 +201,46 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
             </div>
           )}
 
-          <PdfViewer
-            key={`${paper.id}-${retryCount}`}
-            pdfUrl={pdfUrl ||""}
-            paperAbsUrl={getFallbackUrl()}
-            originalPdfUrl={paper.best_oa_location?.pdf_url || ""}
-            className="w-full"
-            onLoadSuccess={handleLoadSuccess}
-            onRetry={handleRetry}
-          />
+          {shouldLoadPdf ? (
+            <PdfViewer
+              key={`${paper.id}-${retryCount}`}
+              pdfUrl={pdfUrl ||""}
+              paperAbsUrl={getFallbackUrl()}
+              originalPdfUrl={paper.best_oa_location?.pdf_url || ""}
+              className="w-full"
+              onLoadSuccess={handleLoadSuccess}
+              onRetry={handleRetry}
+            />
+          ) : (
+            <div className="w-full flex flex-col items-center justify-center gap-4 py-8 bg-muted/20 rounded-lg border border-border">
+              <p className="text-sm text-muted-foreground">PDF preview not loaded</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  onClick={() => {
+                    setShouldLoadPdf(true);
+                    setIsLoading(true);
+                  }}
+                  variant="default"
+                  size="sm"
+                >
+                  Load PDF
+                </Button>
+                {paper.best_oa_location?.pdf_url && (
+                  <Button asChild variant="outline" size="sm">
+                    <a
+                      href={paper.best_oa_location.pdf_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="gap-1.5"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      Open PDF Source
+                    </a>
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

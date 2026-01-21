@@ -18,6 +18,10 @@ interface PaperListItemProps {
   onOpenTagSelector: (paper: UserSavedDBPaper) => void;
   onDelete: (paper: UserSavedDBPaper) => void;
   deletingPaper: string | null;
+  /** Hide project/bookmark buttons and time info (for project paper listing) */
+  hideProjectActions?: boolean;
+  /** Hide time remaining info (for both hot and project views) */
+  hideTimeRemaining?: boolean;
 }
 
 export default function PaperListItem({
@@ -30,6 +34,8 @@ export default function PaperListItem({
   onOpenTagSelector,
   onDelete,
   deletingPaper,
+  hideProjectActions = false,
+  hideTimeRemaining = false,
 }: PaperListItemProps) {
   const badges = generateBadges(paper);
 
@@ -66,8 +72,8 @@ export default function PaperListItem({
           <TagList tags={paper.tags} size="sm" maxTags={3} />
         )}
 
-        {/* Time remaining - only show if saved_at exists */}
-        {paper.saved_at && (
+        {/* Time remaining - only show if saved_at exists and not hidden */}
+        {paper.saved_at && !hideTimeRemaining && (
           <div className="flex items-center gap-2 text-xs">
             <span className="text-muted-foreground">Saved {timeAgo(paper.saved_at)}</span>
             <span>•</span>
@@ -80,17 +86,19 @@ export default function PaperListItem({
 
       {/* Action buttons */}
       <div className="flex flex-wrap gap-1.5 pt-1" onClick={(e) => e.stopPropagation()}>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => onAddToProject(paper)}
-          className="h-7 px-2 gap-1"
-          title="Add to Project"
-        >
-          <FolderPlus className="h-3 w-3" />
-          <span className="text-xs">Project</span>
-        </Button>
-        {onAddToBookmarks && (
+        {!hideProjectActions && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onAddToProject(paper)}
+            className="h-7 px-2 gap-1"
+            title="Add to Project"
+          >
+            <FolderPlus className="h-3 w-3" />
+            <span className="text-xs">Project</span>
+          </Button>
+        )}
+        {!hideProjectActions && onAddToBookmarks && (
           <Button
             size="sm"
             variant="outline"

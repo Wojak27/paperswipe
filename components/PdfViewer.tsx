@@ -235,8 +235,7 @@ export default function PdfViewer({
     return (
       <div className={`flex flex-col items-center justify-center gap-4 bg-muted/20 p-8 rounded-lg ${className}`}>
         <div className="flex flex-col items-center gap-2">
-          <p className="text-sm text-destructive font-medium flex items-center gap-2">
-            <span className="bg-destructive/10 p-1 rounded-full"><Loader2 className="w-4 h-4 text-destructive" /></span>
+          <p className="text-sm text-destructive font-medium">
             Failed to load PDF preview
           </p>
           <p className="text-xs text-muted-foreground text-center max-w-xs">
