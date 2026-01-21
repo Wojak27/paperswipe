@@ -13,6 +13,7 @@ import PaperList from './PaperList';
 import { UserTag } from '@/lib/types/tags';
 import SwappableResizableLayout from './SwappableResizableLayout';
 import { UserSavedDBPaper } from './HotPapersList';
+import ConfirmDeleteDialog from './ConfirmDeleteDialog';
 
 interface HotPapersDetailViewProps {
   papers: UserSavedDBPaper[];
@@ -26,6 +27,8 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
   const [selectedPaperForTags, setSelectedPaperForTags] = useState<UserSavedDBPaper | null>(null);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [paperToDelete, setPaperToDelete] = useState<UserSavedDBPaper | null>(null);
   const { showToast} = useToast();
   const { setQuota } = useQuotaStore();
   const { layout, swapLayout } = useLayoutPreference();
@@ -86,15 +89,18 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
     }
   };
 
-  const handleDelete = async (paper: UserSavedDBPaper) => {
-    if (!confirm('Remove this paper from Hot? This cannot be undone.')) {
-      return;
-    }
+  const handleDelete = (paper: UserSavedDBPaper) => {
+    setPaperToDelete(paper);
+    setShowDeleteDialog(true);
+  };
 
-    setDeletingPaper(paper.id);
+  const confirmDelete = async () => {
+    if (!paperToDelete) return;
+
+    setDeletingPaper(paperToDelete.id);
 
     try {
-      const response = await fetch(`/api/interactions/${paper.id}`, {
+      const response = await fetch(`/api/interactions/${paperToDelete.id}`, {
         method: 'DELETE',
       });
 
@@ -107,9 +113,9 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
 
         // Remove paper from UI
         setPapers(prev => {
-          const updated = prev.filter(p => p.id !== paper.id);
+          const updated = prev.filter(p => p.id !== paperToDelete.id);
           // If deleted paper was selected, select the first paper
-          if (selectedPaper?.id === paper.id) {
+          if (selectedPaper?.id === paperToDelete.id) {
             setSelectedPaper(updated[0] || null);
           }
           return updated;
@@ -131,6 +137,7 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
       showToast({ message: 'Failed to remove', type: 'error' });
     } finally {
       setDeletingPaper(null);
+      setPaperToDelete(null);
     }
   };
 
@@ -343,6 +350,15 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
           paperTitle={selectedPaperForTags.title}
         />
       )}
+
+      <ConfirmDeleteDialog
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+        onConfirm={confirmDelete}
+        title="Remove from Hot?"
+        description="This paper will be removed from your Hot list. This action cannot be undone."
+        confirmText="Remove"
+      />
     </>
   );
 }

@@ -13,6 +13,7 @@ import PaperList from './PaperList';
 import { UserTag } from '@/lib/types/tags';
 import SwappableResizableLayout from './SwappableResizableLayout';
 import { UserSavedDBPaper } from './HotPapersList';
+import ConfirmDeleteDialog from './ConfirmDeleteDialog';
 
 interface SavedPapersViewProps {
   papers: UserSavedDBPaper[];
@@ -27,6 +28,8 @@ export default function SavedPapersView({ papers: initialPapers, type }: SavedPa
   const [selectedPaperForTags, setSelectedPaperForTags] = useState<UserSavedDBPaper | null>(null);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [paperToDelete, setPaperToDelete] = useState<UserSavedDBPaper | null>(null);
   const { showToast } = useToast();
   const { setQuota } = useQuotaStore();
   const { layout, swapLayout } = useLayoutPreference();
@@ -87,16 +90,18 @@ export default function SavedPapersView({ papers: initialPapers, type }: SavedPa
     }
   };
 
-  const handleDelete = async (paper: UserSavedDBPaper) => {
-    const message = type === 'hot' ? 'Remove this paper from Hot? This cannot be undone.' : 'Remove this bookmark? This cannot be undone.';
-    if (!confirm(message)) {
-      return;
-    }
+  const handleDelete = (paper: UserSavedDBPaper) => {
+    setPaperToDelete(paper);
+    setShowDeleteDialog(true);
+  };
 
-    setDeletingPaper(paper.id);
+  const confirmDelete = async () => {
+    if (!paperToDelete) return;
+
+    setDeletingPaper(paperToDelete.id);
 
     try {
-      const response = await fetch(`/api/interactions/${paper.id}`, {
+      const response = await fetch(`/api/interactions/${paperToDelete.id}`, {
         method: 'DELETE',
       });
 
@@ -109,9 +114,9 @@ export default function SavedPapersView({ papers: initialPapers, type }: SavedPa
 
         // Remove paper from UI
         setPapers(prev => {
-          const updated = prev.filter(p => p.id !== paper.id);
+          const updated = prev.filter(p => p.id !== paperToDelete.id);
           // If deleted paper was selected, select the first paper
-          if (selectedPaper?.id === paper.id) {
+          if (selectedPaper?.id === paperToDelete.id) {
             setSelectedPaper(updated[0] || null);
           }
           return updated;
@@ -133,6 +138,7 @@ export default function SavedPapersView({ papers: initialPapers, type }: SavedPa
       showToast({ message: 'Failed to remove', type: 'error' });
     } finally {
       setDeletingPaper(null);
+      setPaperToDelete(null);
     }
   };
 
@@ -291,12 +297,13 @@ export default function SavedPapersView({ papers: initialPapers, type }: SavedPa
             onOpenTagSelector={handleOpenTagSelector}
             onDelete={handleDelete}
             deletingPaper={deletingPaper}
+            hideTimeRemaining={type === 'bookmark'}
           />
         }
         rightContent={
           selectedPaper ? (
             <PDFCacheProvider key={selectedPaper.id}>
-              <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper} />
+              <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper} autoLoadPdf={false} />
             </PDFCacheProvider>
           ) : (
             <div className="flex items-center justify-center h-full text-muted-foreground">
@@ -320,6 +327,7 @@ export default function SavedPapersView({ papers: initialPapers, type }: SavedPa
             onOpenTagSelector={handleOpenTagSelector}
             onDelete={handleDelete}
             deletingPaper={deletingPaper}
+            hideTimeRemaining={type === 'bookmark'}
           />
         }
         mobileButtonLabel="Papers"
@@ -348,6 +356,18 @@ export default function SavedPapersView({ papers: initialPapers, type }: SavedPa
           paperTitle={selectedPaperForTags.title}
         />
       )}
+
+      <ConfirmDeleteDialog
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+        onConfirm={confirmDelete}
+        title={type === 'hot' ? 'Remove from Hot?' : 'Remove bookmark?'}
+        description={type === 'hot'
+          ? 'This paper will be removed from your Hot list. This action cannot be undone.'
+          : 'This paper will be removed from your bookmarks. This action cannot be undone.'
+        }
+        confirmText="Remove"
+      />
     </>
   );
 }

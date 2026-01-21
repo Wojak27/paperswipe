@@ -25,6 +25,7 @@ import ProjectNotes from './ProjectNotes';
 import ExportDropdown from './ExportDropdown';
 import { DBPaper } from '@/lib/papers';
 import { UserSavedDBPaper } from './HotPapersList';
+import ConfirmDeleteDialog from './ConfirmDeleteDialog';
 
 interface ProjectDetailContentProps {
   projectId: string;
@@ -99,6 +100,8 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   const [showTagSelector, setShowTagSelector] = useState(false);
   const [selectedPaperForTags, setSelectedPaperForTags] = useState<UserSavedDBPaper | null>(null);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [paperToDelete, setPaperToDelete] = useState<UserSavedDBPaper | null>(null);
   const [sidePanelView, setSidePanelView] = useState<'info' | 'pdf'>('info');
   const [timeBasedLayout, setTimeBasedLayout] = useState(false);
   const [selectedCitationCount, setSelectedCitationCount] = useState<number | undefined>(undefined);
@@ -232,22 +235,25 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     setShowTagSelector(true);
   };
 
-  const handleDelete = async (paper: UserSavedDBPaper) => {
-    if (!confirm('Remove this paper from the project? This cannot be undone.')) {
-      return;
-    }
+  const handleDelete = (paper: UserSavedDBPaper) => {
+    setPaperToDelete(paper);
+    setShowDeleteDialog(true);
+  };
 
-    setDeletingPaper(paper.id);
+  const confirmDelete = async () => {
+    if (!paperToDelete) return;
+
+    setDeletingPaper(paperToDelete.id);
 
     try {
-      const response = await fetch(`/api/projects/${projectId}/papers/${paper.id}`, {
+      const response = await fetch(`/api/projects/${projectId}/papers/${paperToDelete.id}`, {
         method: 'DELETE',
       });
 
       if (response.ok) {
         // Remove paper from UI
         setPapers(prev => {
-          const updated = prev.filter(p => p.id !== paper.id);
+          const updated = prev.filter(p => p.id !== paperToDelete.id);
           // Select the first paper if available
           setSelectedPaper(updated[0] || null);
           return updated;
@@ -262,6 +268,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
       showToast({ message: 'Failed to remove paper', type: 'error' });
     } finally {
       setDeletingPaper(null);
+      setPaperToDelete(null);
     }
   };
 
@@ -914,6 +921,15 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
             );
           }
         }}
+      />
+
+      <ConfirmDeleteDialog
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+        onConfirm={confirmDelete}
+        title="Remove from project?"
+        description="This paper will be removed from this project. This action cannot be undone."
+        confirmText="Remove"
       />
     </div>
   );
