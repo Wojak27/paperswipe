@@ -24,12 +24,12 @@ export async function GET(request: NextRequest) {
 
     // Get total interactions
     const { count: totalInteractions } = await supabase
-      .from('interactions')
+      .from('work_interactions')
       .select('*', { count: 'exact', head: true });
 
     // Get interactions by type
     const { data: interactions } = await supabase
-      .from('interactions')
+      .from('work_interactions')
       .select('action');
 
     const hotCount = interactions?.filter(i => i.action === 'hot').length || 0;
@@ -66,7 +66,7 @@ export async function GET(request: NextRequest) {
       .gte('created_at', sevenDaysAgo.toISOString());
 
     const { count: interactionsLast7Days } = await supabase
-      .from('interactions')
+      .from('work_interactions')
       .select('*', { count: 'exact', head: true })
       .gte('created_at', sevenDaysAgo.toISOString());
 

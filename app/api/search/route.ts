@@ -46,12 +46,12 @@ export async function POST(request: NextRequest) {
 
       // Get ALL interactions (papers user has swiped) - permanent exclusion
       const { data: interactions } = await supabase
-        .from('interactions')
-        .select('paper_id')
+        .from('work_interactions')
+        .select('work_id')
         .eq('user_id', user.id);
 
       const impressionIds = impressions?.map(i => i.paper_id) || [];
-      const interactionIds = interactions?.map(i => i.paper_id) || [];
+      const interactionIds = interactions?.map(i => i.work_id) || [];
 
       // Merge both lists - exclude papers shown today OR interacted with ever
       seenPaperIds = [...new Set([...impressionIds, ...interactionIds])];
@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
         const dbSortColumn = sortBy === 'date' ? 'published_at' : 'citation_count';
 
         const { data: dbPapers, error: dbError } = await supabase
-          .from('papers')
+          .from('works')
           .select('*')
           .or(`title.ilike.%${query}%,abstract.ilike.%${query}%`)
           .order(dbSortColumn, { ascending: false })
@@ -196,35 +196,40 @@ export async function POST(request: NextRequest) {
     // Proactively store all papers in database for SEO (before filtering)
     if (papers && papers.length > 0) {
       try {
-        // Map papers to DB schema
-        const dbPapers = papers.map(p => {
+        // Map papers to works table schema
+        const dbWorks = papers.map(p => {
           // Safe extraction of PDF URL
           const pdf_url = p.open_access?.oa_url || p.primary_location?.pdf_url || p.best_oa_location?.pdf_url || '';
 
-          // Extract categories from topics
-          const categories = p.topics?.map((t: any) => t.display_name) || [];
+          // Extract short ID from full OpenAlex URL
+          const shortId = p.id.replace(/^https:\/\/openalex\.org\//, '');
 
           return {
-            id: p.id,
-            version: 1, // Default version
+            id: shortId,
+            doi: p.doi || null,
             title: p.title,
-            abstract: p.abstract || '',
-            authorships: p.authorships || [],
-            categories: categories, // DB expects text[]
-            published_at: p.publication_date || new Date().toISOString(), // Fallback to now if missing? Or null if we relax constraint
-            pdf_url: pdf_url,
-            abs_url: p.id, // Use ID as generic abs url
-            openalex_data: p, // Store full object
-            // Other fields can be defaults or nulls as permitted by schema
+            abstract: p.abstract || null,
+            publication_date: p.publication_date || null,
+            publication_year: p.publication_year || null,
+            type: p.type || null,
+            language: p.language || null,
+            cited_by_count: p.cited_by_count || 0,
+            is_retracted: p.is_retracted || false,
+            is_oa: p.open_access?.is_oa || false,
+            oa_status: p.open_access?.oa_status || null,
+            oa_url: p.open_access?.oa_url || null,
+            pdf_url: pdf_url || null,
+            openalex_data: p,
+            last_updated_at: new Date().toISOString(),
           };
         });
 
-        await supabase.from('papers').upsert(dbPapers, {
+        await supabase.from('works').upsert(dbWorks, {
           onConflict: 'id',
-          ignoreDuplicates: false // Update if exists
+          ignoreDuplicates: true
         });
 
-        console.log(`[SEO] Stored ${papers.length} papers in database for indexing`);
+        console.log(`[SEO] Stored ${papers.length} papers in works table for indexing`);
       } catch (storageError) {
         // Don't fail the request if storage fails, just log it
         console.error('[SEO] Failed to store papers:', storageError);

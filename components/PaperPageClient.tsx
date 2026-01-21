@@ -205,6 +205,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
         body: JSON.stringify({
           paperId: paper.id,
           action: 'hot',
+          paper: paper,
         }),
       });
 

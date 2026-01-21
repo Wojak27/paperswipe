@@ -93,14 +93,14 @@ export async function POST(
       );
     }
 
-    // Verify paper exists
-    const { data: paper, error: paperError } = await supabase
-      .from('papers')
+    // Verify work exists
+    const { data: work, error: workError } = await supabase
+      .from('works')
       .select('id')
       .eq('id', paperId)
       .single();
 
-    if (paperError || !paper) {
+    if (workError || !work) {
       return NextResponse.json(
         { error: 'Paper not found' },
         { status: 404 }

@@ -15,7 +15,7 @@ export async function GET() {
 
   // Count hot interactions from the last 24 hours
   const { count, error } = await supabase
-    .from('interactions')
+    .from('work_interactions')
     .select('*', { count: 'exact', head: true })
     .eq('user_id', user.id)
     .eq('action', 'hot')

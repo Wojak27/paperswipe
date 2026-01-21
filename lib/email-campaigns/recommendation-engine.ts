@@ -89,48 +89,61 @@ export class RecommendationEngine {
     }
   }
 
-  // Get candidate papers based on user profile
+  // Get candidate works based on user profile
   private async getCandidatePapers(userProfile: UserInterestProfile): Promise<any[]> {
     const supabase = await this.supabase;
 
-    // Get papers from the last 30 days that match user's categories
+    // Get works from the last 30 days that match user's categories
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-    // First, try to get papers the user hasn't interacted with
+    // First, try to get works the user hasn't interacted with
     const { data: userInteractions } = await supabase
-      .from('paper_interactions')
-      .select('paper_id')
+      .from('work_interactions')
+      .select('work_id')
       .eq('user_id', userProfile.userId);
 
-    const interactedPaperIds = userInteractions?.map(i => i.paper_id) || [];
+    const interactedWorkIds = userInteractions?.map(i => i.work_id) || [];
 
     let query = supabase
-      .from('papers')
-      .select('id, title, abstract, authors, categories, arxiv_id, published_at')
-      .gte('published_at', thirtyDaysAgo.toISOString())
-      .order('published_at', { ascending: false })
+      .from('works')
+      .select('id, title, abstract, publication_date, openalex_data')
+      .gte('publication_date', thirtyDaysAgo.toISOString())
+      .order('publication_date', { ascending: false })
       .limit(100);
 
-    // Filter out papers user has already interacted with
-    if (interactedPaperIds.length > 0) {
-      query = query.not('id', 'in', `(${interactedPaperIds.join(',')})`);
+    // Filter out works user has already interacted with
+    if (interactedWorkIds.length > 0) {
+      query = query.not('id', 'in', `(${interactedWorkIds.join(',')})`);
     }
 
-    const { data: papers, error } = await query;
+    const { data: works, error } = await query;
 
-    if (error || !papers) {
-      console.error('Error fetching candidate papers:', error);
+    if (error || !works) {
+      console.error('Error fetching candidate works:', error);
       return [];
     }
 
-    // Filter papers that match user's categories or keywords
-    const filtered = papers.filter(paper => {
-      const paperCategories = paper.categories || [];
-      const paperText = `${paper.title} ${paper.abstract || ''}`.toLowerCase();
+    // Extract authors and categories from openalex_data and filter
+    const enrichedWorks = works.map(work => {
+      const openalexData = work.openalex_data as any;
+      const authors = openalexData?.authorships?.map((a: any) => a.author?.display_name).filter(Boolean) || [];
+      const topics = openalexData?.topics?.map((t: any) => t.display_name) || [];
+      return {
+        ...work,
+        authors,
+        categories: topics,
+        arxiv_id: null, // OpenAlex works don't have arXiv IDs directly
+      };
+    });
 
-      // Match categories
-      const categoryMatch = paperCategories.some((cat: string) =>
+    // Filter works that match user's categories or keywords
+    const filtered = enrichedWorks.filter(work => {
+      const workCategories = work.categories || [];
+      const workText = `${work.title} ${work.abstract || ''}`.toLowerCase();
+
+      // Match categories/topics
+      const categoryMatch = workCategories.some((cat: string) =>
         userProfile.preferredCategories.some((userCat: string) =>
           cat.toLowerCase().includes(userCat.toLowerCase()) ||
           userCat.toLowerCase().includes(cat.toLowerCase())
@@ -139,26 +152,26 @@ export class RecommendationEngine {
 
       // Match keywords
       const keywordMatch = userProfile.keywords.some(keyword =>
-        paperText.includes(keyword.toLowerCase())
+        workText.includes(keyword.toLowerCase())
       );
 
       return categoryMatch || keywordMatch;
     });
 
-    return filtered.length > 0 ? filtered : papers.slice(0, 50);
+    return filtered.length > 0 ? filtered : enrichedWorks.slice(0, 50);
   }
 
-  // Fallback: Get trending papers when no profile available
+  // Fallback: Get trending works when no profile available
   private async getTrendingPapers(count: number): Promise<RecommendationResult> {
     const supabase = await this.supabase;
 
-    const { data: papers, error } = await supabase
-      .from('papers')
-      .select('id, title, abstract, authors, categories, arxiv_id')
+    const { data: works, error } = await supabase
+      .from('works')
+      .select('id, title, abstract, openalex_data')
       .order('created_at', { ascending: false })
       .limit(count);
 
-    if (error || !papers) {
+    if (error || !works) {
       return {
         recommendations: [],
         tokensUsed: 0,
@@ -166,17 +179,23 @@ export class RecommendationEngine {
       };
     }
 
-    const recommendations: PersonalizedRecommendation[] = papers.map(paper => ({
-      paperId: paper.id,
-      title: paper.title,
-      authors: paper.authors || [],
-      abstract: paper.abstract || '',
-      categories: paper.categories || [],
-      relevanceReason: 'Recently published and trending',
-      keyInsight: 'New research worth exploring',
-      relevanceScore: 7,
-      arxivUrl: paper.arxiv_id ? `https://arxiv.org/abs/${paper.arxiv_id}` : '',
-    }));
+    const recommendations: PersonalizedRecommendation[] = works.map(work => {
+      const openalexData = work.openalex_data as any;
+      const authors = openalexData?.authorships?.map((a: any) => a.author?.display_name).filter(Boolean) || [];
+      const topics = openalexData?.topics?.map((t: any) => t.display_name) || [];
+
+      return {
+        paperId: work.id,
+        title: work.title,
+        authors: authors,
+        abstract: work.abstract || '',
+        categories: topics,
+        relevanceReason: 'Recently published and trending',
+        keyInsight: 'New research worth exploring',
+        relevanceScore: 7,
+        arxivUrl: '', // OpenAlex works may not have direct arXiv URLs
+      };
+    });
 
     return {
       recommendations,

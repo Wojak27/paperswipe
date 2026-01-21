@@ -199,16 +199,16 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
         let filteredPapers = cached.papers;
 
         if (user) {
-          // Get all interactions (papers user has swiped)
+          // Get all interactions (papers user has swiped) from work_interactions table
           const { data: interactions } = await supabase
-            .from('interactions')
-            .select('paper_id')
+            .from('work_interactions')
+            .select('work_id')
             .eq('user_id', user.id);
 
-          const swipedPaperIds = interactions?.map(i => i.paper_id) || [];
+          const swipedWorkIds = interactions?.map(i => i.work_id) || [];
 
           // Filter out swiped papers from cache
-          filteredPapers = cached.papers.filter(p => !swipedPaperIds.includes(p.id));
+          filteredPapers = cached.papers.filter(p => !swipedWorkIds.includes(p.id));
 
           console.log(`[DeckSmartLoader] Filtered ${cached.papers.length - filteredPapers.length} swiped papers from cache`);
         }

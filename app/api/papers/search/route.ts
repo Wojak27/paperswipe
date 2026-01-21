@@ -10,13 +10,13 @@ export async function GET(request: NextRequest) {
     // 1. Stats Request
     if (stats === 'true') {
         const { count, error } = await supabase
-            .from('papers')
+            .from('works')
             .select('*', { count: 'exact', head: true });
 
         if (error) {
             return NextResponse.json({ error: 'Failed to fetch stats' }, { status: 500 });
         }
-        return NextResponse.json({ totalPapers: count });
+        return NextResponse.json({ totalWorks: count });
     }
 
     const query = searchParams.get('q');
@@ -24,19 +24,19 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(parseInt(searchParams.get('limit') || '50'), 100);
 
     if (!query) {
-        // Return recent papers if no query
-        const { data: papers } = await supabase
-            .from('papers')
-            .select('id, title, abstract, authors, categories, published_at, pdf_path')
-            .order('published_at', { ascending: false })
+        // Return recent works if no query
+        const { data: works } = await supabase
+            .from('works')
+            .select('id, title, abstract, publication_date, pdf_url, openalex_data')
+            .order('publication_date', { ascending: false })
             .range(offset, offset + limit - 1);
 
-        return NextResponse.json(papers || []);
+        return NextResponse.json(works || []);
     }
 
-    // Use the new RPC function for search
-    const { data: papers, error } = await supabase
-        .rpc('search_papers_local', {
+    // Use the new RPC function for search (may need to be updated to search_works_local)
+    const { data: works, error } = await supabase
+        .rpc('search_works_local', {
             search_query: query,
             match_count: limit,
             offset_val: offset
@@ -47,5 +47,5 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: 'Search failed' }, { status: 500 });
     }
 
-    return NextResponse.json(papers || []);
+    return NextResponse.json(works || []);
 }

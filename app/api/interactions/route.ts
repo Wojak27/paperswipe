@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createClient as createServiceClient } from '@supabase/supabase-js';
 import { incrementRightQuota, incrementBookmarkQuota, getUserQuota } from '@/lib/quota';
 import { updateStreak, getUserStreak } from '@/lib/streaks';
 
@@ -53,40 +54,76 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // First, ensure the paper exists in the database
+    // Extract short ID from full OpenAlex URL
+    const shortId = paperId.replace(/^https:\/\/openalex\.org\//, '');
+
+    // Use service role client to bypass RLS for works table (requires service_role for writes)
+    const supabaseAdmin = createServiceClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      { auth: { persistSession: false } }
+    );
+
+    // First, ensure the work exists in the database
     if (paper) {
-      const { error: paperError } = await supabase
-        .from('papers')
+      const { error: workError } = await supabaseAdmin
+        .from('works')
         .upsert({
-          id: paper.id,
-          version: paper.version || 1,
+          id: shortId,
+          doi: paper.doi || null,
           title: paper.title || 'Untitled',
-          abstract: paper.abstract || '',
-          authorships: paper.authorships || [],
-          categories: paper.categories || [],
-          published_at: paper.publication_date || new Date().toISOString(), // Correct property is publication_date
-          pdf_url: paper.pdf_url || paper.open_access?.oa_url || '',
-          abs_url: paper.abs_url || paper.id,
-          code_url: paper.code_url || null,
-          preview_url: paper.preview_url || null,
+          abstract: paper.abstract || null,
+          publication_date: paper.publication_date || null,
+          publication_year: paper.publication_year || null,
+          type: paper.type || null,
+          language: paper.language || null,
+          cited_by_count: paper.cited_by_count || 0,
+          is_retracted: paper.is_retracted || false,
+          is_oa: paper.open_access?.is_oa || false,
+          oa_status: paper.open_access?.oa_status || null,
+          oa_url: paper.open_access?.oa_url || null,
+          pdf_url: paper.primary_location?.pdf_url || paper.open_access?.oa_url || null,
           openalex_data: paper,
+          last_updated_at: new Date().toISOString(),
         }, {
-          onConflict: 'id', // Don't overwrite if paper already exists
+          onConflict: 'id',
           ignoreDuplicates: true,
         });
 
-      if (paperError) {
-        console.error('Error upserting paper:', paperError);
-        // Continue anyway - paper might already exist
+      if (workError) {
+        console.error('Error upserting work:', workError);
+        // Continue anyway - work might already exist
       }
+
+      // Extract authors, sources, references, and related works to populate junction tables
+      // These functions are idempotent (use ON CONFLICT DO NOTHING)
+      await supabaseAdmin.rpc('extract_work_authors', {
+        p_work_id: shortId,
+        p_openalex_data: paper
+      });
+
+      await supabaseAdmin.rpc('extract_work_sources', {
+        p_work_id: shortId,
+        p_openalex_data: paper
+      });
+
+      await supabaseAdmin.rpc('extract_work_references', {
+        p_work_id: shortId,
+        p_openalex_data: paper
+      });
+
+      await supabaseAdmin.rpc('extract_work_related', {
+        p_work_id: shortId,
+        p_openalex_data: paper
+      });
     }
 
-    // Upsert interaction (last action wins)
+    // Upsert interaction (last action wins) - use new work_interactions table
     const { error: interactionError } = await supabase
-      .from('interactions')
+      .from('work_interactions')
       .upsert({
         user_id: user.id,
-        paper_id: paperId,
+        work_id: shortId,
         action,
         created_at: new Date().toISOString(),
       });

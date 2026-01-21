@@ -717,6 +717,95 @@ export async function fetchById(workId: string): Promise<OpenAlexPaper | null> {
 }
 
 /**
+ * Fetch a single paper by arXiv ID (e.g., "2012.13391")
+ *
+ * OpenAlex does NOT support direct arXiv ID lookups (only DOI, MAG, PMID, PMCID).
+ * However, arXiv assigns DOIs in format: 10.48550/arxiv.YYMM.NNNNN
+ * We use this DOI to look up the paper.
+ */
+export async function fetchByArxivId(arxivId: string): Promise<OpenAlexPaper | null> {
+  if (!arxivId?.trim()) return null;
+
+  // Clean the arXiv ID (remove any version suffix like v1, v2)
+  const cleanArxivId = arxivId.replace(/v\d+$/, '');
+
+  // arXiv DOI format: 10.48550/arxiv.YYMM.NNNNN
+  const arxivDoi = `10.48550/arxiv.${cleanArxivId}`;
+
+  // Method 1: Direct lookup by arXiv DOI (most reliable)
+  try {
+    const url = buildOpenAlexUrl(`/works/https://doi.org/${arxivDoi}`);
+    console.log(`[OpenAlex] Fetching by arXiv DOI: ${url}`);
+
+    const response = await fetchWithRetry(url);
+
+    if (response.ok) {
+      const work = await response.json();
+      console.log(`[OpenAlex] Found paper for arXiv ${arxivId}: ${work.title}`);
+      return work;
+    }
+
+    if (response.status !== 404) {
+      const errorText = await response.text();
+      console.error(`[OpenAlex] API error for arXiv DOI ${arxivDoi}: ${response.status} - ${errorText}`);
+    }
+  } catch (error) {
+    console.error(`[OpenAlex] DOI lookup failed for arXiv ${arxivId}:`, error);
+  }
+
+  // Method 2: Filter by DOI
+  try {
+    const filterUrl = buildOpenAlexUrl('/works', {
+      filter: `doi:https://doi.org/${arxivDoi}`,
+      per_page: 1,
+    });
+    console.log(`[OpenAlex] Fetching by arXiv DOI filter: ${filterUrl}`);
+
+    const response = await fetchWithRetry(filterUrl);
+    if (response.ok) {
+      const data = await response.json();
+      if (data.results?.length > 0) {
+        console.log(`[OpenAlex] Found paper for arXiv ${arxivId} via filter: ${data.results[0].title}`);
+        return data.results[0];
+      }
+    }
+  } catch (error) {
+    console.error(`[OpenAlex] Filter lookup failed for arXiv ${arxivId}:`, error);
+  }
+
+  // Method 3: Search with indexed_in:arxiv filter
+  try {
+    const searchUrl = buildOpenAlexUrl('/works', {
+      search: cleanArxivId,
+      filter: 'indexed_in:arxiv',
+      per_page: 5,
+    });
+    console.log(`[OpenAlex] Searching for arXiv ${arxivId} with indexed_in filter`);
+
+    const response = await fetchWithRetry(searchUrl);
+    if (response.ok) {
+      const data = await response.json();
+      // Look for exact match in locations
+      for (const result of data.results || []) {
+        const hasArxivMatch = result.locations?.some((loc: any) =>
+          loc.id?.includes(cleanArxivId) ||
+          loc.landing_page_url?.includes(cleanArxivId)
+        );
+        if (hasArxivMatch) {
+          console.log(`[OpenAlex] Found paper for arXiv ${arxivId} via search: ${result.title}`);
+          return result;
+        }
+      }
+    }
+  } catch (error) {
+    console.error(`[OpenAlex] Search failed for arXiv ${arxivId}:`, error);
+  }
+
+  console.log(`[OpenAlex] Paper not found for arXiv ID: ${arxivId}`);
+  return null;
+}
+
+/**
  * Fetch multiple papers by OpenAlex IDs (batch)
  */
 export async function fetchByIds(workIds: string[]): Promise<OpenAlexPaper[]> {

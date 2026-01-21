@@ -32,20 +32,20 @@ export async function generateStaticParams() {
   try {
     const supabase = await createClient();
 
-    // Fetch all paper IDs from the database
-    const { data: papers, error } = await supabase
-      .from('papers')
+    // Fetch all work IDs from the database (using short OpenAlex IDs)
+    const { data: works, error } = await supabase
+      .from('works')
       .select('id')
-      .limit(10000); // Fetch up to 10k papers (covers current and future growth)
+      .limit(10000); // Fetch up to 10k works (covers current and future growth)
 
     if (error) {
-      console.error('[Paper Pages] Error fetching papers for static generation:', error);
+      console.error('[Paper Pages] Error fetching works for static generation:', error);
       return [];
     }
 
-    // Return array of params for each paper
-    return papers?.map(paper => ({
-      id: paper.id,
+    // Return array of params for each work (IDs are short format like W2741809807)
+    return works?.map(work => ({
+      id: work.id,
     })) ?? [];
   } catch (error) {
     console.error('[Paper Pages] Error generating static params:', error);

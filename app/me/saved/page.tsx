@@ -28,10 +28,10 @@ export default function SavedPage() {
         // Calculate 24 hours ago for Hot papers expiry
         const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
-        // Get user's interactions
+        // Get user's interactions from work_interactions table
         const { data: interactions } = await supabase
-          .from('interactions')
-          .select('paper_id, action, created_at')
+          .from('work_interactions')
+          .select('work_id, action, created_at')
           .eq('user_id', user.id)
           .in('action', ['hot', 'bookmark'])
           .order('created_at', { ascending: false });
@@ -43,20 +43,20 @@ export default function SavedPage() {
           return;
         }
 
-        const paperIds = interactions.map((i) => i.paper_id);
+        const workIds = interactions.map((i) => i.work_id);
 
-        // Get paper details
-        const { data: papers } = await supabase
-          .from('papers')
+        // Get work details from works table
+        const { data: works } = await supabase
+          .from('works')
           .select('*')
-          .in('id', paperIds);
+          .in('id', workIds);
 
-        const papersMap = new Map(papers?.map((p) => [p.id, p]) || []);
+        const worksMap = new Map(works?.map((w) => [w.id, w]) || []);
 
         // Filter hot papers to last 24 hours only and sort by expiry time (least time remaining first)
         const hotPapers = interactions
           .filter((i) => i.action === 'hot' && i.created_at >= twentyFourHoursAgo)
-          .map((i) => ({ ...papersMap.get(i.paper_id), saved_at: i.created_at }))
+          .map((i) => ({ ...worksMap.get(i.work_id), saved_at: i.created_at }))
           .filter((p) => p.id)
           .sort((a, b) => {
             // Sort by saved_at ascending (oldest first = least time remaining)
@@ -65,11 +65,11 @@ export default function SavedPage() {
 
         const bookmarkedPapers = interactions
           .filter((i) => i.action === 'bookmark')
-          .map((i) => ({ ...papersMap.get(i.paper_id), saved_at: i.created_at }))
+          .map((i) => ({ ...worksMap.get(i.work_id), saved_at: i.created_at }))
           .filter((p) => p.id);
 
-        // Fetch tags for all papers
-        if (paperIds.length > 0) {
+        // Fetch tags for all papers (still uses paper_tags table with work IDs)
+        if (workIds.length > 0) {
           const { data: paperTags } = await supabase
             .from('paper_tags')
             .select(`
@@ -86,9 +86,9 @@ export default function SavedPage() {
               )
             `)
             .eq('user_id', user.id)
-            .in('paper_id', paperIds);
+            .in('paper_id', workIds);
 
-          // Create a map of paper_id to tags
+          // Create a map of work_id to tags
           const tagsMap = new Map<string, UserTag[]>();
           if (paperTags) {
             paperTags.forEach((pt: any) => {

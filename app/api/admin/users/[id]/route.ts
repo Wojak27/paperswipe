@@ -115,7 +115,7 @@ export async function GET(
 
     // Get interaction stats
     const { data: interactions } = await supabase
-      .from('interactions')
+      .from('work_interactions')
       .select('action')
       .eq('user_id', targetUserId);
 

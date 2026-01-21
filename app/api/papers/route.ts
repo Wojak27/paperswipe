@@ -22,15 +22,15 @@ export async function GET(request: NextRequest) {
 
     // 1. Get user's excluded papers (swiped/interacted) to filter them out
     // Note: We perform this filter in-memory after fetching from OpenAlex
-    let excludedPaperIds = new Set<string>();
+    let excludedWorkIds = new Set<string>();
     if (user) {
       const { data: interactions } = await supabase
-        .from('interactions')
-        .select('paper_id')
+        .from('work_interactions')
+        .select('work_id')
         .eq('user_id', user.id);
 
       if (interactions) {
-        interactions.forEach(i => excludedPaperIds.add(i.paper_id));
+        interactions.forEach(i => excludedWorkIds.add(i.work_id));
       }
     }
 
@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
 
       // Filter passed seeds against excluded IDs *before* fetching to save bandwidth?
       // OpenAlex batch fetch is limited, so we paginate the IDs manually
-      const filteredTargetIds = targetIds.filter(id => !excludedPaperIds.has(id));
+      const filteredTargetIds = targetIds.filter(id => !excludedWorkIds.has(id));
 
       // Calculate pagination for the list of IDs
       const pageSize = 20;
@@ -111,7 +111,7 @@ export async function GET(request: NextRequest) {
 
     // 3. Post-processing
     // Filter out excluded papers (if any slipped through or if we didn't pre-filter IDs)
-    papers = papers.filter(p => !excludedPaperIds.has(p.id));
+    papers = papers.filter(p => !excludedWorkIds.has(p.id));
 
     // Convert to Frontend-ready format
     // The frontend expects "DBPaper" which is compatible with OpenAlexPaper, 

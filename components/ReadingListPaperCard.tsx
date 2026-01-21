@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, ExternalLink, FileText, Calendar, Users, Quote } from 'lucide-react';
+import { ChevronDown, ChevronUp, ExternalLink, FileText, Quote } from 'lucide-react';
 import { DBPaper } from '@/lib/papers';
 
 interface ReadingListPaperCardProps {
@@ -24,9 +24,26 @@ function formatDate(dateString: string): string {
 export default function ReadingListPaperCard({ paper }: ReadingListPaperCardProps) {
   const [expanded, setExpanded] = useState(false);
 
-  const authorNames = paper.authorships?.map(a => a?.author?.display_name).filter(Boolean) as string[] || [];
+  // Handle multiple authorship formats:
+  // 1. OpenAlex format: [{author: {display_name: "..."}, raw_author_name: "..."}]
+  // 2. Check for raw_author_name as fallback
+  const authorNames: string[] = (() => {
+    const authorships = paper.authorships;
+    if (!authorships || authorships.length === 0) return [];
+
+    return authorships
+      .map(a => a?.author?.display_name || a?.raw_author_name)
+      .filter(Boolean) as string[];
+  })();
+
   const displayAuthors = expanded ? authorNames : authorNames.slice(0, 3);
   const hasMoreAuthors = !expanded && authorNames.length > 3;
+
+  // Get venue/source from various locations
+  const venue = paper.primary_location?.source?.display_name
+    || paper.best_oa_location?.source?.display_name
+    || paper.locations?.find(l => l.source?.display_name)?.source?.display_name
+    || null;
 
   // Get PDF URL from various locations
   const pdfUrl = paper.primary_location?.pdf_url
@@ -46,47 +63,47 @@ export default function ReadingListPaperCard({ paper }: ReadingListPaperCardProp
         {paper.title}
       </h3>
 
-      {/* Authors */}
+      {/* Authors with date and venue */}
       <div className="text-sm text-muted-foreground mb-3">
-        {displayAuthors.join(', ')}
-        {hasMoreAuthors && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setExpanded(true);
-            }}
-            className="text-primary hover:underline ml-1"
-          >
-            +{authorNames.length - 3} more
-          </button>
-        )}
-        {expanded && authorNames.length > 3 && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setExpanded(false);
-            }}
-            className="text-primary hover:underline ml-1"
-          >
-            show less
-          </button>
+        <span>
+          {displayAuthors.join(', ')}
+          {hasMoreAuthors && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setExpanded(true);
+              }}
+              className="text-primary hover:underline ml-1"
+            >
+              +{authorNames.length - 3} more
+            </button>
+          )}
+          {expanded && authorNames.length > 3 && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setExpanded(false);
+              }}
+              className="text-primary hover:underline ml-1"
+            >
+              show less
+            </button>
+          )}
+        </span>
+        {(paper.publication_date || venue) && (
+          <span className="ml-1">
+            {' '}&bull;{' '}
+            {paper.publication_date && formatDate(paper.publication_date)}
+            {paper.publication_date && venue && ', '}
+            {venue && (
+              <span className="italic">{venue}</span>
+            )}
+          </span>
         )}
       </div>
 
       {/* Metadata row */}
       <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground mb-3">
-        {paper.publication_date && (
-          <span className="flex items-center gap-1">
-            <Calendar className="w-3 h-3" />
-            {formatDate(paper.publication_date)}
-          </span>
-        )}
-        {authorNames.length > 0 && (
-          <span className="flex items-center gap-1">
-            <Users className="w-3 h-3" />
-            {authorNames.length} author{authorNames.length !== 1 ? 's' : ''}
-          </span>
-        )}
         {paper.cited_by_count > 0 && (
           <span className="flex items-center gap-1">
             <Quote className="w-3 h-3" />

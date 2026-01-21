@@ -115,8 +115,6 @@ export async function fetchPapersByArxivCategoryKeywords(
  * Fetch a single paper by ID from OpenAlex
  */
 export async function fetchById(id: string): Promise<DBPaper | null> {
-
-
   try {
     // Try to fetch by ID
     const paper = await openalex.fetchById(id);
@@ -127,6 +125,23 @@ export async function fetchById(id: string): Promise<DBPaper | null> {
     return null;
   } catch (error) {
     console.error(`Error fetching arXiv paper ${id}:`, error);
+    return null;
+  }
+}
+
+/**
+ * Fetch a single paper by arXiv ID from OpenAlex
+ */
+export async function fetchByArxivId(arxivId: string): Promise<DBPaper | null> {
+  try {
+    const paper = await openalex.fetchByArxivId(arxivId);
+    if (paper) {
+      return convertOpenAlexToPaper(paper);
+    }
+
+    return null;
+  } catch (error) {
+    console.error(`Error fetching paper by arXiv ID ${arxivId}:`, error);
     return null;
   }
 }

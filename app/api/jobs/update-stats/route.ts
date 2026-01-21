@@ -5,10 +5,12 @@ import { createClient } from '@/lib/supabase/server';
  * Stats Update Cron Job
  *
  * Runs every 6 hours to update:
- * 1. paper_stats: Aggregate hot/bookmark/skip counts + popularity scores
- * 2. paper_cooccurrence: Co-occurrence matrix for collaborative filtering
+ * 1. work_stats: Aggregate hot/bookmark/skip counts + popularity scores
+ * 2. work_cooccurrence: Co-occurrence matrix for collaborative filtering
  *
  * Vercel cron: Protected by CRON_SECRET header
+ *
+ * NOTE: Uses work_interactions and works tables (not legacy interactions/papers)
  */
 
 export async function GET(request: Request) {
@@ -23,10 +25,10 @@ export async function GET(request: Request) {
   try {
     const supabase = await createClient();
 
-    // Update paper_stats
-    await updatePaperStats(supabase);
+    // Update work_stats
+    await updateWorkStats(supabase);
 
-    // Update paper_cooccurrence
+    // Update work_cooccurrence
     await updateCooccurrence(supabase);
 
     console.log('[Stats Update] Complete');
@@ -45,30 +47,30 @@ export async function GET(request: Request) {
 }
 
 /**
- * Update paper_stats table with aggregated interaction counts and popularity scores
+ * Update work_stats table with aggregated interaction counts and popularity scores
  */
-async function updatePaperStats(supabase: any): Promise<void> {
-  console.log('[Stats Update] Updating paper_stats...');
+async function updateWorkStats(supabase: any): Promise<void> {
+  console.log('[Stats Update] Updating work_stats...');
 
-  // Aggregate interactions per paper
-  const { data: aggregates, error } = await supabase.rpc('aggregate_paper_stats');
+  // Aggregate interactions per work
+  const { data: aggregates, error } = await supabase.rpc('aggregate_work_stats');
 
   if (error) {
     // If RPC doesn't exist, do it manually
     console.log('[Stats Update] Using manual aggregation');
 
     const { data: interactions } = await supabase
-      .from('interactions')
-      .select('paper_id, action, created_at')
-      .order('paper_id');
+      .from('work_interactions')
+      .select('work_id, action, created_at')
+      .order('work_id');
 
     if (!interactions || interactions.length === 0) {
       console.log('[Stats Update] No interactions to aggregate');
       return;
     }
 
-    // Group by paper_id
-    const statsByPaper = new Map<string, {
+    // Group by work_id
+    const statsByWork = new Map<string, {
       hotCount: number;
       bookmarkCount: number;
       skipCount: number;
@@ -76,9 +78,9 @@ async function updatePaperStats(supabase: any): Promise<void> {
     }>();
 
     interactions.forEach((interaction: any) => {
-      const paperId = interaction.paper_id;
-      if (!statsByPaper.has(paperId)) {
-        statsByPaper.set(paperId, {
+      const workId = interaction.work_id;
+      if (!statsByWork.has(workId)) {
+        statsByWork.set(workId, {
           hotCount: 0,
           bookmarkCount: 0,
           skipCount: 0,
@@ -86,7 +88,7 @@ async function updatePaperStats(supabase: any): Promise<void> {
         });
       }
 
-      const stats = statsByPaper.get(paperId)!;
+      const stats = statsByWork.get(workId)!;
 
       if (interaction.action === 'hot') {
         stats.hotCount++;
@@ -102,7 +104,7 @@ async function updatePaperStats(supabase: any): Promise<void> {
 
     // Calculate popularity scores and upsert
     const now = Date.now();
-    const updates = Array.from(statsByPaper.entries()).map(([paperId, stats]) => {
+    const updates = Array.from(statsByWork.entries()).map(([workId, stats]) => {
       // Time-decay: exp(-days_since_last_hot / 2)
       const daysSinceLastHot = stats.lastHotAt
         ? (now - new Date(stats.lastHotAt).getTime()) / (1000 * 60 * 60 * 24)
@@ -112,7 +114,7 @@ async function updatePaperStats(supabase: any): Promise<void> {
       const popularityScore = (stats.hotCount * 2 + stats.bookmarkCount) * recencyDecay;
 
       return {
-        paper_id: paperId,
+        work_id: workId,
         hot_count: stats.hotCount,
         bookmark_count: stats.bookmarkCount,
         skip_count: stats.skipCount,
@@ -127,15 +129,15 @@ async function updatePaperStats(supabase: any): Promise<void> {
     for (let i = 0; i < updates.length; i += batchSize) {
       const batch = updates.slice(i, i + batchSize);
       const { error: upsertError } = await supabase
-        .from('paper_stats')
-        .upsert(batch, { onConflict: 'paper_id' });
+        .from('work_stats')
+        .upsert(batch, { onConflict: 'work_id' });
 
       if (upsertError) {
         console.error('[Stats Update] Error upserting batch:', upsertError);
       }
     }
 
-    console.log(`[Stats Update] Updated ${updates.length} paper stats`);
+    console.log(`[Stats Update] Updated ${updates.length} work stats`);
   } else {
     // RPC function exists
     console.log('[Stats Update] Used RPC function for aggregation');
@@ -143,15 +145,15 @@ async function updatePaperStats(supabase: any): Promise<void> {
 }
 
 /**
- * Update paper_cooccurrence table for collaborative filtering
+ * Update work_cooccurrence table for collaborative filtering
  */
 async function updateCooccurrence(supabase: any): Promise<void> {
-  console.log('[Stats Update] Updating paper_cooccurrence...');
+  console.log('[Stats Update] Updating work_cooccurrence...');
 
-  // Get all users who have hot/bookmarked papers
+  // Get all users who have hot/bookmarked works
   const { data: interactions, error } = await supabase
-    .from('interactions')
-    .select('user_id, paper_id, action')
+    .from('work_interactions')
+    .select('user_id, work_id, action')
     .in('action', ['hot', 'bookmark'])
     .order('user_id');
 
@@ -161,25 +163,25 @@ async function updateCooccurrence(supabase: any): Promise<void> {
   }
 
   // Group by user
-  const papersByUser = new Map<string, Set<string>>();
+  const worksByUser = new Map<string, Set<string>>();
   const hotsByUser = new Map<string, Set<string>>();
   const bookmarksByUser = new Map<string, Set<string>>();
 
   interactions.forEach((interaction: any) => {
     const userId = interaction.user_id;
 
-    if (!papersByUser.has(userId)) {
-      papersByUser.set(userId, new Set());
+    if (!worksByUser.has(userId)) {
+      worksByUser.set(userId, new Set());
       hotsByUser.set(userId, new Set());
       bookmarksByUser.set(userId, new Set());
     }
 
-    papersByUser.get(userId)!.add(interaction.paper_id);
+    worksByUser.get(userId)!.add(interaction.work_id);
 
     if (interaction.action === 'hot') {
-      hotsByUser.get(userId)!.add(interaction.paper_id);
+      hotsByUser.get(userId)!.add(interaction.work_id);
     } else if (interaction.action === 'bookmark') {
-      bookmarksByUser.get(userId)!.add(interaction.paper_id);
+      bookmarksByUser.get(userId)!.add(interaction.work_id);
     }
   });
 
@@ -193,15 +195,15 @@ async function updateCooccurrence(supabase: any): Promise<void> {
     return a < b ? `${a}|||${b}` : `${b}|||${a}`;
   }
 
-  papersByUser.forEach((papers, userId) => {
-    const paperArray = Array.from(papers);
+  worksByUser.forEach((works, userId) => {
+    const workArray = Array.from(works);
 
-    // For each pair of papers this user interacted with
-    for (let i = 0; i < paperArray.length; i++) {
-      for (let j = i + 1; j < paperArray.length; j++) {
-        const paperA = paperArray[i];
-        const paperB = paperArray[j];
-        const key = getPairKey(paperA, paperB);
+    // For each pair of works this user interacted with
+    for (let i = 0; i < workArray.length; i++) {
+      for (let j = i + 1; j < workArray.length; j++) {
+        const workA = workArray[i];
+        const workB = workArray[j];
+        const key = getPairKey(workA, workB);
 
         if (!cooccurrence.has(key)) {
           cooccurrence.set(key, { coHotCount: 0, coBookmarkCount: 0 });
@@ -210,12 +212,12 @@ async function updateCooccurrence(supabase: any): Promise<void> {
         const stats = cooccurrence.get(key)!;
 
         // Check if both were hot
-        if (hotsByUser.get(userId)!.has(paperA) && hotsByUser.get(userId)!.has(paperB)) {
+        if (hotsByUser.get(userId)!.has(workA) && hotsByUser.get(userId)!.has(workB)) {
           stats.coHotCount++;
         }
 
         // Check if both were bookmarked
-        if (bookmarksByUser.get(userId)!.has(paperA) && bookmarksByUser.get(userId)!.has(paperB)) {
+        if (bookmarksByUser.get(userId)!.has(workA) && bookmarksByUser.get(userId)!.has(workB)) {
           stats.coBookmarkCount++;
         }
       }
@@ -224,12 +226,12 @@ async function updateCooccurrence(supabase: any): Promise<void> {
 
   // Convert to upsert format
   const updates = Array.from(cooccurrence.entries()).map(([key, stats]) => {
-    const [paperA, paperB] = key.split('|||');
+    const [workA, workB] = key.split('|||');
     const score = stats.coHotCount * 2 + stats.coBookmarkCount;
 
     return {
-      paper_a: paperA < paperB ? paperA : paperB,
-      paper_b: paperA < paperB ? paperB : paperA,
+      work_a: workA < workB ? workA : workB,
+      work_b: workA < workB ? workB : workA,
       co_hot_count: stats.coHotCount,
       co_bookmark_count: stats.coBookmarkCount,
       score,
@@ -240,15 +242,15 @@ async function updateCooccurrence(supabase: any): Promise<void> {
   // Filter to only meaningful cooccurrences (score >= 2)
   const filtered = updates.filter(u => u.score >= 2);
 
-  console.log(`[Stats Update] Found ${filtered.length} paper pairs with cooccurrence >= 2`);
+  console.log(`[Stats Update] Found ${filtered.length} work pairs with cooccurrence >= 2`);
 
   // Batch upsert
   const batchSize = 500;
   for (let i = 0; i < filtered.length; i += batchSize) {
     const batch = filtered.slice(i, i + batchSize);
     const { error: upsertError } = await supabase
-      .from('paper_cooccurrence')
-      .upsert(batch, { onConflict: 'paper_a,paper_b' });
+      .from('work_cooccurrence')
+      .upsert(batch, { onConflict: 'work_a,work_b' });
 
     if (upsertError) {
       console.error('[Stats Update] Error upserting cooccurrence batch:', upsertError);

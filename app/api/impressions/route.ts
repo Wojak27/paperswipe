@@ -24,30 +24,38 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // First, ensure the paper exists in the database if paper object provided
+    // First, ensure the work exists in the database if paper object provided
     if (paper) {
-      const { error: paperError } = await supabase
-        .from('papers')
+      // Extract short ID from full OpenAlex URL if needed
+      const shortId = paper.id.replace(/^https:\/\/openalex\.org\//, '');
+
+      const { error: workError } = await supabase
+        .from('works')
         .upsert({
-          id: paper.id,
-          version: paper.version || 1,
+          id: shortId,
+          doi: paper.doi || null,
           title: paper.title,
-          abstract: paper.abstract,
-          authors: paper.authors,
-          categories: paper.categories,
-          published_at: paper.published_at,
-          pdf_url: paper.pdf_url,
-          abs_url: paper.abs_url,
-          code_url: paper.code_url || null,
-          preview_url: paper.preview_url || null,
+          abstract: paper.abstract || null,
+          publication_date: paper.publication_date || null,
+          publication_year: paper.publication_year || null,
+          type: paper.type || null,
+          language: paper.language || null,
+          cited_by_count: paper.cited_by_count || 0,
+          is_retracted: paper.is_retracted || false,
+          is_oa: paper.open_access?.is_oa || false,
+          oa_status: paper.open_access?.oa_status || null,
+          oa_url: paper.open_access?.oa_url || null,
+          pdf_url: paper.primary_location?.pdf_url || paper.open_access?.oa_url || null,
+          openalex_data: paper,
+          last_updated_at: new Date().toISOString(),
         }, {
           onConflict: 'id',
           ignoreDuplicates: true,
         });
 
-      if (paperError) {
-        console.error('Error upserting paper:', paperError);
-        // Continue anyway - paper might already exist
+      if (workError) {
+        console.error('Error upserting work:', workError);
+        // Continue anyway - work might already exist
       }
     }
 

@@ -67,12 +67,12 @@ export async function GET(request: NextRequest) {
     // 2. Filter excluded (already interacted)
     // Note: Ideally discovery service should handle this, but for now we filter post-fetch for safety
     const { data: interactions } = await supabase
-      .from("interactions")
-      .select("paper_id")
+      .from("work_interactions")
+      .select("work_id")
       .eq("user_id", user.id)
       .in("action", ["hot", "bookmark", "skip"]);
 
-    const excludedIds = new Set(interactions?.map((i) => i.paper_id) || []);
+    const excludedIds = new Set(interactions?.map((i) => i.work_id) || []);
 
     // Filter and deduplicate
     const filteredPapers = papers.filter((p) => !excludedIds.has(p.id));

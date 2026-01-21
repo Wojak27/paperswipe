@@ -1,6 +1,13 @@
 import { createClient } from '@/lib/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
 
+/**
+ * Extract short OpenAlex ID from full URL or return as-is if already short
+ */
+function extractShortId(id: string): string {
+  return id.replace(/^https:\/\/openalex\.org\//, '');
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ paperId: string }> }
@@ -16,12 +23,13 @@ export async function GET(
   }
 
   const { paperId } = await params;
+  const shortId = extractShortId(paperId);
 
   const { data: interaction } = await supabase
-    .from('interactions')
+    .from('work_interactions')
     .select('action')
     .eq('user_id', user.id)
-    .eq('paper_id', paperId)
+    .eq('work_id', shortId)
     .single();
 
   return NextResponse.json({
@@ -45,13 +53,14 @@ export async function DELETE(
   }
 
   const { paperId } = await params;
+  const shortId = extractShortId(paperId);
 
   // Get the interaction before deleting to update quota
   const { data: interaction, error: fetchError } = await supabase
-    .from('interactions')
+    .from('work_interactions')
     .select('action')
     .eq('user_id', user.id)
-    .eq('paper_id', paperId)
+    .eq('work_id', shortId)
     .single();
 
   if (fetchError || !interaction) {
@@ -63,10 +72,10 @@ export async function DELETE(
 
   // Delete the interaction
   const { error: deleteError } = await supabase
-    .from('interactions')
+    .from('work_interactions')
     .delete()
     .eq('user_id', user.id)
-    .eq('paper_id', paperId);
+    .eq('work_id', shortId);
 
   if (deleteError) {
     console.error('Error deleting interaction:', deleteError);

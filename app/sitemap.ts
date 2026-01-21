@@ -69,22 +69,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  // Fetch top papers from database for dynamic sitemap
+  // Fetch top works from database for dynamic sitemap
   let paperPages: MetadataRoute.Sitemap = [];
   try {
     const supabase = await createClient();
 
-    // Get most recently added papers (up to 1000 for sitemap)
-    const { data: papers } = await supabase
-      .from('papers')
-      .select('id, published_at')
-      .order('first_seen_at', { ascending: false })
+    // Get most recently added works (up to 1000 for sitemap)
+    const { data: works } = await supabase
+      .from('works')
+      .select('id, publication_date')
+      .order('created_at', { ascending: false })
       .limit(1000);
 
-    if (papers && papers.length > 0) {
-      paperPages = papers.map(paper => ({
-        url: `${baseUrl}/paper/${paper.id}`,
-        lastModified: paper.published_at ? new Date(paper.published_at) : currentDate,
+    if (works && works.length > 0) {
+      paperPages = works.map(work => ({
+        url: `${baseUrl}/paper/${work.id}`,
+        lastModified: work.publication_date ? new Date(work.publication_date) : currentDate,
         changeFrequency: 'monthly' as const,
         priority: 0.6,
       }));
@@ -92,8 +92,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       console.log(`[Sitemap] Added ${paperPages.length} paper pages to sitemap`);
     }
   } catch (error) {
-    console.error('[Sitemap] Error fetching papers:', error);
-    // Continue with static pages even if paper fetch fails
+    console.error('[Sitemap] Error fetching works:', error);
+    // Continue with static pages even if work fetch fails
   }
 
   return [...staticPages, ...paperPages];
