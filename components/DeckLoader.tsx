@@ -44,6 +44,18 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
   // Track index per deck using a ref to avoid unnecessary re-renders
   const deckIndicesRef = useRef<Map<string, number>>(new Map());
 
+  // Ref for debouncing database saves
+  const dbSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Cleanup debounce timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (dbSaveTimeoutRef.current) {
+        clearTimeout(dbSaveTimeoutRef.current);
+      }
+    };
+  }, []);
+
   // Fetch papers for a random query
   const fetchNextBatch = useCallback(async () => {
     if (isFetchingMore) return;
@@ -188,14 +200,34 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
 
     // Async function to handle cache loading with filtering
     const loadDeck = async () => {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+
+      // For saved decks, try to get the saved index from database
+      let dbCurrentIndex: number | null = null;
+      if (tab && user) {
+        try {
+          const { data: deckData } = await supabase
+            .from('decks')
+            .select('current_index')
+            .eq('id', tab)
+            .eq('user_id', user.id)
+            .single();
+
+          if (deckData?.current_index !== undefined) {
+            dbCurrentIndex = deckData.current_index;
+            console.log(`[DeckSmartLoader] Found saved index ${dbCurrentIndex} in database for deck ${tab}`);
+          }
+        } catch (error) {
+          console.error('[DeckSmartLoader] Error fetching deck from database:', error);
+        }
+      }
+
       // Check if we have cached data for this deck
       const cached = getCache(deckId);
 
       if (cached) {
         // Filter cached papers to remove ones user has swiped
-        const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-
         let filteredPapers = cached.papers;
 
         if (user) {
@@ -214,13 +246,16 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
         }
 
         if (filteredPapers.length > 0) {
+          // Use database index if available (cross-device), otherwise use cache index
+          const indexToUse = dbCurrentIndex !== null ? dbCurrentIndex : cached.currentIndex;
+
           // Restore from cache with filtered papers
-          console.log(`[DeckSmartLoader] Restored ${filteredPapers.length} papers from cache for deck ${deckId} at index ${cached.currentIndex}`);
+          console.log(`[DeckSmartLoader] Restored ${filteredPapers.length} papers from cache for deck ${deckId} at index ${indexToUse}`);
           setPapers(filteredPapers);
           setUsedQueries(cached.usedQueries);
           setSeenPaperIds(cached.seenPaperIds);
           // Store the index in our per-deck map
-          deckIndicesRef.current.set(deckId, cached.currentIndex);
+          deckIndicesRef.current.set(deckId, indexToUse);
           setIsInitialLoading(false);
           setLoadedDeckId(deckId);
         } else {
@@ -240,8 +275,9 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
         setPapers([]);
         setUsedQueries(new Set());
         setSeenPaperIds(new Set());
-        // Initialize index to 0 for this deck
-        deckIndicesRef.current.set(deckId, 0);
+        // Use database index if available (cross-device), otherwise start at 0
+        const indexToUse = dbCurrentIndex !== null ? dbCurrentIndex : 0;
+        deckIndicesRef.current.set(deckId, indexToUse);
         setIsInitialLoading(true);
         setLoadedDeckId(deckId);
 
@@ -254,26 +290,45 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deckId]); // Only re-run when deckId changes
 
-  // Custom Deck component that fetches more when running low
-  const DeckWithAutoFetch = useCallback(() => {
-    const currentIndex = getCurrentIndex();
-    return (
-      <Deck
-        initialPapers={papers}
-        initialIndex={currentIndex}
-        onIndexChange={(newIndex: number) => {
-          updateCurrentIndex(newIndex);
-        }}
-        onLowPapers={() => {
-          // Fetch more when we have fewer than 5 papers left
-          if (papers.length < 5 && !isFetchingMore) {
-            console.log('[DeckSmartLoader] Running low on papers, fetching more...');
-            fetchNextBatch();
-          }
-        }}
-      />
-    );
-  }, [papers, isFetchingMore, fetchNextBatch, getCurrentIndex, updateCurrentIndex]);
+  // Get initial index for Deck - memoized to prevent unnecessary re-renders
+  const initialIndex = getCurrentIndex();
+
+  // Callbacks for Deck - stable references
+  const handleIndexChange = useCallback((newIndex: number) => {
+    updateCurrentIndex(newIndex);
+
+    // Debounced save to database for saved decks (not chatbot decks)
+    // Only save if this is a saved deck (has tab parameter which is the deck UUID)
+    if (tab) {
+      // Clear any pending save
+      if (dbSaveTimeoutRef.current) {
+        clearTimeout(dbSaveTimeoutRef.current);
+      }
+
+      // Debounce: save to database after 1 second of no changes
+      dbSaveTimeoutRef.current = setTimeout(async () => {
+        try {
+          console.log(`[DeckSmartLoader] Saving index ${newIndex} to database for deck ${tab}`);
+          await fetch(`/api/decks/${tab}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ current_index: newIndex }),
+          });
+        } catch (error) {
+          console.error('[DeckSmartLoader] Error saving index to database:', error);
+        }
+      }, 1000);
+    }
+  }, [updateCurrentIndex, tab]);
+
+  const handleLowPapers = useCallback(() => {
+    // Fetch more when we have fewer than 5 papers left
+    const currentIdx = getCurrentIndex();
+    if (papers.length - currentIdx < 5 && !isFetchingMore) {
+      console.log('[DeckSmartLoader] Running low on papers, fetching more...');
+      fetchNextBatch();
+    }
+  }, [papers.length, isFetchingMore, fetchNextBatch, getCurrentIndex]);
 
   if (isInitialLoading) {
     return (
@@ -310,7 +365,12 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
 
   return (
     <div className="flex-1 overflow-hidden animate-slideUpFadeIn relative">
-      <DeckWithAutoFetch />
+      <Deck
+        initialPapers={papers}
+        initialIndex={initialIndex}
+        onIndexChange={handleIndexChange}
+        onLowPapers={handleLowPapers}
+      />
 
       {/* Fetching indicator */}
       {isFetchingMore && (

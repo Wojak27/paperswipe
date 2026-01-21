@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
 
     let papers: DBPaper[] = [];
 
-    // DATABASE-FIRST APPROACH: Try to search database before hitting arXiv API
+    // DATABASE-FIRST APPROACH: Try to search database before hitting OpenAlex API
     // This dramatically reduces API calls and improves response time
     // BUT: If sorting by citations (relevance) OR filtering by source, we must skip DB to get global results
     // OpenAlex is the source of truth for citations and multi-source filtering
@@ -73,8 +73,8 @@ export async function POST(request: NextRequest) {
 
     // Use different search methods based on sortBy parameter
     // Map 'relevance' (from frontend 'relevant' mode) to 'citations' for actual citation count sorting
-    // arxivSortBy matches the expected type for searchByKeyword and advancedSearch logic
-    const arxivSortBy = sortBy === 'date' ? 'submittedDate' : 'citations';
+    // oaSortBy matches the expected type for searchByKeyword and advancedSearch logic
+    const oaSortBy = sortBy === 'date' ? 'submittedDate' : 'citations';
 
     // If we have specific filters, use advanced OpenAlex search immediately
     if (filters && (filters.authors?.length || filters.topics?.length)) {
@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
       // Build OpenAlex params
       const oaParams: any = {
         maxResults: fetchMaxResults,
-        sortBy: arxivSortBy === 'submittedDate' ? 'publication_date' : 'relevance',
+        sortBy: oaSortBy === 'submittedDate' ? 'publication_date' : 'relevance',
       };
 
       if (filters.keywords?.length) {
@@ -131,15 +131,16 @@ export async function POST(request: NextRequest) {
 
     // If not found in DB or skipped DB (and no filters used), fetch from API
     if (papers.length === 0 && !filters) {
-      console.log(`[Search] Fetching from arXiv API (DB skipped or empty)`);
+      console.log(`[Search] Fetching from OpenAlex API (DB skipped or empty)`);
 
       // Special handling for prefixed queries (often coming from DeckSmartLoader which sends single strings)
-      const prefixMatch = query.match(/^(topic|author|related_to):(.+)$/);
+      // Supported prefixes: topic, author, source (journal/venue), institution, related_to
+      const prefixMatch = query.match(/^(topic|author|source|institution|related_to):(.+)$/);
 
       if (prefixMatch) {
         const params: any = {
           maxResults: fetchMaxResults,
-          sortBy: arxivSortBy === 'submittedDate' ? 'publication_date' : 'relevance',
+          sortBy: oaSortBy === 'submittedDate' ? 'publication_date' : 'relevance',
         };
 
         const type = prefixMatch[1];
@@ -162,6 +163,14 @@ export async function POST(request: NextRequest) {
           }
         } else if (type === 'author') {
           params['authorships.author.id'] = id;
+          validHelper = true;
+        } else if (type === 'source') {
+          // Source = journal/venue - OpenAlex ID starts with S
+          params['primary_location.source.id'] = id;
+          validHelper = true;
+        } else if (type === 'institution') {
+          // Institution - OpenAlex ID starts with I
+          params['authorships.institutions.id'] = id;
           validHelper = true;
         } else if (type === 'related_to') {
           params['related_to'] = id;
@@ -187,7 +196,7 @@ export async function POST(request: NextRequest) {
           papers = await fetchRecentByCategoriesPaginated(categories, fetchMaxResults, 0);
         } else {
           // For keyword queries, use searchByKeyword with appropriate sorting
-          papers = await searchByKeyword(query, undefined, fetchMaxResults, 0, undefined, arxivSortBy, sources);
+          papers = await searchByKeyword(query, undefined, fetchMaxResults, 0, undefined, oaSortBy, sources);
         }
       }
     }
@@ -262,7 +271,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// GET /api/search?q=query - Search for papers on arXiv
+// GET /api/search?q=query - Search for papers via OpenAlex
 export async function GET(request: NextRequest) {
   const supabase = await createClient();
 
@@ -283,7 +292,7 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Search arXiv
+    // Search OpenAlex
     const papers = await searchOpenAlex(query);
 
     return NextResponse.json({

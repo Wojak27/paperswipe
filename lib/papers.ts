@@ -131,7 +131,7 @@ export async function fetchRecentByCategoriesPaginated(
       .slice(start % 200, (start % 200) + maxResults)
       .map(convertOpenAlexToPaper);
   } catch (error) {
-    console.error('[arXiv] Error fetching papers by categories:', error);
+    console.error('[OpenAlex] Error fetching papers by categories:', error);
     return [];
   }
 }
@@ -159,10 +159,10 @@ export async function fetchPapersByArxivCategoryKeywords(
       sortBy: 'publication_date',
     });
 
-    console.log(`[arXiv] Fetched ${papers.length} papers for categories ${categories.join(',')}`);
+    console.log(`[OpenAlex] Fetched ${papers.length} papers for categories ${categories.join(',')}`);
     return papers.map(convertOpenAlexToPaper);
   } catch (error) {
-    console.error('Error fetching from arXiv:', error);
+    console.error('[OpenAlex] Error fetching papers:', error);
     return [];
   }
 }
@@ -180,7 +180,7 @@ export async function fetchById(id: string): Promise<DBPaper | null> {
 
     return null;
   } catch (error) {
-    console.error(`Error fetching arXiv paper ${id}:`, error);
+    console.error(`[OpenAlex] Error fetching paper ${id}:`, error);
     return null;
   }
 }
@@ -223,7 +223,7 @@ export async function fetchByIds(ids: string[]): Promise<DBPaper[]> {
 
     return papers;
   } catch (error) {
-    console.error('Error fetching arXiv papers:', error);
+    console.error('[OpenAlex] Error fetching papers:', error);
     return [];
   }
 }
@@ -246,7 +246,7 @@ export async function searchByKeyword(
     .trim();
 
   if (!sanitizedQuery) {
-    console.log('[arXiv] Query empty after sanitization, skipping search');
+    console.log('[OpenAlex] Query empty after sanitization, skipping search');
     return [];
   }
 
@@ -285,10 +285,10 @@ export async function searchByKeyword(
       .slice(start % 200, (start % 200) + maxResults)
       .map(convertOpenAlexToPaper);
 
-    console.log(`[arXiv] Keyword search "${query}" found ${result.length} papers`);
+    console.log(`[OpenAlex] Keyword search "${query}" found ${result.length} papers`);
     return result;
   } catch (error) {
-    console.error(`Error searching arXiv for "${query}":`, error);
+    console.error(`[OpenAlex] Error searching for "${query}":`, error);
     return [];
   }
 }
@@ -312,10 +312,10 @@ export async function searchByAuthor(
       .slice(start % 200, (start % 200) + maxResults)
       .map(convertOpenAlexToPaper);
 
-    console.log(`[arXiv] Author search "${authorName}" found ${result.length} papers`);
+    console.log(`[OpenAlex] Author search "${authorName}" found ${result.length} papers`);
     return result;
   } catch (error) {
-    console.error(`Error searching arXiv for author "${authorName}":`, error);
+    console.error(`[OpenAlex] Error searching for author "${authorName}":`, error);
     return [];
   }
 }

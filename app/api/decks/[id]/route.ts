@@ -15,12 +15,14 @@ export async function PATCH(
   }
 
   const body = await request.json();
-  const { name, queries, position } = body;
+  const { name, queries, position, current_index, feed_mode } = body;
 
   const updateData: any = {};
   if (name !== undefined) updateData.name = name;
   if (queries !== undefined) updateData.queries = queries;
   if (position !== undefined) updateData.position = position;
+  if (current_index !== undefined) updateData.current_index = current_index;
+  if (feed_mode !== undefined) updateData.feed_mode = feed_mode;
 
   const { data: deck, error } = await supabase
     .from('decks')

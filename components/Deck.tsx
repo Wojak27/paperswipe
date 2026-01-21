@@ -32,14 +32,21 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
   const [papers, setPapers] = useState(initialPapers);
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
 
+  // Track if we've done the initial index sync to prevent re-syncing on prop changes
+  const hasInitializedIndexRef = useRef(false);
+
   // Update papers when initialPapers changes (for streaming loader)
   useEffect(() => {
     setPapers(initialPapers);
   }, [initialPapers]);
 
-  // Update index when initialIndex changes (for cache restoration)
+  // Update index only on mount or when deck changes (not on every prop change)
+  // This prevents the index from resetting when papers array updates
   useEffect(() => {
-    setCurrentIndex(initialIndex);
+    if (!hasInitializedIndexRef.current) {
+      hasInitializedIndexRef.current = true;
+      setCurrentIndex(initialIndex);
+    }
   }, [initialIndex]);
 
   // Notify parent when index changes
@@ -102,6 +109,26 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
       hasFetchedQuotaRef.current = true;
       fetchQuota(controller.signal);
     }
+
+    // Fetch initial streak to properly initialize previousStreakRef
+    // This ensures confetti works correctly after page refresh
+    const fetchInitialStreak = async () => {
+      try {
+        const response = await fetch('/api/streak', { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (response.ok) {
+          const data = await response.json();
+          if (data.streak?.current) {
+            previousStreakRef.current = data.streak.current;
+            console.log(`[Deck] Initialized previousStreakRef to ${data.streak.current}`);
+          }
+        }
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') return;
+        console.error('Error fetching initial streak:', error);
+      }
+    };
+    fetchInitialStreak();
 
     // Check for pending hot action from localStorage
     const pendingHot = localStorage.getItem("pendingHot");
@@ -365,7 +392,8 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
           // Dispatch streak update event
           if (data.streak) {
             // Check if streak increased (user added a day to their streak)
-            const newStreak = data.streak.current_streak;
+            // API returns { current, longest, total } format
+            const newStreak = data.streak.current;
             const previousStreak = previousStreakRef.current;
 
             if (newStreak > previousStreak && previousStreak > 0) {

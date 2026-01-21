@@ -386,17 +386,23 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
             <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
                  <h2 className="text-xl font-semibold mb-4 text-center">Create a New Deck</h2>
                  <p className="text-gray-500 text-center mb-6">
-                    Search for authors, topics, or keywords to build a custom feed of papers.
+                    Search for authors, topics, journals, institutions, or keywords to build a custom feed of papers.
                  </p>
-                 <SmartSearchInput 
+                 <SmartSearchInput
                     variant="hero"
+                    singleSelectMode={true}
                     onSearch={(tags: SearchTag[]) => {
                         // Convert tags to string queries for deck persistence
+                        // Uses prefixed format that matches OpenAlex filter syntax
                         const queries = tags.map((tag: SearchTag) => {
-                            if (tag.type === 'author') return `author:${tag.id}`;
-                            if (tag.type === 'topic') return `topic:${tag.id}`;
-                            if (tag.type === 'work') return `related_to:${tag.id}`;
-                            return tag.label;
+                            switch (tag.type) {
+                                case 'author': return `author:${tag.id}`;
+                                case 'topic': return `topic:${tag.id}`;
+                                case 'source': return `source:${tag.id}`;
+                                case 'institution': return `institution:${tag.id}`;
+                                case 'work': return `related_to:${tag.id}`;
+                                default: return tag.label; // keyword search
+                            }
                         });
                         if (activeDeck?.id) {
                             // Use the label(s) of the tags as the deck name if available
