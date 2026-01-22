@@ -15,20 +15,31 @@ import { Button } from "@/components/ui/button";
 interface FeedModeToggleProps {
   className?: string;
   onModeChange?: (mode: FeedMode) => void;
+  onCreateNewDeck?: (mode: FeedMode) => void;
   currentPaperId?: string;
 }
 
 export default function FeedModeToggle({
   className,
   onModeChange,
+  onCreateNewDeck,
   currentPaperId,
 }: FeedModeToggleProps) {
   const { mode, setMode, loading, isPro } = useFeedMode();
 
   const handleModeChange = async (newMode: FeedMode) => {
+    // Ignore click on current mode
+    if (newMode === mode) return;
+
     // If selecting related/references but no paper context, ignore (should be disabled anyway)
     if ((newMode === 'related' || newMode === 'references') && !currentPaperId) {
        return;
+    }
+
+    // If onCreateNewDeck is provided, create a new deck instead of changing current mode
+    if (onCreateNewDeck) {
+      onCreateNewDeck(newMode);
+      return;
     }
 
     const success = await setMode(newMode);
@@ -99,7 +110,7 @@ export default function FeedModeToggle({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-[240px]">
-          <DropdownMenuLabel>Discover Papers</DropdownMenuLabel>
+          <DropdownMenuLabel>New deck for</DropdownMenuLabel>
           <DropdownMenuSeparator />
           
           {modes.map((modeConfig) => {

@@ -1,10 +1,18 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { X, Pencil, Check, Plus } from "lucide-react";
+import { X, Pencil, Check, Plus, Clock, Zap, Share2, BookOpen, ChevronDown, Search, User, Hash, Building, FileText } from "lucide-react";
 import SmartSearchInput from "@/components/SmartSearchInput";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SearchTag } from "@/components/SmartSearchInput";
+import { FeedMode } from "@/hooks/useFeedMode";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
 
 interface DeckTab {
   id: string;
@@ -51,6 +59,96 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   const [editingDeckId, setEditingDeckId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const editInputRef = useRef<HTMLInputElement>(null);
+
+  // State for new deck creation with sorting preference
+  const [pendingTag, setPendingTag] = useState<SearchTag | null>(null);
+  const [pendingMode, setPendingMode] = useState<FeedMode>('new');
+
+  // Get available sorting modes based on tag type
+  const getSortingModes = (tagType: string) => {
+    if (tagType === 'work') {
+      // For papers: References, Citations, Related
+      return [
+        { value: 'references' as FeedMode, label: 'References', icon: BookOpen, description: 'Papers referenced by this one' },
+        { value: 'relevant' as FeedMode, label: 'Citations', icon: Zap, description: 'Papers that cite this one' },
+        { value: 'related' as FeedMode, label: 'Related', icon: Share2, description: 'Similar papers' },
+      ];
+    }
+    // For categories (author, topic, source, institution): Newest, Citations
+    return [
+      { value: 'new' as FeedMode, label: 'Newest', icon: Clock, description: 'Latest papers' },
+      { value: 'relevant' as FeedMode, label: 'Citations', icon: Zap, description: 'Most cited papers' },
+    ];
+  };
+
+  // Get icon for tag type
+  const getTagIcon = (type: string) => {
+    switch (type) {
+      case 'author': return User;
+      case 'topic': return Hash;
+      case 'source': return BookOpen;
+      case 'institution': return Building;
+      case 'work': return FileText;
+      default: return Search;
+    }
+  };
+
+  // Get color for tag type
+  const getTagColor = (type: string) => {
+    switch (type) {
+      case 'author': return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 border-blue-200 dark:border-blue-800';
+      case 'topic': return 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300 border-purple-200 dark:border-purple-800';
+      case 'source': return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
+      case 'institution': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border-amber-200 dark:border-amber-800';
+      case 'work': return 'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300 border-pink-200 dark:border-pink-800';
+      default: return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300 border-gray-200 dark:border-gray-700';
+    }
+  };
+
+  // Handle tag selection from SmartSearchInput
+  const handleTagSelect = (tags: SearchTag[]) => {
+    if (tags.length > 0) {
+      const tag = tags[0];
+      setPendingTag(tag);
+      // Set default mode based on tag type
+      if (tag.type === 'work') {
+        setPendingMode('related');
+      } else {
+        setPendingMode('new');
+      }
+    }
+  };
+
+  // Clear pending tag
+  const clearPendingTag = () => {
+    setPendingTag(null);
+    setPendingMode('new');
+  };
+
+  // Create deck with pending tag and mode
+  const createDeckWithPendingTag = () => {
+    if (!pendingTag || !activeDeck?.id) return;
+
+    // Convert tag to query string
+    let query: string;
+    switch (pendingTag.type) {
+      case 'author': query = `author:${pendingTag.id}`; break;
+      case 'topic': query = `topic:${pendingTag.id}`; break;
+      case 'source': query = `source:${pendingTag.id}`; break;
+      case 'institution': query = `institution:${pendingTag.id}`; break;
+      case 'work': query = `related_to:${pendingTag.id}`; break;
+      default: query = pendingTag.label;
+    }
+
+    const queries = [query];
+    const deckName = pendingTag.label;
+
+    // Create deck with the selected mode
+    createDeckFromQueriesWithMode(activeDeck.id)(queries, deckName, pendingMode);
+
+    // Clear pending state
+    clearPendingTag();
+  };
 
   // Helper function to build consistent deck URLs
   const buildDeckUrl = (deckId: string, queries?: string[], mode?: string): string => {
@@ -301,6 +399,63 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
       router.push(buildDeckUrl(finalDeckId, queries, 'new'));
     };
 
+  // Create deck with a specific mode (for new deck tab with sorting dropdown)
+  const createDeckFromQueriesWithMode =
+    (deckId: string) => async (queries: string[], name?: string, mode: FeedMode = 'new') => {
+      // Generate a smart name from queries if not provided
+      const deckName = name || generateDeckName(queries);
+
+      // If this is the "new-deck" tab, create a new deck in the database
+      let finalDeckId = deckId;
+      if (deckId === "new-deck") {
+        try {
+          const response = await fetch("/api/decks", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: deckName,
+              queries,
+              position: decks.length - 1,
+            }),
+          });
+
+          if (response.ok) {
+            const { deck } = await response.json();
+            finalDeckId = deck.id;
+
+            const newDeck: DeckTab = {
+              id: deck.id,
+              name: deckName,
+              queries,
+              isNew: false,
+              position: deck.position,
+            };
+
+            const updatedDecks = [...decks.slice(0, -1), newDeck, decks[decks.length - 1]];
+            setDecks(updatedDecks);
+          } else if (response.status === 403) {
+            const { error } = await response.json();
+            alert(
+              error ||
+                "You've reached the maximum number of decks for free users. Upgrade to Pro for unlimited decks."
+            );
+            return;
+          }
+        } catch (error) {
+          console.error("Error creating deck:", error);
+          return;
+        }
+      }
+
+      setActiveTab(finalDeckId);
+
+      // Save the mode preference for this deck
+      setTabMode(finalDeckId, mode);
+
+      // Navigate to deck page with queries, tab parameter, and selected mode
+      router.push(buildDeckUrl(finalDeckId, queries, mode));
+    };
+
   const activeDeck = decks.find((d) => d.id === activeTab);
 
   return (
@@ -388,28 +543,93 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                  <p className="text-gray-500 text-center mb-6">
                     Search for authors, topics, journals, institutions, or keywords to build a custom feed of papers.
                  </p>
+
+                 {/* Show pending tag with sorting dropdown when a selection is made */}
+                 {pendingTag && (
+                   <div className="mb-4 flex flex-wrap items-center gap-3 p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-200 dark:border-gray-700">
+                     {/* Tag badge with X button */}
+                     <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border ${getTagColor(pendingTag.type)}`}>
+                       {(() => {
+                         const TagIcon = getTagIcon(pendingTag.type);
+                         return <TagIcon className="w-4 h-4" />;
+                       })()}
+                       <span className="truncate max-w-[200px]">{pendingTag.label}</span>
+                       <button
+                         onClick={clearPendingTag}
+                         className="hover:bg-black/10 dark:hover:bg-white/10 rounded-full p-0.5 transition-colors"
+                       >
+                         <X className="w-3 h-3" />
+                       </button>
+                     </div>
+
+                     {/* Sorting dropdown */}
+                     <div className="flex items-center gap-2">
+                       <span className="text-xs text-gray-500">Sort by:</span>
+                       <DropdownMenu>
+                         <DropdownMenuTrigger asChild>
+                           <Button
+                             variant="outline"
+                             size="sm"
+                             className="h-8 gap-2 bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"
+                           >
+                             {(() => {
+                               const modes = getSortingModes(pendingTag.type);
+                               const currentModeConfig = modes.find(m => m.value === pendingMode) || modes[0];
+                               const ModeIcon = currentModeConfig.icon;
+                               return (
+                                 <>
+                                   <ModeIcon className="h-3.5 w-3.5 text-primary" />
+                                   <span className="font-medium text-xs">{currentModeConfig.label}</span>
+                                 </>
+                               );
+                             })()}
+                             <ChevronDown className="h-3 w-3 opacity-50" />
+                           </Button>
+                         </DropdownMenuTrigger>
+                         <DropdownMenuContent align="start" className="w-[200px]">
+                           {getSortingModes(pendingTag.type).map((modeConfig) => {
+                             const Icon = modeConfig.icon;
+                             return (
+                               <DropdownMenuItem
+                                 key={modeConfig.value}
+                                 onClick={() => setPendingMode(modeConfig.value)}
+                                 className="flex items-center gap-2 py-2 cursor-pointer"
+                               >
+                                 <Icon className={`h-4 w-4 ${pendingMode === modeConfig.value ? "text-primary" : "text-muted-foreground"}`} />
+                                 <div className="flex flex-col">
+                                   <span className={`text-sm ${pendingMode === modeConfig.value ? "font-semibold" : ""}`}>
+                                     {modeConfig.label}
+                                   </span>
+                                   <span className="text-[10px] text-muted-foreground">
+                                     {modeConfig.description}
+                                   </span>
+                                 </div>
+                                 {pendingMode === modeConfig.value && (
+                                   <span className="h-1.5 w-1.5 rounded-full bg-primary ml-auto" />
+                                 )}
+                               </DropdownMenuItem>
+                             );
+                           })}
+                         </DropdownMenuContent>
+                       </DropdownMenu>
+                     </div>
+
+                     {/* Create deck button */}
+                     <Button
+                       onClick={createDeckWithPendingTag}
+                       size="sm"
+                       className="h-8 gap-2 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white ml-auto"
+                     >
+                       <Search className="w-4 h-4" />
+                       Create Deck
+                     </Button>
+                   </div>
+                 )}
+
                  <SmartSearchInput
                     variant="hero"
                     singleSelectMode={true}
-                    onSearch={(tags: SearchTag[]) => {
-                        // Convert tags to string queries for deck persistence
-                        // Uses prefixed format that matches OpenAlex filter syntax
-                        const queries = tags.map((tag: SearchTag) => {
-                            switch (tag.type) {
-                                case 'author': return `author:${tag.id}`;
-                                case 'topic': return `topic:${tag.id}`;
-                                case 'source': return `source:${tag.id}`;
-                                case 'institution': return `institution:${tag.id}`;
-                                case 'work': return `related_to:${tag.id}`;
-                                default: return tag.label; // keyword search
-                            }
-                        });
-                        if (activeDeck?.id) {
-                            // Use the label(s) of the tags as the deck name if available
-                            const deckName = tags.length > 0 ? tags.map(t => t.label).join(', ') : undefined;
-                            createDeckFromQueries(activeDeck.id)(queries, deckName);
-                        }
-                    }}
+                    onSearch={handleTagSelect}
                  />
             </div>
           </div>

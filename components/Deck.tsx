@@ -581,6 +581,100 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     });
   };
 
+  const handleCreateNewDeck = async (newMode: FeedMode) => {
+    console.log(`[Deck] Creating new deck with mode: ${newMode}`);
+
+    // Get current deck's queries
+    const queriesParam = searchParams.get("queries");
+    let queries: string[] = [];
+    if (queriesParam) {
+      try {
+        queries = JSON.parse(queriesParam);
+      } catch {
+        queries = [];
+      }
+    }
+
+    // For related/references modes, use the current paper as the seed
+    if (newMode === 'related' || newMode === 'references') {
+      if (papers[currentIndex]) {
+        const seedPaperId = papers[currentIndex].id;
+        // Create query based on the current paper
+        queries = [`related_to:${seedPaperId}`];
+      }
+    }
+
+    if (queries.length === 0) {
+      showToast({
+        message: "No queries to create deck from",
+        type: "error",
+      });
+      return;
+    }
+
+    // Generate deck name
+    let modeLabel = "Newest";
+    if (newMode === 'relevant') modeLabel = "Citations";
+    if (newMode === 'related') modeLabel = "Related";
+    if (newMode === 'references') modeLabel = "References";
+
+    const deckName = `${modeLabel} deck`;
+
+    try {
+      const response = await fetch("/api/decks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: deckName,
+          queries,
+        }),
+      });
+
+      if (response.ok) {
+        const { deck } = await response.json();
+
+        // Save mode preference for the new deck
+        try {
+          const modes = JSON.parse(localStorage.getItem('tab-modes') || '{}');
+          modes[deck.id] = newMode;
+          localStorage.setItem('tab-modes', JSON.stringify(modes));
+        } catch (error) {
+          console.error('Error saving tab mode:', error);
+        }
+
+        // Navigate to new deck
+        const params = new URLSearchParams();
+        params.set('tab', deck.id);
+        params.set('queries', JSON.stringify(queries));
+        params.set('mode', newMode);
+
+        // Add seed if needed for related/references
+        if ((newMode === 'related' || newMode === 'references') && papers[currentIndex]) {
+          params.set('seed', papers[currentIndex].id);
+        }
+
+        router.push(`/deck?${params.toString()}`);
+
+        showToast({
+          message: `Created new deck: ${deckName}`,
+          type: "success",
+        });
+      } else if (response.status === 403) {
+        const { error } = await response.json();
+        showToast({
+          message: error || "Deck limit reached. Upgrade to Pro for unlimited decks.",
+          type: "error",
+        });
+      }
+    } catch (error) {
+      console.error("Error creating deck:", error);
+      showToast({
+        message: "Failed to create deck",
+        type: "error",
+      });
+    }
+  };
+
   return (
     <PDFCacheProvider>
 
@@ -590,7 +684,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
         <div className="flex-shrink-0 bg-background border-b border-border">
           <div className="w-full max-w-2xl mx-auto py-3 px-2 sm:px-4 flex flex-row lg:flex-col justify-between lg:justify-normal items-center gap-3">
             <FeedModeToggle
-              onModeChange={handleFeedModeChange}
+              onCreateNewDeck={handleCreateNewDeck}
               currentPaperId={papers[currentIndex]?.id}
             />
           </div>
