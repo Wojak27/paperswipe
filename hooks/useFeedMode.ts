@@ -48,7 +48,7 @@ export function useFeedMode() {
           setIsPro(profile.subscription_tier === 'pro' || profile.subscription_tier === 'lifetime');
 
           // URL parameter takes precedence over database
-          if (urlMode && (urlMode === 'new' || urlMode === 'relevant' || urlMode === 'smart')) {
+          if (urlMode && (urlMode === 'new' || urlMode === 'relevant' || urlMode === 'smart' || urlMode === 'related' || urlMode === 'references')) {
             // If user is free tier and URL has smart mode, fall back to 'relevant'
             if (urlMode === 'smart' && profile.subscription_tier !== 'pro' && profile.subscription_tier !== 'lifetime') {
               console.log('[useFeedMode] Setting mode to relevant (smart mode not allowed for free tier)');
@@ -68,7 +68,7 @@ export function useFeedMode() {
               setModeState(savedMode);
             }
           }
-        } else if (urlMode && (urlMode === 'new' || urlMode === 'relevant')) {
+        } else if (urlMode && (urlMode === 'new' || urlMode === 'relevant' || urlMode === 'related' || urlMode === 'references')) {
           // No profile but has valid URL mode
           setModeState(urlMode);
         }

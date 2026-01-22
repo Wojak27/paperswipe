@@ -696,6 +696,9 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
       // Save the initial mode preference for this new deck
       setTabMode(finalDeckId, 'new');
 
+      // Allow React to render the new tab before navigating
+      await new Promise(resolve => setTimeout(resolve, 0));
+
       // Navigate to deck page with queries, tab parameter, and default mode
       router.push(buildDeckUrl(finalDeckId, queries, 'new'));
     };
@@ -762,6 +765,9 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
 
       // Save the mode preference for this deck
       setTabMode(finalDeckId, mode);
+
+      // Allow React to render the new tab before navigating
+      await new Promise(resolve => setTimeout(resolve, 0));
 
       // Navigate to deck page with queries, tab parameter, and selected mode
       router.push(buildDeckUrl(finalDeckId, queries, mode));
