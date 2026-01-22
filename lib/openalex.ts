@@ -347,6 +347,9 @@ async function fetchWithRetry(
 ): Promise<Response> {
   let lastError: Error | null = null;
 
+  // Log the exact URL being queried
+  console.log(`[OpenAlex] Fetching: ${url}`);
+
   for (let attempt = 0; attempt < maxRetries; attempt++) {
     try {
       await rateLimiter.throttle();

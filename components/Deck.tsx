@@ -600,7 +600,10 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
       if (papers[currentIndex]) {
         const seedPaperId = papers[currentIndex].id;
         // Create query based on the current paper
-        queries = [`related_to:${seedPaperId}`];
+        // related_to: finds similar papers
+        // cited_by: finds papers that this paper references (its citations)
+        const filterType = newMode === 'related' ? 'related_to' : 'cited_by';
+        queries = [`${filterType}:${seedPaperId}`];
       }
     }
 
@@ -612,13 +615,38 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
       return;
     }
 
-    // Generate deck name
-    let modeLabel = "Newest";
-    if (newMode === 'relevant') modeLabel = "Citations";
-    if (newMode === 'related') modeLabel = "Related";
-    if (newMode === 'references') modeLabel = "References";
+    // Generate deck name based on mode and context
+    let deckName = "New Deck";
+    const currentPaper = papers[currentIndex];
 
-    const deckName = `${modeLabel} deck`;
+    if (newMode === 'related' || newMode === 'references') {
+      // For related/references, use the seed paper's title (truncated)
+      if (currentPaper?.title) {
+        const shortTitle = currentPaper.title.length > 30
+          ? currentPaper.title.substring(0, 30) + '...'
+          : currentPaper.title;
+        const modeLabel = newMode === 'related' ? 'Related to' : 'Refs of';
+        deckName = `${modeLabel} "${shortTitle}"`;
+      } else {
+        deckName = newMode === 'related' ? 'Related Papers' : 'References';
+      }
+    } else if (newMode === 'relevant') {
+      // For citations mode, check if we have an author filter
+      const authorQuery = queries.find(q => q.startsWith('author:'));
+      if (authorQuery) {
+        deckName = 'Top Cited';
+      } else {
+        deckName = 'Most Cited';
+      }
+    } else {
+      // For new mode
+      const authorQuery = queries.find(q => q.startsWith('author:'));
+      if (authorQuery) {
+        deckName = 'Newest Papers';
+      } else {
+        deckName = 'Recent Papers';
+      }
+    }
 
     try {
       const response = await fetch("/api/decks", {

@@ -134,13 +134,13 @@ export async function POST(request: NextRequest) {
       console.log(`[Search] Fetching from OpenAlex API (DB skipped or empty)`);
 
       // Special handling for prefixed queries (often coming from DeckSmartLoader which sends single strings)
-      // Supported prefixes: topic, author, source (journal/venue), institution, related_to
-      const prefixMatch = query.match(/^(topic|author|source|institution|related_to):(.+)$/);
+      // Supported prefixes: topic, author, source (journal/venue), institution, related_to, cited_by
+      const prefixMatch = query.match(/^(topic|author|source|institution|related_to|cited_by):(.+)$/);
 
       if (prefixMatch) {
         const params: any = {
           maxResults: fetchMaxResults,
-          sortBy: oaSortBy === 'submittedDate' ? 'publication_date' : 'relevance',
+          sortBy: oaSortBy === 'submittedDate' ? 'publication_date' : 'cited_by_count',
         };
 
         const type = prefixMatch[1];
@@ -173,7 +173,12 @@ export async function POST(request: NextRequest) {
           params['authorships.institutions.id'] = id;
           validHelper = true;
         } else if (type === 'related_to') {
+          // related_to: finds papers related/similar to the given work
           params['related_to'] = id;
+          validHelper = true;
+        } else if (type === 'cited_by') {
+          // cited_by: finds papers that are cited BY the given work (the references of that paper)
+          params['cited_by'] = id;
           validHelper = true;
         }
 
