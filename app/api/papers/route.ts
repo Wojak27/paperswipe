@@ -42,31 +42,29 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: 'Seed paper ID required for this mode' }, { status: 400 });
       }
 
-      // Fetch seed paper first to get related/referenced IDs
-      const seedPaper = await openalex.fetchById(seedId);
-      if (!seedPaper) {
-        return NextResponse.json({ error: 'Seed paper not found' }, { status: 404 });
-      }
+      // Extract just the work ID if it's a full URL
+      const workId = seedId.startsWith('https://') ? seedId.split('/').pop() : seedId;
 
-      let targetIds: string[] = [];
       if (mode === 'related') {
-        targetIds = seedPaper.related_works || [];
+        // Use OpenAlex native related_to filter
+        // API: filter=related_to:W123&sort=cited_by_count:desc
+        console.log(`[API] Fetching related papers for seed: ${workId}`);
+        papers = await openalex.advancedSearch({
+          related_to: workId,
+          sortBy: 'cited_by_count',
+          maxResults: 20,
+          page: page,
+        });
       } else {
-        targetIds = seedPaper.referenced_works || [];
-      }
-
-      // Filter passed seeds against excluded IDs *before* fetching to save bandwidth?
-      // OpenAlex batch fetch is limited, so we paginate the IDs manually
-      const filteredTargetIds = targetIds.filter(id => !excludedWorkIds.has(id));
-
-      // Calculate pagination for the list of IDs
-      const pageSize = 20;
-      const start = (page - 1) * pageSize;
-      const end = start + pageSize;
-      const pageIds = filteredTargetIds.slice(start, end);
-
-      if (pageIds.length > 0) {
-        papers = await openalex.fetchByIds(pageIds);
+        // References mode: papers that cite this work
+        // API: filter=cited_by:W123&sort=cited_by_count:desc
+        console.log(`[API] Fetching papers that cite seed: ${workId}`);
+        papers = await openalex.advancedSearch({
+          cited_by: workId,
+          sortBy: 'cited_by_count',
+          maxResults: 20,
+          page: page,
+        });
       }
 
     } else if (mode === 'relevant') {

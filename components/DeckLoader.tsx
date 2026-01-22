@@ -22,12 +22,13 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
   const queriesKey = queries.sort().join('|'); // Sort for consistency
   const queriesHash = queriesKey.substring(0, 50); // Use first 50 chars as fingerprint
 
-  // Cache key should be unique per tab+queries+mode combination
+  // Cache key should be unique per tab or queries (NOT including mode)
+  // This allows papers to persist when switching modes within the same deck
   const deckId = tab
-    ? `${tab}-${mode}` // Saved decks: use tab parameter
-    : `q-${queriesHash}-${mode}`; // Chatbot decks: use queries fingerprint
+    ? tab // Saved decks: use tab parameter only
+    : `q-${queriesHash}`; // Chatbot decks: use queries fingerprint only
 
-  const { getCache, saveCache, clearOldCaches } = useDeckCache();
+  const { getCache, saveCache, clearOldCaches, _hasHydrated } = useDeckCache();
 
   // Clean up old caches on mount
   useEffect(() => {
@@ -40,6 +41,8 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
   const [usedQueries, setUsedQueries] = useState<Set<string>>(new Set());
   const [seenPaperIds, setSeenPaperIds] = useState<Set<string>>(new Set());
   const [loadedDeckId, setLoadedDeckId] = useState<string | null>(null);
+  const [traversePage, setTraversePage] = useState<number>(1);
+  const [hasMoreTraverse, setHasMoreTraverse] = useState<boolean>(true);
 
   // Track index per deck using a ref to avoid unnecessary re-renders
   const deckIndicesRef = useRef<Map<string, number>>(new Map());
@@ -56,20 +59,42 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
     };
   }, []);
 
+  // Fetch papers from traverse endpoint (for related/references mode with swiped-right papers)
+  const fetchFromTraverse = useCallback(async (headers: HeadersInit) => {
+    if (!tab || !hasMoreTraverse) return [];
+
+    const traverseMode = mode === 'related' || mode === 'references' ? mode : 'related';
+    console.log(`[DeckSmartLoader] Fetching from traverse endpoint, mode: ${traverseMode}, page: ${traversePage}`);
+
+    try {
+      const response = await fetch(`/api/decks/${tab}/traverse?mode=${traverseMode}&page=${traversePage}&limit=10`, {
+        headers,
+      });
+
+      if (!response.ok) {
+        console.log('[DeckSmartLoader] Traverse endpoint returned error, skipping');
+        return [];
+      }
+
+      const data = await response.json();
+      const traversePapers = data.papers || [];
+
+      if (data.nextPage) {
+        setTraversePage(data.nextPage);
+      } else {
+        setHasMoreTraverse(false);
+      }
+
+      return traversePapers;
+    } catch (error) {
+      console.error('[DeckSmartLoader] Error fetching from traverse:', error);
+      return [];
+    }
+  }, [tab, mode, traversePage, hasMoreTraverse]);
+
   // Fetch papers for a random query
   const fetchNextBatch = useCallback(async () => {
     if (isFetchingMore) return;
-
-    // Get queries we haven't used yet
-    const availableQueries = queries.filter(q => !usedQueries.has(q));
-
-    // If we've used all queries, reset and start over
-    const queriesToUse = availableQueries.length > 0 ? availableQueries : queries;
-
-    // Pick a random query
-    const randomQuery = queriesToUse[Math.floor(Math.random() * queriesToUse.length)];
-
-    console.log(`[DeckSmartLoader] Fetching 10 papers for random query: "${randomQuery}"`);
 
     setIsFetchingMore(true);
 
@@ -77,47 +102,71 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
       const supabase = createClient();
       const { data: { session } } = await supabase.auth.getSession();
 
-      // Get sources from localStorage if available
-      let sources: string[] = [];
-      if (typeof window !== 'undefined') {
-        try {
-          const savedSettings = localStorage.getItem('deckSettings');
-          if (savedSettings) {
-            const parsed = JSON.parse(savedSettings);
-            if (parsed.sources && Array.isArray(parsed.sources)) {
-              sources = parsed.sources;
-            }
-          }
-        } catch (e) {
-          console.error('[DeckSmartLoader] Error reading settings:', e);
-        }
-      }
-
-      console.log(`[DeckSmartLoader] Fetching 10 papers for query: "${randomQuery}" with sources:`, sources);
-
       const headers: HeadersInit = { 'Content-Type': 'application/json' };
       if (session) {
         headers['Authorization'] = `Bearer ${session.access_token}`;
       }
 
-      const response = await fetch('/api/search', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          query: randomQuery,
-          maxResults: 10,
-          sortBy,
-          sources,
-        }),
-      });
+      let newPapers: DBPaper[] = [];
 
-      if (!response.ok) {
-        console.error(`Failed to fetch papers for query "${randomQuery}"`);
-        return;
+      // For related/references modes, try traverse endpoint first (uses swiped-right papers)
+      if ((mode === 'related' || mode === 'references') && tab && hasMoreTraverse) {
+        const traversePapers = await fetchFromTraverse(headers);
+        newPapers = traversePapers;
+        console.log(`[DeckSmartLoader] Got ${newPapers.length} papers from traverse`);
       }
 
-      const data = await response.json();
-      const newPapers = data.papers || [];
+      // If traverse didn't return papers or not in traverse mode, use standard query
+      if (newPapers.length === 0) {
+        // Get queries we haven't used yet
+        const availableQueries = queries.filter(q => !usedQueries.has(q));
+
+        // If we've used all queries, reset and start over
+        const queriesToUse = availableQueries.length > 0 ? availableQueries : queries;
+
+        // Pick a random query
+        const randomQuery = queriesToUse[Math.floor(Math.random() * queriesToUse.length)];
+
+        console.log(`[DeckSmartLoader] Fetching papers for query: "${randomQuery}"`);
+
+        // Get sources from localStorage if available
+        let sources: string[] = [];
+        if (typeof window !== 'undefined') {
+          try {
+            const savedSettings = localStorage.getItem('deckSettings');
+            if (savedSettings) {
+              const parsed = JSON.parse(savedSettings);
+              if (parsed.sources && Array.isArray(parsed.sources)) {
+                sources = parsed.sources;
+              }
+            }
+          } catch (e) {
+            console.error('[DeckSmartLoader] Error reading settings:', e);
+          }
+        }
+
+        const response = await fetch('/api/search', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            query: randomQuery,
+            maxResults: 10,
+            sortBy,
+            sources,
+          }),
+        });
+
+        if (!response.ok) {
+          console.error(`Failed to fetch papers for query "${randomQuery}"`);
+          return;
+        }
+
+        const data = await response.json();
+        newPapers = data.papers || [];
+
+        // Mark this query as used
+        setUsedQueries(prev => new Set(prev).add(randomQuery));
+      }
 
       // Deduplicate: only add papers we haven't seen
       const uniqueNewPapers = newPapers.filter((p: DBPaper) => !seenPaperIds.has(p.id));
@@ -152,17 +201,14 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
         }
       }
 
-      // Mark this query as used
-      setUsedQueries(prev => new Set(prev).add(randomQuery));
-
       console.log(`[DeckSmartLoader] Added ${uniqueNewPapers.length} new papers, total: ${papers.length + uniqueNewPapers.length}`);
     } catch (error) {
-      console.error(`Error fetching papers for query "${randomQuery}":`, error);
+      console.error(`Error fetching papers:`, error);
     } finally {
       setIsFetchingMore(false);
       setIsInitialLoading(false);
     }
-  }, [queries, usedQueries, seenPaperIds, papers.length, isFetchingMore, sortBy]);
+  }, [queries, usedQueries, seenPaperIds, papers.length, isFetchingMore, sortBy, mode, tab, hasMoreTraverse, fetchFromTraverse]);
 
   // Get current index for this deck
   const getCurrentIndex = useCallback(() => {
@@ -188,8 +234,14 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
     }
   }, [papers, usedQueries, seenPaperIds, deckId, loadedDeckId, saveCache, getCurrentIndex]);
 
-  // Load deck when deckId changes
+  // Load deck when deckId changes or hydration completes
   useEffect(() => {
+    // Wait for hydration to complete before checking cache
+    if (!_hasHydrated) {
+      console.log(`[DeckSmartLoader] Waiting for cache hydration...`);
+      return;
+    }
+
     // Only reload if the deck has actually changed
     if (loadedDeckId === deckId) {
       console.log(`[DeckSmartLoader] Deck ${deckId} already loaded, skipping`);
@@ -288,7 +340,7 @@ export default function DeckLoader({ queries, sortBy = 'relevance' }: DeckLoader
 
     loadDeck();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deckId]); // Only re-run when deckId changes
+  }, [deckId, _hasHydrated]); // Re-run when deckId changes or hydration completes
 
   // Get initial index for Deck - memoized to prevent unnecessary re-renders
   const initialIndex = getCurrentIndex();

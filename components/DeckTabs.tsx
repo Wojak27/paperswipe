@@ -1,7 +1,24 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { X, Pencil, Check, Plus, Clock, Zap, Share2, BookOpen, ChevronDown, Search, User, Hash, Building, FileText } from "lucide-react";
+import { X, Pencil, Check, Plus, Clock, Zap, Share2, BookOpen, ChevronDown, Search, User, Hash, Building, FileText, GripVertical } from "lucide-react";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  horizontalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import SmartSearchInput from "@/components/SmartSearchInput";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SearchTag } from "@/components/SmartSearchInput";
@@ -13,6 +30,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface DeckTab {
   id: string;
@@ -48,6 +71,147 @@ const setTabMode = (tabId: string, mode: string): void => {
   }
 };
 
+// SortableTab component for drag-drop reordering
+interface SortableTabProps {
+  deck: DeckTab;
+  activeTab: string;
+  editingDeckId: string | null;
+  editingName: string;
+  editInputRef: React.RefObject<HTMLInputElement>;
+  setEditingName: (name: string) => void;
+  saveRename: (deckId: string) => void;
+  cancelEditing: () => void;
+  startEditing: (deckId: string, currentName: string, e: React.MouseEvent) => void;
+  removeDeck: (deckId: string, e: React.MouseEvent) => void;
+  onTabClick: (deck: DeckTab) => void;
+  getEntityCount: (deck: DeckTab) => number | null;
+  formatCount: (count: number) => string;
+}
+
+function SortableTab({
+  deck,
+  activeTab,
+  editingDeckId,
+  editingName,
+  editInputRef,
+  setEditingName,
+  saveRename,
+  cancelEditing,
+  startEditing,
+  removeDeck,
+  onTabClick,
+  getEntityCount,
+  formatCount,
+}: SortableTabProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: deck.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+    zIndex: isDragging ? 1 : 0,
+  };
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          ref={setNodeRef}
+          style={style}
+          {...attributes}
+          {...listeners}
+          onClick={() => {
+            if (editingDeckId === deck.id) return;
+            onTabClick(deck);
+          }}
+          className={`
+            relative group flex items-center gap-2 px-4 py-3 text-sm font-medium
+            transition-all duration-200 cursor-grab active:cursor-grabbing
+            ${
+              activeTab === deck.id
+                ? "text-pink-600 dark:text-pink-400 border-b-2 border-pink-500 dark:border-pink-500"
+                : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+            }
+            ${isDragging ? "shadow-lg bg-white dark:bg-gray-800 rounded-t" : ""}
+          `}
+        >
+          {editingDeckId === deck.id ? (
+            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+              <input
+                ref={editInputRef}
+                type="text"
+                value={editingName}
+                onChange={(e) => setEditingName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') saveRename(deck.id);
+                  if (e.key === 'Escape') cancelEditing();
+                }}
+                onBlur={() => saveRename(deck.id)}
+                className="px-2 py-1 text-sm border border-pink-300 dark:border-pink-600 rounded bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-500"
+                style={{ width: '120px' }}
+              />
+              <button
+                onClick={() => saveRename(deck.id)}
+                className="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded flex-shrink-0"
+              >
+                <Check className="w-3 h-3" />
+              </button>
+            </div>
+          ) : (
+            <>
+              <span className="flex items-center gap-1">
+                <span className="truncate max-w-[150px]">{deck.name}</span>
+                {getEntityCount(deck) && (
+                  <span className="text-xs opacity-60 font-normal">
+                    ({formatCount(getEntityCount(deck)!)})
+                  </span>
+                )}
+              </span>
+              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    startEditing(deck.id, deck.name, e);
+                  }}
+                  className="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded flex-shrink-0"
+                >
+                  <Pencil className="w-3 h-3" />
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removeDeck(deck.id, e);
+                  }}
+                  className="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded flex-shrink-0"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            </>
+          )}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">
+        <p>{deck.name}</p>
+        {deck.queries.length > 0 && (
+          <p className="text-xs text-muted-foreground mt-1">
+            {deck.queries[0].length > 50
+              ? deck.queries[0].substring(0, 50) + '...'
+              : deck.queries[0]}
+          </p>
+        )}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -58,11 +222,70 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   const [activeTab, setActiveTab] = useState("new-deck");
   const [editingDeckId, setEditingDeckId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
-  const editInputRef = useRef<HTMLInputElement>(null);
+  const editInputRef = useRef<HTMLInputElement>(null!);
 
   // State for new deck creation with sorting preference
   const [pendingTag, setPendingTag] = useState<SearchTag | null>(null);
   const [pendingMode, setPendingMode] = useState<FeedMode>('new');
+
+  // State for entity paper counts
+  const [entityCounts, setEntityCounts] = useState<Map<string, number>>(new Map());
+
+  // Drag-drop sensors with activation constraint to distinguish click from drag
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8, // 8px movement required before drag starts
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  // Handle drag end - reorder decks and persist to database
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    if (!over || active.id === over.id) {
+      return;
+    }
+
+    // Get sortable decks (exclude "new-deck")
+    const sortableDecks = decks.filter(d => d.id !== 'new-deck');
+    const newDeckTab = decks.find(d => d.id === 'new-deck');
+
+    const oldIndex = sortableDecks.findIndex(d => d.id === active.id);
+    const newIndex = sortableDecks.findIndex(d => d.id === over.id);
+
+    if (oldIndex === -1 || newIndex === -1) {
+      return;
+    }
+
+    // Reorder the sortable decks
+    const reorderedDecks = arrayMove(sortableDecks, oldIndex, newIndex);
+
+    // Add "New Deck" back at the end
+    const updatedDecks = newDeckTab ? [...reorderedDecks, newDeckTab] : reorderedDecks;
+    setDecks(updatedDecks);
+
+    // Persist new positions to database
+    const deckPositions = reorderedDecks.map((deck, index) => ({
+      id: deck.id,
+      position: index,
+    }));
+
+    try {
+      await fetch('/api/decks/reorder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deckIds: deckPositions }),
+      });
+      console.log('[DeckTabs] Deck positions updated');
+    } catch (error) {
+      console.error('[DeckTabs] Error persisting deck order:', error);
+    }
+  };
 
   // Get available sorting modes based on tag type
   const getSortingModes = (tagType: string) => {
@@ -235,6 +458,60 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
     loadDecks();
   }, [hasQueries, router, searchParams]);
 
+  // Fetch entity counts for decks with entity queries
+  useEffect(() => {
+    const fetchEntityCounts = async () => {
+      const entityTypes = ['author', 'topic', 'source', 'institution'];
+      const entityPattern = new RegExp(`^(${entityTypes.join('|')}):(.+)$`);
+
+      for (const deck of decks) {
+        if (deck.id === 'new-deck' || deck.queries.length === 0) continue;
+
+        const query = deck.queries[0];
+        const match = query.match(entityPattern);
+
+        if (match) {
+          const [, type, id] = match;
+          // Check if we already have the count cached
+          if (entityCounts.has(id)) continue;
+
+          try {
+            const response = await fetch(`/api/entities/${type}/${id}`);
+            if (response.ok) {
+              const data = await response.json();
+              setEntityCounts(prev => new Map(prev).set(id, data.worksCount));
+            }
+          } catch (error) {
+            console.error(`[DeckTabs] Error fetching count for ${type}:${id}:`, error);
+          }
+        }
+      }
+    };
+
+    if (decks.length > 1) { // More than just "New Deck"
+      fetchEntityCounts();
+    }
+  }, [decks]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Helper to get entity count for a deck
+  const getEntityCount = (deck: DeckTab): number | null => {
+    if (deck.queries.length === 0) return null;
+    const query = deck.queries[0];
+    const match = query.match(/^(author|topic|source|institution):(.+)$/);
+    if (match) {
+      const [, , id] = match;
+      return entityCounts.get(id) || null;
+    }
+    return null;
+  };
+
+  // Format number with K/M suffix
+  const formatCount = (count: number): string => {
+    if (count >= 1000000) return `${(count / 1000000).toFixed(1)}M`;
+    if (count >= 1000) return `${(count / 1000).toFixed(1)}K`;
+    return count.toString();
+  };
+
   const removeDeck = async (deckId: string, e: React.MouseEvent) => {
     e.stopPropagation();
 
@@ -320,8 +597,32 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
     setEditingName("");
   };
 
+  // Helper to normalize queries for comparison
+  const normalizeQueries = (queries: string[]): string => {
+    return [...queries].sort().map(q => q.trim().toLowerCase()).join('|');
+  };
+
+  // Find existing deck with matching query
+  const findExistingDeckByQuery = (queries: string[]): DeckTab | undefined => {
+    const normalizedNew = normalizeQueries(queries);
+    return decks.find(deck =>
+      deck.id !== 'new-deck' &&
+      normalizeQueries(deck.queries) === normalizedNew
+    );
+  };
+
   const createDeckFromQueries =
     (deckId: string) => async (queries: string[], name?: string) => {
+      // Check if an existing deck has the same query
+      const existingDeck = findExistingDeckByQuery(queries);
+      if (existingDeck) {
+        console.log(`[DeckTabs] Found existing deck with same query: ${existingDeck.name}`);
+        setActiveTab(existingDeck.id);
+        setTabMode(existingDeck.id, 'new');
+        router.push(buildDeckUrl(existingDeck.id, existingDeck.queries, 'new'));
+        return;
+      }
+
       // Generate a smart name from queries if not provided
       const deckName = name || generateDeckName(queries);
 
@@ -402,6 +703,16 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   // Create deck with a specific mode (for new deck tab with sorting dropdown)
   const createDeckFromQueriesWithMode =
     (deckId: string) => async (queries: string[], name?: string, mode: FeedMode = 'new') => {
+      // Check if an existing deck has the same query
+      const existingDeck = findExistingDeckByQuery(queries);
+      if (existingDeck) {
+        console.log(`[DeckTabs] Found existing deck with same query: ${existingDeck.name}`);
+        setActiveTab(existingDeck.id);
+        setTabMode(existingDeck.id, mode);
+        router.push(buildDeckUrl(existingDeck.id, existingDeck.queries, mode));
+        return;
+      }
+
       // Generate a smart name from queries if not provided
       const deckName = name || generateDeckName(queries);
 
@@ -458,80 +769,76 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
 
   const activeDeck = decks.find((d) => d.id === activeTab);
 
+  // Separate sortable decks from "New Deck" tab
+  const sortableDecks = decks.filter(d => d.id !== 'new-deck');
+  const newDeckTab = decks.find(d => d.id === 'new-deck');
+
+  // Handler for tab clicks (passed to SortableTab)
+  const handleTabClick = (deck: DeckTab) => {
+    setActiveTab(deck.id);
+    const cachedMode = getTabMode(deck.id);
+    console.log(`[DeckTabs] Switching to tab ${deck.id}, cached mode: ${cachedMode}`);
+    router.push(buildDeckUrl(deck.id, deck.queries, cachedMode));
+  };
+
   return (
     <>
       {/* Tab Bar */}
       <div className="border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
         <div className="container mx-auto px-4">
-          <div className="flex items-center gap-2 overflow-x-auto">
-            {/* Deck Tabs */}
-            {decks.map((deck) => (
-              <button
-                key={deck.id}
-                onClick={() => {
-                  if (editingDeckId === deck.id) return; // Don't navigate when editing
-                  setActiveTab(deck.id);
-                  // Navigate with tab parameter, using cached mode for this tab
-                  const cachedMode = getTabMode(deck.id);
-                  console.log(`[DeckTabs] Switching to tab ${deck.id}, cached mode: ${cachedMode}`);
-                  router.push(buildDeckUrl(deck.id, deck.queries, cachedMode));
-                }}
-                className={`
-                  relative group flex items-center gap-2 px-4 py-3 text-sm font-medium
-                  transition-all duration-200
-                  ${
-                    activeTab === deck.id
-                      ? "text-pink-600 dark:text-pink-400 border-b-2 border-pink-500 dark:border-pink-500"
-                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
-                  }
-                `}
+          <TooltipProvider delayDuration={300}>
+            <div className="flex items-center gap-2 overflow-x-auto">
+              {/* Sortable Deck Tabs */}
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleDragEnd}
               >
-                {editingDeckId === deck.id ? (
-                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                    <input
-                      ref={editInputRef}
-                      type="text"
-                      value={editingName}
-                      onChange={(e) => setEditingName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') saveRename(deck.id);
-                        if (e.key === 'Escape') cancelEditing();
-                      }}
-                      onBlur={() => saveRename(deck.id)}
-                      className="px-2 py-1 text-sm border border-pink-300 dark:border-pink-600 rounded bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-500"
-                      style={{ width: '120px' }}
+                <SortableContext
+                  items={sortableDecks.map(d => d.id)}
+                  strategy={horizontalListSortingStrategy}
+                >
+                  {sortableDecks.map((deck) => (
+                    <SortableTab
+                      key={deck.id}
+                      deck={deck}
+                      activeTab={activeTab}
+                      editingDeckId={editingDeckId}
+                      editingName={editingName}
+                      editInputRef={editInputRef}
+                      setEditingName={setEditingName}
+                      saveRename={saveRename}
+                      cancelEditing={cancelEditing}
+                      startEditing={startEditing}
+                      removeDeck={removeDeck}
+                      onTabClick={handleTabClick}
+                      getEntityCount={getEntityCount}
+                      formatCount={formatCount}
                     />
-                    <button
-                      onClick={() => saveRename(deck.id)}
-                      className="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded flex-shrink-0"
-                    >
-                      <Check className="w-3 h-3" />
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <span className="truncate max-w-[150px]">{deck.name}</span>
-                    {deck.id !== "new-deck" && (
-                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button
-                          onClick={(e) => startEditing(deck.id, deck.name, e)}
-                          className="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded flex-shrink-0"
-                        >
-                          <Pencil className="w-3 h-3" />
-                        </button>
-                        <button
-                          onClick={(e) => removeDeck(deck.id, e)}
-                          className="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded flex-shrink-0"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
-              </button>
-            ))}
-          </div>
+                  ))}
+                </SortableContext>
+              </DndContext>
+
+              {/* "New Deck" tab - always at end, not sortable */}
+              {newDeckTab && (
+                <button
+                  onClick={() => handleTabClick(newDeckTab)}
+                  className={`
+                    relative group flex items-center gap-2 px-4 py-3 text-sm font-medium
+                    transition-all duration-200
+                    ${
+                      activeTab === 'new-deck'
+                        ? "text-pink-600 dark:text-pink-400 border-b-2 border-pink-500 dark:border-pink-500"
+                        : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+                    }
+                  `}
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{newDeckTab.name}</span>
+                </button>
+              )}
+            </div>
+          </TooltipProvider>
         </div>
       </div>
 
