@@ -71,6 +71,32 @@ async function upsertWork(paper: DBPaper) {
     p_work_id: shortId,
     p_openalex_data: paper
   });
+
+  // Extract normalized entities (institutions, topics, keywords, concepts, funders)
+  await supabaseAdmin.rpc('extract_work_institutions', {
+    p_work_id: shortId,
+    p_openalex_data: paper
+  });
+
+  await supabaseAdmin.rpc('extract_work_topics', {
+    p_work_id: shortId,
+    p_openalex_data: paper
+  });
+
+  await supabaseAdmin.rpc('extract_work_keywords', {
+    p_work_id: shortId,
+    p_openalex_data: paper
+  });
+
+  await supabaseAdmin.rpc('extract_work_concepts', {
+    p_work_id: shortId,
+    p_openalex_data: paper
+  });
+
+  await supabaseAdmin.rpc('extract_work_funders', {
+    p_work_id: shortId,
+    p_openalex_data: paper
+  });
 }
 
 export async function GET(
