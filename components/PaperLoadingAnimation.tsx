@@ -1,7 +1,6 @@
 "use client";
 
 import { useSpring, animated, useSpringRef, useChain } from "@react-spring/web";
-import { useEffect, useReducer } from "react";
 
 // Paper shape matching the original SVG style - curved trapezoid with text lines
 function PaperWithLines() {
@@ -64,16 +63,6 @@ function PaperSimple() {
 }
 
 export default function PaperLoadingAnimation() {
-  const [, triggerCycle] = useReducer((x) => x + 1, 0);
-
-  // Restart animation cycle every 2.2s
-  useEffect(() => {
-    const interval = setInterval(() => {
-      triggerCycle();
-    }, 2200);
-    return () => clearInterval(interval);
-  }, []);
-
   // Paper 1 (left)
   const spring1Ref = useSpringRef();
   const paper1 = useSpring({
@@ -84,7 +73,7 @@ export default function PaperLoadingAnimation() {
       { opacity: 1, x: -150, y: -30, rotate: 0 },
       { opacity: 0, x: -450, y: 30, rotate: -20 },
     ],
-    reset: true,
+    loop: true,
     config: { tension: 100, friction: 16 },
   });
 
@@ -98,7 +87,7 @@ export default function PaperLoadingAnimation() {
       { opacity: 1, x: 200, y: -20, rotate: 0 },
       { opacity: 0, x: -80, y: 30, rotate: -20 },
     ],
-    reset: true,
+    loop: true,
     config: { tension: 100, friction: 16 },
   });
 
@@ -112,7 +101,7 @@ export default function PaperLoadingAnimation() {
       { opacity: 1, x: 280, y: 40, rotate: 10 },
       { opacity: 0, x: 0, y: 80, rotate: -25 },
     ],
-    reset: true,
+    loop: true,
     config: { tension: 100, friction: 16 },
   });
 
