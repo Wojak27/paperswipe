@@ -476,14 +476,14 @@ export default function DeckLoader({
   if (true) {
     return (
       <div className="flex-1 overflow-hidden flex items-center justify-center bg-white dark:bg-gray-900">
-        <div className="text-center space-y-4 px-4">
+        <div className="text-center space-y-4 px-4 -mt-48">
           {/* Animated SVG */}
           <div className="w-48 h-48 mx-auto">
             <PaperLoadingAnimation />
           </div>
 
           {/* Loading Message */}
-          <h2 className="text-2xl font-bold bg-gradient-to-r from-pink-600 via-purple-600 to-blue-600 bg-clip-text text-transparent">
+          <h2 className="text-2xl font-bold text-black dark:text-white">
             Loading Your Deck of Papers
           </h2>
         </div>

@@ -121,7 +121,7 @@ export default function PaperLoadingAnimation() {
 
   return (
     <svg
-      viewBox="0 0 500 600"
+      viewBox="0 0 800 800"
       className="w-full h-full"
       style={{ overflow: "visible" }}
     >
