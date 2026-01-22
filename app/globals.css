@@ -169,6 +169,16 @@ input::placeholder {
   animation: loadingBar 1.5s ease-in-out infinite;
 }
 
+/* Blink animation for loading dots */
+@keyframes blink {
+  0%, 100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 /* Hidden scrollbar that appears on hover */
 .scrollbar-hidden-until-hover {
   scrollbar-width: thin;
