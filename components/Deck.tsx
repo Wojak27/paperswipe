@@ -16,7 +16,13 @@ import { useToast } from "@/components/ui/toast";
 import { PDFCacheProvider } from "@/lib/pdfCache";
 import { useFeedMode, FeedMode } from "@/hooks/useFeedMode";
 import { Button } from "./ui/button";
-import { Filter, X, Bookmark } from "lucide-react";
+import { Filter, X, Bookmark, FileText, Info } from "lucide-react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import Image from "next/image";
 
 interface DeckProps {
@@ -70,7 +76,21 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
   const [hasMorePapers, setHasMorePapers] = useState(true);
   const [scrollLocked, setScrollLocked] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [autoLoadPdf, setAutoLoadPdf] = useState(true);
   const cardRef = useRef<SimpleSwipeCardRef>(null);
+
+  // Load autoLoadPdf preference from localStorage
+  useEffect(() => {
+    const saved = localStorage.getItem('autoLoadPdf');
+    if (saved === 'false') {
+      setAutoLoadPdf(false);
+    }
+  }, []);
+
+  const handleAutoLoadPdfToggle = (enabled: boolean) => {
+    setAutoLoadPdf(enabled);
+    localStorage.setItem('autoLoadPdf', enabled.toString());
+  };
 
   const { isAuthenticated } = useAuthStore();
   const { rightsUsed, rightsLimit, setQuota } = useQuotaStore();
@@ -711,10 +731,55 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
         {/* Component A: Feed Mode Toggle and Categories */}
         <div className="flex-shrink-0 bg-background border-b border-border">
           <div className="w-full max-w-2xl mx-auto py-3 px-2 sm:px-4 flex flex-row lg:flex-col justify-between lg:justify-normal items-center gap-3">
-            <FeedModeToggle
-              onCreateNewDeck={handleCreateNewDeck}
-              currentPaperId={papers[currentIndex]?.id}
-            />
+            <div className="flex items-center gap-4">
+              <FeedModeToggle
+                onCreateNewDeck={handleCreateNewDeck}
+                currentPaperId={papers[currentIndex]?.id}
+              />
+
+              {/* Auto-load PDF Toggle */}
+              <TooltipProvider delayDuration={300}>
+                <div className="flex items-center gap-1">
+                  <label
+                    className="flex items-center gap-2 cursor-pointer select-none"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span className="text-xs text-muted-foreground hidden sm:inline">Always Load Preview</span>
+                    <div
+                      className="relative inline-block w-9 h-5"
+                      onClick={() => handleAutoLoadPdfToggle(!autoLoadPdf)}
+                    >
+                      <div
+                        className={`w-full h-full rounded-full transition-colors ${
+                          autoLoadPdf ? 'bg-slate-500 dark:bg-slate-400' : 'bg-slate-200 dark:bg-slate-700'
+                        }`}
+                      ></div>
+                      <div
+                        className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${
+                          autoLoadPdf ? 'translate-x-4' : 'translate-x-0'
+                        }`}
+                      ></div>
+                    </div>
+                  </label>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        className="p-1 text-muted-foreground hover:text-foreground transition-colors"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Info className="h-3.5 w-3.5" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" className="max-w-[200px] text-center">
+                      <p className="text-xs">
+                        Controls whether PDF previews load automatically. Change this globally in Settings.
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              </TooltipProvider>
+            </div>
           </div>
         </div>
 
@@ -736,7 +801,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
           {!showPaywall && currentIndex < papers.length ? (
             <div
               key={`deck-${feedMode}`}
-              className="relative w-full max-w-7xl h-full py-4"
+              className={`relative w-full h-full py-4 transition-all duration-300 ${autoLoadPdf ? 'max-w-7xl' : 'max-w-3xl'}`}
             >
               {/* Render stack of 3 cards (current + 2 behind) */}
               {[2, 1, 0].map((offset) => {
@@ -797,7 +862,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
                       <SwipeCard
                         paper={papers[index]}
                         onDetail={isTopCard ? () => handleDetailOpen(papers[index]) : () => {}}
-                        loadPdf={isTopCard || isNextCard} // Load PDF for current and next card
+                        loadPdf={(isTopCard || isNextCard) && autoLoadPdf} // Load PDF for current and next card if enabled
                         onScrollLockChange={isTopCard ? setScrollLocked : undefined}
                       />
                     </SimpleSwipeCard>

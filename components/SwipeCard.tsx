@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { timeAgo } from "@/lib/time";
 import { DBPaper } from "@/lib/papers";
 import { usePDFCache } from "@/lib/pdfCache";
 import * as pdfjsLib from "pdfjs-dist";
-import { Maximize2, ChevronLeft, ChevronRight, ExternalLink, Zap, BookOpen, Home } from "lucide-react";
+import { Maximize2, ChevronLeft, ChevronRight, ExternalLink, Zap, BookOpen, Home, Lock, Unlock, Users, FileText } from "lucide-react";
 import { marked } from "marked";
+import Link from "next/link";
 
 // Set up PDF.js worker (v3 syntax)
 if (typeof window !== "undefined") {
@@ -31,11 +32,6 @@ export default function SwipeCard({
   // Helper functions for scaling
   const fs = (remSize: number) => `${remSize * fontScale}rem`;
   const sp = (pxSize: number) => `${pxSize * fontScale}px`;
-
-  // Helper function to get ID label based on source
-  const getIdLabel = () => {
-    return paper.primary_location?.source?.display_name || '';
-  };
 
   // Check if mobile on mount
   const [isMobile, setIsMobile] = useState(false);
@@ -71,6 +67,7 @@ export default function SwipeCard({
   const expandedCanvasRef = useRef<HTMLCanvasElement>(null); // Expanded PDF canvas
   const pdfDocRef = useRef<any>(null);
   const [retryCount, setRetryCount] = useState(0);
+  const [authorsExpanded, setAuthorsExpanded] = useState(false);
 
   // Sync cache ready state without triggering re-renders from pdfCache object changes
   useEffect(() => {
@@ -79,13 +76,21 @@ export default function SwipeCard({
     }
   }, [pdfCache.isReady, cacheReady]);
 
-  // Reset pagination when paper changes
+  // Reset pagination and authors when paper changes
   useEffect(() => {
     setCurrentPage(1);
     setTotalPages(1);
     pdfDocRef.current = null;
     setPdfError(false);
     setRetryCount(0);
+    setAuthorsExpanded(false);
+
+    // Skip PDF loading setup entirely if loadPdf is false
+    if (!loadPdf) {
+      pdfLoadingRef.current = false;
+      setPdfLoading(false);
+      return;
+    }
 
     // Check if we have cached data to avoid showing loading state
     const checkCache = async () => {
@@ -106,10 +111,44 @@ export default function SwipeCard({
       }
     };
     checkCache();
-  }, [paper.id, cacheReady]);
+  }, [paper.id, cacheReady, loadPdf]);
 
-  const allPdfUrls = paper.best_oa_location?.is_oa ? [paper.best_oa_location?.pdf_url!] : [];
-  const currentPdfUrl = allPdfUrls[retryCount % allPdfUrls.length];
+  // Collect all available PDF URLs from various sources
+  const allPdfUrls = useMemo(() => {
+    const urls: string[] = [];
+
+    // Best OA location
+    if (paper.best_oa_location?.pdf_url) {
+      urls.push(paper.best_oa_location.pdf_url);
+    }
+
+    // Open access URL
+    if (paper.open_access?.oa_url && !urls.includes(paper.open_access.oa_url)) {
+      urls.push(paper.open_access.oa_url);
+    }
+
+    // Primary location PDF
+    if (paper.primary_location?.pdf_url && !urls.includes(paper.primary_location.pdf_url)) {
+      urls.push(paper.primary_location.pdf_url);
+    }
+
+    // All other locations
+    paper.locations?.forEach(loc => {
+      if (loc.pdf_url && !urls.includes(loc.pdf_url)) {
+        urls.push(loc.pdf_url);
+      }
+    });
+
+    return urls;
+  }, [paper]);
+
+  // Check if any PDF is available
+  const hasPdfAvailable = allPdfUrls.length > 0;
+
+  // Safe access to current PDF URL
+  const currentPdfUrl = hasPdfAvailable
+    ? allPdfUrls[retryCount % allPdfUrls.length]
+    : null;
 
   // Render PDF page to canvas
   useEffect(() => {
@@ -124,8 +163,8 @@ export default function SwipeCard({
       const context = targetCanvas.getContext("2d");
       if (!context) return;
 
-      // Skip PDF loading if loadPdf is false (background cards)
-      if (!loadPdf) {
+      // Skip PDF loading if loadPdf is false (background cards) or no PDF available
+      if (!loadPdf || !hasPdfAvailable) {
         if (pdfLoadingRef.current) {
           pdfLoadingRef.current = false;
           setPdfLoading(false);
@@ -252,7 +291,7 @@ export default function SwipeCard({
     return () => {
       cancelled = true;
     };
-  }, [paper.id, cacheReady, currentPage, loadPdf, pdfExpanded, retryCount, currentPdfUrl]);
+  }, [paper.id, cacheReady, currentPage, loadPdf, pdfExpanded, retryCount, currentPdfUrl, hasPdfAvailable]);
 
   const handleCardClick = () => {
     if (!expanded) {
@@ -324,7 +363,7 @@ export default function SwipeCard({
       >
         {/* Title First */}
         <h2
-          className="font-bold leading-tight sticky top-0 bg-card z-10 p-2 lg:hidden text-base sm:text-lg"
+          className={`font-bold leading-tight sticky top-0 bg-card z-10 p-2 lg:hidden ${loadPdf ? 'text-base sm:text-lg' : 'text-xl sm:text-2xl'}`}
           style={{ marginBottom: sp(12) }}
         >
           {paper.title}
@@ -337,8 +376,27 @@ export default function SwipeCard({
           }}
         >
           {/* Content section with padding */}
-          <div style={{ padding: sp(16), position: "relative" }}>
-            {/* One-line metadata row */}
+          <div style={{ padding: loadPdf ? sp(16) : sp(24), position: "relative" }}>
+            {/* Top Category - on its own line */}
+            {paper.primary_topic?.display_name && (
+              <Link
+                href={`/topic/${paper.primary_topic.id?.replace('https://openalex.org/', '') || ''}`}
+                onClick={(e) => e.stopPropagation()}
+                className={`inline-block font-semibold text-primary hover:underline mb-2 ${loadPdf ? 'text-sm' : 'text-base'}`}
+              >
+                {paper.primary_topic.display_name}
+              </Link>
+            )}
+
+            {/* Citations Count - below category */}
+            {paper.cited_by_count !== undefined && (
+              <div className={`flex items-center gap-1 text-amber-600 dark:text-amber-500 font-medium mb-4 ${loadPdf ? 'text-sm' : 'text-base'}`}>
+                <Zap size={loadPdf ? 14 : 16} className="fill-amber-600 dark:fill-amber-500" />
+                <span>{paper.cited_by_count} citations</span>
+              </div>
+            )}
+
+            {/* Metadata row - badges */}
             <div
               className="flex items-center flex-wrap text-muted-foreground text-xs sm:text-sm"
               style={{
@@ -352,26 +410,32 @@ export default function SwipeCard({
                   NEW
                 </span>
               )}
-              {/* Primary Category Tag */}
-              <span className="font-semibold text-primary/90">
-                {paper.primary_topic?.display_name || ''}
-              </span>
-
-              {/* Citations Count */}
-              {paper.cited_by_count !== undefined && (
-                <div className="flex items-center gap-1 text-amber-600 dark:text-amber-500 font-medium">
-                  <Zap size={12} className="fill-amber-600 dark:fill-amber-500" />
-                  <span>{paper.cited_by_count}</span>
-                </div>
+              {/* Open Access badge */}
+              {paper.open_access?.is_oa ? (
+                <span className={`flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
+                  paper.open_access.oa_status === 'gold' ? 'bg-yellow-500/10 text-yellow-700 dark:text-yellow-400' :
+                  paper.open_access.oa_status === 'green' ? 'bg-green-500/10 text-green-700 dark:text-green-400' :
+                  paper.open_access.oa_status === 'hybrid' ? 'bg-orange-500/10 text-orange-700 dark:text-orange-400' :
+                  paper.open_access.oa_status === 'bronze' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' :
+                  paper.open_access.oa_status === 'diamond' ? 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-400' :
+                  'bg-green-500/10 text-green-700 dark:text-green-400'
+                }`}>
+                  <Unlock size={12} />
+                  <span>Open Access</span>
+                </span>
+              ) : (
+                <span className="flex items-center gap-1 bg-gray-500/10 text-gray-600 dark:text-gray-400 px-2 py-0.5 rounded font-medium">
+                  <Lock size={12} />
+                  <span>Closed</span>
+                </span>
               )}
-
               <span>•</span>
               <span>{totalPages}p</span>
               <span>•</span>
               <span>{timeAgo(paper.publication_date)}</span>
             </div>
 
-            {/* OpenAlex metadata: Venue and Source only now, since citations are promoted */}
+            {/* Publisher and Source badges */}
             <div
               className="flex items-center flex-wrap text-muted-foreground text-xs"
               style={{
@@ -380,7 +444,16 @@ export default function SwipeCard({
                 lineHeight: 1.4,
               }}
             >
-              {/* Venue badge */}
+              {/* Publisher badge */}
+              {paper.primary_location?.source?.host_organization && (
+                <div className="flex items-center gap-1 bg-slate-500/10 text-slate-700 dark:text-slate-400 px-2 py-0.5 rounded">
+                  <Home size={12} />
+                  <span className="font-medium truncate" title={paper.primary_location?.source?.host_organization} style={{ maxWidth: sp(150) }}>
+                    {paper.primary_location?.source?.host_organization}
+                  </span>
+                </div>
+              )}
+              {/* Source/Venue badge */}
               {paper.primary_location?.source?.display_name && (
                 <div className="flex items-center gap-1 bg-blue-500/10 text-blue-700 dark:text-blue-400 px-2 py-0.5 rounded">
                   <BookOpen size={12} />
@@ -389,20 +462,45 @@ export default function SwipeCard({
                   </span>
                 </div>
               )}
-              {/* Source badge */}
-              {paper.primary_location?.source?.display_name && (
-                <div className={`flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
-                  paper.primary_location?.source?.display_name === 'arxiv'
-                    ? 'bg-red-500/10 text-red-700 dark:text-red-400'
-                    : paper.primary_location?.source?.display_name === 'biorxiv'
-                      ? 'bg-green-500/10 text-green-700 dark:text-green-400'
-                      : paper.primary_location?.source?.display_name === 'medrxiv'
-                        ? 'bg-purple-500/10 text-purple-700 dark:text-purple-400'
-                        : 'bg-gray-500/10 text-gray-700 dark:text-gray-400'
-                }`}>
-                  <Home size={12} />
-                  <span>{paper.primary_location?.source?.display_name === 'arxiv' ? 'arxiv' : paper.primary_location?.source?.display_name === 'biorxiv' ? 'biorxiv' : paper.primary_location?.source?.display_name === 'medrxiv' ? 'medrxiv' : 'openalex'}</span>
-                </div>
+            </div>
+
+            {/* Action buttons - Publisher and PDF links */}
+            <div className="flex flex-wrap gap-2 mb-4">
+              {paper.primary_location?.landing_page_url && (
+                <a
+                  href={paper.primary_location.landing_page_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground text-xs font-medium rounded-md hover:bg-primary/90 transition-colors"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Publisher Page
+                </a>
+              )}
+              {paper.doi && (
+                <a
+                  href={`https://doi.org/${paper.doi}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-secondary text-secondary-foreground text-xs font-medium rounded-md hover:bg-secondary/80 transition-colors"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  DOI
+                </a>
+              )}
+              {paper.best_oa_location?.pdf_url && (
+                <a
+                  href={paper.best_oa_location.pdf_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-green-500/10 text-green-700 dark:text-green-400 text-xs font-medium rounded-md hover:bg-green-500/20 transition-colors"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  Open Access PDF
+                </a>
               )}
             </div>
 
@@ -471,11 +569,13 @@ export default function SwipeCard({
                 </label>
               </div>
               <div
-                className="text-foreground leading-relaxed text-sm sm:text-base md:text-lg markdown-content"
+                className={`text-foreground leading-relaxed markdown-content text-justify ${loadPdf ? 'text-sm sm:text-base md:text-lg' : 'text-base sm:text-lg md:text-xl'}`}
                 style={{
-                  lineHeight: 1.6,
+                  lineHeight: 1.7,
                   fontFamily: fastFontEnabled ? "'Fast-Font', sans-serif" : "inherit",
-                  fontFeatureSettings: fastFontEnabled ? "'calt' 1" : "normal"
+                  fontFeatureSettings: fastFontEnabled ? "'calt' 1" : "normal",
+                  textAlign: 'justify',
+                  hyphens: 'auto',
                 }}
                 dangerouslySetInnerHTML={{
                   __html: marked.parse(paper.abstract, {
@@ -509,8 +609,8 @@ export default function SwipeCard({
               )}
             </div>
 
-            {/* PDF Preview - Full Width */}
-            {pdfError ? (
+            {/* PDF Preview - Full Width (hidden when loadPdf is off) */}
+            {loadPdf && (!hasPdfAvailable ? (
               <div
                 className="bg-muted relative w-full overflow-hidden border border-border flex flex-col items-center justify-center p-6 text-center"
                 style={{
@@ -522,7 +622,67 @@ export default function SwipeCard({
                 }}
               >
                 {/* Blurred Background Image */}
-                <div 
+                <div
+                  className="absolute inset-0 z-0"
+                  style={{
+                    backgroundImage: 'url(/generic_paper_bg.png)',
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'top center',
+                    filter: 'blur(4px)',
+                    opacity: 0.6,
+                  }}
+                />
+                <div className="absolute inset-0 bg-white/40 dark:bg-black/40 z-0" />
+
+                <div className="flex flex-col items-center gap-3 relative z-10 glass-panel p-6 rounded-xl border border-white/20 shadow-lg backdrop-blur-md">
+                  <div className="bg-muted-foreground/10 p-2 rounded-full">
+                    <Lock className="w-6 h-6 text-muted-foreground" />
+                  </div>
+                  <h3 className="font-semibold text-foreground">No PDF Available</h3>
+                  <p className="text-sm text-muted-foreground max-w-[240px]">
+                    This paper doesn&apos;t have an open access PDF.
+                  </p>
+                  <div className="flex flex-col gap-2 mt-2 w-full">
+                    {paper.primary_location?.landing_page_url && (
+                      <a
+                        href={paper.primary_location.landing_page_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-md hover:bg-primary/90 transition-colors flex items-center justify-center gap-1 shadow-sm"
+                      >
+                        <span>View on Publisher Site</span>
+                        <ExternalLink className="w-4 h-4" />
+                      </a>
+                    )}
+                    {paper.doi && (
+                      <a
+                        href={`https://doi.org/${paper.doi}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full px-4 py-2 bg-white/50 dark:bg-black/50 hover:bg-white/70 dark:hover:bg-black/70 text-foreground text-sm font-medium rounded-md transition-colors flex items-center justify-center gap-1 border border-border/50"
+                      >
+                        <span>View via DOI</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : pdfError ? (
+              <div
+                className="bg-muted relative w-full overflow-hidden border border-border flex flex-col items-center justify-center p-6 text-center"
+                style={{
+                  height: sp(300),
+                  marginBottom: sp(12),
+                  marginLeft: sp(-16),
+                  marginRight: sp(-16),
+                  width: `calc(100% + ${sp(32)})`,
+                }}
+              >
+                {/* Blurred Background Image */}
+                <div
                   className="absolute inset-0 z-0"
                   style={{
                     backgroundImage: 'url(/generic_paper_bg.png)',
@@ -543,7 +703,8 @@ export default function SwipeCard({
                     You can still view the PDF directly.
                   </p>
                   <div className="flex flex-col gap-2 mt-2 w-full">
-                    <a
+                    {currentPdfUrl && (
+                      <a
                         href={currentPdfUrl}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -553,22 +714,29 @@ export default function SwipeCard({
                         <span>Open PDF</span>
                         <ExternalLink className="w-4 h-4" />
                       </a>
-                    {
-                      paper.primary_location?.landing_page_url && (
-                    <a
-                      href={paper.primary_location?.landing_page_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="w-full px-4 py-2 bg-white/50 dark:bg-black/50 hover:bg-white/70 dark:hover:bg-black/70 text-foreground text-sm font-medium rounded-md transition-colors flex items-center justify-center gap-1 border border-border/50"
-                    >
-                      <span>View on Publisher Site</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-
-                      )
-                    }
+                    )}
+                    {paper.primary_location?.landing_page_url && (
+                      <a
+                        href={paper.primary_location.landing_page_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full px-4 py-2 bg-white/50 dark:bg-black/50 hover:bg-white/70 dark:hover:bg-black/70 text-foreground text-sm font-medium rounded-md transition-colors flex items-center justify-center gap-1 border border-border/50"
+                      >
+                        <span>View on Publisher Site</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
                   </div>
+                  <a
+                    href="/help/pdf-blocking"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="text-xs text-muted-foreground hover:text-foreground underline mt-1"
+                  >
+                    Why do publishers block this?
+                  </a>
                 </div>
               </div>
             ) : (
@@ -657,7 +825,7 @@ export default function SwipeCard({
                   </>
                 )}
               </div>
-            )}
+            ))}
 
             {/* Authors */}
             <div style={{ marginBottom: sp(16) }}>
@@ -665,14 +833,68 @@ export default function SwipeCard({
                 className="font-semibold text-muted-foreground flex items-center gap-1 text-xs sm:text-sm"
                 style={{ marginBottom: sp(6) }}
               >
-                👤 Authors
+                <Users size={14} /> Authors ({validAuthors.length})
               </h3>
-              <p
-                className="text-foreground text-xs sm:text-sm"
-                style={{ lineHeight: 1.4 }}
-              >
-                {authorsDisplay}
-              </p>
+              {!authorsExpanded ? (
+                <p className="text-foreground text-xs sm:text-sm" style={{ lineHeight: 1.4 }}>
+                  {validAuthors.slice(0, 3).map((a, idx) => (
+                    <span key={a.author.id || idx}>
+                      <Link
+                        href={`/author/${a.author.id?.replace('https://openalex.org/', '') || ''}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="hover:text-primary hover:underline"
+                      >
+                        {a.author.display_name}
+                      </Link>
+                      {idx < Math.min(2, validAuthors.length - 1) ? ', ' : ''}
+                    </span>
+                  ))}
+                  {validAuthors.length > 3 && (
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setAuthorsExpanded(true); }}
+                      className="ml-1 text-primary hover:underline font-medium"
+                    >
+                      +{validAuthors.length - 3} more
+                    </button>
+                  )}
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {validAuthors.map((authorship, idx) => (
+                    <div key={idx} className="text-xs sm:text-sm">
+                      <Link
+                        href={`/author/${authorship.author.id?.replace('https://openalex.org/', '') || ''}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-foreground font-medium hover:text-primary hover:underline"
+                      >
+                        {authorship.author.display_name}
+                      </Link>
+                      {authorship.author.orcid && (
+                        <a
+                          href={authorship.author.orcid}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ml-1 text-primary hover:underline text-xs"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          ORCID
+                        </a>
+                      )}
+                      {authorship.institutions && authorship.institutions.length > 0 && (
+                        <span className="text-muted-foreground ml-1 text-xs">
+                          ({authorship.institutions.map(i => i.display_name).join(", ")})
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setAuthorsExpanded(false); }}
+                    className="text-xs text-primary hover:underline"
+                  >
+                    Show less
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Additional Metadata */}
@@ -681,26 +903,6 @@ export default function SwipeCard({
               style={{ padding: sp(12), marginBottom: sp(12) }}
             >
               <div className="space-y-1 text-xs sm:text-sm">
-                <div className="flex items-start gap-2">
-                  <span className="text-muted-foreground font-medium">
-                    {getIdLabel()}:
-                  </span>
-                  {
-                    paper.primary_location?.landing_page_url ? (
-                      <a
-                        href={paper.primary_location?.landing_page_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="text-primary hover:underline"
-                  >
-                    {paper.id}
-                  </a>
-                  ) : (
-                    <span className="text-foreground">{paper.id}</span>
-                  )
-                  }
-                </div>
                 <div className="flex items-start gap-2">
                   <span className="text-muted-foreground font-medium">
                     Published:
@@ -714,12 +916,21 @@ export default function SwipeCard({
                   </span>
                 </div>
                 <div className="flex items-start gap-2">
-                  <span className="text-muted-foreground font-medium">
+                  <span className="text-muted-foreground font-medium flex-shrink-0">
                     Categories:
                   </span>
-                  <span className="text-foreground">
-                    {paper.topics?.map((topic) => topic.display_name).join(', ')}
-                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {paper.topics?.map((topic, idx) => (
+                      <Link
+                        key={topic.id || idx}
+                        href={`/topic/${topic.id?.replace('https://openalex.org/', '') || ''}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-primary hover:underline"
+                      >
+                        {topic.display_name}{idx < (paper.topics?.length || 0) - 1 ? ',' : ''}
+                      </Link>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -728,12 +939,13 @@ export default function SwipeCard({
 
         {/* Desktop Layout - Metadata-first with side thumbnail */}
         <div className="hidden lg:flex h-full overflow-hidden">
-          {/* Left Side - PDF Preview with Pagination */}
+          {/* Left Side - PDF Preview with Pagination (hidden when loadPdf is off) */}
+          {loadPdf && (
           <div
             className="flex-shrink-0 flex flex-col lg:h-full lg:aspect-[3/4] hover:bg-muted/50 transition-colors rounded-lg"
             style={{ marginRight: sp(24) }}
           >
-            {pdfError ? (
+            {!hasPdfAvailable ? (
               <div
                 className="relative rounded-lg overflow-hidden border border-border flex-1 bg-muted flex flex-col items-center justify-center p-6 text-center"
                 style={{
@@ -741,8 +953,65 @@ export default function SwipeCard({
                   marginBottom: sp(0),
                 }}
               >
-                 {/* Blurred Background Image */}
-                <div 
+                {/* Blurred Background Image */}
+                <div
+                  className="absolute inset-0 z-0"
+                  style={{
+                    backgroundImage: 'url(/generic_paper_bg.png)',
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'top center',
+                    filter: 'blur(4px)',
+                    opacity: 0.6,
+                  }}
+                />
+                <div className="absolute inset-0 bg-white/40 dark:bg-black/40 z-0" />
+
+                <div className="flex flex-col items-center gap-3 max-w-[280px] relative z-10 glass-panel p-6 rounded-xl border border-white/20 shadow-lg backdrop-blur-md">
+                  <div className="bg-muted-foreground/10 p-2 rounded-full">
+                    <Lock className="w-6 h-6 text-muted-foreground" />
+                  </div>
+                  <h3 className="font-semibold text-foreground">No PDF Available</h3>
+                  <p className="text-sm text-muted-foreground">
+                    This paper doesn&apos;t have an open access PDF.
+                  </p>
+                  <div className="flex flex-col gap-2 mt-2 w-full">
+                    {paper.primary_location?.landing_page_url && (
+                      <a
+                        href={paper.primary_location.landing_page_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-md hover:bg-primary/90 transition-colors flex items-center justify-center gap-1 shadow-sm"
+                      >
+                        <span>View on Publisher Site</span>
+                        <ExternalLink className="w-4 h-4" />
+                      </a>
+                    )}
+                    {paper.doi && (
+                      <a
+                        href={`https://doi.org/${paper.doi}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full px-4 py-2 bg-white/50 dark:bg-black/50 hover:bg-white/70 dark:hover:bg-black/70 text-foreground text-sm font-medium rounded-md transition-colors flex items-center justify-center gap-1 border border-border/50"
+                      >
+                        <span>View via DOI</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : pdfError ? (
+              <div
+                className="relative rounded-lg overflow-hidden border border-border flex-1 bg-muted flex flex-col items-center justify-center p-6 text-center"
+                style={{
+                  minHeight: sp(400),
+                  marginBottom: sp(0),
+                }}
+              >
+                {/* Blurred Background Image */}
+                <div
                   className="absolute inset-0 z-0"
                   style={{
                     backgroundImage: 'url(/generic_paper_bg.png)',
@@ -763,7 +1032,8 @@ export default function SwipeCard({
                     You can still view the PDF directly.
                   </p>
                   <div className="flex flex-col gap-2 mt-2 w-full">
-                    <a
+                    {currentPdfUrl && (
+                      <a
                         href={currentPdfUrl}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -773,21 +1043,29 @@ export default function SwipeCard({
                         <span>Open PDF</span>
                         <ExternalLink className="w-4 h-4" />
                       </a>
-                      {
-                        paper.primary_location?.landing_page_url && (
-                          <a
-                            href={paper.primary_location?.landing_page_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="w-full px-4 py-2 bg-white/50 dark:bg-black/50 hover:bg-white/70 dark:hover:bg-black/70 text-foreground text-sm font-medium rounded-md transition-colors flex items-center justify-center gap-1 border border-border/50"
-                          >
-                            <span>View on Publisher Site</span>
-                            <ExternalLink className="w-4 h-4" />
-                          </a>
-                        )
-                      }
+                    )}
+                    {paper.primary_location?.landing_page_url && (
+                      <a
+                        href={paper.primary_location.landing_page_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full px-4 py-2 bg-white/50 dark:bg-black/50 hover:bg-white/70 dark:hover:bg-black/70 text-foreground text-sm font-medium rounded-md transition-colors flex items-center justify-center gap-1 border border-border/50"
+                      >
+                        <span>View on Publisher Site</span>
+                        <ExternalLink className="w-4 h-4" />
+                      </a>
+                    )}
                   </div>
+                  <a
+                    href="/help/pdf-blocking"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="text-xs text-muted-foreground hover:text-foreground underline mt-1"
+                  >
+                    Why do publishers block this?
+                  </a>
                 </div>
               </div>
             ) : (
@@ -875,18 +1153,38 @@ export default function SwipeCard({
               </div>
             )}
           </div>
+          )}
 
           {/* Right Side - Metadata Content */}
-          <div className="flex-1 overflow-y-auto flex flex-col hover:bg-muted/30 transition-colors rounded-lg p-2">
+          <div className={`flex-1 overflow-y-auto flex flex-col hover:bg-muted/30 transition-colors rounded-lg ${loadPdf ? 'p-2' : 'p-6'}`}>
             {/* Title First */}
             <h2
-              className="font-bold leading-tight pt-4 text-lg xl:text-xl 2xl:text-2xl"
-              style={{ marginBottom: sp(12) }}
+              className={`font-bold leading-tight ${loadPdf ? 'text-lg xl:text-xl 2xl:text-2xl' : 'text-2xl xl:text-3xl 2xl:text-4xl'}`}
+              style={{ marginBottom: sp(8) }}
             >
               {paper.title}
             </h2>
 
-            {/* One-line metadata row */}
+            {/* Category - below title */}
+            {paper.primary_topic?.display_name && (
+              <Link
+                href={`/topic/${paper.primary_topic.id?.replace('https://openalex.org/', '') || ''}`}
+                onClick={(e) => e.stopPropagation()}
+                className={`inline-block font-semibold text-primary hover:underline mb-2 ${loadPdf ? 'text-sm' : 'text-base'}`}
+              >
+                {paper.primary_topic.display_name}
+              </Link>
+            )}
+
+            {/* Citations Count - below category */}
+            {paper.cited_by_count !== undefined && (
+              <div className={`flex items-center gap-1.5 text-amber-600 dark:text-amber-500 font-medium mb-4 ${loadPdf ? 'text-sm' : 'text-base'}`}>
+                <Zap size={loadPdf ? 14 : 18} className="fill-amber-600 dark:fill-amber-500" />
+                <span>{paper.cited_by_count} citations</span>
+              </div>
+            )}
+
+            {/* Metadata badges row */}
             <div
               className="flex items-center flex-wrap text-muted-foreground text-sm"
               style={{
@@ -900,26 +1198,32 @@ export default function SwipeCard({
                   NEW
                 </span>
               )}
-              {/* Primary Category Tag */}
-              <span className="font-semibold text-primary/90">
-                {paper.primary_topic?.display_name || ""}
-              </span>
-
-              {/* Citations Count */}
-              {paper.cited_by_count !== undefined && (
-                <div className="flex items-center gap-1 text-amber-600 dark:text-amber-500 font-medium">
-                  <Zap size={14} className="fill-amber-600 dark:fill-amber-500" />
-                  <span>{paper.cited_by_count}</span>
-                </div>
+              {/* Open Access badge */}
+              {paper.open_access?.is_oa ? (
+                <span className={`flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
+                  paper.open_access.oa_status === 'gold' ? 'bg-yellow-500/10 text-yellow-700 dark:text-yellow-400' :
+                  paper.open_access.oa_status === 'green' ? 'bg-green-500/10 text-green-700 dark:text-green-400' :
+                  paper.open_access.oa_status === 'hybrid' ? 'bg-orange-500/10 text-orange-700 dark:text-orange-400' :
+                  paper.open_access.oa_status === 'bronze' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' :
+                  paper.open_access.oa_status === 'diamond' ? 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-400' :
+                  'bg-green-500/10 text-green-700 dark:text-green-400'
+                }`}>
+                  <Unlock size={12} />
+                  <span>Open Access</span>
+                </span>
+              ) : (
+                <span className="flex items-center gap-1 bg-gray-500/10 text-gray-600 dark:text-gray-400 px-2 py-0.5 rounded font-medium">
+                  <Lock size={12} />
+                  <span>Closed</span>
+                </span>
               )}
-
               <span>•</span>
               <span>{totalPages}p</span>
               <span>•</span>
               <span>{timeAgo(paper.publication_date)}</span>
             </div>
 
-            {/* OpenAlex metadata: Venue and Source (Desktop) */}
+            {/* Publisher and Source badges */}
             <div
               className="flex items-center flex-wrap text-muted-foreground text-xs"
               style={{
@@ -928,30 +1232,63 @@ export default function SwipeCard({
                 lineHeight: 1.4,
               }}
             >
-              {/* Venue badge */}
+              {/* Publisher badge */}
               {paper.primary_location?.source?.host_organization && (
-                <div className="flex items-center gap-1 bg-blue-500/10 text-blue-700 dark:text-blue-400 px-2 py-0.5 rounded">
-                  <BookOpen size={12} />
+                <div className="flex items-center gap-1 bg-slate-500/10 text-slate-700 dark:text-slate-400 px-2 py-0.5 rounded">
+                  <Home size={12} />
                   <span className="font-medium truncate" title={paper.primary_location?.source?.host_organization} style={{ maxWidth: sp(200) }}>
                     {paper.primary_location?.source?.host_organization}
                   </span>
                 </div>
               )}
-
-              {/* Source badge */}
+              {/* Source/Venue badge */}
               {paper.primary_location?.source?.display_name && (
-                <div className={`flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
-                  paper.primary_location?.source?.display_name === 'arxiv'
-                    ? 'bg-red-500/10 text-red-700 dark:text-red-400'
-                    : paper.primary_location?.source?.display_name === 'biorxiv'
-                      ? 'bg-green-500/10 text-green-700 dark:text-green-400'
-                      : paper.primary_location?.source?.display_name === 'medrxiv'
-                        ? 'bg-purple-500/10 text-purple-700 dark:text-purple-400'
-                        : 'bg-gray-500/10 text-gray-700 dark:text-gray-400'
-                }`}>
-                  <Home size={12} />
-                  <span>{paper.primary_location?.source?.display_name}</span>
+                <div className="flex items-center gap-1 bg-blue-500/10 text-blue-700 dark:text-blue-400 px-2 py-0.5 rounded">
+                  <BookOpen size={12} />
+                  <span className="font-medium truncate" title={paper.primary_location?.source?.display_name} style={{ maxWidth: sp(150) }}>
+                    {paper.primary_location?.source?.display_name}
+                  </span>
                 </div>
+              )}
+            </div>
+
+            {/* Action buttons - Publisher and PDF links */}
+            <div className="flex flex-wrap gap-2 mb-4">
+              {paper.primary_location?.landing_page_url && (
+                <a
+                  href={paper.primary_location.landing_page_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground text-xs font-medium rounded-md hover:bg-primary/90 transition-colors"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Publisher Page
+                </a>
+              )}
+              {paper.doi && (
+                <a
+                  href={`https://doi.org/${paper.doi}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-secondary text-secondary-foreground text-xs font-medium rounded-md hover:bg-secondary/80 transition-colors"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  DOI
+                </a>
+              )}
+              {paper.best_oa_location?.pdf_url && (
+                <a
+                  href={paper.best_oa_location.pdf_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-green-500/10 text-green-700 dark:text-green-400 text-xs font-medium rounded-md hover:bg-green-500/20 transition-colors"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  Open Access PDF
+                </a>
               )}
             </div>
 
@@ -991,11 +1328,13 @@ export default function SwipeCard({
                 </label>
               </div>
               <div
-                className="text-foreground leading-relaxed text-base xl:text-lg markdown-content"
+                className={`text-foreground leading-relaxed markdown-content text-justify ${loadPdf ? 'text-base xl:text-lg' : 'text-lg xl:text-xl 2xl:text-2xl'}`}
                 style={{
-                  lineHeight: 1.6,
+                  lineHeight: 1.7,
                   fontFamily: fastFontEnabled ? "'Fast-Font', sans-serif" : "inherit",
-                  fontFeatureSettings: fastFontEnabled ? "'calt' 1" : "normal"
+                  fontFeatureSettings: fastFontEnabled ? "'calt' 1" : "normal",
+                  textAlign: 'justify',
+                  hyphens: 'auto',
                 }}
                 dangerouslySetInnerHTML={{
                   __html: marked.parse(paper.abstract, {
@@ -1035,14 +1374,68 @@ export default function SwipeCard({
                 className="font-semibold text-muted-foreground flex items-center gap-1 text-xs sm:text-sm"
                 style={{ marginBottom: sp(6) }}
               >
-                👤 Authors
+                <Users size={14} /> Authors ({validAuthors.length})
               </h3>
-              <p
-                className="text-foreground text-xs sm:text-sm"
-                style={{ lineHeight: 1.4 }}
-              >
-                {authorsDisplay}
-              </p>
+              {!authorsExpanded ? (
+                <p className="text-foreground text-xs sm:text-sm" style={{ lineHeight: 1.4 }}>
+                  {validAuthors.slice(0, 3).map((a, idx) => (
+                    <span key={a.author.id || idx}>
+                      <Link
+                        href={`/author/${a.author.id?.replace('https://openalex.org/', '') || ''}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="hover:text-primary hover:underline"
+                      >
+                        {a.author.display_name}
+                      </Link>
+                      {idx < Math.min(2, validAuthors.length - 1) ? ', ' : ''}
+                    </span>
+                  ))}
+                  {validAuthors.length > 3 && (
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setAuthorsExpanded(true); }}
+                      className="ml-1 text-primary hover:underline font-medium"
+                    >
+                      +{validAuthors.length - 3} more
+                    </button>
+                  )}
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {validAuthors.map((authorship, idx) => (
+                    <div key={idx} className="text-xs sm:text-sm">
+                      <Link
+                        href={`/author/${authorship.author.id?.replace('https://openalex.org/', '') || ''}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-foreground font-medium hover:text-primary hover:underline"
+                      >
+                        {authorship.author.display_name}
+                      </Link>
+                      {authorship.author.orcid && (
+                        <a
+                          href={authorship.author.orcid}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ml-1 text-primary hover:underline text-xs"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          ORCID
+                        </a>
+                      )}
+                      {authorship.institutions && authorship.institutions.length > 0 && (
+                        <span className="text-muted-foreground ml-1 text-xs">
+                          ({authorship.institutions.map(i => i.display_name).join(", ")})
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setAuthorsExpanded(false); }}
+                    className="text-xs text-primary hover:underline"
+                  >
+                    Show less
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Additional Metadata */}
@@ -1051,28 +1444,6 @@ export default function SwipeCard({
               style={{ padding: sp(12), marginBottom: sp(12) }}
             >
               <div className="space-y-1 text-xs sm:text-sm">
-                <div className="flex items-start gap-2">
-                  <span className="text-muted-foreground font-medium">
-                    {getIdLabel()}:
-                  </span>
-                  {
-                    paper.primary_location?.landing_page_url ? (
-                      <a
-                        href={paper.primary_location?.landing_page_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                    className="text-primary hover:underline"
-                  >
-                    {paper.id}
-                  </a>
-                    ) : (
-                      <span className="text-foreground">
-                        {paper.id}
-                      </span>
-                    )
-                  }
-                </div>
                 <div className="flex items-start gap-2">
                   <span className="text-muted-foreground font-medium">
                     Published:
@@ -1086,12 +1457,21 @@ export default function SwipeCard({
                   </span>
                 </div>
                 <div className="flex items-start gap-2">
-                  <span className="text-muted-foreground font-medium">
+                  <span className="text-muted-foreground font-medium flex-shrink-0">
                     Categories:
                   </span>
-                  <span className="text-foreground">
-                    {paper.topics?.map((topic) => topic.display_name).join(', ')}
-                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {paper.topics?.map((topic, idx) => (
+                      <Link
+                        key={topic.id || idx}
+                        href={`/topic/${topic.id?.replace('https://openalex.org/', '') || ''}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-primary hover:underline"
+                      >
+                        {topic.display_name}{idx < (paper.topics?.length || 0) - 1 ? ',' : ''}
+                      </Link>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
