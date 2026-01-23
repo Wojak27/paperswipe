@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { Search, X, Heart, FolderPlus, Loader2 } from 'lucide-react';
+import { Search, X, Heart, FolderPlus, Loader2, Library } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { useToast } from './ui/toast';
@@ -250,57 +250,114 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
         </div>
 
         {/* Results Dropdown */}
-        {showResults && results.length > 0 && (
-          <div className="fixed top-14 left-1/2 -translate-x-1/2 w-[90vw] sm:w-[500px] max-h-[70vh] bg-background border border-border rounded-lg shadow-lg overflow-hidden z-50">
-            <div className="overflow-y-auto max-h-[70vh]">
-              <div className="divide-y divide-border">
-                {results.map((paper) => (
-                  <div key={paper.id} className="p-4 hover:bg-secondary/50 transition-colors">
-                    <Link href={`/paper/${paper.id.replace('https://openalex.org/', '')}`} onClick={() => setShowResults(false)}>
-                      <h3 className="font-semibold text-sm mb-2 line-clamp-2 hover:text-primary hover:underline cursor-pointer">
-                        {paper.title}
-                      </h3>
-                    </Link>
-                    <p className="text-xs text-muted-foreground mb-2">
-                      {paper.authorships.map((authorship) => authorship.author.display_name).slice(0, 2).join(', ')}
-                      {paper.authorships.length > 2 && ` +${paper.authorships.length - 2}`}
-                    </p>
-                    <div className="flex flex-wrap gap-1 mb-3">
-                      {paper.topics.map((topic) => topic.display_name).slice(0, 3).map((topic) => (
-                        <span
-                          key={topic}
-                          className="px-2 py-0.5 bg-secondary text-secondary-foreground text-xs rounded-full"
-                        >
-                          {topic}
-                        </span>
+        {showResults && results.length > 0 && (() => {
+          // Separate and sort results: proceedings/venues first, then papers
+          const paperTypes = ['article', 'preprint', 'proceedings-article', 'journal-article', 'review', 'editorial', 'letter', 'posted-content'];
+          const proceedings = results.filter(p => p.type && !paperTypes.includes(p.type.toLowerCase()));
+          const papers = results.filter(p => !p.type || paperTypes.includes(p.type.toLowerCase()));
+
+          return (
+            <div className="fixed top-14 left-1/2 -translate-x-1/2 w-[90vw] sm:w-[500px] max-h-[70vh] bg-background border border-border rounded-lg shadow-lg overflow-hidden z-50">
+              <div className="overflow-y-auto max-h-[70vh]">
+                {/* Proceedings/Venues Section */}
+                {proceedings.length > 0 && (
+                  <>
+                    <div className="px-4 py-2 bg-purple-50 dark:bg-purple-950 border-b border-purple-200 dark:border-purple-800">
+                      <div className="flex items-center gap-2 text-purple-700 dark:text-purple-300">
+                        <Library className="h-4 w-4" />
+                        <span className="text-xs font-semibold uppercase tracking-wide">Venues & Collections</span>
+                      </div>
+                    </div>
+                    <div className="divide-y divide-border">
+                      {proceedings.map((item) => (
+                        <div key={item.id} className="p-4 hover:bg-purple-50/50 dark:hover:bg-purple-950/50 transition-colors">
+                          <div className="flex items-start gap-2">
+                            <Library className="h-4 w-4 text-purple-600 dark:text-purple-400 mt-0.5 flex-shrink-0" />
+                            <div className="flex-1">
+                              <Link href={`/paper/${item.id.replace('https://openalex.org/', '')}`} onClick={() => setShowResults(false)}>
+                                <h3 className="font-semibold text-sm line-clamp-2 hover:text-primary hover:underline cursor-pointer">
+                                  {item.title}
+                                </h3>
+                              </Link>
+                              <div className="flex flex-wrap gap-1 mt-2">
+                                {item.topics?.slice(0, 3).map((topic) => (
+                                  <span
+                                    key={topic.display_name}
+                                    className="px-2 py-0.5 bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 text-xs rounded-full"
+                                  >
+                                    {topic.display_name}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
                       ))}
                     </div>
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleAddToHot(paper)}
-                        className="gap-1.5 h-8 text-xs"
-                      >
-                        <Heart className="h-3 w-3" />
-                        Add to Hot
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleAddToProject(paper)}
-                        className="gap-1.5 h-8 text-xs"
-                      >
-                        <FolderPlus className="h-3 w-3" />
-                        Add to Project
-                      </Button>
+                  </>
+                )}
+
+                {/* Papers Section */}
+                {papers.length > 0 && (
+                  <>
+                    {proceedings.length > 0 && (
+                      <div className="px-4 py-2 bg-muted/50 border-y border-border">
+                        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Papers</span>
+                      </div>
+                    )}
+                    <div className="divide-y divide-border">
+                      {papers.map((paper) => (
+                        <div key={paper.id} className="p-4 hover:bg-secondary/50 transition-colors">
+                          <Link href={`/paper/${paper.id.replace('https://openalex.org/', '')}`} onClick={() => setShowResults(false)}>
+                            <h3 className="font-semibold text-sm mb-2 line-clamp-2 hover:text-primary hover:underline cursor-pointer">
+                              {paper.title}
+                            </h3>
+                          </Link>
+                          {paper.authorships?.length > 0 && (
+                            <p className="text-xs text-muted-foreground mb-2">
+                              {paper.authorships.map((authorship) => authorship.author.display_name).slice(0, 2).join(', ')}
+                              {paper.authorships.length > 2 && ` +${paper.authorships.length - 2}`}
+                            </p>
+                          )}
+                          <div className="flex flex-wrap gap-1 mb-3">
+                            {paper.topics?.slice(0, 3).map((topic) => (
+                              <span
+                                key={topic.display_name}
+                                className="px-2 py-0.5 bg-secondary text-secondary-foreground text-xs rounded-full"
+                              >
+                                {topic.display_name}
+                              </span>
+                            ))}
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleAddToHot(paper)}
+                              className="gap-1.5 h-8 text-xs"
+                            >
+                              <Heart className="h-3 w-3" />
+                              Add to Hot
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleAddToProject(paper)}
+                              className="gap-1.5 h-8 text-xs"
+                            >
+                              <FolderPlus className="h-3 w-3" />
+                              Add to Project
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  </div>
-                ))}
+                  </>
+                )}
               </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {selectedPaper && (
