@@ -251,7 +251,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
 
         {/* Results Dropdown */}
         {showResults && results.length > 0 && (
-          <div className="absolute top-full right-0 mt-2 w-[90vw] sm:w-[500px] max-h-[70vh] bg-background border border-border rounded-lg shadow-lg overflow-hidden z-50">
+          <div className="fixed top-14 left-1/2 -translate-x-1/2 w-[90vw] sm:w-[500px] max-h-[70vh] bg-background border border-border rounded-lg shadow-lg overflow-hidden z-50">
             <div className="overflow-y-auto max-h-[70vh]">
               <div className="divide-y divide-border">
                 {results.map((paper) => (
