@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from '@supabase/supabase-js';
 
 /**
  * Stats Update Cron Job
@@ -24,7 +24,11 @@ export async function GET(request: Request) {
   console.log('[Stats Update] Starting...');
 
   try {
-    const supabase = await createClient();
+    const supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      { auth: { persistSession: false } }
+    );
 
     // Update work_stats (including time-bucketed stats)
     await updateWorkStats(supabase);
@@ -40,9 +44,22 @@ export async function GET(request: Request) {
 
     console.log('[Stats Update] Complete');
 
+    // Get counts for verification
+    const { count: statsCount } = await supabase
+      .from('work_stats')
+      .select('*', { count: 'exact', head: true });
+
+    const { count: interactionsCount } = await supabase
+      .from('work_interactions')
+      .select('*', { count: 'exact', head: true });
+
     return NextResponse.json({
       success: true,
       timestamp: new Date().toISOString(),
+      counts: {
+        work_interactions: interactionsCount,
+        work_stats: statsCount,
+      },
     });
   } catch (error) {
     console.error('[Stats Update] Fatal error:', error);
@@ -64,15 +81,22 @@ async function updateWorkStats(supabase: any): Promise<void> {
   const twoWeeksAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
   const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-  const { data: interactions } = await supabase
+  const { data: interactions, error: fetchError } = await supabase
     .from('work_interactions')
     .select('work_id, action, created_at')
     .order('work_id');
+
+  if (fetchError) {
+    console.error('[Stats Update] Error fetching interactions:', fetchError);
+    return;
+  }
 
   if (!interactions || interactions.length === 0) {
     console.log('[Stats Update] No interactions to aggregate');
     return;
   }
+
+  console.log(`[Stats Update] Found ${interactions.length} interactions to process`);
 
   // Group by work_id with time-bucketed counts
   const statsByWork = new Map<string, {
@@ -142,7 +166,8 @@ async function updateWorkStats(supabase: any): Promise<void> {
       ? (nowMs - new Date(stats.lastHotAt).getTime()) / (1000 * 60 * 60 * 24)
       : 999;
 
-    const recencyDecay = Math.exp(-daysSinceLastHot / 2);
+    // Clamp decay to avoid underflow for very old or never-hot papers
+    const recencyDecay = daysSinceLastHot > 100 ? 0 : Math.exp(-daysSinceLastHot / 2);
     const popularityScore = (stats.hotCount * 2 + stats.bookmarkCount) * recencyDecay;
 
     return {
@@ -173,6 +198,7 @@ async function updateWorkStats(supabase: any): Promise<void> {
 
     if (upsertError) {
       console.error('[Stats Update] Error upserting batch:', upsertError);
+      throw upsertError;
     }
   }
 
