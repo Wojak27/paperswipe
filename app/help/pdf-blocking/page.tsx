@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Shield, Server, Globe, Lock, ExternalLink, ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 
 export const metadata = {
   title: 'Why PDF Previews May Be Blocked | PaperSwipe Help',
@@ -34,8 +34,7 @@ export default function PDFBlockingHelpPage() {
         <div className="space-y-8">
           {/* Section 1: Overview */}
           <section className="bg-card border border-border rounded-lg p-6">
-            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-              <Shield className="h-5 w-5 text-blue-500" />
+            <h2 className="text-xl font-semibold mb-4">
               The Short Answer
             </h2>
             <p className="text-muted-foreground leading-relaxed">
@@ -47,69 +46,44 @@ export default function PDFBlockingHelpPage() {
 
           {/* Section 2: Technical reasons */}
           <section className="bg-card border border-border rounded-lg p-6">
-            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-              <Server className="h-5 w-5 text-orange-500" />
+            <h2 className="text-xl font-semibold mb-4">
               Common Technical Reasons
             </h2>
-            <ul className="space-y-4">
-              <li className="flex gap-3">
-                <div className="flex-shrink-0 w-8 h-8 bg-orange-100 dark:bg-orange-900/30 rounded-full flex items-center justify-center">
-                  <span className="text-sm font-semibold text-orange-600 dark:text-orange-400">1</span>
-                </div>
-                <div>
-                  <h3 className="font-medium text-foreground">CORS Restrictions</h3>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Cross-Origin Resource Sharing (CORS) is a browser security feature that prevents
-                    websites from loading resources from different domains. Many publishers don&apos;t
-                    allow their PDFs to be embedded on other sites.
-                  </p>
-                </div>
+            <ul className="space-y-4 text-sm">
+              <li>
+                <h3 className="font-medium text-foreground">CORS Restrictions</h3>
+                <p className="text-muted-foreground mt-1">
+                  Browser security prevents websites from loading resources from different domains.
+                  Many publishers don&apos;t allow their PDFs to be embedded on other sites.
+                </p>
               </li>
-              <li className="flex gap-3">
-                <div className="flex-shrink-0 w-8 h-8 bg-orange-100 dark:bg-orange-900/30 rounded-full flex items-center justify-center">
-                  <span className="text-sm font-semibold text-orange-600 dark:text-orange-400">2</span>
-                </div>
-                <div>
-                  <h3 className="font-medium text-foreground">Bot Protection (Cloudflare, etc.)</h3>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Services like Cloudflare protect publisher websites from automated access.
-                    When our servers try to fetch a PDF, these systems may block the request
-                    because it doesn&apos;t come from a regular browser session.
-                  </p>
-                </div>
+              <li>
+                <h3 className="font-medium text-foreground">Bot Protection</h3>
+                <p className="text-muted-foreground mt-1">
+                  Services like Cloudflare block automated access. When our servers try to fetch
+                  a PDF, these systems may reject the request.
+                </p>
               </li>
-              <li className="flex gap-3">
-                <div className="flex-shrink-0 w-8 h-8 bg-orange-100 dark:bg-orange-900/30 rounded-full flex items-center justify-center">
-                  <span className="text-sm font-semibold text-orange-600 dark:text-orange-400">3</span>
-                </div>
-                <div>
-                  <h3 className="font-medium text-foreground">Rate Limiting</h3>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Publishers limit how many requests can come from a single source to prevent
-                    abuse. If too many users request PDFs from the same publisher, subsequent
-                    requests may be temporarily blocked.
-                  </p>
-                </div>
+              <li>
+                <h3 className="font-medium text-foreground">Rate Limiting</h3>
+                <p className="text-muted-foreground mt-1">
+                  Publishers limit requests from a single source. High traffic can trigger
+                  temporary blocks.
+                </p>
               </li>
-              <li className="flex gap-3">
-                <div className="flex-shrink-0 w-8 h-8 bg-orange-100 dark:bg-orange-900/30 rounded-full flex items-center justify-center">
-                  <span className="text-sm font-semibold text-orange-600 dark:text-orange-400">4</span>
-                </div>
-                <div>
-                  <h3 className="font-medium text-foreground">Paywall or Institutional Access</h3>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Some papers are behind paywalls and require institutional login or purchase.
-                    Even if the paper metadata is publicly available, the full PDF may not be.
-                  </p>
-                </div>
+              <li>
+                <h3 className="font-medium text-foreground">Paywall or Institutional Access</h3>
+                <p className="text-muted-foreground mt-1">
+                  Some papers require institutional login or purchase. The metadata may be public,
+                  but the PDF is not.
+                </p>
               </li>
             </ul>
           </section>
 
           {/* Section 3: Field differences */}
           <section className="bg-card border border-border rounded-lg p-6">
-            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-              <Globe className="h-5 w-5 text-amber-500" />
+            <h2 className="text-xl font-semibold mb-4">
               Some Fields Are More Affected
             </h2>
             <p className="text-muted-foreground leading-relaxed mb-4">
@@ -140,73 +114,115 @@ export default function PDFBlockingHelpPage() {
             </div>
           </section>
 
-          {/* Section 4: Open Access */}
+          {/* Section 4: Verified Sources */}
           <section className="bg-card border border-border rounded-lg p-6">
-            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-              <Globe className="h-5 w-5 text-green-500" />
-              Open Access Papers Work Best
+            <h2 className="text-xl font-semibold mb-4">
+              PDF Source Compatibility
             </h2>
             <p className="text-muted-foreground leading-relaxed mb-4">
-              PDF previews work reliably for Open Access papers, especially those from:
+              We&apos;ve tested PDF loading from various academic sources. Here&apos;s what works:
             </p>
-            <ul className="space-y-2 text-sm">
-              <li className="flex items-center gap-2">
-                <div className="w-2 h-2 bg-green-500 rounded-full" />
-                <span className="text-foreground font-medium">arXiv.org</span>
-                <span className="text-muted-foreground">- physics, math, CS preprints</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <div className="w-2 h-2 bg-green-500 rounded-full" />
-                <span className="text-foreground font-medium">bioRxiv / medRxiv</span>
-                <span className="text-muted-foreground">- biology and medical preprints</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <div className="w-2 h-2 bg-green-500 rounded-full" />
-                <span className="text-foreground font-medium">PubMed Central</span>
-                <span className="text-muted-foreground">- free full-text archive</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <div className="w-2 h-2 bg-green-500 rounded-full" />
-                <span className="text-foreground font-medium">Gold/Diamond OA journals</span>
-                <span className="text-muted-foreground">- PLOS, eLife, PeerJ, etc.</span>
-              </li>
-            </ul>
+
+            {/* Working sources table */}
+            <div className="mb-6">
+              <h3 className="text-sm font-semibold text-green-600 dark:text-green-400 uppercase tracking-wide mb-3">
+                Verified Working
+              </h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border">
+                      <th className="text-left py-2 pr-4 font-medium text-foreground">Source</th>
+                      <th className="text-left py-2 font-medium text-foreground">Fields</th>
+                    </tr>
+                  </thead>
+                  <tbody className="text-muted-foreground">
+                    <tr className="border-b border-border/50">
+                      <td className="py-2 pr-4 font-medium text-foreground">arXiv.org</td>
+                      <td className="py-2">Physics, Math, Computer Science, Economics</td>
+                    </tr>
+                    <tr className="border-b border-border/50">
+                      <td className="py-2 pr-4 font-medium text-foreground">bioRxiv / medRxiv</td>
+                      <td className="py-2">Biology, Medicine, Life Sciences</td>
+                    </tr>
+                    <tr className="border-b border-border/50">
+                      <td className="py-2 pr-4 font-medium text-foreground">CVF Open Access</td>
+                      <td className="py-2">CVPR, ICCV, WACV (Computer Vision)</td>
+                    </tr>
+                    <tr className="border-b border-border/50">
+                      <td className="py-2 pr-4 font-medium text-foreground">PLOS Journals</td>
+                      <td className="py-2">Biology, Medicine, Science (Open Access)</td>
+                    </tr>
+                    <tr className="border-b border-border/50">
+                      <td className="py-2 pr-4 font-medium text-foreground">Frontiers</td>
+                      <td className="py-2">Multidisciplinary (Open Access)</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 pr-4 font-medium text-foreground">PeerJ</td>
+                      <td className="py-2">Life Sciences, Computer Science</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Blocked sources table */}
+            <div>
+              <h3 className="text-sm font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wide mb-3">
+                Open Access but Blocked
+              </h3>
+              <p className="text-xs text-muted-foreground mb-3">
+                These sources publish open access content but block automated PDF loading.
+                Use the &quot;View on Publisher Site&quot; button to access these papers directly.
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border">
+                      <th className="text-left py-2 pr-4 font-medium text-foreground">Source</th>
+                      <th className="text-left py-2 font-medium text-foreground">Reason</th>
+                    </tr>
+                  </thead>
+                  <tbody className="text-muted-foreground">
+                    <tr className="border-b border-border/50">
+                      <td className="py-2 pr-4 font-medium text-foreground">PubMed Central</td>
+                      <td className="py-2">Cloudflare bot protection</td>
+                    </tr>
+                    <tr className="border-b border-border/50">
+                      <td className="py-2 pr-4 font-medium text-foreground">MDPI</td>
+                      <td className="py-2">Server-side request blocking</td>
+                    </tr>
+                    <tr className="border-b border-border/50">
+                      <td className="py-2 pr-4 font-medium text-foreground">Springer Open</td>
+                      <td className="py-2">Redirect-based protection</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 pr-4 font-medium text-foreground">IEEE Xplore</td>
+                      <td className="py-2">CAPTCHA / bot protection</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </section>
 
           {/* Section 5: What you can do */}
           <section className="bg-card border border-border rounded-lg p-6">
-            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-              <Lock className="h-5 w-5 text-purple-500" />
+            <h2 className="text-xl font-semibold mb-4">
               What You Can Do
             </h2>
-            <ul className="space-y-3">
-              <li className="flex items-start gap-3">
-                <ExternalLink className="h-5 w-5 text-muted-foreground mt-0.5 flex-shrink-0" />
-                <div>
-                  <span className="font-medium text-foreground">Use the &quot;View on Publisher Site&quot; button</span>
-                  <p className="text-sm text-muted-foreground mt-0.5">
-                    This opens the paper directly in the publisher&apos;s website where you can access or download the PDF.
-                  </p>
-                </div>
+            <ul className="space-y-3 text-sm">
+              <li>
+                <span className="font-medium text-foreground">Use the &quot;View on Publisher Site&quot; button</span>
+                <span className="text-muted-foreground"> — opens the paper directly on the publisher&apos;s website.</span>
               </li>
-              <li className="flex items-start gap-3">
-                <ExternalLink className="h-5 w-5 text-muted-foreground mt-0.5 flex-shrink-0" />
-                <div>
-                  <span className="font-medium text-foreground">Check for preprint versions</span>
-                  <p className="text-sm text-muted-foreground mt-0.5">
-                    Many papers have free preprint versions on arXiv or institutional repositories.
-                    We show links to these when available.
-                  </p>
-                </div>
+              <li>
+                <span className="font-medium text-foreground">Check for preprint versions</span>
+                <span className="text-muted-foreground"> — many papers have free versions on arXiv or institutional repositories.</span>
               </li>
-              <li className="flex items-start gap-3">
-                <ExternalLink className="h-5 w-5 text-muted-foreground mt-0.5 flex-shrink-0" />
-                <div>
-                  <span className="font-medium text-foreground">Use your institution&apos;s access</span>
-                  <p className="text-sm text-muted-foreground mt-0.5">
-                    If you&apos;re affiliated with a university, use their library access or VPN to download papers.
-                  </p>
-                </div>
+              <li>
+                <span className="font-medium text-foreground">Use your institution&apos;s access</span>
+                <span className="text-muted-foreground"> — university library access or VPN can unlock paywalled papers.</span>
               </li>
             </ul>
           </section>
