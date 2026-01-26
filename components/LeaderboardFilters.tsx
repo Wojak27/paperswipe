@@ -1,6 +1,8 @@
 'use client';
 
-import { TrendingUp, Flame, Users, BarChart3, Calendar } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { TrendingUp, Flame, Users } from 'lucide-react';
+import { useCallback } from 'react';
 
 interface Field {
   id: string;
@@ -10,11 +12,8 @@ interface Field {
 
 interface LeaderboardFiltersProps {
   view: string;
-  onViewChange: (view: string) => void;
   period: string;
-  onPeriodChange: (period: string) => void;
   field: string | null;
-  onFieldChange: (field: string | null) => void;
   fields: Field[];
 }
 
@@ -33,8 +32,8 @@ const PERIODS = [
 // Top fields to show as tabs (rest go in dropdown)
 const TOP_FIELDS = [
   'Computer Science',
-  'Physics',
-  'Biology',
+  'Physics and Astronomy',
+  'Biochemistry, Genetics and Molecular Biology',
   'Medicine',
   'Mathematics',
   'Chemistry',
@@ -42,13 +41,41 @@ const TOP_FIELDS = [
 
 export default function LeaderboardFilters({
   view,
-  onViewChange,
   period,
-  onPeriodChange,
   field,
-  onFieldChange,
   fields,
 }: LeaderboardFiltersProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  // Build URL with updated params
+  const buildUrl = useCallback((updates: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams.toString());
+
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value === null || value === '' || (key === 'view' && value === 'papers') || (key === 'period' && value === 'all')) {
+        params.delete(key);
+      } else {
+        params.set(key, value);
+      }
+    });
+
+    const queryString = params.toString();
+    return `/leaderboard${queryString ? `?${queryString}` : ''}`;
+  }, [searchParams]);
+
+  const handlePeriodChange = (newPeriod: string) => {
+    router.push(buildUrl({ period: newPeriod }));
+  };
+
+  const handleFieldChange = (newField: string | null) => {
+    router.push(buildUrl({ field: newField }));
+  };
+
+  const handleViewChange = (newView: string) => {
+    router.push(buildUrl({ view: newView }));
+  };
+
   // Separate top fields and others
   const topFields = fields.filter((f) => TOP_FIELDS.includes(f.display_name));
   const otherFields = fields.filter((f) => !TOP_FIELDS.includes(f.display_name));
@@ -61,7 +88,7 @@ export default function LeaderboardFilters({
           {PERIODS.map((p) => (
             <button
               key={p.id}
-              onClick={() => onPeriodChange(p.id)}
+              onClick={() => handlePeriodChange(p.id)}
               className={`
                 px-4 py-2 rounded-md text-sm font-medium transition-all
                 ${
@@ -80,7 +107,7 @@ export default function LeaderboardFilters({
       {/* Category Tabs */}
       <div className="flex flex-wrap gap-2 justify-center">
         <button
-          onClick={() => onFieldChange(null)}
+          onClick={() => handleFieldChange(null)}
           className={`
             px-3 py-1.5 rounded-full text-sm font-medium transition-all
             ${
@@ -95,7 +122,7 @@ export default function LeaderboardFilters({
         {topFields.map((f) => (
           <button
             key={f.id}
-            onClick={() => onFieldChange(f.id)}
+            onClick={() => handleFieldChange(f.id)}
             className={`
               px-3 py-1.5 rounded-full text-sm font-medium transition-all
               ${
@@ -105,13 +132,13 @@ export default function LeaderboardFilters({
               }
             `}
           >
-            {f.display_name}
+            {f.display_name.length > 20 ? f.display_name.slice(0, 17) + '...' : f.display_name}
           </button>
         ))}
         {otherFields.length > 0 && (
           <select
             value={field && !topFields.find((f) => f.id === field) ? field : ''}
-            onChange={(e) => onFieldChange(e.target.value || null)}
+            onChange={(e) => handleFieldChange(e.target.value || null)}
             className={`
               px-3 py-1.5 rounded-full text-sm font-medium transition-all cursor-pointer
               bg-muted text-muted-foreground hover:bg-muted/80 border-0
@@ -140,7 +167,7 @@ export default function LeaderboardFilters({
           return (
             <button
               key={v.id}
-              onClick={() => onViewChange(v.id)}
+              onClick={() => handleViewChange(v.id)}
               className={`
                 flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all
                 ${
