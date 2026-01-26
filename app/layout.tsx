@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/Header";
+import Footer from "@/components/Footer";
 import AlphaBanner from "@/components/AlphaBanner";
 import { ToastProvider } from "@/components/ui/toast";
 import AuthProvider from "@/components/AuthProvider";
@@ -122,6 +123,7 @@ export default function RootLayout({
             <main className="pt-14 min-h-screen" style={{ paddingTop: 'var(--header-offset, 3.5rem)' }}>
               {children}
             </main>
+            <Footer />
             <CookieConsent />
           </ToastProvider>
         </AuthProvider>

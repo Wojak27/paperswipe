@@ -5,8 +5,9 @@ import { createClient } from '@/lib/supabase/server';
  * Stats Update Cron Job
  *
  * Runs every 6 hours to update:
- * 1. work_stats: Aggregate hot/bookmark/skip counts + popularity scores
+ * 1. work_stats: Aggregate hot/bookmark/skip counts + popularity scores + time-bucketed stats
  * 2. work_cooccurrence: Co-occurrence matrix for collaborative filtering
+ * 3. author_leaderboard_stats: Author rankings by saves
  *
  * Vercel cron: Protected by CRON_SECRET header
  *
@@ -25,8 +26,14 @@ export async function GET(request: Request) {
   try {
     const supabase = await createClient();
 
-    // Update work_stats
+    // Update work_stats (including time-bucketed stats)
     await updateWorkStats(supabase);
+
+    // Update primary_field_id for category filtering
+    await updatePrimaryFields(supabase);
+
+    // Update author leaderboard stats
+    await updateAuthorLeaderboard(supabase);
 
     // Update work_cooccurrence
     await updateCooccurrence(supabase);
@@ -47,101 +54,285 @@ export async function GET(request: Request) {
 }
 
 /**
- * Update work_stats table with aggregated interaction counts and popularity scores
+ * Update work_stats table with aggregated interaction counts, popularity scores, and time-bucketed stats
  */
 async function updateWorkStats(supabase: any): Promise<void> {
   console.log('[Stats Update] Updating work_stats...');
 
-  // Aggregate interactions per work
-  const { data: aggregates, error } = await supabase.rpc('aggregate_work_stats');
+  const now = new Date();
+  const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const twoWeeksAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+  const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-  if (error) {
-    // If RPC doesn't exist, do it manually
-    console.log('[Stats Update] Using manual aggregation');
+  const { data: interactions } = await supabase
+    .from('work_interactions')
+    .select('work_id, action, created_at')
+    .order('work_id');
 
-    const { data: interactions } = await supabase
-      .from('work_interactions')
-      .select('work_id, action, created_at')
-      .order('work_id');
+  if (!interactions || interactions.length === 0) {
+    console.log('[Stats Update] No interactions to aggregate');
+    return;
+  }
 
-    if (!interactions || interactions.length === 0) {
-      console.log('[Stats Update] No interactions to aggregate');
-      return;
+  // Group by work_id with time-bucketed counts
+  const statsByWork = new Map<string, {
+    hotCount: number;
+    bookmarkCount: number;
+    skipCount: number;
+    lastHotAt: string | null;
+    weeklyHotCount: number;
+    weeklyBookmarkCount: number;
+    weeklySkipCount: number;
+    monthlyHotCount: number;
+    monthlyBookmarkCount: number;
+    monthlySkipCount: number;
+    prevWeekPositiveCount: number; // 7-14 days ago
+  }>();
+
+  interactions.forEach((interaction: any) => {
+    const workId = interaction.work_id;
+    const createdAt = new Date(interaction.created_at);
+
+    if (!statsByWork.has(workId)) {
+      statsByWork.set(workId, {
+        hotCount: 0,
+        bookmarkCount: 0,
+        skipCount: 0,
+        lastHotAt: null,
+        weeklyHotCount: 0,
+        weeklyBookmarkCount: 0,
+        weeklySkipCount: 0,
+        monthlyHotCount: 0,
+        monthlyBookmarkCount: 0,
+        monthlySkipCount: 0,
+        prevWeekPositiveCount: 0,
+      });
     }
 
-    // Group by work_id
-    const statsByWork = new Map<string, {
-      hotCount: number;
-      bookmarkCount: number;
-      skipCount: number;
-      lastHotAt: string | null;
-    }>();
+    const stats = statsByWork.get(workId)!;
+    const isWithinWeek = createdAt >= weekAgo;
+    const isWithinMonth = createdAt >= monthAgo;
+    const isPrevWeek = createdAt >= twoWeeksAgo && createdAt < weekAgo;
 
-    interactions.forEach((interaction: any) => {
-      const workId = interaction.work_id;
-      if (!statsByWork.has(workId)) {
-        statsByWork.set(workId, {
-          hotCount: 0,
-          bookmarkCount: 0,
-          skipCount: 0,
-          lastHotAt: null,
+    if (interaction.action === 'hot') {
+      stats.hotCount++;
+      if (!stats.lastHotAt || interaction.created_at > stats.lastHotAt) {
+        stats.lastHotAt = interaction.created_at;
+      }
+      if (isWithinWeek) stats.weeklyHotCount++;
+      if (isWithinMonth) stats.monthlyHotCount++;
+      if (isPrevWeek) stats.prevWeekPositiveCount++;
+    } else if (interaction.action === 'bookmark') {
+      stats.bookmarkCount++;
+      if (isWithinWeek) stats.weeklyBookmarkCount++;
+      if (isWithinMonth) stats.monthlyBookmarkCount++;
+      if (isPrevWeek) stats.prevWeekPositiveCount++;
+    } else if (interaction.action === 'skip') {
+      stats.skipCount++;
+      if (isWithinWeek) stats.weeklySkipCount++;
+      if (isWithinMonth) stats.monthlySkipCount++;
+    }
+  });
+
+  // Calculate popularity scores and upsert
+  const nowMs = now.getTime();
+  const updates = Array.from(statsByWork.entries()).map(([workId, stats]) => {
+    // Time-decay: exp(-days_since_last_hot / 2)
+    const daysSinceLastHot = stats.lastHotAt
+      ? (nowMs - new Date(stats.lastHotAt).getTime()) / (1000 * 60 * 60 * 24)
+      : 999;
+
+    const recencyDecay = Math.exp(-daysSinceLastHot / 2);
+    const popularityScore = (stats.hotCount * 2 + stats.bookmarkCount) * recencyDecay;
+
+    return {
+      work_id: workId,
+      hot_count: stats.hotCount,
+      bookmark_count: stats.bookmarkCount,
+      skip_count: stats.skipCount,
+      last_hot_at: stats.lastHotAt,
+      popularity_score: popularityScore,
+      weekly_hot_count: stats.weeklyHotCount,
+      weekly_bookmark_count: stats.weeklyBookmarkCount,
+      weekly_skip_count: stats.weeklySkipCount,
+      monthly_hot_count: stats.monthlyHotCount,
+      monthly_bookmark_count: stats.monthlyBookmarkCount,
+      monthly_skip_count: stats.monthlySkipCount,
+      prev_week_positive_count: stats.prevWeekPositiveCount,
+      updated_at: now.toISOString(),
+    };
+  });
+
+  // Batch upsert (500 at a time)
+  const batchSize = 500;
+  for (let i = 0; i < updates.length; i += batchSize) {
+    const batch = updates.slice(i, i + batchSize);
+    const { error: upsertError } = await supabase
+      .from('work_stats')
+      .upsert(batch, { onConflict: 'work_id' });
+
+    if (upsertError) {
+      console.error('[Stats Update] Error upserting batch:', upsertError);
+    }
+  }
+
+  console.log(`[Stats Update] Updated ${updates.length} work stats with time-bucketed data`);
+}
+
+/**
+ * Update primary_field_id for category filtering
+ * Derives from: work_topics (is_primary=true) -> topics -> subfields -> fields
+ */
+async function updatePrimaryFields(supabase: any): Promise<void> {
+  console.log('[Stats Update] Updating primary fields...');
+
+  // Get works that have stats but no primary_field_id
+  const { data: worksNeedingField } = await supabase
+    .from('work_stats')
+    .select('work_id')
+    .is('primary_field_id', null)
+    .limit(1000);
+
+  if (!worksNeedingField || worksNeedingField.length === 0) {
+    console.log('[Stats Update] No works need primary_field_id update');
+    return;
+  }
+
+  const workIds = worksNeedingField.map((w: any) => w.work_id);
+
+  // Get primary topics with their field hierarchy
+  const { data: topicData } = await supabase
+    .from('work_topics')
+    .select(`
+      work_id,
+      topics!inner(
+        subfield_id,
+        subfields!inner(
+          field_id
+        )
+      )
+    `)
+    .in('work_id', workIds)
+    .eq('is_primary', true);
+
+  if (!topicData || topicData.length === 0) {
+    console.log('[Stats Update] No primary topics found for works');
+    return;
+  }
+
+  // Build updates
+  const updates = topicData
+    .filter((t: any) => t.topics?.subfields?.field_id)
+    .map((t: any) => ({
+      work_id: t.work_id,
+      primary_field_id: t.topics.subfields.field_id,
+    }));
+
+  // Batch update
+  for (const update of updates) {
+    await supabase
+      .from('work_stats')
+      .update({ primary_field_id: update.primary_field_id })
+      .eq('work_id', update.work_id);
+  }
+
+  console.log(`[Stats Update] Updated ${updates.length} works with primary_field_id`);
+}
+
+/**
+ * Update author_leaderboard_stats with aggregated save counts
+ */
+async function updateAuthorLeaderboard(supabase: any): Promise<void> {
+  console.log('[Stats Update] Updating author leaderboard...');
+
+  const now = new Date();
+  const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  // Get all hot/bookmark interactions with author info
+  const { data: interactions } = await supabase
+    .from('work_interactions')
+    .select(`
+      work_id,
+      action,
+      created_at,
+      work_authors!inner(
+        author_id,
+        authors!inner(
+          display_name
+        )
+      )
+    `)
+    .in('action', ['hot', 'bookmark']);
+
+  if (!interactions || interactions.length === 0) {
+    console.log('[Stats Update] No interactions for author leaderboard');
+    return;
+  }
+
+  // Aggregate by author
+  const authorStats = new Map<string, {
+    displayName: string;
+    totalSaves: number;
+    weeklySaves: number;
+    monthlySaves: number;
+    papersWithSaves: Set<string>;
+  }>();
+
+  interactions.forEach((interaction: any) => {
+    const createdAt = new Date(interaction.created_at);
+    const isWithinWeek = createdAt >= weekAgo;
+    const isWithinMonth = createdAt >= monthAgo;
+
+    // Each interaction can have multiple authors
+    const authors = interaction.work_authors || [];
+    authors.forEach((wa: any) => {
+      const authorId = wa.author_id;
+      const displayName = wa.authors?.display_name || 'Unknown';
+
+      if (!authorStats.has(authorId)) {
+        authorStats.set(authorId, {
+          displayName,
+          totalSaves: 0,
+          weeklySaves: 0,
+          monthlySaves: 0,
+          papersWithSaves: new Set(),
         });
       }
 
-      const stats = statsByWork.get(workId)!;
-
-      if (interaction.action === 'hot') {
-        stats.hotCount++;
-        if (!stats.lastHotAt || interaction.created_at > stats.lastHotAt) {
-          stats.lastHotAt = interaction.created_at;
-        }
-      } else if (interaction.action === 'bookmark') {
-        stats.bookmarkCount++;
-      } else if (interaction.action === 'skip') {
-        stats.skipCount++;
-      }
+      const stats = authorStats.get(authorId)!;
+      stats.totalSaves++;
+      stats.papersWithSaves.add(interaction.work_id);
+      if (isWithinWeek) stats.weeklySaves++;
+      if (isWithinMonth) stats.monthlySaves++;
     });
+  });
 
-    // Calculate popularity scores and upsert
-    const now = Date.now();
-    const updates = Array.from(statsByWork.entries()).map(([workId, stats]) => {
-      // Time-decay: exp(-days_since_last_hot / 2)
-      const daysSinceLastHot = stats.lastHotAt
-        ? (now - new Date(stats.lastHotAt).getTime()) / (1000 * 60 * 60 * 24)
-        : 999;
+  // Convert to upsert format
+  const updates = Array.from(authorStats.entries()).map(([authorId, stats]) => ({
+    author_id: authorId,
+    display_name: stats.displayName,
+    total_saves: stats.totalSaves,
+    total_papers_saved: stats.papersWithSaves.size,
+    weekly_saves: stats.weeklySaves,
+    monthly_saves: stats.monthlySaves,
+    last_calculated_at: now.toISOString(),
+  }));
 
-      const recencyDecay = Math.exp(-daysSinceLastHot / 2);
-      const popularityScore = (stats.hotCount * 2 + stats.bookmarkCount) * recencyDecay;
+  // Batch upsert
+  const batchSize = 500;
+  for (let i = 0; i < updates.length; i += batchSize) {
+    const batch = updates.slice(i, i + batchSize);
+    const { error: upsertError } = await supabase
+      .from('author_leaderboard_stats')
+      .upsert(batch, { onConflict: 'author_id' });
 
-      return {
-        work_id: workId,
-        hot_count: stats.hotCount,
-        bookmark_count: stats.bookmarkCount,
-        skip_count: stats.skipCount,
-        last_hot_at: stats.lastHotAt,
-        popularity_score: popularityScore,
-        updated_at: new Date().toISOString(),
-      };
-    });
-
-    // Batch upsert (500 at a time)
-    const batchSize = 500;
-    for (let i = 0; i < updates.length; i += batchSize) {
-      const batch = updates.slice(i, i + batchSize);
-      const { error: upsertError } = await supabase
-        .from('work_stats')
-        .upsert(batch, { onConflict: 'work_id' });
-
-      if (upsertError) {
-        console.error('[Stats Update] Error upserting batch:', upsertError);
-      }
+    if (upsertError) {
+      console.error('[Stats Update] Error upserting author stats:', upsertError);
     }
-
-    console.log(`[Stats Update] Updated ${updates.length} work stats`);
-  } else {
-    // RPC function exists
-    console.log('[Stats Update] Used RPC function for aggregation');
   }
+
+  console.log(`[Stats Update] Updated ${updates.length} author leaderboard entries`);
 }
 
 /**

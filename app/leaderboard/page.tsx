@@ -1,69 +1,132 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { TrendingUp, Flame, Bookmark, Clock, Trophy, ArrowUpRight } from 'lucide-react';
+import { useState, useEffect, Suspense } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import {
+  TrendingUp,
+  Flame,
+  Bookmark,
+  Trophy,
+  ArrowUpRight,
+  Percent,
+} from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import LeaderboardFilters from '@/components/LeaderboardFilters';
+import LeaderboardAuthorCard from '@/components/LeaderboardAuthorCard';
+import RisingBadge from '@/components/RisingBadge';
+
+interface Field {
+  id: string;
+  display_name: string;
+}
 
 interface PaperStats {
-  paper_id: string;
+  work_id: string;
+  title: string;
+  authors: string[];
+  publication_date: string;
+  pdf_url: string;
   hot_count: number;
   bookmark_count: number;
   skip_count: number;
+  positive_count: number;
   popularity_score: number;
+  save_rate: number | null;
   last_hot_at: string | null;
-  paper: {
-    id: string;
-    title: string;
-    authors: string[];
-    abstract: string;
-    categories: string[];
-    published_at: string;
-    abs_url: string;
-    pdf_url: string;
-  };
+  field: Field | null;
+}
+
+interface RisingPaper extends PaperStats {
+  this_week_count: number;
+  prev_week_count: number;
+  growth_rate: number;
+}
+
+interface Author {
+  author_id: string;
+  display_name: string;
+  total_saves: number;
+  total_papers_saved: number;
+  weekly_saves: number;
+  monthly_saves: number;
+  saves_for_period: number;
 }
 
 interface LeaderboardStats {
   totalPapers: number;
-  totalHots: number;
+  totalSaves: number;
   totalBookmarks: number;
   totalSkips: number;
   totalInteractions: number;
 }
 
-type MetricType = 'popularity' | 'hot' | 'bookmark' | 'recent';
+function LeaderboardContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
 
-export default function LeaderboardPage() {
-  const [metric, setMetric] = useState<MetricType>('popularity');
+  // State from URL params
+  const [view, setView] = useState(searchParams.get('view') || 'papers');
+  const [period, setPeriod] = useState(searchParams.get('period') || 'all');
+  const [field, setField] = useState<string | null>(
+    searchParams.get('field') || null
+  );
+
+  // Data state
   const [leaderboard, setLeaderboard] = useState<PaperStats[]>([]);
+  const [rising, setRising] = useState<RisingPaper[]>([]);
+  const [authors, setAuthors] = useState<Author[]>([]);
   const [stats, setStats] = useState<LeaderboardStats | null>(null);
+  const [fields, setFields] = useState<Field[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Update URL when filters change
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (view !== 'papers') params.set('view', view);
+    if (period !== 'all') params.set('period', period);
+    if (field) params.set('field', field);
+
+    const queryString = params.toString();
+    router.replace(`/leaderboard${queryString ? `?${queryString}` : ''}`, {
+      scroll: false,
+    });
+  }, [view, period, field, router]);
+
+  // Fetch data when filters change
   useEffect(() => {
     fetchLeaderboard();
-  }, [metric]);
+  }, [view, period, field]);
 
   const fetchLeaderboard = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`/api/leaderboard?metric=${metric}&limit=50`);
+      const params = new URLSearchParams({
+        view,
+        period,
+        limit: '50',
+      });
+      if (field) params.set('field', field);
+
+      const response = await fetch(`/api/leaderboard?${params}`);
       const data = await response.json();
-      setLeaderboard(data.leaderboard || []);
+
       setStats(data.stats || null);
+      setFields(data.fields || []);
+
+      if (view === 'papers') {
+        setLeaderboard(data.leaderboard || []);
+      } else if (view === 'rising') {
+        setRising(data.rising || []);
+      } else if (view === 'authors') {
+        setAuthors(data.authors || []);
+      }
     } catch (error) {
       console.error('Error fetching leaderboard:', error);
     } finally {
       setLoading(false);
     }
   };
-
-  const metrics = [
-    { id: 'popularity' as MetricType, label: 'Trending', icon: TrendingUp, color: 'from-purple-500 to-pink-500' },
-    { id: 'hot' as MetricType, label: 'Most Saved', icon: Flame, color: 'from-orange-500 to-red-500' },
-    { id: 'bookmark' as MetricType, label: 'Most Bookmarked', icon: Bookmark, color: 'from-blue-500 to-indigo-500' },
-    { id: 'recent' as MetricType, label: 'Recently Popular', icon: Clock, color: 'from-green-500 to-teal-500' },
-  ];
 
   const formatNumber = (num: number) => {
     if (num >= 1000) {
@@ -83,8 +146,19 @@ export default function LeaderboardPage() {
     if (rank <= 3) {
       return <Trophy className="w-5 h-5 text-white" />;
     }
-    return <span className="text-slate-700 dark:text-slate-300 font-bold">{rank}</span>;
+    return (
+      <span className="text-slate-700 dark:text-slate-300 font-bold">
+        {rank}
+      </span>
+    );
   };
+
+  const periodLabel =
+    period === 'week'
+      ? 'This Week'
+      : period === 'month'
+      ? 'This Month'
+      : 'All Time';
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
@@ -107,158 +181,72 @@ export default function LeaderboardPage() {
         {stats && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
             <div className="bg-card border border-border rounded-xl p-4">
-              <div className="text-2xl font-bold text-foreground">{formatNumber(stats.totalPapers)}</div>
+              <div className="text-2xl font-bold text-foreground">
+                {formatNumber(stats.totalPapers)}
+              </div>
               <div className="text-sm text-muted-foreground">Papers Tracked</div>
             </div>
             <div className="bg-card border border-border rounded-xl p-4">
-              <div className="text-2xl font-bold text-orange-600 dark:text-orange-400">{formatNumber(stats.totalHots)}</div>
-              <div className="text-sm text-muted-foreground">Total Saves</div>
+              <div className="text-2xl font-bold text-orange-600 dark:text-orange-400">
+                {formatNumber(stats.totalSaves)}
+              </div>
+              <div className="text-sm text-muted-foreground">
+                Saves {periodLabel}
+              </div>
             </div>
             <div className="bg-card border border-border rounded-xl p-4">
-              <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">{formatNumber(stats.totalBookmarks)}</div>
-              <div className="text-sm text-muted-foreground">Total Bookmarks</div>
+              <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                {formatNumber(stats.totalBookmarks)}
+              </div>
+              <div className="text-sm text-muted-foreground">
+                Bookmarks {periodLabel}
+              </div>
             </div>
             <div className="bg-card border border-border rounded-xl p-4">
-              <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">{formatNumber(stats.totalInteractions)}</div>
-              <div className="text-sm text-muted-foreground">Total Swipes</div>
+              <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">
+                {formatNumber(stats.totalInteractions)}
+              </div>
+              <div className="text-sm text-muted-foreground">
+                Swipes {periodLabel}
+              </div>
             </div>
           </div>
         )}
 
-        {/* Metric Selector */}
-        <div className="flex flex-wrap gap-2 mb-8 justify-center">
-          {metrics.map((m) => {
-            const Icon = m.icon;
-            const isActive = metric === m.id;
-            return (
-              <button
-                key={m.id}
-                onClick={() => setMetric(m.id)}
-                className={`
-                  flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all
-                  ${
-                    isActive
-                      ? `bg-gradient-to-r ${m.color} text-white shadow-lg`
-                      : 'bg-card border border-border text-muted-foreground hover:bg-muted'
-                  }
-                `}
-              >
-                <Icon className="w-4 h-4" />
-                {m.label}
-              </button>
-            );
-          })}
+        {/* Filters */}
+        <div className="mb-8">
+          <LeaderboardFilters
+            view={view}
+            onViewChange={setView}
+            period={period}
+            onPeriodChange={setPeriod}
+            field={field}
+            onFieldChange={setField}
+            fields={fields}
+          />
         </div>
 
-        {/* Leaderboard List */}
+        {/* Content */}
         {loading ? (
           <div className="text-center py-12">
             <div className="inline-block w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mb-4"></div>
             <p className="text-muted-foreground">Loading leaderboard...</p>
           </div>
-        ) : leaderboard.length === 0 ? (
-          <div className="text-center py-12">
-            <Trophy className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-50" />
-            <p className="text-muted-foreground">No papers in the leaderboard yet</p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {leaderboard.map((item, index) => {
-              const rank = index + 1;
-              const metricValue =
-                metric === 'hot'
-                  ? item.hot_count
-                  : metric === 'bookmark'
-                  ? item.bookmark_count
-                  : metric === 'recent'
-                  ? item.last_hot_at
-                  : item.popularity_score;
-
-              return (
-                <div
-                  key={item.paper_id}
-                  className="bg-card border border-border rounded-xl p-4 sm:p-6 hover:shadow-lg transition-shadow"
-                >
-                  <div className="flex gap-4">
-                    {/* Rank Badge */}
-                    <div className="flex-shrink-0">
-                      <div
-                        className={`w-12 h-12 rounded-full bg-gradient-to-br ${getRankColor(
-                          rank
-                        )} flex items-center justify-center shadow-md`}
-                      >
-                        {getRankIcon(rank)}
-                      </div>
-                    </div>
-
-                    {/* Paper Info */}
-                    <div className="flex-1 min-w-0">
-                      <h3 className="text-lg font-semibold text-foreground mb-2 line-clamp-2">
-                        {item.paper.title}
-                      </h3>
-                      <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
-                        {item.paper.authors.slice(0, 3).join(', ')}
-                        {item.paper.authors.length > 3 && ' et al.'}
-                      </p>
-
-                      {/* Stats */}
-                      <div className="flex flex-wrap gap-3 sm:gap-4 text-sm">
-                        <div className="flex items-center gap-1.5">
-                          <Flame className="w-4 h-4 text-orange-500" />
-                          <span className="font-medium">{item.hot_count}</span>
-                          <span className="text-muted-foreground hidden sm:inline">saves</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <Bookmark className="w-4 h-4 text-blue-500" />
-                          <span className="font-medium">{item.bookmark_count}</span>
-                          <span className="text-muted-foreground hidden sm:inline">bookmarks</span>
-                        </div>
-                        {metric === 'popularity' && (
-                          <div className="flex items-center gap-1.5">
-                            <TrendingUp className="w-4 h-4 text-purple-500" />
-                            <span className="font-medium">{item.popularity_score.toFixed(1)}</span>
-                            <span className="text-muted-foreground hidden sm:inline">score</span>
-                          </div>
-                        )}
-                        <div className="flex items-center gap-1.5 text-muted-foreground">
-                          <span className="text-xs">
-                            {item.paper.categories[0]} • {new Date(item.paper.published_at).getFullYear()}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* View Button */}
-                    <div className="flex-shrink-0 hidden sm:flex items-center">
-                      <a
-                        href={item.paper.abs_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors font-medium"
-                      >
-                        View
-                        <ArrowUpRight className="w-4 h-4" />
-                      </a>
-                    </div>
-                  </div>
-
-                  {/* Mobile View Button */}
-                  <div className="mt-3 sm:hidden">
-                    <a
-                      href={item.paper.abs_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors font-medium"
-                    >
-                      View on arXiv
-                      <ArrowUpRight className="w-4 h-4" />
-                    </a>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        ) : view === 'papers' ? (
+          <PapersView
+            papers={leaderboard}
+            getRankColor={getRankColor}
+            getRankIcon={getRankIcon}
+          />
+        ) : view === 'rising' ? (
+          <RisingView
+            papers={rising}
+            getRankColor={getRankColor}
+            getRankIcon={getRankIcon}
+          />
+        ) : view === 'authors' ? (
+          <AuthorsView authors={authors} period={period} />
+        ) : null}
 
         {/* CTA */}
         <div className="mt-12 text-center bg-gradient-to-br from-purple-50 to-blue-50 dark:from-purple-900/20 dark:to-blue-900/20 rounded-2xl p-8 border border-purple-200 dark:border-purple-800">
@@ -267,13 +255,284 @@ export default function LeaderboardPage() {
             Start swiping through papers and find your next research breakthrough
           </p>
           <Link href="/deck">
-            <Button size="lg" className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700">
+            <Button
+              size="lg"
+              className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
+            >
               Start Swiping
               <ArrowUpRight className="ml-2 h-5 w-5" />
             </Button>
           </Link>
         </div>
       </div>
+    </div>
+  );
+}
+
+export default function LeaderboardPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gradient-to-b from-background to-muted/20 flex items-center justify-center">
+        <div className="inline-block w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    }>
+      <LeaderboardContent />
+    </Suspense>
+  );
+}
+
+// Papers View Component
+function PapersView({
+  papers,
+  getRankColor,
+  getRankIcon,
+}: {
+  papers: PaperStats[];
+  getRankColor: (rank: number) => string;
+  getRankIcon: (rank: number) => React.ReactNode;
+}) {
+  if (papers.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <Trophy className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-50" />
+        <p className="text-muted-foreground">No papers in the leaderboard yet</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {papers.map((item, index) => {
+        const rank = index + 1;
+        return (
+          <div
+            key={item.work_id}
+            className="bg-card border border-border rounded-xl p-4 sm:p-6 hover:shadow-lg transition-shadow"
+          >
+            <div className="flex gap-4">
+              {/* Rank Badge */}
+              <div className="flex-shrink-0">
+                <div
+                  className={`w-12 h-12 rounded-full bg-gradient-to-br ${getRankColor(
+                    rank
+                  )} flex items-center justify-center shadow-md`}
+                >
+                  {getRankIcon(rank)}
+                </div>
+              </div>
+
+              {/* Paper Info */}
+              <div className="flex-1 min-w-0">
+                <h3 className="text-lg font-semibold text-foreground mb-2 line-clamp-2">
+                  {item.title}
+                </h3>
+                <p className="text-sm text-muted-foreground mb-3 line-clamp-1">
+                  {item.authors.slice(0, 3).join(', ')}
+                  {item.authors.length > 3 && ' et al.'}
+                </p>
+
+                {/* Stats */}
+                <div className="flex flex-wrap gap-3 sm:gap-4 text-sm">
+                  <div className="flex items-center gap-1.5">
+                    <Flame className="w-4 h-4 text-orange-500" />
+                    <span className="font-medium">{item.positive_count}</span>
+                    <span className="text-muted-foreground hidden sm:inline">
+                      saves
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Bookmark className="w-4 h-4 text-blue-500" />
+                    <span className="font-medium">{item.bookmark_count}</span>
+                    <span className="text-muted-foreground hidden sm:inline">
+                      bookmarks
+                    </span>
+                  </div>
+                  {item.save_rate !== null && (
+                    <div className="flex items-center gap-1.5">
+                      <Percent className="w-4 h-4 text-green-500" />
+                      <span className="font-medium">
+                        {Math.round(item.save_rate * 100)}%
+                      </span>
+                      <span className="text-muted-foreground hidden sm:inline">
+                        save rate
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-1.5 text-muted-foreground">
+                    <span className="text-xs">
+                      {item.field?.display_name || 'Unknown'} •{' '}
+                      {item.publication_date
+                        ? new Date(item.publication_date).getFullYear()
+                        : ''}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* View Button */}
+              <div className="flex-shrink-0 hidden sm:flex items-center">
+                <Link
+                  href={`/paper/${item.work_id}`}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors font-medium"
+                >
+                  View
+                  <ArrowUpRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Mobile View Button */}
+            <div className="mt-3 sm:hidden">
+              <Link
+                href={`/paper/${item.work_id}`}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors font-medium"
+              >
+                View Paper
+                <ArrowUpRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// Rising Papers View Component
+function RisingView({
+  papers,
+  getRankColor,
+  getRankIcon,
+}: {
+  papers: RisingPaper[];
+  getRankColor: (rank: number) => string;
+  getRankIcon: (rank: number) => React.ReactNode;
+}) {
+  if (papers.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <TrendingUp className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-50" />
+        <p className="text-muted-foreground">
+          No rising papers this week yet. Check back soon!
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {papers.map((item, index) => {
+        const rank = index + 1;
+        return (
+          <div
+            key={item.work_id}
+            className="bg-card border border-border rounded-xl p-4 sm:p-6 hover:shadow-lg transition-shadow"
+          >
+            <div className="flex gap-4">
+              {/* Rank Badge */}
+              <div className="flex-shrink-0">
+                <div
+                  className={`w-12 h-12 rounded-full bg-gradient-to-br ${getRankColor(
+                    rank
+                  )} flex items-center justify-center shadow-md`}
+                >
+                  {getRankIcon(rank)}
+                </div>
+              </div>
+
+              {/* Paper Info */}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-2 flex-wrap">
+                  <h3 className="text-lg font-semibold text-foreground line-clamp-2">
+                    {item.title}
+                  </h3>
+                  <RisingBadge
+                    growthRate={item.growth_rate}
+                    thisWeekCount={item.this_week_count}
+                    prevWeekCount={item.prev_week_count}
+                  />
+                </div>
+                <p className="text-sm text-muted-foreground mb-3 line-clamp-1">
+                  {item.authors.slice(0, 3).join(', ')}
+                  {item.authors.length > 3 && ' et al.'}
+                </p>
+
+                {/* Stats */}
+                <div className="flex flex-wrap gap-3 sm:gap-4 text-sm">
+                  <div className="flex items-center gap-1.5">
+                    <Flame className="w-4 h-4 text-orange-500" />
+                    <span className="font-medium">{item.this_week_count}</span>
+                    <span className="text-muted-foreground">this week</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-muted-foreground">
+                    <span>vs {item.prev_week_count} last week</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-muted-foreground">
+                    <span className="text-xs">
+                      {item.field?.display_name || 'Unknown'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* View Button */}
+              <div className="flex-shrink-0 hidden sm:flex items-center">
+                <Link
+                  href={`/paper/${item.work_id}`}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors font-medium"
+                >
+                  View
+                  <ArrowUpRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Mobile View Button */}
+            <div className="mt-3 sm:hidden">
+              <Link
+                href={`/paper/${item.work_id}`}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors font-medium"
+              >
+                View Paper
+                <ArrowUpRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// Authors View Component
+function AuthorsView({
+  authors,
+  period,
+}: {
+  authors: Author[];
+  period: string;
+}) {
+  if (authors.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <Trophy className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-50" />
+        <p className="text-muted-foreground">
+          No author data available yet. Check back soon!
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {authors.map((author, index) => (
+        <LeaderboardAuthorCard
+          key={author.author_id}
+          author={author}
+          rank={index + 1}
+          period={period}
+        />
+      ))}
     </div>
   );
 }

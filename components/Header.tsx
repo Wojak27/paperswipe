@@ -214,15 +214,6 @@ export default function Header() {
                 >
                   Projects
                 </Link>
-                <Link
-                  href="/leaderboard"
-                  className={`text-sm hover:underline flex items-center gap-1.5 ${
-                    pathname === "/leaderboard" ? "underline font-semibold" : ""
-                  }`}
-                >
-                  <Trophy className="h-4 w-4" />
-                  Leaderboard
-                </Link>
                 <div className="relative" ref={userMenuRef}>
                   <button
                     onClick={() => setShowUserMenu(!showUserMenu)}
@@ -401,18 +392,6 @@ export default function Header() {
                     onClick={closeMobileMenu}
                   >
                     Projects
-                  </Link>
-                  <Link
-                    href="/leaderboard"
-                    className={`text-sm py-2 hover:text-primary flex items-center gap-1.5 ${
-                      pathname === "/leaderboard"
-                        ? "font-semibold text-primary"
-                        : ""
-                    }`}
-                    onClick={closeMobileMenu}
-                  >
-                    <Trophy className="h-4 w-4" />
-                    Leaderboard
                   </Link>
                   <div className="border-t border-border pt-3 mt-2">
                     <p className="text-xs text-muted-foreground mb-3">
