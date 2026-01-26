@@ -1,13 +1,15 @@
 'use client';
 
 import { useRef, useState, useEffect } from 'react';
-import { Upload, CheckCircle, AlertCircle, Loader2, FileUp } from 'lucide-react';
+import { Upload, CheckCircle, AlertCircle, Loader2, FileUp, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useWorkPdfUpload } from '@/hooks/useWorkPdfUpload';
+import { validatePdfTitle } from '@/lib/pdf-utils';
 import { cn } from '@/lib/utils';
 
 interface PdfUploadPromptProps {
   workId: string;
+  paperTitle?: string;
   onUploadComplete?: (pdfUrl: string) => void;
   className?: string;
   compact?: boolean;
@@ -15,6 +17,7 @@ interface PdfUploadPromptProps {
 
 export function PdfUploadPrompt({
   workId,
+  paperTitle,
   onUploadComplete,
   className,
   compact = false,
@@ -22,7 +25,11 @@ export function PdfUploadPrompt({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [hasNotified, setHasNotified] = useState(false);
-  const { state, credits, upload, reset } = useWorkPdfUpload(workId);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [showTitleWarning, setShowTitleWarning] = useState(false);
+  const [isValidating, setIsValidating] = useState(false);
+  const [isRemoving, setIsRemoving] = useState(false);
+  const { state, credits, upload, reset, hasOwnUpload, removeUpload } = useWorkPdfUpload(workId);
 
   // Notify parent when upload completes (only once)
   useEffect(() => {
@@ -33,8 +40,55 @@ export function PdfUploadPrompt({
   }, [state.status, state.pdfUrl, onUploadComplete, hasNotified]);
 
   const handleFileSelect = async (file: File) => {
-    setHasNotified(false); // Reset for new upload
+    setHasNotified(false);
+
+    // If we have a paper title, validate the PDF contains it
+    if (paperTitle) {
+      setIsValidating(true);
+      try {
+        const result = await validatePdfTitle(file, paperTitle);
+        setIsValidating(false);
+
+        if (!result.containsTitle || result.confidence === 'low') {
+          // Title not found or low confidence - ask for confirmation
+          setPendingFile(file);
+          setShowTitleWarning(true);
+          return;
+        }
+      } catch (error) {
+        console.warn('Title validation failed, proceeding with upload:', error);
+        setIsValidating(false);
+      }
+    }
+
+    // Proceed with upload
     await upload(file);
+  };
+
+  const handleConfirmUpload = async () => {
+    if (pendingFile) {
+      setShowTitleWarning(false);
+      await upload(pendingFile);
+      setPendingFile(null);
+    }
+  };
+
+  const handleCancelUpload = () => {
+    setShowTitleWarning(false);
+    setPendingFile(null);
+    // Reset file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveUpload = async () => {
+    setIsRemoving(true);
+    const success = await removeUpload();
+    setIsRemoving(false);
+    if (!success) {
+      console.error('Failed to remove upload');
+    }
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -62,6 +116,56 @@ export function PdfUploadPrompt({
   const handleDragLeave = () => {
     setIsDragging(false);
   };
+
+  // Show title warning dialog
+  if (showTitleWarning) {
+    return (
+      <div className={cn('flex flex-col items-center gap-3 p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg', className)}>
+        <AlertTriangle className="h-8 w-8 text-yellow-500" />
+        <div className="text-center">
+          <p className="text-sm font-medium text-yellow-700 dark:text-yellow-300 mb-1">
+            Title not found in PDF
+          </p>
+          <p className="text-xs text-yellow-600 dark:text-yellow-400 mb-2">
+            This PDF doesn&apos;t appear to contain the paper title:
+          </p>
+          <p className="text-xs text-yellow-800 dark:text-yellow-200 font-medium italic mb-3 max-w-sm">
+            &quot;{paperTitle?.substring(0, 100)}{paperTitle && paperTitle.length > 100 ? '...' : ''}&quot;
+          </p>
+          <p className="text-xs text-yellow-600 dark:text-yellow-400">
+            Are you sure this is the correct PDF?
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleCancelUpload}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="default"
+            size="sm"
+            onClick={handleConfirmUpload}
+            className="bg-yellow-600 hover:bg-yellow-700"
+          >
+            Upload Anyway
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // Show validating state
+  if (isValidating) {
+    return (
+      <div className={cn('flex flex-col items-center gap-2 p-4', className)}>
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="text-sm text-muted-foreground">Checking PDF content...</p>
+      </div>
+    );
+  }
 
   // Show success state
   if (state.status === 'success') {
@@ -117,8 +221,6 @@ export function PdfUploadPrompt({
     );
   }
 
-  // Always show upload option - even if PDF exists, user may want to upload a different version
-
   // Check credits
   if (credits && !credits.isPro && credits.remaining <= 0) {
     return (
@@ -142,15 +244,32 @@ export function PdfUploadPrompt({
           onChange={handleInputChange}
           className="hidden"
         />
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => fileInputRef.current?.click()}
-          className="gap-2"
-        >
-          <Upload className="h-4 w-4" />
-          Upload PDF
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fileInputRef.current?.click()}
+            className="gap-2"
+          >
+            <Upload className="h-4 w-4" />
+            {hasOwnUpload ? 'Replace PDF' : 'Upload PDF'}
+          </Button>
+          {hasOwnUpload && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleRemoveUpload}
+              disabled={isRemoving}
+              className="text-red-600 hover:text-red-700 hover:bg-red-50"
+            >
+              {isRemoving ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                'Remove'
+              )}
+            </Button>
+          )}
+        </div>
         {credits && !credits.isPro && (
           <p className="text-xs text-muted-foreground mt-1">
             {credits.remaining} uploads remaining

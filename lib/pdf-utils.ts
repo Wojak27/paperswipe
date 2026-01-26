@@ -61,7 +61,7 @@ export async function compressPDF(file: File): Promise<CompressionResult> {
       addDefaultPage: false,
     });
 
-    const compressedBlob = new Blob([compressedBytes], { type: 'application/pdf' });
+    const compressedBlob = new Blob([new Uint8Array(compressedBytes)], { type: 'application/pdf' });
     const compressedSize = compressedBytes.length;
 
     return {
@@ -111,6 +111,109 @@ export async function isPDF(file: File): Promise<boolean> {
     bytes[3] === 0x46 && // F
     bytes[4] === 0x2D    // -
   );
+}
+
+/**
+ * Extract text from the first few pages of a PDF to check for title
+ * Uses pdf.js for text extraction
+ */
+export async function extractPdfText(file: File, maxPages: number = 3): Promise<string> {
+  try {
+    const pdfjs = await import('pdfjs-dist');
+
+    // Set worker path
+    if (typeof window !== 'undefined') {
+      pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+    }
+
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjs.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
+
+    let text = '';
+    const pagesToCheck = Math.min(pdf.numPages, maxPages);
+
+    for (let i = 1; i <= pagesToCheck; i++) {
+      const page = await pdf.getPage(i);
+      const textContent = await page.getTextContent();
+      const pageText = textContent.items
+        .map(item => ('str' in item ? (item as { str: string }).str : ''))
+        .join(' ');
+      text += pageText + ' ';
+    }
+
+    return text;
+  } catch (error) {
+    console.warn('Failed to extract PDF text:', error);
+    return '';
+  }
+}
+
+/**
+ * Check if a PDF likely contains a specific title
+ * Uses fuzzy matching to account for formatting differences
+ */
+export function checkTitleInText(text: string, title: string): {
+  found: boolean;
+  confidence: 'high' | 'medium' | 'low' | 'none';
+} {
+  if (!text || !title) {
+    return { found: false, confidence: 'none' };
+  }
+
+  // Normalize both strings: lowercase, remove extra spaces, normalize unicode
+  const normalizeString = (str: string) =>
+    str.toLowerCase()
+      .replace(/\s+/g, ' ')
+      .replace(/[^\w\s]/g, '')
+      .trim();
+
+  const normalizedText = normalizeString(text);
+  const normalizedTitle = normalizeString(title);
+
+  // Exact match (high confidence)
+  if (normalizedText.includes(normalizedTitle)) {
+    return { found: true, confidence: 'high' };
+  }
+
+  // Check if most words from the title appear in sequence (medium confidence)
+  const titleWords = normalizedTitle.split(' ').filter(w => w.length > 2);
+  const significantWords = titleWords.filter(w => w.length > 4); // Focus on longer words
+
+  if (significantWords.length > 0) {
+    const foundWords = significantWords.filter(word => normalizedText.includes(word));
+    const foundRatio = foundWords.length / significantWords.length;
+
+    if (foundRatio >= 0.8) {
+      return { found: true, confidence: 'medium' };
+    }
+
+    if (foundRatio >= 0.5) {
+      return { found: true, confidence: 'low' };
+    }
+  }
+
+  return { found: false, confidence: 'none' };
+}
+
+/**
+ * Validate that a PDF contains the expected work title
+ */
+export async function validatePdfTitle(
+  file: File,
+  expectedTitle: string
+): Promise<{
+  containsTitle: boolean;
+  confidence: 'high' | 'medium' | 'low' | 'none';
+  extractedText?: string;
+}> {
+  const text = await extractPdfText(file, 2); // Check first 2 pages
+  const result = checkTitleInText(text, expectedTitle);
+
+  return {
+    containsTitle: result.found,
+    confidence: result.confidence,
+    extractedText: text.substring(0, 500), // Return snippet for debugging
+  };
 }
 
 /**

@@ -34,7 +34,9 @@ interface UseWorkPdfUploadResult {
   canUpload: boolean;
   canUploadReason?: string;
   existingPdfUrl?: string;
+  hasOwnUpload: boolean;
   upload: (file: File) => Promise<void>;
+  removeUpload: () => Promise<boolean>;
   reset: () => void;
   checkCanUpload: () => Promise<void>;
 }
@@ -61,6 +63,7 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
   const [canUpload, setCanUpload] = useState(false);
   const [canUploadReason, setCanUploadReason] = useState<string | undefined>();
   const [existingPdfUrl, setExistingPdfUrl] = useState<string | undefined>();
+  const [hasOwnUpload, setHasOwnUpload] = useState(false);
 
   // Extract short ID
   const shortId = workId.replace(/^https:\/\/openalex\.org\//, '');
@@ -84,6 +87,47 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
     }
   }, [shortId]);
 
+  // Check if user has their own upload
+  const checkOwnUpload = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/works/${shortId}/uploaded-pdf`);
+      const data = await response.json();
+      setHasOwnUpload(data.hasUpload || false);
+      if (data.pdfUrl) {
+        setExistingPdfUrl(data.pdfUrl);
+      }
+    } catch (error) {
+      console.error('Error checking own upload:', error);
+      setHasOwnUpload(false);
+    }
+  }, [shortId]);
+
+  // Remove user's own upload
+  const removeUpload = useCallback(async (): Promise<boolean> => {
+    try {
+      const response = await fetch(`/api/works/${shortId}/uploaded-pdf`, {
+        method: 'DELETE',
+      });
+
+      if (!response.ok) {
+        return false;
+      }
+
+      // Reset states
+      setHasOwnUpload(false);
+      setExistingPdfUrl(undefined);
+      setState(initialState);
+
+      // Refresh upload eligibility
+      await checkCanUpload();
+
+      return true;
+    } catch (error) {
+      console.error('Error removing upload:', error);
+      return false;
+    }
+  }, [shortId, checkCanUpload]);
+
   // Fetch upload credits
   const fetchCredits = useCallback(async () => {
     try {
@@ -100,8 +144,9 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
   // Initialize on mount
   useEffect(() => {
     checkCanUpload();
+    checkOwnUpload();
     fetchCredits();
-  }, [checkCanUpload, fetchCredits]);
+  }, [checkCanUpload, checkOwnUpload, fetchCredits]);
 
   // Reset state
   const reset = useCallback(() => {
@@ -171,7 +216,9 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
     canUpload,
     canUploadReason,
     existingPdfUrl,
+    hasOwnUpload,
     upload,
+    removeUpload,
     reset,
     checkCanUpload,
   };
