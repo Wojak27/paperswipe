@@ -440,6 +440,30 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    // Check if there's a user-uploaded PDF for this work
+    // paperId could be full OpenAlex URL or short ID
+    const shortWorkId = paperId.replace(/^https:\/\/openalex\.org\//, '');
+    try {
+      const supabase = await createServiceClient();
+      const { data: workPdf } = await supabase
+        .from('work_pdfs')
+        .select('pdf_hash, pdf_files(storage_path)')
+        .eq('work_id', shortWorkId)
+        .eq('is_primary', true)
+        .single();
+
+      if (workPdf && workPdf.pdf_files) {
+        // User-uploaded PDF exists - redirect to Supabase Storage URL
+        const storagePath = (workPdf.pdf_files as { storage_path: string }).storage_path;
+        const storageUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/user-pdfs/${storagePath}`;
+        console.log('[pdf-proxy] Redirecting to user-uploaded PDF:', storageUrl);
+        return NextResponse.redirect(storageUrl);
+      }
+    } catch (error) {
+      // No user-uploaded PDF found, continue with normal proxy
+      console.log('[pdf-proxy] No user-uploaded PDF for work:', shortWorkId);
+    }
+
     // Check if this request recently failed and should be blocked temporarily
     const failedRequest = failedRequests.get(paperId);
     if (failedRequest && Date.now() < failedRequest.nextRetryTime) {

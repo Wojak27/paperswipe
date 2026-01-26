@@ -27,16 +27,21 @@ import { DBPaper } from '@/lib/papers';
 import { UserSavedDBPaper } from './HotPapersList';
 import ConfirmDeleteDialog from './ConfirmDeleteDialog';
 
+interface ProjectPaper extends DBPaper {
+  added_at?: string;
+}
+
 interface ProjectDetailContentProps {
   projectId: string;
-  papers: DBPaper[];
+  papers: ProjectPaper[];
 }
 
 export default function ProjectDetailContent({ projectId, papers: initialPapers }: ProjectDetailContentProps) {
   // Transform papers to match PaperListPaper format
+  // Use added_at (when paper was added to project) as saved_at
   const papersWithSavedAt: UserSavedDBPaper[] = initialPapers.map(p => ({
     ...p,
-    saved_at: p.publication_date, // Use published_at as fallback for saved_at
+    saved_at: p.added_at || new Date().toISOString(), // Use added_at from project_works
     tags: [],
   }));
 
@@ -300,9 +305,10 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
 
   const handlePaperAdded = (newPaper: any) => {
     // Add the new paper to the list
+    // Use current time as saved_at since this paper was just added
     const paperWithSavedAt: UserSavedDBPaper = {
       ...newPaper,
-      saved_at: newPaper.published_at,
+      saved_at: new Date().toISOString(),
       tags: [],
     };
 

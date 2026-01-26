@@ -19,6 +19,7 @@ interface PdfViewerProps {
   className?: string;
   initialPage?: number;
   onLoadSuccess?: (numPages: number) => void;
+  onLoadError?: (error: Error) => void;
   onRetry?: () => void;
   scale?: number;
 }
@@ -30,6 +31,7 @@ export default function PdfViewer({
   className = '',
   initialPage = 1,
   onLoadSuccess,
+  onLoadError,
   onRetry,
   scale = 1.5,
 }: PdfViewerProps) {
@@ -193,6 +195,9 @@ export default function PdfViewer({
           console.error('Error loading PDF:', err);
           setError(true);
           setLoading(false);
+          if (onLoadError) {
+            onLoadError(err instanceof Error ? err : new Error(String(err)));
+          }
         }
       }
     };
@@ -205,7 +210,7 @@ export default function PdfViewer({
         renderTaskRef.current.cancel();
       }
     };
-  }, [pdfUrl, currentPage, effectiveScale, onLoadSuccess]);
+  }, [pdfUrl, currentPage, effectiveScale, onLoadSuccess, onLoadError]);
 
   // Clean up on unmount
   useEffect(() => {

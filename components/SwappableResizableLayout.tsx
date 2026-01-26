@@ -148,8 +148,10 @@ export default function SwappableResizableLayout({
             minSize={minLeftSize}
             maxSize={maxLeftSize}
           >
-            <div className="h-full pr-3">
-              {leftContent}
+            <div className="h-full pr-3 overflow-hidden">
+              <div className="h-full overflow-y-auto">
+                {leftContent}
+              </div>
             </div>
           </ResizablePanel>
 
@@ -160,8 +162,10 @@ export default function SwappableResizableLayout({
             defaultSize={rightPanelSize}
             minSize={minRightSize}
           >
-            <div className="h-full pl-3">
-              {rightContent}
+            <div className="h-full pl-3 overflow-hidden">
+              <div className="h-full overflow-y-auto">
+                {rightContent}
+              </div>
             </div>
           </ResizablePanel>
         </>
@@ -172,8 +176,10 @@ export default function SwappableResizableLayout({
             defaultSize={rightPanelSize}
             minSize={minRightSize}
           >
-            <div className="h-full pr-3">
-              {rightContent}
+            <div className="h-full pr-3 overflow-hidden">
+              <div className="h-full overflow-y-auto">
+                {rightContent}
+              </div>
             </div>
           </ResizablePanel>
 
@@ -185,8 +191,10 @@ export default function SwappableResizableLayout({
             minSize={minLeftSize}
             maxSize={maxLeftSize}
           >
-            <div className="h-full pl-3">
-              {leftContent}
+            <div className="h-full pl-3 overflow-hidden">
+              <div className="h-full overflow-y-auto">
+                {leftContent}
+              </div>
             </div>
           </ResizablePanel>
         </>

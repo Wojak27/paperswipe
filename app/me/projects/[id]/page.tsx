@@ -12,6 +12,10 @@ interface ProjectWork {
   works: DBPaper;
 }
 
+export interface ProjectPaper extends DBPaper {
+  added_at?: string;
+}
+
 export default async function ProjectDetailPage({
   params,
 }: {
@@ -51,19 +55,25 @@ export default async function ProjectDetailPage({
 
   // Transform works to DBPaper format (flattens openalex_data for component compatibility)
   // For papers missing openalex_data (legacy data), fetch fresh data from OpenAlex
+  // Include added_at from project_works for each paper
   const transformedPapers = (projectWorks as ProjectWork[] | null)
-    ?.map(pw => pw.works ? transformWorkToDBPaper(pw.works) : null)
-    .filter(Boolean) as DBPaper[] || [];
+    ?.map(pw => {
+      if (!pw.works) return null;
+      const paper = transformWorkToDBPaper(pw.works) as ProjectPaper;
+      paper.added_at = pw.added_at;
+      return paper;
+    })
+    .filter(Boolean) as ProjectPaper[] || [];
 
   // Check for papers with missing authorships and refetch them
-  const papers = await Promise.all(
+  const papers: ProjectPaper[] = await Promise.all(
     transformedPapers.map(async (paper) => {
       // If authorships is empty, the paper might be missing openalex_data - refetch it
       if (!paper.authorships || paper.authorships.length === 0) {
         try {
           const freshPaper = await fetchById(paper.id);
           if (freshPaper && freshPaper.authorships?.length > 0) {
-            return freshPaper;
+            return { ...freshPaper, added_at: paper.added_at } as ProjectPaper;
           }
         } catch (error) {
           console.error(`Failed to refetch paper ${paper.id}:`, error);
