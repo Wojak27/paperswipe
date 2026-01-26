@@ -87,6 +87,7 @@ export async function GET(
       Object.assign(result, {
         type: data.type,
         isOa: data.is_oa,
+        homepageUrl: data.homepage_url,
       });
     }
 
