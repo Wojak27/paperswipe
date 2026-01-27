@@ -17,7 +17,6 @@ import { useLayoutPreference } from '@/hooks/useLayoutPreference';
 import { PDFCacheProvider } from '@/lib/pdfCache';
 import PaperList from './PaperList';
 import BookmarkDialog from './BookmarkDialog';
-import TagSelector from './TagSelector';
 import { useToast } from './ui/toast';
 import { useQuotaStore } from '@/lib/store';
 import SwappableResizableLayout from './SwappableResizableLayout';
@@ -42,7 +41,6 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   const papersWithSavedAt: UserSavedDBPaper[] = initialPapers.map(p => ({
     ...p,
     saved_at: p.added_at || new Date().toISOString(), // Use added_at from project_works
-    tags: [],
   }));
 
   const [papers, setPapers] = useState<UserSavedDBPaper[]>(papersWithSavedAt);
@@ -102,8 +100,6 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   }, []); // Only run on mount
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
-  const [showTagSelector, setShowTagSelector] = useState(false);
-  const [selectedPaperForTags, setSelectedPaperForTags] = useState<UserSavedDBPaper | null>(null);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [paperToDelete, setPaperToDelete] = useState<UserSavedDBPaper | null>(null);
@@ -235,11 +231,6 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     }
   };
 
-  const handleOpenTagSelector = (paper: UserSavedDBPaper) => {
-    setSelectedPaperForTags(paper);
-    setShowTagSelector(true);
-  };
-
   const handleDelete = (paper: UserSavedDBPaper) => {
     setPaperToDelete(paper);
     setShowDeleteDialog(true);
@@ -309,7 +300,6 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     const paperWithSavedAt: UserSavedDBPaper = {
       ...newPaper,
       saved_at: new Date().toISOString(),
-      tags: [],
     };
 
     setPapers(prev => [...prev, paperWithSavedAt]);
@@ -351,7 +341,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     // Show PDF viewer for project papers
     return (
       <PDFCacheProvider>
-        <PaperPdfViewer paper={selectedPaper} autoLoadPdf={false} />
+        <PaperPdfViewer paper={selectedPaper} />
       </PDFCacheProvider>
     );
   };
@@ -537,7 +527,6 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
             onAddToProject={handleAddToProject}
             onAddToBookmarks={handleAddToBookmarks}
             onShare={handleShare}
-            onOpenTagSelector={handleOpenTagSelector}
             onDelete={handleDelete}
             deletingPaper={deletingPaper}
             hideProjectActions
@@ -835,7 +824,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
                 ) : (
                   // PDF view
                   <PDFCacheProvider>
-                    <PaperPdfViewer paper={selectedPaper!} autoLoadPdf={false} />
+                    <PaperPdfViewer paper={selectedPaper!} />
                   </PDFCacheProvider>
                 )}
               </div>
@@ -851,21 +840,6 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
           paperTitle={selectedPaper?.title || ''}
         />
 
-        <TagSelector
-          open={showTagSelector}
-          onClose={() => setShowTagSelector(false)}
-          paperId={selectedPaperForTags?.id || ''}
-          paperTitle={selectedPaperForTags?.title || ''}
-          onTagsSaved={(newTags) => {
-            if (selectedPaperForTags) {
-              setPapers(prev =>
-                prev.map(p =>
-                  p.id === selectedPaperForTags.id ? { ...p, tags: newTags } : p
-                )
-              );
-            }
-          }}
-        />
       </div>
     );
   }
@@ -894,7 +868,6 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
             onAddToProject={handleAddToProject}
             onAddToBookmarks={handleAddToBookmarks}
             onShare={handleShare}
-            onOpenTagSelector={handleOpenTagSelector}
             onDelete={handleDelete}
             deletingPaper={deletingPaper}
             hideProjectActions
@@ -911,22 +884,6 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
         onClose={() => setShowBookmarkDialog(false)}
         onConfirm={handleProjectConfirm}
         paperTitle={selectedPaper?.title || ''}
-      />
-
-      <TagSelector
-        open={showTagSelector}
-        onClose={() => setShowTagSelector(false)}
-        paperId={selectedPaperForTags?.id || ''}
-        paperTitle={selectedPaperForTags?.title || ''}
-        onTagsSaved={(newTags) => {
-          if (selectedPaperForTags) {
-            setPapers(prev =>
-              prev.map(p =>
-                p.id === selectedPaperForTags.id ? { ...p, tags: newTags } : p
-              )
-            );
-          }
-        }}
       />
 
       <ConfirmDeleteDialog

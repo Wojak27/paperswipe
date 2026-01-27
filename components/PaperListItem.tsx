@@ -1,11 +1,9 @@
 'use client';
 
 import { Button } from './ui/button';
-import { FolderPlus, Trash2, Bookmark, Share2, Tag as TagIcon } from 'lucide-react';
+import { FolderPlus, Trash2, Bookmark, Share2 } from 'lucide-react';
 import { timeAgo, timeRemaining, getTimeRemainingColor } from '@/lib/time';
 import { generateBadges, getBadgeClasses } from '@/lib/badges';
-import { TagList } from './TagChip';
-import { DBPaper } from '@/lib/papers';
 import { UserSavedDBPaper } from './HotPapersList';
 
 interface PaperListItemProps {
@@ -15,7 +13,6 @@ interface PaperListItemProps {
   onAddToProject: (paper: UserSavedDBPaper) => void;
   onAddToBookmarks?: (paper: UserSavedDBPaper) => void;
   onShare: (paper: UserSavedDBPaper) => void;
-  onOpenTagSelector: (paper: UserSavedDBPaper) => void;
   onDelete: (paper: UserSavedDBPaper) => void;
   deletingPaper: string | null;
   /** Hide project/bookmark buttons and time info (for project paper listing) */
@@ -31,7 +28,6 @@ export default function PaperListItem({
   onAddToProject,
   onAddToBookmarks,
   onShare,
-  onOpenTagSelector,
   onDelete,
   deletingPaper,
   hideProjectActions = false,
@@ -65,11 +61,6 @@ export default function PaperListItem({
               </span>
             ))}
           </div>
-        )}
-
-        {/* Tags */}
-        {paper.tags && paper.tags.length > 0 && (
-          <TagList tags={paper.tags} size="sm" maxTags={3} />
         )}
 
         {/* Time remaining - only show if saved_at exists and not hidden */}
@@ -119,16 +110,6 @@ export default function PaperListItem({
         >
           <Share2 className="h-3 w-3" />
           <span className="text-xs">Share</span>
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => onOpenTagSelector(paper)}
-          className="h-7 px-2 gap-1"
-          title="Manage Tags"
-        >
-          <TagIcon className="h-3 w-3" />
-          <span className="text-xs">Tags</span>
         </Button>
         <Button
           size="sm"

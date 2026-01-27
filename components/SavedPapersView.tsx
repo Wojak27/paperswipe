@@ -3,14 +3,12 @@
 import { useState } from 'react';
 import { Button } from './ui/button';
 import BookmarkDialog from './BookmarkDialog';
-import TagSelector from './TagSelector';
 import { useToast } from './ui/toast';
 import { useQuotaStore } from '@/lib/store';
 import PaperPdfViewer from './PaperPdfViewer';
 import { useLayoutPreference } from '@/hooks/useLayoutPreference';
 import { PDFCacheProvider } from '@/lib/pdfCache';
 import PaperList from './PaperList';
-import { UserTag } from '@/lib/types/tags';
 import SwappableResizableLayout from './SwappableResizableLayout';
 import { UserSavedDBPaper } from './HotPapersList';
 import ConfirmDeleteDialog from './ConfirmDeleteDialog';
@@ -24,8 +22,6 @@ export default function SavedPapersView({ papers: initialPapers, type }: SavedPa
   const [papers, setPapers] = useState(initialPapers);
   const [selectedPaper, setSelectedPaper] = useState<UserSavedDBPaper | null>(initialPapers[0] || null);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
-  const [showTagSelector, setShowTagSelector] = useState(false);
-  const [selectedPaperForTags, setSelectedPaperForTags] = useState<UserSavedDBPaper | null>(null);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -227,29 +223,6 @@ export default function SavedPapersView({ papers: initialPapers, type }: SavedPa
     }
   };
 
-  const handleOpenTagSelector = (paper: UserSavedDBPaper) => {
-    setSelectedPaperForTags(paper);
-    setShowTagSelector(true);
-  };
-
-  const handleTagsSaved = (updatedTags: UserTag[]) => {
-    if (!selectedPaperForTags) return;
-
-    // Update the papers array
-    setPapers(prev =>
-      prev.map(p =>
-        p.id === selectedPaperForTags.id
-          ? { ...p, tags: updatedTags }
-          : p
-      )
-    );
-
-    // Also update selectedPaper if it's the same paper
-    if (selectedPaper?.id === selectedPaperForTags.id) {
-      setSelectedPaper(prev => prev ? { ...prev, tags: updatedTags } : null);
-    }
-  };
-
   if (papers.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 space-y-4">
@@ -294,7 +267,6 @@ export default function SavedPapersView({ papers: initialPapers, type }: SavedPa
             onAddToProject={handleAddToProject}
             onAddToBookmarks={type === 'hot' ? handleAddToBookmarks : undefined}
             onShare={handleShare}
-            onOpenTagSelector={handleOpenTagSelector}
             onDelete={handleDelete}
             deletingPaper={deletingPaper}
             hideTimeRemaining={type === 'bookmark'}
@@ -303,7 +275,7 @@ export default function SavedPapersView({ papers: initialPapers, type }: SavedPa
         rightContent={
           selectedPaper ? (
             <PDFCacheProvider key={selectedPaper.id}>
-              <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper} autoLoadPdf={false} />
+              <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper} />
             </PDFCacheProvider>
           ) : (
             <div className="flex items-center justify-center h-full text-muted-foreground">
@@ -324,7 +296,6 @@ export default function SavedPapersView({ papers: initialPapers, type }: SavedPa
             onAddToProject={handleAddToProject}
             onAddToBookmarks={type === 'hot' ? handleAddToBookmarks : undefined}
             onShare={handleShare}
-            onOpenTagSelector={handleOpenTagSelector}
             onDelete={handleDelete}
             deletingPaper={deletingPaper}
             hideTimeRemaining={type === 'bookmark'}
@@ -341,19 +312,6 @@ export default function SavedPapersView({ papers: initialPapers, type }: SavedPa
           onClose={() => setShowBookmarkDialog(false)}
           onConfirm={handleProjectConfirm}
           paperTitle={selectedPaper.title}
-        />
-      )}
-
-      {selectedPaperForTags && (
-        <TagSelector
-          open={showTagSelector}
-          onClose={() => {
-            setShowTagSelector(false);
-            setSelectedPaperForTags(null);
-          }}
-          onTagsSaved={handleTagsSaved}
-          paperId={selectedPaperForTags.id}
-          paperTitle={selectedPaperForTags.title}
         />
       )}
 

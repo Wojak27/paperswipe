@@ -23,21 +23,20 @@ export class UserAnalyzer {
 
   // Analyze a user's swipe history and generate interest profile
   async analyzeUser(userId: string): Promise<UserInterestProfile> {
-    // Fetch user's paper interactions
+    // Fetch user's work interactions
     const { data: interactions, error } = await (await this.supabase)
-      .from('paper_interactions')
+      .from('work_interactions')
       .select(`
-        interaction_type,
-        papers (
+        action,
+        works (
           id,
           title,
           abstract,
-          authors,
-          categories
+          openalex_data
         )
       `)
       .eq('user_id', userId)
-      .in('interaction_type', ['like', 'save'])
+      .in('action', ['hot', 'bookmark'])
       .order('created_at', { ascending: false })
       .limit(50);
 
@@ -47,13 +46,18 @@ export class UserAnalyzer {
 
     // Transform data for LLM
     const papers = interactions
-      .filter(i => i.papers && !Array.isArray(i.papers))
-      .map(i => ({
-        title: (i.papers as any).title,
-        abstract: (i.papers as any).abstract,
-        categories: (i.papers as any).categories,
-        interaction: i.interaction_type as 'liked' | 'saved',
-      }));
+      .filter(i => i.works && !Array.isArray(i.works))
+      .map(i => {
+        const work = i.works as any;
+        const topics = work.openalex_data?.topics || [];
+        const categories = topics.map((t: any) => t.display_name || t.field?.display_name).filter(Boolean);
+        return {
+          title: work.title as string,
+          abstract: work.abstract as string | undefined,
+          categories: categories as string[],
+          interaction: (i.action === 'hot' ? 'liked' : 'saved') as 'liked' | 'saved',
+        };
+      });
 
     if (papers.length === 0) {
       return this.createEmptyProfile(userId);

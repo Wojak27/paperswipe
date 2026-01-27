@@ -31,17 +31,19 @@ export async function GET(request: Request) {
       .select('id, display_name, domain_id')
       .order('display_name');
 
+    const fieldsArray = fields || [];
+
     // Handle different views
     switch (view) {
       case 'authors':
-        return handleAuthorsView(supabase, period, limit, fields);
+        return handleAuthorsView(supabase, period, limit, fieldsArray);
       case 'rising':
-        return handleRisingView(supabase, field, limit, fields);
+        return handleRisingView(supabase, field, limit, fieldsArray);
       case 'activity':
-        return handleActivityView(supabase, period, field, fields);
+        return handleActivityView(supabase, period, field, fieldsArray);
       case 'papers':
       default:
-        return handlePapersView(supabase, period, field, metric, limit, fields);
+        return handlePapersView(supabase, period, field, metric, limit, fieldsArray);
     }
   } catch (error) {
     console.error('Error in leaderboard API:', error);

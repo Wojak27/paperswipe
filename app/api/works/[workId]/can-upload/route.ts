@@ -45,8 +45,7 @@ export async function GET(
 
     if (existingPdf) {
       // Get the PDF URL from storage path
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const pdfFiles = existingPdf.pdf_files as any;
+      const pdfFiles = existingPdf.pdf_files as { storage_path?: string };
       const storagePath = pdfFiles?.storage_path;
       const pdfUrl = storagePath
         ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/user-pdfs/${storagePath}`

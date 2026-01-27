@@ -10,11 +10,9 @@ import BookmarkDialog from './BookmarkDialog';
 import { useToast } from './ui/toast';
 import { useQuotaStore } from '@/lib/store';
 import { DBPaper } from '@/lib/papers';
-import { UserTag } from '@/lib/types/tags';
 
 export interface UserSavedDBPaper extends DBPaper {
   saved_at: string;
-  tags: UserTag[];
 }
 interface HotPapersListProps {
   papers: UserSavedDBPaper[];

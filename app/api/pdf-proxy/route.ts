@@ -454,10 +454,13 @@ export async function GET(request: NextRequest) {
 
       if (workPdf && workPdf.pdf_files) {
         // User-uploaded PDF exists - redirect to Supabase Storage URL
-        const storagePath = (workPdf.pdf_files as { storage_path: string }).storage_path;
-        const storageUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/user-pdfs/${storagePath}`;
-        console.log('[pdf-proxy] Redirecting to user-uploaded PDF:', storageUrl);
-        return NextResponse.redirect(storageUrl);
+        const pdfFiles = workPdf.pdf_files as { storage_path?: string } | { storage_path?: string }[];
+        const storagePath = Array.isArray(pdfFiles) ? pdfFiles[0]?.storage_path : pdfFiles?.storage_path;
+        if (storagePath) {
+          const storageUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/user-pdfs/${storagePath}`;
+          console.log('[pdf-proxy] Redirecting to user-uploaded PDF:', storageUrl);
+          return NextResponse.redirect(storageUrl);
+        }
       }
     } catch (error) {
       // No user-uploaded PDF found, continue with normal proxy
