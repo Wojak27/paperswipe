@@ -26,6 +26,7 @@
     "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.0",
+    "framer-motion": "^12.29.2",
     "langchain": "^1.0.2",
     "lucide-react": "^0.309.0",
     "marked": "^17.0.1",

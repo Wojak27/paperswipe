@@ -40,11 +40,13 @@ export function validatePDF(file: File): ValidationResult {
 }
 
 /**
- * Compress a PDF file using pdf-lib
- * Uses object streams for better compression
+ * Compress a PDF file using pdf-lib with improved optimization
+ * - Uses object streams for better compression
+ * - Removes metadata to reduce size
+ * - Removes XMP metadata
  */
 export async function compressPDF(file: File): Promise<CompressionResult> {
-  const { PDFDocument } = await import('pdf-lib');
+  const { PDFDocument, PDFName, PDFDict } = await import('pdf-lib');
 
   const arrayBuffer = await file.arrayBuffer();
   const originalSize = arrayBuffer.byteLength;
@@ -52,17 +54,54 @@ export async function compressPDF(file: File): Promise<CompressionResult> {
   try {
     // Load the PDF
     const pdfDoc = await PDFDocument.load(arrayBuffer, {
-      ignoreEncryption: true, // Try to load encrypted PDFs
+      ignoreEncryption: true,
+      updateMetadata: false,
     });
+
+    // Remove document metadata to save space
+    try {
+      const infoDict = pdfDoc.context.trailerInfo.Info;
+      if (infoDict) {
+        const info = pdfDoc.context.lookup(infoDict);
+        if (info instanceof PDFDict) {
+          const metadataKeys = [
+            'Title', 'Author', 'Subject', 'Keywords', 'Creator',
+            'Producer', 'CreationDate', 'ModDate'
+          ];
+          for (const key of metadataKeys) {
+            info.delete(PDFName.of(key));
+          }
+        }
+      }
+    } catch {
+      // Ignore metadata removal errors
+    }
+
+    // Remove XMP metadata
+    try {
+      pdfDoc.catalog.delete(PDFName.of('Metadata'));
+    } catch {
+      // Ignore XMP removal errors
+    }
 
     // Save with compression options
     const compressedBytes = await pdfDoc.save({
-      useObjectStreams: true, // Better compression
+      useObjectStreams: true, // Enables zlib compression of PDF objects
       addDefaultPage: false,
     });
 
     const compressedBlob = new Blob([new Uint8Array(compressedBytes)], { type: 'application/pdf' });
     const compressedSize = compressedBytes.length;
+
+    // Only return compressed version if it's actually smaller
+    if (compressedSize >= originalSize) {
+      return {
+        blob: file,
+        originalSize,
+        compressedSize: originalSize,
+        compressionRatio: 1,
+      };
+    }
 
     return {
       blob: compressedBlob,

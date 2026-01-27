@@ -216,3 +216,22 @@ input::placeholder {
 .dark .scrollbar-hidden-until-hover:hover::-webkit-scrollbar-thumb {
   background: rgba(75, 85, 99, 0.5);
 }
+
+/* Spinning gradient border animation */
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes gradient-spin {
+  0% {
+    --gradient-angle: 0deg;
+  }
+  100% {
+    --gradient-angle: 360deg;
+  }
+}

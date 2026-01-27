@@ -142,40 +142,18 @@ export default function Header() {
         className="fixed left-0 right-0 z-40 bg-background border-b border-border transition-[top] duration-300"
         style={{ top: "var(--header-top, 0px)" }}
       >
-        <div className="max-w-screen-xl mx-auto px-4 h-14 flex items-center justify-between">
-          <Link
-            href="/"
-            className={`flex items-center gap-2 transition-all duration-300 md:transition-none ${
-              mobileSearchExpanded
-                ? "md:translate-x-0 -translate-x-12"
-                : "translate-x-0"
-            }`}
-            style={{
-              transitionTimingFunction: mobileSearchExpanded
-                ? "cubic-bezier(0.68, -0.55, 0.265, 1.55)"
-                : "ease-out",
-            }}
-          >
-            <div className="h-7 w-7">
-              <img src="/icon-192.png" alt="PaperSwipe" />
-            </div>
-            <span
-              className={`font-semibold tracking-tight hidden md:inline transition-opacity duration-200 ${
-                mobileSearchExpanded
-                  ? "md:opacity-100 opacity-0"
-                  : "opacity-100"
-              }`}
-            >
-              PaperSwipe
-            </span>
-          </Link>
-
-          {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center gap-4">
-            {isAuthenticated ? (
+        <div className="max-w-screen-xl mx-auto px-4 h-14 flex items-center justify-between relative">
+          {/* Left section - Logo and some nav items */}
+          <div className="hidden md:flex items-center gap-4 flex-1">
+            <Link href="/" className="flex items-center gap-2">
+              <div className="h-7 w-7">
+                <img src="/icon-192.png" alt="PaperSwipe" />
+              </div>
+              <span className="font-semibold tracking-tight">PaperSwipe</span>
+            </Link>
+            {isAuthenticated && (
               <>
                 <StreakDisplay />
-                <SearchBar />
                 <Button
                   asChild
                   size="sm"
@@ -190,6 +168,38 @@ export default function Header() {
                     Deck
                   </Link>
                 </Button>
+              </>
+            )}
+          </div>
+
+          {/* Mobile Logo */}
+          <Link
+            href="/"
+            className={`md:hidden flex items-center gap-2 transition-all duration-300 ${
+              mobileSearchExpanded ? "-translate-x-12" : "translate-x-0"
+            }`}
+            style={{
+              transitionTimingFunction: mobileSearchExpanded
+                ? "cubic-bezier(0.68, -0.55, 0.265, 1.55)"
+                : "ease-out",
+            }}
+          >
+            <div className="h-7 w-7">
+              <img src="/icon-192.png" alt="PaperSwipe" />
+            </div>
+          </Link>
+
+          {/* Center section - Search bar (desktop, authenticated only) */}
+          {isAuthenticated && (
+            <div className="hidden md:flex absolute left-1/2 -translate-x-1/2">
+              <SearchBar />
+            </div>
+          )}
+
+          {/* Right section - Desktop Navigation */}
+          <div className="hidden md:flex items-center gap-4 flex-1 justify-end">
+            {isAuthenticated ? (
+              <>
                 <Link
                   href="/me/saved"
                   className={`text-sm hover:underline flex items-center gap-1.5 ${

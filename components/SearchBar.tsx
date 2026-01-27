@@ -8,6 +8,7 @@ import { Input } from './ui/input';
 import { useToast } from './ui/toast';
 import BookmarkDialog from './BookmarkDialog';
 import { DBPaper } from '@/lib/papers';
+import { MovingBorder } from './ui/moving-border';
 
 interface SearchBarProps {
   isExpanded?: boolean;
@@ -212,45 +213,62 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
   return (
     <>
       <div ref={searchRef} className="relative flex items-center">
+        {/* Animated border wrapper when loading */}
         <div
-          className={`flex items-center gap-2 border border-border rounded-full transition-all duration-200 ${
-            isExpanded ? 'w-[300px] bg-background px-3 py-1.5' : 'w-9'
-          }`}
+          className={`relative overflow-hidden bg-transparent ${loading && isExpanded ? 'p-[2px]' : ''}`}
+          style={{ borderRadius: '9999px' }}
         >
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setIsExpanded(true)}
-            className="h-6 w-6 flex-shrink-0 p-0 hover:bg-transparent"
-          >
-            <Search className="h-4 w-4" />
-          </Button>
-
-          {isExpanded && (
-            <>
-              <Input
-                ref={inputRef}
-                type="text"
-                placeholder="Search papers..."
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="flex-1 h-7 border-0 px-0 focus-visible:ring-0 focus-visible:ring-offset-0 text-sm"
-              />
-              {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground flex-shrink-0" />}
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={handleClose}
-                className="h-6 w-6 flex-shrink-0 p-0 hover:bg-transparent"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </>
+          {/* Moving border animation */}
+          {loading && isExpanded && (
+            <div className="absolute inset-0" style={{ borderRadius: '9999px' }}>
+              <MovingBorder duration={2000} rx="50%" ry="50%">
+                <div className="h-16 w-16 bg-[radial-gradient(#3b82f6_40%,transparent_60%)] opacity-80" />
+              </MovingBorder>
+            </div>
           )}
+
+          {/* Search bar content */}
+          <div
+            className={`relative flex items-center gap-2 rounded-full transition-all duration-200 bg-background ${
+              isExpanded
+                ? `w-[300px] px-3 py-1.5 ${loading ? '' : 'border border-border'}`
+                : 'w-9 border border-border'
+            }`}
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setIsExpanded(true)}
+              className="h-6 w-6 flex-shrink-0 p-0 hover:bg-transparent"
+            >
+              <Search className="h-4 w-4" />
+            </Button>
+
+            {isExpanded && (
+              <>
+                <Input
+                  ref={inputRef}
+                  type="text"
+                  placeholder="Search papers..."
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="flex-1 h-7 border-0 px-0 focus-visible:ring-0 focus-visible:ring-offset-0 text-sm"
+                />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleClose}
+                  className="h-6 w-6 flex-shrink-0 p-0 hover:bg-transparent"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </>
+            )}
+          </div>
         </div>
 
-        {/* Results Dropdown */}
-        {showResults && results.length > 0 && (() => {
+        {/* Results Dropdown with Apple-like animation */}
+        {showResults && (() => {
           // Non-paper types that should be treated as venues
           const venueTypes = ['proceedings', 'journal', 'repository', 'ebook-platform'];
 
@@ -307,21 +325,46 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
           // Filter out non-paper types from papers list
           const papers = results.filter(paper => !venueTypes.includes(paper.type) && paper.type !== 'paratext');
 
+          const hasResults = venues.length > 0 || papers.length > 0;
+
           return (
-            <div className="fixed top-14 left-1/2 -translate-x-1/2 w-[90vw] sm:w-[500px] max-h-[70vh] bg-background border border-border rounded-lg shadow-lg overflow-hidden z-50">
+            <div
+              className="fixed top-14 left-1/2 -translate-x-1/2 w-[90vw] sm:w-[500px] max-h-[70vh] bg-background/95 backdrop-blur-xl border border-border/50 rounded-2xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200"
+              style={{
+                animationTimingFunction: 'cubic-bezier(0.32, 0.72, 0, 1)',
+              }}
+            >
+              {loading && !hasResults && (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              )}
+              {!loading && !hasResults && results.length === 0 && (
+                <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                  <Search className="h-8 w-8 mb-2 opacity-50" />
+                  <p className="text-sm">No results found</p>
+                </div>
+              )}
               <div className="overflow-y-auto max-h-[70vh]">
                 {/* Venues Section - extracted from paper results */}
                 {venues.length > 0 && (
                   <>
-                    <div className="px-4 py-2 bg-purple-50 dark:bg-purple-950 border-b border-purple-200 dark:border-purple-800">
+                    <div className="px-4 py-2.5 bg-purple-50/80 dark:bg-purple-950/50 border-b border-purple-200/50 dark:border-purple-800/50 backdrop-blur-sm">
                       <div className="flex items-center gap-2 text-purple-700 dark:text-purple-300">
                         <Library className="h-4 w-4" />
                         <span className="text-xs font-semibold uppercase tracking-wide">Venues</span>
                       </div>
                     </div>
-                    <div className="divide-y divide-border">
-                      {venues.map((venue) => (
-                        <div key={venue.id} className="p-4 hover:bg-purple-50/50 dark:hover:bg-purple-950/50 transition-colors">
+                    <div className="divide-y divide-border/50">
+                      {venues.map((venue, index) => (
+                        <div
+                          key={venue.id}
+                          className="p-4 hover:bg-purple-50/80 dark:hover:bg-purple-950/50 transition-all duration-200 animate-in fade-in slide-in-from-bottom-1"
+                          style={{
+                            animationDelay: `${index * 50}ms`,
+                            animationFillMode: 'backwards',
+                          }}
+                        >
                           <div className="flex items-start gap-2">
                             <Library className="h-4 w-4 text-purple-600 dark:text-purple-400 mt-0.5 flex-shrink-0" />
                             <div className="flex-1">
@@ -345,13 +388,20 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
                 {papers.length > 0 && (
                   <>
                     {venues.length > 0 && (
-                      <div className="px-4 py-2 bg-muted/50 border-y border-border">
+                      <div className="px-4 py-2.5 bg-muted/30 border-y border-border/50 backdrop-blur-sm">
                         <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Papers</span>
                       </div>
                     )}
-                    <div className="divide-y divide-border">
-                      {papers.map((paper) => (
-                        <div key={paper.id} className="p-4 hover:bg-secondary/50 transition-colors">
+                    <div className="divide-y divide-border/50">
+                      {papers.map((paper, index) => (
+                        <div
+                          key={paper.id}
+                          className="p-4 hover:bg-secondary/50 transition-all duration-200 animate-in fade-in slide-in-from-bottom-1"
+                          style={{
+                            animationDelay: `${(venues.length + index) * 50}ms`,
+                            animationFillMode: 'backwards',
+                          }}
+                        >
                           <Link href={`/paper/${paper.id.replace('https://openalex.org/', '')}`} onClick={() => { setShowResults(false); setQuery(''); }}>
                             <h3 className="font-semibold text-sm mb-2 line-clamp-2 hover:text-primary hover:underline cursor-pointer">
                               {paper.title}
@@ -363,11 +413,11 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
                               {paper.authorships.length > 2 && ` +${paper.authorships.length - 2}`}
                             </p>
                           )}
-                          <div className="flex flex-wrap gap-1 mb-3">
+                          <div className="flex flex-wrap gap-1.5 mb-3">
                             {paper.topics?.slice(0, 3).map((topic) => (
                               <span
                                 key={topic.display_name}
-                                className="px-2 py-0.5 bg-secondary text-secondary-foreground text-xs rounded-full"
+                                className="px-2.5 py-0.5 bg-secondary/80 text-secondary-foreground text-xs rounded-full transition-colors hover:bg-secondary"
                               >
                                 {topic.display_name}
                               </span>
@@ -377,8 +427,12 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => handleAddToHot(paper)}
-                              className="gap-1.5 h-8 text-xs"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleAddToHot(paper);
+                              }}
+                              className="gap-1.5 h-8 text-xs rounded-full hover:scale-105 active:scale-95 transition-all duration-200"
                             >
                               <Heart className="h-3 w-3" />
                               Add to Hot
@@ -386,8 +440,12 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => handleAddToProject(paper)}
-                              className="gap-1.5 h-8 text-xs"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleAddToProject(paper);
+                              }}
+                              className="gap-1.5 h-8 text-xs rounded-full hover:scale-105 active:scale-95 transition-all duration-200"
                             >
                               <FolderPlus className="h-3 w-3" />
                               Add to Project

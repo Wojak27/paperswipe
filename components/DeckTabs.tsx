@@ -228,6 +228,10 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   const [pendingTag, setPendingTag] = useState<SearchTag | null>(null);
   const [pendingMode, setPendingMode] = useState<FeedMode>('new');
 
+  // State for preview results
+  const [previewResults, setPreviewResults] = useState<any[]>([]);
+  const [isLoadingPreview, setIsLoadingPreview] = useState(false);
+
   // State for entity paper counts
   const [entityCounts, setEntityCounts] = useState<Map<string, number>>(new Map());
 
@@ -329,7 +333,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   };
 
   // Handle tag selection from SmartSearchInput
-  const handleTagSelect = (tags: SearchTag[]) => {
+  const handleTagSelect = async (tags: SearchTag[]) => {
     if (tags.length > 0) {
       const tag = tags[0];
       setPendingTag(tag);
@@ -339,13 +343,69 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
       } else {
         setPendingMode('new');
       }
+
+      // Fetch preview results
+      setIsLoadingPreview(true);
+      setPreviewResults([]);
+
+      try {
+        let papers: any[] = [];
+
+        if (tag.type === 'work') {
+          // For papers, use related_to search
+          const response = await fetch('/api/search', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              query: `related_to:${tag.id}`,
+              maxResults: 20,
+              sortBy: 'relevance',
+            }),
+          });
+          if (response.ok) {
+            const data = await response.json();
+            papers = data.papers || [];
+          }
+        } else if (tag.type === 'keyword') {
+          // For keywords, use regular search
+          const response = await fetch('/api/search', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              query: tag.label,
+              maxResults: 20,
+              sortBy: 'relevance',
+            }),
+          });
+          if (response.ok) {
+            const data = await response.json();
+            papers = data.papers || [];
+          }
+        } else {
+          // For author, topic, source, institution - use entities API
+          const response = await fetch(`/api/entities/${tag.type}/${tag.id}/works?per_page=20`);
+          if (response.ok) {
+            const data = await response.json();
+            papers = data.works || [];
+          }
+        }
+
+        setPreviewResults(papers);
+      } catch (error) {
+        console.error('[DeckTabs] Error fetching preview:', error);
+        setPreviewResults([]);
+      } finally {
+        setIsLoadingPreview(false);
+      }
     }
   };
 
-  // Clear pending tag
+  // Clear pending tag and preview results
   const clearPendingTag = () => {
     setPendingTag(null);
     setPendingMode('new');
+    setPreviewResults([]);
+    setIsLoadingPreview(false);
   };
 
   // Create deck with pending tag and mode
@@ -857,85 +917,137 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                     Search for authors, topics, journals, institutions, or keywords to build a custom feed of papers.
                  </p>
 
-                 {/* Show pending tag with sorting dropdown when a selection is made */}
+                 {/* Show preview results when a selection is made */}
                  {pendingTag && (
-                   <div className="mb-4 flex flex-wrap items-center gap-3 p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-200 dark:border-gray-700">
-                     {/* Tag badge with X button */}
-                     <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border ${getTagColor(pendingTag.type)}`}>
-                       {(() => {
-                         const TagIcon = getTagIcon(pendingTag.type);
-                         return <TagIcon className="w-4 h-4" />;
-                       })()}
-                       <span className="truncate max-w-[200px]">{pendingTag.label}</span>
-                       <button
-                         onClick={clearPendingTag}
-                         className="hover:bg-black/10 dark:hover:bg-white/10 rounded-full p-0.5 transition-colors"
-                       >
-                         <X className="w-3 h-3" />
-                       </button>
-                     </div>
+                   <div className="mb-4">
+                     {/* Header with tag and create button */}
+                     <div className="flex flex-wrap items-center gap-3 p-3 bg-gray-50 dark:bg-gray-900/50 rounded-t-lg border border-gray-200 dark:border-gray-700 border-b-0">
+                       {/* Tag badge with X button */}
+                       <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border ${getTagColor(pendingTag.type)}`}>
+                         {(() => {
+                           const TagIcon = getTagIcon(pendingTag.type);
+                           return <TagIcon className="w-4 h-4" />;
+                         })()}
+                         <span className="truncate max-w-[200px]">{pendingTag.label}</span>
+                         <button
+                           onClick={clearPendingTag}
+                           className="hover:bg-black/10 dark:hover:bg-white/10 rounded-full p-0.5 transition-colors"
+                         >
+                           <X className="w-3 h-3" />
+                         </button>
+                       </div>
 
-                     {/* Sorting dropdown */}
-                     <div className="flex items-center gap-2">
-                       <span className="text-xs text-gray-500">Sort by:</span>
-                       <DropdownMenu>
-                         <DropdownMenuTrigger asChild>
-                           <Button
-                             variant="outline"
-                             size="sm"
-                             className="h-8 gap-2 bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"
-                           >
-                             {(() => {
-                               const modes = getSortingModes(pendingTag.type);
-                               const currentModeConfig = modes.find(m => m.value === pendingMode) || modes[0];
-                               const ModeIcon = currentModeConfig.icon;
+                       {/* Sorting dropdown */}
+                       <div className="flex items-center gap-2">
+                         <span className="text-xs text-gray-500">Sort by:</span>
+                         <DropdownMenu>
+                           <DropdownMenuTrigger asChild>
+                             <Button
+                               variant="outline"
+                               size="sm"
+                               className="h-8 gap-2 bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"
+                             >
+                               {(() => {
+                                 const modes = getSortingModes(pendingTag.type);
+                                 const currentModeConfig = modes.find(m => m.value === pendingMode) || modes[0];
+                                 const ModeIcon = currentModeConfig.icon;
+                                 return (
+                                   <>
+                                     <ModeIcon className="h-3.5 w-3.5 text-primary" />
+                                     <span className="font-medium text-xs">{currentModeConfig.label}</span>
+                                   </>
+                                 );
+                               })()}
+                               <ChevronDown className="h-3 w-3 opacity-50" />
+                             </Button>
+                           </DropdownMenuTrigger>
+                           <DropdownMenuContent align="start" className="w-[200px]">
+                             {getSortingModes(pendingTag.type).map((modeConfig) => {
+                               const Icon = modeConfig.icon;
                                return (
-                                 <>
-                                   <ModeIcon className="h-3.5 w-3.5 text-primary" />
-                                   <span className="font-medium text-xs">{currentModeConfig.label}</span>
-                                 </>
+                                 <DropdownMenuItem
+                                   key={modeConfig.value}
+                                   onClick={() => setPendingMode(modeConfig.value)}
+                                   className="flex items-center gap-2 py-2 cursor-pointer"
+                                 >
+                                   <Icon className={`h-4 w-4 ${pendingMode === modeConfig.value ? "text-primary" : "text-muted-foreground"}`} />
+                                   <div className="flex flex-col">
+                                     <span className={`text-sm ${pendingMode === modeConfig.value ? "font-semibold" : ""}`}>
+                                       {modeConfig.label}
+                                     </span>
+                                     <span className="text-[10px] text-muted-foreground">
+                                       {modeConfig.description}
+                                     </span>
+                                   </div>
+                                   {pendingMode === modeConfig.value && (
+                                     <span className="h-1.5 w-1.5 rounded-full bg-primary ml-auto" />
+                                   )}
+                                 </DropdownMenuItem>
                                );
-                             })()}
-                             <ChevronDown className="h-3 w-3 opacity-50" />
-                           </Button>
-                         </DropdownMenuTrigger>
-                         <DropdownMenuContent align="start" className="w-[200px]">
-                           {getSortingModes(pendingTag.type).map((modeConfig) => {
-                             const Icon = modeConfig.icon;
-                             return (
-                               <DropdownMenuItem
-                                 key={modeConfig.value}
-                                 onClick={() => setPendingMode(modeConfig.value)}
-                                 className="flex items-center gap-2 py-2 cursor-pointer"
-                               >
-                                 <Icon className={`h-4 w-4 ${pendingMode === modeConfig.value ? "text-primary" : "text-muted-foreground"}`} />
-                                 <div className="flex flex-col">
-                                   <span className={`text-sm ${pendingMode === modeConfig.value ? "font-semibold" : ""}`}>
-                                     {modeConfig.label}
-                                   </span>
-                                   <span className="text-[10px] text-muted-foreground">
-                                     {modeConfig.description}
-                                   </span>
-                                 </div>
-                                 {pendingMode === modeConfig.value && (
-                                   <span className="h-1.5 w-1.5 rounded-full bg-primary ml-auto" />
-                                 )}
-                               </DropdownMenuItem>
-                             );
-                           })}
-                         </DropdownMenuContent>
-                       </DropdownMenu>
+                             })}
+                           </DropdownMenuContent>
+                         </DropdownMenu>
+                       </div>
+
+                       {/* Create deck button */}
+                       <Button
+                         onClick={createDeckWithPendingTag}
+                         size="sm"
+                         className="h-8 gap-2 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white ml-auto"
+                       >
+                         <Search className="w-4 h-4" />
+                         Create Deck
+                       </Button>
                      </div>
 
-                     {/* Create deck button */}
-                     <Button
-                       onClick={createDeckWithPendingTag}
-                       size="sm"
-                       className="h-8 gap-2 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white ml-auto"
-                     >
-                       <Search className="w-4 h-4" />
-                       Create Deck
-                     </Button>
+                     {/* Preview results */}
+                     <div className="border border-gray-200 dark:border-gray-700 rounded-b-lg bg-white dark:bg-gray-800 max-h-[400px] overflow-y-auto">
+                       {isLoadingPreview ? (
+                         <div className="flex items-center justify-center py-12">
+                           <div className="flex flex-col items-center gap-3">
+                             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-pink-500"></div>
+                             <span className="text-sm text-gray-500">Loading preview...</span>
+                           </div>
+                         </div>
+                       ) : previewResults.length > 0 ? (
+                         <div className="divide-y divide-gray-100 dark:divide-gray-700">
+                           {previewResults.map((paper, index) => (
+                             <div
+                               key={paper.id || index}
+                               className="p-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                             >
+                               <h4 className="text-sm font-medium text-gray-900 dark:text-gray-100 line-clamp-2 mb-1">
+                                 {paper.title}
+                               </h4>
+                               <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+                                 {/* Authors */}
+                                 <span className="truncate max-w-[200px]">
+                                   {paper.authors?.slice(0, 2).map((a: any) => a.name || a.display_name).join(', ')}
+                                   {paper.authors?.length > 2 && ' et al.'}
+                                 </span>
+                                 {/* Year */}
+                                 {(paper.publicationYear || paper.publication_year) && (
+                                   <span className="flex-shrink-0">
+                                     {paper.publicationYear || paper.publication_year}
+                                   </span>
+                                 )}
+                                 {/* Citations */}
+                                 {(paper.citedByCount || paper.cited_by_count) > 0 && (
+                                   <span className="flex-shrink-0 flex items-center gap-1">
+                                     <Zap className="w-3 h-3" />
+                                     {paper.citedByCount || paper.cited_by_count}
+                                   </span>
+                                 )}
+                               </div>
+                             </div>
+                           ))}
+                         </div>
+                       ) : (
+                         <div className="flex items-center justify-center py-12">
+                           <span className="text-sm text-gray-500">No papers found</span>
+                         </div>
+                       )}
+                     </div>
                    </div>
                  )}
 
