@@ -231,6 +231,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   // State for preview results
   const [previewResults, setPreviewResults] = useState<any[]>([]);
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
+  const [previewTotalCount, setPreviewTotalCount] = useState<number | null>(null);
 
   // State for entity paper counts
   const [entityCounts, setEntityCounts] = useState<Map<string, number>>(new Map());
@@ -332,71 +333,133 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
     }
   };
 
+  // Fetch preview results based on tag and mode
+  const fetchPreviewResults = async (tag: SearchTag, mode: FeedMode) => {
+    setIsLoadingPreview(true);
+    setPreviewResults([]);
+    setPreviewTotalCount(null);
+
+    try {
+      let papers: any[] = [];
+      let totalCount: number | null = null;
+      // Map mode to sortBy parameter: 'new' -> 'date', 'relevant' -> 'relevance'
+      const sortBy = mode === 'new' ? 'date' : 'relevance';
+
+      if (tag.type === 'work') {
+        // For papers, use different queries based on mode
+        let query = `related_to:${tag.id}`;
+        if (mode === 'references') {
+          query = `cited_by:${tag.id}`;
+        } else if (mode === 'relevant') {
+          // Citations = papers that cite this one - not directly supported, use related
+          query = `related_to:${tag.id}`;
+        }
+
+        const response = await fetch('/api/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query,
+            maxResults: 20,
+            sortBy: 'relevance',
+          }),
+        });
+        if (response.ok) {
+          const data = await response.json();
+          papers = data.papers || [];
+          totalCount = data.totalCount || data.count || papers.length;
+        }
+      } else if (tag.type === 'keyword') {
+        // For keywords, use regular search
+        const response = await fetch('/api/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query: tag.label,
+            maxResults: 20,
+            sortBy,
+          }),
+        });
+        if (response.ok) {
+          const data = await response.json();
+          papers = data.papers || [];
+          totalCount = data.totalCount || data.count || papers.length;
+        }
+      } else {
+        // For author, topic, source, institution - use entities API
+        // The entities API sorts by cited_by_count desc by default
+        // For 'new' mode, we need to use a different approach
+        if (mode === 'new') {
+          // Use search API with prefix query for date sorting
+          const prefixMap: Record<string, string> = {
+            author: 'author',
+            topic: 'topic',
+            source: 'source',
+            institution: 'institution',
+          };
+          const prefix = prefixMap[tag.type];
+          if (prefix) {
+            const response = await fetch('/api/search', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                query: `${prefix}:${tag.id}`,
+                maxResults: 20,
+                sortBy: 'date',
+              }),
+            });
+            if (response.ok) {
+              const data = await response.json();
+              papers = data.papers || [];
+              totalCount = data.totalCount || data.count || papers.length;
+            }
+          }
+        } else {
+          // For citations/relevance mode, use entities API (default sort by cited_by_count)
+          const response = await fetch(`/api/entities/${tag.type}/${tag.id}/works?per_page=20`);
+          if (response.ok) {
+            const data = await response.json();
+            papers = data.works || [];
+            totalCount = data.meta?.count || papers.length;
+          }
+        }
+      }
+
+      // Use worksCount from tag if available (from OpenAlex autocomplete)
+      if (totalCount === null || totalCount === papers.length) {
+        totalCount = tag.worksCount || papers.length;
+      }
+
+      setPreviewResults(papers);
+      setPreviewTotalCount(totalCount);
+    } catch (error) {
+      console.error('[DeckTabs] Error fetching preview:', error);
+      setPreviewResults([]);
+      setPreviewTotalCount(null);
+    } finally {
+      setIsLoadingPreview(false);
+    }
+  };
+
   // Handle tag selection from SmartSearchInput
   const handleTagSelect = async (tags: SearchTag[]) => {
     if (tags.length > 0) {
       const tag = tags[0];
       setPendingTag(tag);
       // Set default mode based on tag type
-      if (tag.type === 'work') {
-        setPendingMode('related');
-      } else {
-        setPendingMode('new');
-      }
+      const defaultMode = tag.type === 'work' ? 'related' : 'new';
+      setPendingMode(defaultMode);
 
-      // Fetch preview results
-      setIsLoadingPreview(true);
-      setPreviewResults([]);
+      // Fetch preview results with default mode
+      fetchPreviewResults(tag, defaultMode);
+    }
+  };
 
-      try {
-        let papers: any[] = [];
-
-        if (tag.type === 'work') {
-          // For papers, use related_to search
-          const response = await fetch('/api/search', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              query: `related_to:${tag.id}`,
-              maxResults: 20,
-              sortBy: 'relevance',
-            }),
-          });
-          if (response.ok) {
-            const data = await response.json();
-            papers = data.papers || [];
-          }
-        } else if (tag.type === 'keyword') {
-          // For keywords, use regular search
-          const response = await fetch('/api/search', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              query: tag.label,
-              maxResults: 20,
-              sortBy: 'relevance',
-            }),
-          });
-          if (response.ok) {
-            const data = await response.json();
-            papers = data.papers || [];
-          }
-        } else {
-          // For author, topic, source, institution - use entities API
-          const response = await fetch(`/api/entities/${tag.type}/${tag.id}/works?per_page=20`);
-          if (response.ok) {
-            const data = await response.json();
-            papers = data.works || [];
-          }
-        }
-
-        setPreviewResults(papers);
-      } catch (error) {
-        console.error('[DeckTabs] Error fetching preview:', error);
-        setPreviewResults([]);
-      } finally {
-        setIsLoadingPreview(false);
-      }
+  // Handle mode change - refetch preview with new sorting
+  const handleModeChange = (newMode: FeedMode) => {
+    setPendingMode(newMode);
+    if (pendingTag) {
+      fetchPreviewResults(pendingTag, newMode);
     }
   };
 
@@ -406,6 +469,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
     setPendingMode('new');
     setPreviewResults([]);
     setIsLoadingPreview(false);
+    setPreviewTotalCount(null);
   };
 
   // Create deck with pending tag and mode
@@ -910,18 +974,22 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
 
       {/* Tab Content */}
       {activeDeck?.isNew && !hasQueries ? (
-          <div className="h-full w-full max-w-4xl mx-auto px-4 py-8">
-            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                 <h2 className="text-xl font-semibold mb-4 text-center">Create a New Deck</h2>
-                 <p className="text-gray-500 text-center mb-6">
-                    Search for authors, topics, journals, institutions, or keywords to build a custom feed of papers.
-                 </p>
+          <div className={`w-full max-w-4xl mx-auto px-4 py-8 ${pendingTag ? 'h-[calc(100vh-120px)] flex flex-col' : ''}`}>
+            <div className={`bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 ${pendingTag ? 'flex flex-col flex-1 min-h-0' : ''}`}>
+                 {!pendingTag && (
+                   <>
+                     <h2 className="text-xl font-semibold mb-4 text-center">Create a New Deck</h2>
+                     <p className="text-gray-500 text-center mb-6">
+                        Search for authors, topics, journals, institutions, or keywords to build a custom feed of papers.
+                     </p>
+                   </>
+                 )}
 
                  {/* Show preview results when a selection is made */}
                  {pendingTag && (
-                   <div className="mb-4">
+                   <div className="flex flex-col flex-1 min-h-0">
                      {/* Header with tag and create button */}
-                     <div className="flex flex-wrap items-center gap-3 p-3 bg-gray-50 dark:bg-gray-900/50 rounded-t-lg border border-gray-200 dark:border-gray-700 border-b-0">
+                     <div className="flex flex-wrap items-center gap-3 p-3 bg-gray-50 dark:bg-gray-900/50 rounded-t-lg border border-gray-200 dark:border-gray-700 border-b-0 flex-shrink-0">
                        {/* Tag badge with X button */}
                        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border ${getTagColor(pendingTag.type)}`}>
                          {(() => {
@@ -936,6 +1004,17 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                            <X className="w-3 h-3" />
                          </button>
                        </div>
+
+                       {/* Total count badge */}
+                       {previewTotalCount !== null && (
+                         <span className="text-xs text-gray-500 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded-full">
+                           {previewTotalCount >= 1000000
+                             ? `${(previewTotalCount / 1000000).toFixed(1)}M papers`
+                             : previewTotalCount >= 1000
+                             ? `${(previewTotalCount / 1000).toFixed(1)}K papers`
+                             : `${previewTotalCount} papers`}
+                         </span>
+                       )}
 
                        {/* Sorting dropdown */}
                        <div className="flex items-center gap-2">
@@ -967,7 +1046,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                                return (
                                  <DropdownMenuItem
                                    key={modeConfig.value}
-                                   onClick={() => setPendingMode(modeConfig.value)}
+                                   onClick={() => handleModeChange(modeConfig.value)}
                                    className="flex items-center gap-2 py-2 cursor-pointer"
                                  >
                                    <Icon className={`h-4 w-4 ${pendingMode === modeConfig.value ? "text-primary" : "text-muted-foreground"}`} />
@@ -1000,8 +1079,8 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                        </Button>
                      </div>
 
-                     {/* Preview results */}
-                     <div className="border border-gray-200 dark:border-gray-700 rounded-b-lg bg-white dark:bg-gray-800 max-h-[400px] overflow-y-auto">
+                     {/* Preview results - expands to fill remaining space */}
+                     <div className="border border-gray-200 dark:border-gray-700 rounded-b-lg bg-white dark:bg-gray-800 flex-1 overflow-y-auto min-h-0">
                        {isLoadingPreview ? (
                          <div className="flex items-center justify-center py-12">
                            <div className="flex flex-col items-center gap-3">
@@ -1051,11 +1130,14 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                    </div>
                  )}
 
-                 <SmartSearchInput
-                    variant="hero"
-                    singleSelectMode={true}
-                    onSearch={handleTagSelect}
-                 />
+                 {/* Only show search bar when no tag is selected */}
+                 {!pendingTag && (
+                   <SmartSearchInput
+                      variant="hero"
+                      singleSelectMode={true}
+                      onSearch={handleTagSelect}
+                   />
+                 )}
             </div>
           </div>
       ) : null}
