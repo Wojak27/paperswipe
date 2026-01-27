@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { X, Pencil, Check, Plus, Clock, Zap, Share2, BookOpen, ChevronDown, Search, User, Hash, Building, FileText, GripVertical } from "lucide-react";
+import { X, Pencil, Check, Plus, Clock, Zap, Share2, BookOpen, ChevronDown, Search, User, Hash, Building, FileText, GripVertical, Layers } from "lucide-react";
 import {
   DndContext,
   closestCenter,
@@ -1074,7 +1074,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                          size="sm"
                          className="h-8 gap-2 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white ml-auto"
                        >
-                         <Search className="w-4 h-4" />
+                         <Layers className="w-4 h-4" />
                          Create Deck
                        </Button>
                      </div>

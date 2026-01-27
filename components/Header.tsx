@@ -17,6 +17,7 @@ import {
   Settings,
   Trophy,
   Crown,
+  FolderOpen,
 } from "lucide-react";
 import StreakDisplay from "./StreakDisplay";
 import SearchBar from "./SearchBar";
@@ -165,7 +166,7 @@ export default function Header() {
                 >
                   <Link href="/deck" className="flex items-center gap-1.5">
                     <Layers className="h-4 w-4" />
-                    Deck
+                    Decks
                   </Link>
                 </Button>
               </>
@@ -216,12 +217,13 @@ export default function Header() {
                 </Link>
                 <Link
                   href="/me/projects"
-                  className={`text-sm hover:underline ${
+                  className={`text-sm hover:underline flex items-center gap-1.5 ${
                     pathname?.startsWith("/me/projects")
                       ? "underline font-semibold"
                       : ""
                   }`}
                 >
+                  <FolderOpen className="h-4 w-4" />
                   Projects
                 </Link>
                 <div className="relative" ref={userMenuRef}>
@@ -372,7 +374,7 @@ export default function Header() {
                   >
                     <Link href="/deck" className="flex items-center gap-1.5">
                       <Layers className="h-4 w-4" />
-                      Deck
+                      Decks
                     </Link>
                   </Button>
                   <Link
@@ -394,13 +396,14 @@ export default function Header() {
                   </Link>
                   <Link
                     href="/me/projects"
-                    className={`text-sm py-2 hover:text-primary ${
+                    className={`text-sm py-2 hover:text-primary flex items-center gap-1.5 ${
                       pathname?.startsWith("/me/projects")
                         ? "font-semibold text-primary"
                         : ""
                     }`}
                     onClick={closeMobileMenu}
                   >
+                    <FolderOpen className="h-4 w-4" />
                     Projects
                   </Link>
                   <div className="border-t border-border pt-3 mt-2">
