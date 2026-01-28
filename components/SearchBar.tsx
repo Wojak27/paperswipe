@@ -2,11 +2,13 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { Search, X, Heart, FolderPlus, Loader2, Library } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Search, X, Heart, FolderPlus, Loader2, Library, Layers } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { useToast } from './ui/toast';
 import BookmarkDialog from './BookmarkDialog';
+import DeckLimitModal from './DeckLimitModal';
 import { DBPaper } from '@/lib/papers';
 import { MovingBorder } from './ui/moving-border';
 
@@ -35,8 +37,11 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
   const [showResults, setShowResults] = useState(false);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
   const [selectedPaper, setSelectedPaper] = useState<DBPaper | null>(null);
+  const [showDeckLimitModal, setShowDeckLimitModal] = useState(false);
+  const [creatingDeckId, setCreatingDeckId] = useState<string | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const router = useRouter();
   const { showToast } = useToast();
 
   // Auto-expand on desktop (md breakpoint = 768px)
@@ -210,6 +215,42 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
     setQuery('');
   };
 
+  const handleCreateDeck = async (venueId: string, venueName: string) => {
+    setCreatingDeckId(venueId);
+    try {
+      const response = await fetch('/api/decks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: venueName,
+          queries: [`source:${venueId}`],
+          position: 0,
+        }),
+      });
+
+      if (response.status === 403) {
+        // Free user hit deck limit
+        setShowDeckLimitModal(true);
+        return;
+      }
+
+      if (response.ok) {
+        const { deck } = await response.json();
+        // Close search and navigate to deck
+        setShowResults(false);
+        setQuery('');
+        router.push(`/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([`source:${venueId}`]))}&mode=new`);
+      } else {
+        showToast({ message: 'Failed to create deck', type: 'error' });
+      }
+    } catch (error) {
+      console.error('Error creating deck:', error);
+      showToast({ message: 'Failed to create deck', type: 'error' });
+    } finally {
+      setCreatingDeckId(null);
+    }
+  };
+
   return (
     <>
       <div ref={searchRef} className="relative flex items-center">
@@ -377,6 +418,24 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
                                 </span>
                               </Link>
                             </div>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleCreateDeck(venue.id, venue.name);
+                              }}
+                              disabled={creatingDeckId === venue.id}
+                              className="gap-1.5 h-7 text-xs rounded-full bg-gradient-to-r from-pink-500/10 to-rose-500/10 border-pink-200 dark:border-pink-800 hover:from-pink-500/20 hover:to-rose-500/20 text-pink-700 dark:text-pink-300 flex-shrink-0"
+                            >
+                              {creatingDeckId === venue.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Layers className="h-3 w-3" />
+                              )}
+                              Create Deck
+                            </Button>
                           </div>
                         </div>
                       ))}
@@ -470,6 +529,11 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
           paperTitle={selectedPaper.title}
         />
       )}
+
+      <DeckLimitModal
+        open={showDeckLimitModal}
+        onClose={() => setShowDeckLimitModal(false)}
+      />
     </>
   );
 }

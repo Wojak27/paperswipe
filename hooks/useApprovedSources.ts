@@ -9,11 +9,18 @@ export interface ApprovedSource {
   approved_at: string;
 }
 
+export interface SourceTestStats {
+  success: number;
+  fail: number;
+}
+
 interface UseApprovedSourcesResult {
   sources: ApprovedSource[];
   isLoading: boolean;
   primarySource: ApprovedSource | null;
+  testStats: Record<string, SourceTestStats>;
   approveSource: (pdfUrl: string, sourceName?: string) => Promise<boolean>;
+  logTestResult: (pdfUrl: string, success: boolean, sourceName?: string, errorMessage?: string) => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -22,6 +29,7 @@ interface UseApprovedSourcesResult {
  */
 export function useApprovedSources(workId: string): UseApprovedSourcesResult {
   const [sources, setSources] = useState<ApprovedSource[]>([]);
+  const [testStats, setTestStats] = useState<Record<string, SourceTestStats>>({});
   const [isLoading, setIsLoading] = useState(true);
 
   // Extract short ID
@@ -36,12 +44,20 @@ export function useApprovedSources(workId: string): UseApprovedSourcesResult {
 
     try {
       setIsLoading(true);
-      const response = await fetch(`/api/works/${shortId}/approved-sources`);
-      const data = await response.json();
-      setSources(data.sources || []);
+      const [sourcesRes, statsRes] = await Promise.all([
+        fetch(`/api/works/${shortId}/approved-sources`),
+        fetch(`/api/works/${shortId}/source-tests`),
+      ]);
+
+      const sourcesData = await sourcesRes.json();
+      const statsData = await statsRes.json();
+
+      setSources(sourcesData.sources || []);
+      setTestStats(statsData.stats || {});
     } catch (error) {
       console.error('Error fetching approved sources:', error);
       setSources([]);
+      setTestStats({});
     } finally {
       setIsLoading(false);
     }
@@ -51,6 +67,43 @@ export function useApprovedSources(workId: string): UseApprovedSourcesResult {
   useEffect(() => {
     fetchSources();
   }, [fetchSources]);
+
+  // Log a test result
+  const logTestResult = useCallback(async (
+    pdfUrl: string,
+    success: boolean,
+    sourceName?: string,
+    errorMessage?: string
+  ): Promise<void> => {
+    if (!shortId) return;
+
+    try {
+      await fetch(`/api/works/${shortId}/source-tests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pdf_url: pdfUrl,
+          source_name: sourceName,
+          success,
+          error_message: errorMessage,
+        }),
+      });
+
+      // Update local stats optimistically
+      setTestStats(prev => {
+        const existing = prev[pdfUrl] || { success: 0, fail: 0 };
+        return {
+          ...prev,
+          [pdfUrl]: {
+            success: existing.success + (success ? 1 : 0),
+            fail: existing.fail + (success ? 0 : 1),
+          },
+        };
+      });
+    } catch (error) {
+      console.error('Error logging test result:', error);
+    }
+  }, [shortId]);
 
   // Approve a source
   const approveSource = useCallback(async (pdfUrl: string, sourceName?: string): Promise<boolean> => {
@@ -81,7 +134,9 @@ export function useApprovedSources(workId: string): UseApprovedSourcesResult {
     sources,
     isLoading,
     primarySource,
+    testStats,
     approveSource,
+    logTestResult,
     refresh: fetchSources,
   };
 }

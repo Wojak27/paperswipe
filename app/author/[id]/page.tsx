@@ -1,9 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, BookOpen, Zap, Building2, ExternalLink, Unlock, Lock } from 'lucide-react';
+import { ArrowLeft, BookOpen, Zap, Building2, ExternalLink, Unlock, Lock, Layers, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import DeckLimitModal from '@/components/DeckLimitModal';
+import { useToast } from '@/components/ui/toast';
 
 interface Author {
   id: string;
@@ -45,7 +48,9 @@ interface Work {
 
 export default function AuthorPage() {
   const params = useParams();
+  const router = useRouter();
   const authorId = params.id as string;
+  const { showToast } = useToast();
 
   const [author, setAuthor] = useState<Author | null>(null);
   const [works, setWorks] = useState<Work[]>([]);
@@ -54,6 +59,8 @@ export default function AuthorPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
+  const [showDeckLimitModal, setShowDeckLimitModal] = useState(false);
+  const [isCreatingDeck, setIsCreatingDeck] = useState(false);
 
   // Extract short ID from full OpenAlex URL if needed
   const shortId = authorId?.replace('https://openalex.org/', '') || '';
@@ -100,6 +107,39 @@ export default function AuthorPage() {
 
     fetchWorks();
   }, [shortId, page]);
+
+  const handleCreateDeck = async () => {
+    if (!author) return;
+    setIsCreatingDeck(true);
+    try {
+      const response = await fetch('/api/decks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: author.displayName,
+          queries: [`author:${shortId}`],
+          position: 0,
+        }),
+      });
+
+      if (response.status === 403) {
+        setShowDeckLimitModal(true);
+        return;
+      }
+
+      if (response.ok) {
+        const { deck } = await response.json();
+        router.push(`/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([`author:${shortId}`]))}&mode=new`);
+      } else {
+        showToast({ message: 'Failed to create deck', type: 'error' });
+      }
+    } catch (error) {
+      console.error('Error creating deck:', error);
+      showToast({ message: 'Failed to create deck', type: 'error' });
+    } finally {
+      setIsCreatingDeck(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -190,6 +230,21 @@ export default function AuthorPage() {
                 ({totalCount.toLocaleString()} total)
               </span>
             </h2>
+            {author.worksCount > 20 && (
+              <Button
+                size="sm"
+                onClick={handleCreateDeck}
+                disabled={isCreatingDeck}
+                className="gap-2 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white"
+              >
+                {isCreatingDeck ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Layers className="h-4 w-4" />
+                )}
+                Create a Deck
+              </Button>
+            )}
           </div>
 
           {worksLoading ? (
@@ -318,6 +373,11 @@ export default function AuthorPage() {
           )}
         </div>
       </div>
+
+      <DeckLimitModal
+        open={showDeckLimitModal}
+        onClose={() => setShowDeckLimitModal(false)}
+      />
     </div>
   );
 }

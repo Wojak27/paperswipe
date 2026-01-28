@@ -1,9 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Button } from './ui/button';
-import { Loader2, MoreVertical, RotateCw, X, FileText, Info, Download, Notebook } from 'lucide-react';
+import { Loader2, MoreVertical, RotateCw, X, FileText, Info, Download, Notebook, ArrowLeft } from 'lucide-react';
+import PublishButton from './PublishButton';
 import ProjectGraphView from './ProjectGraphView';
 import {
   DropdownMenu,
@@ -14,6 +16,7 @@ import {
 import PaperPdfViewer from './PaperPdfViewer';
 import PaperMetadataView from './PaperMetadataView';
 import { useLayoutPreference } from '@/hooks/useLayoutPreference';
+import { useProjectSelection } from '@/hooks/useProjectSelection';
 import { PDFCacheProvider } from '@/lib/pdfCache';
 import PaperList from './PaperList';
 import BookmarkDialog from './BookmarkDialog';
@@ -25,6 +28,7 @@ import ExportDropdown from './ExportDropdown';
 import { DBPaper } from '@/lib/papers';
 import { UserSavedDBPaper } from './HotPapersList';
 import ConfirmDeleteDialog from './ConfirmDeleteDialog';
+import MetadataDrawer from './MetadataDrawer';
 
 interface ProjectPaper extends DBPaper {
   added_at?: string;
@@ -33,9 +37,13 @@ interface ProjectPaper extends DBPaper {
 interface ProjectDetailContentProps {
   projectId: string;
   papers: ProjectPaper[];
+  projectName?: string;
+  isDefault?: boolean;
+  isPublic?: boolean;
+  slug?: string | null;
 }
 
-export default function ProjectDetailContent({ projectId, papers: initialPapers }: ProjectDetailContentProps) {
+export default function ProjectDetailContent({ projectId, papers: initialPapers, projectName, isDefault, isPublic, slug }: ProjectDetailContentProps) {
   // Transform papers to match PaperListPaper format
   // Use added_at (when paper was added to project) as saved_at
   const papersWithSavedAt: UserSavedDBPaper[] = initialPapers.map(p => ({
@@ -43,8 +51,26 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     saved_at: p.added_at || new Date().toISOString(), // Use added_at from project_works
   }));
 
+  // Project selection persistence
+  const { saveSelection, getSavedPaperId } = useProjectSelection(projectId);
+
   const [papers, setPapers] = useState<UserSavedDBPaper[]>(papersWithSavedAt);
-  const [selectedPaper, setSelectedPaper] = useState<UserSavedDBPaper | null>(papersWithSavedAt[0] || null);
+
+  // Initialize selected paper from localStorage or default to first paper
+  const [selectedPaper, setSelectedPaperState] = useState<UserSavedDBPaper | null>(() => {
+    const savedPaperId = getSavedPaperId();
+    if (savedPaperId) {
+      const savedPaper = papersWithSavedAt.find(p => p.id === savedPaperId);
+      if (savedPaper) return savedPaper;
+    }
+    return papersWithSavedAt[0] || null;
+  });
+
+  // Memoized wrapper to save selection when paper changes
+  const setSelectedPaper = useCallback((paper: UserSavedDBPaper | null) => {
+    setSelectedPaperState(paper);
+    saveSelection(paper?.id || null);
+  }, [saveSelection]);
   const [selectedExternalCitation, setSelectedExternalCitation] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'papers' | 'notes'>('papers');
   const [userTier, setUserTier] = useState<'free' | 'pro' | 'lifetime'>('free');
@@ -106,9 +132,19 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   const [sidePanelView, setSidePanelView] = useState<'info' | 'pdf'>('info');
   const [timeBasedLayout, setTimeBasedLayout] = useState(false);
   const [selectedCitationCount, setSelectedCitationCount] = useState<number | undefined>(undefined);
+  const [metadataDrawerOpen, setMetadataDrawerOpen] = useState(false);
+  const [drawerPaper, setDrawerPaper] = useState<UserSavedDBPaper | null>(null);
   const { layout, swapLayout } = useLayoutPreference();
   const { showToast } = useToast();
   const { setQuota } = useQuotaStore();
+
+  // Handle showing paper info in drawer (uses currently selected paper)
+  const handleShowInfo = () => {
+    if (selectedPaper) {
+      setDrawerPaper(selectedPaper);
+      setMetadataDrawerOpen(true);
+    }
+  };
 
 
   // Handle export of project papers as citations
@@ -294,7 +330,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   };
 
 
-  const handlePaperAdded = (newPaper: any) => {
+  const handlePaperAdded = useCallback((newPaper: any) => {
     // Add the new paper to the list
     // Use current time as saved_at since this paper was just added
     const paperWithSavedAt: UserSavedDBPaper = {
@@ -305,9 +341,10 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     setPapers(prev => [...prev, paperWithSavedAt]);
     setSelectedPaper(paperWithSavedAt);
     setSelectedExternalCitation(null);
-  };
+  }, [setSelectedPaper]);
 
-  const PdfViewerPanel = () => {
+  // Memoized PDF viewer panel to prevent remounts on tab switch
+  const pdfViewerContent = useMemo(() => {
     // Show metadata view for external citations
     if (selectedExternalCitation) {
       return (
@@ -341,13 +378,13 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
     // Show PDF viewer for project papers
     return (
       <PDFCacheProvider>
-        <PaperPdfViewer paper={selectedPaper} />
+        <PaperPdfViewer paper={selectedPaper} projectId={projectId} enableAnnotations />
       </PDFCacheProvider>
     );
-  };
+  }, [selectedExternalCitation, selectedPaper, projectId, papers, handlePaperAdded, setSelectedPaper]);
 
-  // Left panel with integrated controls
-  const LeftPanelContent = () => (
+  // Left panel with integrated controls (as JSX variable to avoid remounting)
+  const leftPanelContent = (
     <div className="h-full flex flex-col">
       {/* Tab bar */}
       <div className="flex items-center border-b mb-2">
@@ -542,11 +579,62 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
   // Map layout preference to component layout
   const componentLayout: 'list-left' | 'pdf-left' = layout === 'list-left' ? 'list-left' : 'pdf-left';
 
+  // Header component for reuse
+  const headerContent = (
+    <div className="flex-shrink-0 mb-3">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Link
+            href="/me/projects"
+            className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="w-4 h-4 mr-1" />
+            Back
+          </Link>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-bold">
+              {projectName}
+            </h1>
+            {isDefault && (
+              <span className="text-xs text-muted-foreground">
+                (Default)
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {/* Paper Info button */}
+          {selectedPaper && (
+            <Button
+              onClick={handleShowInfo}
+              variant="ghost"
+              size="sm"
+              className="h-8 text-xs gap-1"
+              title="Paper Info"
+            >
+              <Info className="h-3.5 w-3.5" />
+              Info
+            </Button>
+          )}
+          {/* Publish button for reading list feature */}
+          <PublishButton
+            projectId={projectId}
+            projectName={projectName || ''}
+            isPublic={isPublic || false}
+            slug={slug || null}
+          />
+        </div>
+      </div>
+    </div>
+  );
+
   // Full-width graph view with side panel
   if (showGraph) {
     return (
-      <div className="w-full">
-        <div className="flex gap-4" style={{ height: 'calc(100vh - 180px)' }}>
+      <>
+        {headerContent}
+        <div className="w-full flex-1 min-h-0">
+          <div className="flex gap-4 h-full">
           {/* Graph takes most of the space */}
           <div className="flex-1 flex flex-col min-w-0">
             {/* Graph controls bar */}
@@ -824,7 +912,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
                 ) : (
                   // PDF view
                   <PDFCacheProvider>
-                    <PaperPdfViewer paper={selectedPaper!} />
+                    <PaperPdfViewer paper={selectedPaper!} projectId={projectId} enableAnnotations />
                   </PDFCacheProvider>
                 )}
               </div>
@@ -839,22 +927,26 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
           onConfirm={handleProjectConfirm}
           paperTitle={selectedPaper?.title || ''}
         />
-
-      </div>
+        </div>
+      </>
     );
   }
 
   // Standard list view with resizable layout
   return (
-    <div className="w-full">
-      {/* Unified view using reusable layout component */}
-      <SwappableResizableLayout
-        variant="fixed-height"
-        height="calc(100vh-180px)"
+    <>
+      {headerContent}
+      <div className="w-full flex-1 min-h-0">
+        {/* Unified view using reusable layout component */}
+        <SwappableResizableLayout
+        variant="sticky"
+        stickyTop="80px"
+        minHeight="100%"
+        maxHeight="100%"
         layout={componentLayout}
         onLayoutSwap={swapLayout}
-        leftContent={<LeftPanelContent />}
-        rightContent={<PdfViewerPanel />}
+        leftContent={leftPanelContent}
+        rightContent={pdfViewerContent}
         showMobileSheet={showMobilePaperList}
         onMobileSheetChange={setShowMobilePaperList}
         mobileSheetContent={
@@ -894,6 +986,18 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers 
         description="This paper will be removed from this project. This action cannot be undone."
         confirmText="Remove"
       />
-    </div>
+
+      {/* Metadata Drawer */}
+      <MetadataDrawer
+        paper={drawerPaper}
+        open={metadataDrawerOpen}
+        onClose={() => {
+          setMetadataDrawerOpen(false);
+          setDrawerPaper(null);
+        }}
+        projectId={projectId}
+      />
+      </div>
+    </>
   );
 }

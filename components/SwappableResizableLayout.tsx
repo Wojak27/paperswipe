@@ -71,16 +71,18 @@ export default function SwappableResizableLayout({
   // Build className based on variant
   const containerClassName = variant === 'sticky'
     ? `hidden md:flex sticky rounded-lg border ${className}`
-    : `h-[${height}] ${className}`;
+    : `hidden md:flex rounded-lg border ${className}`;
 
-  // Build inline styles for sticky variant
+  // Build inline styles based on variant
   const containerStyle = variant === 'sticky'
     ? {
         top: stickyTop,
         minHeight: minHeight,
         maxHeight: maxHeight,
       }
-    : undefined;
+    : {
+        height: height,
+      };
 
   // Swap button component
   const SwapButton = () => (
@@ -148,7 +150,7 @@ export default function SwappableResizableLayout({
             minSize={minLeftSize}
             maxSize={maxLeftSize}
           >
-            <div className="h-full pr-3 overflow-hidden">
+            <div className="h-full pr-3 overflow-hidden transition-all duration-200 ease-out">
               <div className="h-full overflow-y-auto">
                 {leftContent}
               </div>
@@ -162,7 +164,7 @@ export default function SwappableResizableLayout({
             defaultSize={rightPanelSize}
             minSize={minRightSize}
           >
-            <div className="h-full pl-3 overflow-hidden">
+            <div className="h-full pl-3 overflow-hidden transition-all duration-200 ease-out">
               <div className="h-full overflow-y-auto">
                 {rightContent}
               </div>
@@ -176,7 +178,7 @@ export default function SwappableResizableLayout({
             defaultSize={rightPanelSize}
             minSize={minRightSize}
           >
-            <div className="h-full pr-3 overflow-hidden">
+            <div className="h-full pr-3 overflow-hidden transition-all duration-200 ease-out">
               <div className="h-full overflow-y-auto">
                 {rightContent}
               </div>
@@ -191,7 +193,7 @@ export default function SwappableResizableLayout({
             minSize={minLeftSize}
             maxSize={maxLeftSize}
           >
-            <div className="h-full pl-3 overflow-hidden">
+            <div className="h-full pl-3 overflow-hidden transition-all duration-200 ease-out">
               <div className="h-full overflow-y-auto">
                 {leftContent}
               </div>

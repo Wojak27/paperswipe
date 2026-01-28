@@ -36,6 +36,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import DeckLimitModal from "@/components/DeckLimitModal";
 
 interface DeckTab {
   id: string;
@@ -215,11 +216,15 @@ function SortableTab({
 export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  // Get initial tab from URL to avoid flash of wrong tab
+  const initialTab = searchParams.get("tab") || "new-deck";
+
   // Always include the permanent "New Deck" tab
   const [decks, setDecks] = useState<DeckTab[]>([
     { id: "new-deck", name: "New Deck", queries: [], isNew: true },
   ]);
-  const [activeTab, setActiveTab] = useState("new-deck");
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [editingDeckId, setEditingDeckId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const editInputRef = useRef<HTMLInputElement>(null!);
@@ -235,6 +240,9 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
 
   // State for entity paper counts
   const [entityCounts, setEntityCounts] = useState<Map<string, number>>(new Map());
+
+  // State for deck limit modal
+  const [showDeckLimitModal, setShowDeckLimitModal] = useState(false);
 
   // Drag-drop sensors with activation constraint to distinguish click from drag
   const sensors = useSensors(
@@ -559,13 +567,13 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
 
             setActiveTab(targetTab);
 
-            // Auto-navigate to show queries if needed
-            if (!hasQueries && !tabParam) {
-              const firstDeck = formattedDecks[0];
-              if (firstDeck.queries && firstDeck.queries.length > 0) {
+            // Auto-navigate to show queries if URL doesn't have them
+            if (!hasQueries) {
+              const targetDeck = formattedDecks.find((d: DeckTab) => d.id === targetTab);
+              if (targetDeck && targetDeck.queries && targetDeck.queries.length > 0) {
                 // Use cached mode for this deck
-                const cachedMode = getTabMode(firstDeck.id);
-                router.push(buildDeckUrl(firstDeck.id, firstDeck.queries, cachedMode));
+                const cachedMode = getTabMode(targetDeck.id);
+                router.push(buildDeckUrl(targetDeck.id, targetDeck.queries, cachedMode));
               }
             }
           } else {
@@ -782,11 +790,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
             setDecks(updatedDecks);
           } else if (response.status === 403) {
             // Hit deck limit for free users
-            const { error } = await response.json();
-            alert(
-              error ||
-                "You've reached the maximum number of decks for free users. Upgrade to Pro for unlimited decks."
-            );
+            setShowDeckLimitModal(true);
             return;
           }
         } catch (error) {
@@ -872,11 +876,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
             const updatedDecks = [...decks.slice(0, -1), newDeck, decks[decks.length - 1]];
             setDecks(updatedDecks);
           } else if (response.status === 403) {
-            const { error } = await response.json();
-            alert(
-              error ||
-                "You've reached the maximum number of decks for free users. Upgrade to Pro for unlimited decks."
-            );
+            setShowDeckLimitModal(true);
             return;
           }
         } catch (error) {
@@ -917,7 +917,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
       <div className="border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
         <div className="container mx-auto px-4">
           <TooltipProvider delayDuration={300}>
-            <div className="flex items-center gap-2 overflow-x-auto">
+            <div className="flex items-center gap-2 overflow-x-auto [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-transparent [&:hover::-webkit-scrollbar-thumb]:bg-gray-300 dark:[&:hover::-webkit-scrollbar-thumb]:bg-gray-600">
               {/* Sortable Deck Tabs */}
               <DndContext
                 sensors={sensors}
@@ -1132,15 +1132,31 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
 
                  {/* Only show search bar when no tag is selected */}
                  {!pendingTag && (
-                   <SmartSearchInput
-                      variant="hero"
-                      singleSelectMode={true}
-                      onSearch={handleTagSelect}
-                   />
+                   <>
+                     <SmartSearchInput
+                        variant="hero"
+                        singleSelectMode={true}
+                        onSearch={handleTagSelect}
+                     />
+                     <div className="mt-6 text-center text-sm text-gray-400 dark:text-gray-500">
+                       <p className="mb-2">Try searching for:</p>
+                       <div className="flex flex-wrap justify-center gap-2">
+                         <span className="px-2 py-1 bg-gray-100 dark:bg-gray-700/50 rounded text-gray-500 dark:text-gray-400">"Geoffrey Hinton"</span>
+                         <span className="px-2 py-1 bg-gray-100 dark:bg-gray-700/50 rounded text-gray-500 dark:text-gray-400">"machine learning"</span>
+                         <span className="px-2 py-1 bg-gray-100 dark:bg-gray-700/50 rounded text-gray-500 dark:text-gray-400">"Nature"</span>
+                         <span className="px-2 py-1 bg-gray-100 dark:bg-gray-700/50 rounded text-gray-500 dark:text-gray-400">"MIT"</span>
+                       </div>
+                     </div>
+                   </>
                  )}
             </div>
           </div>
       ) : null}
+
+      <DeckLimitModal
+        open={showDeckLimitModal}
+        onClose={() => setShowDeckLimitModal(false)}
+      />
     </>
   );
 }

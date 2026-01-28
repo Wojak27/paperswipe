@@ -1,9 +1,6 @@
 import { redirect, notFound } from 'next/navigation';
-import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
-import { ArrowLeft } from 'lucide-react';
 import ProjectDetailContent from '@/components/ProjectDetailContent';
-import PublishButton from '@/components/PublishButton';
 import { DBPaper, transformWorkToDBPaper, fetchById } from '@/lib/papers';
 
 interface ProjectWork {
@@ -84,41 +81,16 @@ export default async function ProjectDetailPage({
   );
 
   return (
-    <div className="mx-auto px-4 py-6 max-w-full w-full">
-      {/* Compact Header */}
-      <div className="mb-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link
-              href="/me/projects"
-              className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
-            >
-              <ArrowLeft className="w-4 h-4 mr-1" />
-              Back
-            </Link>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold">
-                {project.name}
-              </h1>
-              {project.is_default && (
-                <span className="text-xs text-muted-foreground">
-                  (Default)
-                </span>
-              )}
-            </div>
-          </div>
-          {/* Publish button for reading list feature */}
-          <PublishButton
-            projectId={project.id}
-            projectName={project.name}
-            isPublic={project.is_public || false}
-            slug={project.slug || null}
-          />
-        </div>
-      </div>
-
-      {/* Papers Content with View Toggle */}
-      <ProjectDetailContent projectId={params.id} papers={papers} />
+    <div className="flex flex-col h-[calc(100vh-56px)] mx-auto px-4 py-4 max-w-full w-full">
+      {/* Papers Content with View Toggle - flex-1 to take remaining height */}
+      <ProjectDetailContent
+        projectId={params.id}
+        papers={papers}
+        projectName={project.name}
+        isDefault={project.is_default}
+        isPublic={project.is_public || false}
+        slug={project.slug || null}
+      />
     </div>
   );
 }
