@@ -235,3 +235,13 @@ input::placeholder {
     --gradient-angle: 360deg;
   }
 }
+
+/* Hide footer on project detail pages */
+body:has(.project-detail-page) footer {
+  display: none;
+}
+
+/* Ensure main doesn't have min-height on project pages */
+body:has(.project-detail-page) main {
+  min-height: unset;
+}

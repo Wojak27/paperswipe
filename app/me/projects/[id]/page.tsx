@@ -81,7 +81,7 @@ export default async function ProjectDetailPage({
   );
 
   return (
-    <div className="flex flex-col h-[calc(100vh-56px)] mx-auto px-4 py-4 max-w-full w-full">
+    <div className="project-detail-page flex flex-col h-[calc(100vh-var(--header-offset,3.5rem))] mx-auto px-4 py-4 max-w-full w-full overflow-hidden">
       {/* Papers Content with View Toggle - flex-1 to take remaining height */}
       <ProjectDetailContent
         projectId={params.id}
