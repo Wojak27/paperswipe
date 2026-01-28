@@ -477,22 +477,10 @@ export function AnnotatedPdfViewer({
               onClick={() => setMode("select")}
             />
             <ToolbarButton
-              icon={Highlighter}
-              label="Highlight"
-              active={mode === "text"}
-              onClick={() => setMode("text")}
-            />
-            <ToolbarButton
               icon={Square}
               label="Area"
               active={mode === "area"}
               onClick={() => setMode("area")}
-            />
-            <ToolbarButton
-              icon={StickyNote}
-              label="Note"
-              active={mode === "freetext"}
-              onClick={() => setMode("freetext")}
             />
           </div>
 
