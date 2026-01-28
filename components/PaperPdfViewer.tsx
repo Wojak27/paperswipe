@@ -22,6 +22,7 @@ import { DBPaper } from "@/lib/papers";
 import { PdfUploadPrompt } from "./PdfUploadPrompt";
 import { useWorkPdfUpload } from "@/hooks/useWorkPdfUpload";
 import { useApprovedSources } from "@/hooks/useApprovedSources";
+import { AnnotatedPdfViewer } from "./AnnotatedPdfViewer";
 
 interface PaperPdfViewerProps {
   paper: DBPaper;
@@ -649,15 +650,10 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
                   <span className="font-medium">Loading PDF...</span>
                 </div>
               )}
-              <PdfViewer
+              <AnnotatedPdfViewer
                 key={`${paper.id}-${retryCount}-${activePdfUrl || ""}`}
                 pdfUrl={activePdfUrl || ""}
-                paperAbsUrl={getFallbackUrl()}
-                originalPdfUrl={paper.best_oa_location?.pdf_url || ""}
-                className="w-full"
-                onLoadSuccess={handleLoadSuccess}
-                onLoadError={handleLoadError}
-                onRetry={handleRetry}
+                onLoadSuccess={() => setIsLoading(false)}
               />
             </>
           ) : (
