@@ -1,5 +1,5 @@
 // Simple service worker for offline support
-const CACHE_NAME = 'arxiv-swipe-v1';
+const CACHE_NAME = 'arxiv-swipe-v2';
 const urlsToCache = [
   '/',
   '/try',
@@ -7,6 +7,8 @@ const urlsToCache = [
 ];
 
 self.addEventListener('install', (event) => {
+  // Skip waiting to activate new service worker immediately
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(urlsToCache);
@@ -34,6 +36,9 @@ self.addEventListener('activate', (event) => {
           }
         })
       );
+    }).then(() => {
+      // Take control of all clients immediately
+      return self.clients.claim();
     })
   );
 });
