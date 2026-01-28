@@ -639,8 +639,8 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers,
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
-          {/* Paper Info button */}
-          {selectedPaper && (
+          {/* Paper Info button - only show when PDF view is active */}
+          {selectedPaper && showPdf && (
             <Button
               onClick={handleShowInfo}
               variant="ghost"
