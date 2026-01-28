@@ -40,6 +40,9 @@ import {
   ZoomIn,
   ZoomOut,
   RotateCcw,
+  LayoutGrid,
+  List,
+  MessageSquare,
 } from "lucide-react";
 import { Button } from "./ui/button";
 
@@ -105,10 +108,15 @@ export function AnnotatedPdfViewer({
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [pdfScaleValue, setPdfScaleValue] = useState<number | "page-fit">("page-fit");
+  const [sidebarTab, setSidebarTab] = useState<"pages" | "outline" | "annotations">("pages");
+  const [thumbnails, setThumbnails] = useState<string[]>([]);
+  const [outline, setOutline] = useState<Array<{ title: string; pageNumber: number; level: number }>>([]);
+  const [loadingThumbnails, setLoadingThumbnails] = useState(false);
 
   // Refs
   const highlighterUtilsRef = useRef<PdfHighlighterUtils | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const pdfDocumentRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
 
   // Update highlights and notify parent
   const updateHighlights = useCallback(
@@ -265,6 +273,98 @@ export function AnnotatedPdfViewer({
     setPdfScaleValue("page-fit");
   }, []);
 
+  // Generate thumbnails from PDF document
+  const generateThumbnails = useCallback(async (pdfDoc: pdfjsLib.PDFDocumentProxy) => {
+    if (loadingThumbnails || thumbnails.length > 0) return;
+    setLoadingThumbnails(true);
+
+    const thumbs: string[] = [];
+    const scale = 0.5; // Higher resolution for crisp thumbnails
+
+    try {
+      for (let i = 1; i <= pdfDoc.numPages; i++) {
+        const page = await pdfDoc.getPage(i);
+        const viewport = page.getViewport({ scale });
+
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d");
+        if (!context) continue;
+
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+
+        await page.render({
+          canvasContext: context,
+          viewport,
+        }).promise;
+
+        thumbs.push(canvas.toDataURL("image/jpeg", 0.7));
+      }
+      setThumbnails(thumbs);
+    } catch (error) {
+      console.error("Error generating thumbnails:", error);
+    } finally {
+      setLoadingThumbnails(false);
+    }
+  }, [loadingThumbnails, thumbnails.length]);
+
+  // Extract outline from PDF document
+  const extractOutline = useCallback(async (pdfDoc: pdfjsLib.PDFDocumentProxy) => {
+    try {
+      const pdfOutline = await pdfDoc.getOutline();
+      if (!pdfOutline) {
+        setOutline([]);
+        return;
+      }
+
+      const flattenOutline = async (
+        items: pdfjsLib.OutlineNode[],
+        level: number = 0
+      ): Promise<Array<{ title: string; pageNumber: number; level: number }>> => {
+        const result: Array<{ title: string; pageNumber: number; level: number }> = [];
+
+        for (const item of items) {
+          let pageNumber = 1;
+
+          if (item.dest) {
+            try {
+              const dest = typeof item.dest === "string"
+                ? await pdfDoc.getDestination(item.dest)
+                : item.dest;
+
+              if (dest && dest[0]) {
+                const pageRef = dest[0];
+                const pageIndex = await pdfDoc.getPageIndex(pageRef);
+                pageNumber = pageIndex + 1;
+              }
+            } catch {
+              // Keep default pageNumber
+            }
+          }
+
+          result.push({
+            title: item.title,
+            pageNumber,
+            level,
+          });
+
+          if (item.items && item.items.length > 0) {
+            const children = await flattenOutline(item.items, level + 1);
+            result.push(...children);
+          }
+        }
+
+        return result;
+      };
+
+      const flatOutline = await flattenOutline(pdfOutline);
+      setOutline(flatOutline);
+    } catch (error) {
+      console.error("Error extracting outline:", error);
+      setOutline([]);
+    }
+  }, []);
+
   // Track current page based on scroll position
   useEffect(() => {
     if (!containerRef.current || totalPages === 0) return;
@@ -324,24 +424,49 @@ export function AnnotatedPdfViewer({
       {/* Sidebar - Overlay */}
       {showSidebar && (
         <div className="absolute top-0 left-0 h-full w-72 border-r border-border bg-background/95 backdrop-blur-sm flex flex-col overflow-hidden z-20 shadow-lg">
-          {/* Sidebar Header */}
-          <div className="p-3 border-b border-border flex items-center justify-between">
-            <h3 className="font-semibold text-sm">Annotations</h3>
-            <div className="flex items-center gap-1">
-              <span className="text-xs text-muted-foreground">
-                {highlights.length} total
-              </span>
-              {highlights.length > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={clearAllHighlights}
-                  className="h-6 w-6 p-0 text-destructive hover:text-destructive"
-                  title="Clear all annotations"
+          {/* Sidebar Header with Tabs */}
+          <div className="border-b border-border">
+            <div className="flex items-center justify-between p-2">
+              <div className="flex gap-1">
+                <button
+                  onClick={() => setSidebarTab("pages")}
+                  className={`flex items-center gap-1 px-2 py-1.5 rounded text-xs font-medium transition-colors ${
+                    sidebarTab === "pages"
+                      ? "bg-primary text-primary-foreground"
+                      : "hover:bg-muted text-muted-foreground"
+                  }`}
+                  title="Page thumbnails"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              )}
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  Pages
+                </button>
+                <button
+                  onClick={() => setSidebarTab("outline")}
+                  className={`flex items-center gap-1 px-2 py-1.5 rounded text-xs font-medium transition-colors ${
+                    sidebarTab === "outline"
+                      ? "bg-primary text-primary-foreground"
+                      : "hover:bg-muted text-muted-foreground"
+                  }`}
+                  title="Table of contents"
+                >
+                  <List className="h-3.5 w-3.5" />
+                  Outline
+                </button>
+                <button
+                  onClick={() => setSidebarTab("annotations")}
+                  className={`flex items-center gap-1 px-2 py-1.5 rounded text-xs font-medium transition-colors ${
+                    sidebarTab === "annotations"
+                      ? "bg-primary text-primary-foreground"
+                      : "hover:bg-muted text-muted-foreground"
+                  }`}
+                  title="Annotations"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  {highlights.length > 0 && (
+                    <span className="text-[10px]">({highlights.length})</span>
+                  )}
+                </button>
+              </div>
               <button
                 onClick={() => setShowSidebar(false)}
                 className="h-6 w-6 p-0 rounded hover:bg-muted flex items-center justify-center"
@@ -353,80 +478,181 @@ export function AnnotatedPdfViewer({
           </div>
 
           {/* Sidebar Content */}
-          <div className="flex-1 overflow-y-auto p-2 space-y-3">
-            {highlights.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground text-sm">
-                <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                <p>No annotations yet</p>
-                <p className="text-xs mt-1">
-                  Select text or use tools to annotate
-                </p>
+          <div className="flex-1 overflow-y-auto">
+            {/* Pages Tab */}
+            {sidebarTab === "pages" && (
+              <div className="p-2">
+                {loadingThumbnails ? (
+                  <div className="text-center py-8 text-muted-foreground text-sm">
+                    <div className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full mx-auto mb-2" />
+                    <p>Loading pages...</p>
+                  </div>
+                ) : thumbnails.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground text-sm">
+                    <LayoutGrid className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                    <p>No pages loaded</p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {thumbnails.map((thumb, index) => (
+                      <button
+                        key={index}
+                        onClick={() => goToPage(index + 1)}
+                        className={`rounded border overflow-hidden transition-all hover:ring-2 hover:ring-primary ${
+                          currentPage === index + 1
+                            ? "ring-2 ring-primary border-primary"
+                            : "border-border"
+                        }`}
+                      >
+                        <img
+                          src={thumb}
+                          alt={`Page ${index + 1}`}
+                          className="w-full h-auto"
+                        />
+                        <div className={`text-xs py-1.5 text-center border-t ${
+                          currentPage === index + 1
+                            ? "bg-primary/10 font-medium text-primary border-primary/20"
+                            : "bg-muted/50 text-muted-foreground border-border"
+                        }`}>
+                          {index + 1}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-            ) : (
-              <>
-                {/* Text Highlights */}
-                {groupedHighlights.text.length > 0 && (
-                  <div>
-                    <h4 className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
-                      <Highlighter className="h-3 w-3" />
-                      Text Highlights ({groupedHighlights.text.length})
-                    </h4>
-                    <div className="space-y-1">
-                      {groupedHighlights.text.map((h) => (
-                        <HighlightItem
-                          key={h.id}
-                          highlight={h}
-                          isActive={scrolledToHighlightId === h.id}
-                          onClick={() => scrollToHighlight(h.id)}
-                          onDelete={() => deleteHighlight(h.id)}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
+            )}
 
-                {/* Area Highlights */}
-                {groupedHighlights.area.length > 0 && (
-                  <div>
-                    <h4 className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
-                      <Square className="h-3 w-3" />
-                      Area Highlights ({groupedHighlights.area.length})
-                    </h4>
-                    <div className="space-y-1">
-                      {groupedHighlights.area.map((h) => (
-                        <HighlightItem
-                          key={h.id}
-                          highlight={h}
-                          isActive={scrolledToHighlightId === h.id}
-                          onClick={() => scrollToHighlight(h.id)}
-                          onDelete={() => deleteHighlight(h.id)}
-                        />
-                      ))}
-                    </div>
+            {/* Outline Tab */}
+            {sidebarTab === "outline" && (
+              <div className="p-2">
+                {outline.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground text-sm">
+                    <List className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                    <p>No outline available</p>
+                    <p className="text-xs mt-1">This PDF has no table of contents</p>
+                  </div>
+                ) : (
+                  <div className="space-y-0.5">
+                    {outline.map((item, index) => (
+                      <button
+                        key={index}
+                        onClick={() => goToPage(item.pageNumber)}
+                        className={`w-full text-left px-2 py-2 rounded text-xs hover:bg-muted transition-colors flex items-start gap-2 ${
+                          currentPage === item.pageNumber ? "bg-primary/10 text-primary" : ""
+                        }`}
+                        style={{ paddingLeft: `${8 + item.level * 16}px` }}
+                      >
+                        <FileText className={`h-3.5 w-3.5 flex-shrink-0 mt-0.5 ${item.level === 0 ? "opacity-70" : "opacity-40"}`} />
+                        <div className="flex-1 min-w-0">
+                          <span className={`line-clamp-2 ${item.level === 0 ? "font-medium" : ""}`}>
+                            {item.title}
+                          </span>
+                          <span className="text-muted-foreground text-[10px] ml-1">
+                            p. {item.pageNumber}
+                          </span>
+                        </div>
+                      </button>
+                    ))}
                   </div>
                 )}
+              </div>
+            )}
 
-                {/* Freetext Notes */}
-                {groupedHighlights.freetext.length > 0 && (
-                  <div>
-                    <h4 className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
-                      <StickyNote className="h-3 w-3" />
-                      Notes ({groupedHighlights.freetext.length})
-                    </h4>
-                    <div className="space-y-1">
-                      {groupedHighlights.freetext.map((h) => (
-                        <HighlightItem
-                          key={h.id}
-                          highlight={h}
-                          isActive={scrolledToHighlightId === h.id}
-                          onClick={() => scrollToHighlight(h.id)}
-                          onDelete={() => deleteHighlight(h.id)}
-                        />
-                      ))}
-                    </div>
+            {/* Annotations Tab */}
+            {sidebarTab === "annotations" && (
+              <div className="p-2 space-y-3">
+                {highlights.length > 0 && (
+                  <div className="flex items-center justify-between pb-2 border-b border-border">
+                    <span className="text-xs text-muted-foreground">
+                      {highlights.length} annotation{highlights.length !== 1 ? "s" : ""}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={clearAllHighlights}
+                      className="h-6 px-2 text-xs text-destructive hover:text-destructive"
+                    >
+                      <Trash2 className="h-3 w-3 mr-1" />
+                      Clear all
+                    </Button>
                   </div>
                 )}
-              </>
+                {highlights.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground text-sm">
+                    <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                    <p>No annotations yet</p>
+                    <p className="text-xs mt-1">
+                      Select text or use tools to annotate
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {/* Text Highlights */}
+                    {groupedHighlights.text.length > 0 && (
+                      <div>
+                        <h4 className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
+                          <Highlighter className="h-3 w-3" />
+                          Text Highlights ({groupedHighlights.text.length})
+                        </h4>
+                        <div className="space-y-1">
+                          {groupedHighlights.text.map((h) => (
+                            <HighlightItem
+                              key={h.id}
+                              highlight={h}
+                              isActive={scrolledToHighlightId === h.id}
+                              onClick={() => scrollToHighlight(h.id)}
+                              onDelete={() => deleteHighlight(h.id)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Area Highlights */}
+                    {groupedHighlights.area.length > 0 && (
+                      <div>
+                        <h4 className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
+                          <Square className="h-3 w-3" />
+                          Area Highlights ({groupedHighlights.area.length})
+                        </h4>
+                        <div className="space-y-1">
+                          {groupedHighlights.area.map((h) => (
+                            <HighlightItem
+                              key={h.id}
+                              highlight={h}
+                              isActive={scrolledToHighlightId === h.id}
+                              onClick={() => scrollToHighlight(h.id)}
+                              onDelete={() => deleteHighlight(h.id)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Freetext Notes */}
+                    {groupedHighlights.freetext.length > 0 && (
+                      <div>
+                        <h4 className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
+                          <StickyNote className="h-3 w-3" />
+                          Notes ({groupedHighlights.freetext.length})
+                        </h4>
+                        <div className="space-y-1">
+                          {groupedHighlights.freetext.map((h) => (
+                            <HighlightItem
+                              key={h.id}
+                              highlight={h}
+                              isActive={scrolledToHighlightId === h.id}
+                              onClick={() => scrollToHighlight(h.id)}
+                              onDelete={() => deleteHighlight(h.id)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
             )}
           </div>
 
@@ -578,6 +804,13 @@ export function AnnotatedPdfViewer({
               // Get total pages from the PDF document
               if (pdfDocument.numPages !== totalPages) {
                 setTotalPages(pdfDocument.numPages);
+              }
+              // Store the PDF document reference and generate thumbnails/outline
+              if (!pdfDocumentRef.current || pdfDocumentRef.current !== pdfDocument) {
+                pdfDocumentRef.current = pdfDocument;
+                // Generate thumbnails and extract outline asynchronously
+                generateThumbnails(pdfDocument);
+                extractOutline(pdfDocument);
               }
               return (
                 <PdfHighlighter
