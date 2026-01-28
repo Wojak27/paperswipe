@@ -16,9 +16,10 @@ import ConfirmDeleteDialog from './ConfirmDeleteDialog';
 interface SavedPapersViewProps {
   papers: UserSavedDBPaper[];
   type: 'hot' | 'bookmark';
+  showPdf?: boolean;
 }
 
-export default function SavedPapersView({ papers: initialPapers, type }: SavedPapersViewProps) {
+export default function SavedPapersView({ papers: initialPapers, type, showPdf = true }: SavedPapersViewProps) {
   const [papers, setPapers] = useState(initialPapers);
   const [selectedPaper, setSelectedPaper] = useState<UserSavedDBPaper | null>(initialPapers[0] || null);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
@@ -249,37 +250,39 @@ export default function SavedPapersView({ papers: initialPapers, type }: SavedPa
   // Map layout preference to component layout
   const componentLayout: 'list-left' | 'pdf-left' = layout === 'list-left' ? 'list-left' : 'pdf-left';
 
+  // Paper list component (reused in multiple places)
+  const paperListContent = (
+    <PaperList
+      papers={papers}
+      selectedPaperId={selectedPaper?.id || null}
+      onSelectPaper={setSelectedPaper}
+      onAddToProject={handleAddToProject}
+      onAddToBookmarks={type === 'hot' ? handleAddToBookmarks : undefined}
+      onShare={handleShare}
+      onDelete={handleDelete}
+      deletingPaper={deletingPaper}
+      hideTimeRemaining={type === 'bookmark'}
+    />
+  );
+
   // Unified view using reusable layout component
   return (
-    <>
+    <div className="flex-1 min-h-0 flex flex-col">
       <SwappableResizableLayout
-        variant="sticky"
-        stickyTop="120px"
-        minHeight="600px"
-        maxHeight="calc(100vh - 140px)"
+        variant="fixed-height"
+        height="100%"
+        className="flex-1"
         layout={componentLayout}
         onLayoutSwap={swapLayout}
-        leftContent={
-          <PaperList
-            papers={papers}
-            selectedPaperId={selectedPaper?.id || null}
-            onSelectPaper={setSelectedPaper}
-            onAddToProject={handleAddToProject}
-            onAddToBookmarks={type === 'hot' ? handleAddToBookmarks : undefined}
-            onShare={handleShare}
-            onDelete={handleDelete}
-            deletingPaper={deletingPaper}
-            hideTimeRemaining={type === 'bookmark'}
-          />
-        }
+        leftContent={paperListContent}
         rightContent={
           selectedPaper ? (
             <PDFCacheProvider key={selectedPaper.id}>
-              <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper} />
+              <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper} showPdf={showPdf} />
             </PDFCacheProvider>
           ) : (
             <div className="flex items-center justify-center h-full text-muted-foreground">
-              Select a paper to view PDF
+              Select a paper to view
             </div>
           )
         }
@@ -326,6 +329,6 @@ export default function SavedPapersView({ papers: initialPapers, type }: SavedPa
         }
         confirmText="Remove"
       />
-    </>
+    </div>
   );
 }

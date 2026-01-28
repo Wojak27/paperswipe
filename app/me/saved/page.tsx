@@ -7,12 +7,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { createClient } from '@/lib/supabase/client';
 import { UserSavedDBPaper } from '@/components/HotPapersList';
 import { transformWorkToDBPaper } from '@/lib/papers';
+import { usePdfVisibility } from '@/hooks/usePdfVisibility';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 export default function SavedPage() {
   const router = useRouter();
   const [hot, setHot] = useState<UserSavedDBPaper[]>([]);
   const [bookmarked, setBookmarked] = useState<UserSavedDBPaper[]>([]);
   const [loading, setLoading] = useState(true);
+  const { showPdf, togglePdf } = usePdfVisibility();
 
   useEffect(() => {
     async function fetchPapers() {
@@ -119,39 +122,77 @@ export default function SavedPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 pb-8">
-      <Tabs defaultValue="hot" className="w-full">
-        <TabsList className="sticky top-14 z-30 bg-background border-b w-full justify-start rounded-none h-auto p-0">
-          <TabsTrigger
-            value="hot"
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
-          >
-            Today's Hot
-            {hot.length > 0 && (
-              <span className="ml-2 text-xs text-muted-foreground">
-                ({hot.length})
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger
-            value="bookmarks"
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
-          >
-            Bookmarks
-            {bookmarked.length > 0 && (
-              <span className="ml-2 text-xs text-muted-foreground">
-                ({bookmarked.length})
-              </span>
-            )}
-          </TabsTrigger>
+    <div className="w-full flex flex-col flex-1 min-h-0">
+      <Tabs defaultValue="hot" className="w-full flex flex-col flex-1 min-h-0">
+        <TabsList className="sticky top-14 z-30 bg-background border-b w-full justify-between rounded-none h-auto p-0 px-4">
+          <div className="flex">
+            <TabsTrigger
+              value="hot"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
+            >
+              Today's Hot
+              {hot.length > 0 && (
+                <span className="ml-2 text-xs text-muted-foreground">
+                  ({hot.length})
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger
+              value="bookmarks"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
+            >
+              Bookmarks
+              {bookmarked.length > 0 && (
+                <span className="ml-2 text-xs text-muted-foreground">
+                  ({bookmarked.length})
+                </span>
+              )}
+            </TabsTrigger>
+          </div>
+
+          {/* PDF visibility toggle */}
+          <div className="pr-4 flex items-center">
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <label
+                    className="flex items-center gap-2 cursor-pointer select-none"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      togglePdf();
+                    }}
+                  >
+                    <span className="text-xs text-muted-foreground">
+                      Always show PDF
+                    </span>
+                    <div className="relative inline-block w-11 h-6">
+                      <div
+                        className={`w-full h-full rounded-full transition-colors ${
+                          showPdf ? 'bg-primary' : 'bg-slate-200 dark:bg-slate-700'
+                        }`}
+                      ></div>
+                      <div
+                        className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-slate-100 rounded-full shadow-sm transition-transform ${
+                          showPdf ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      ></div>
+                    </div>
+                  </label>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="max-w-[250px]">
+                  <p>When enabled, PDFs will automatically load when available. Open source links are used which might not always work.</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </div>
         </TabsList>
 
-        <TabsContent value="hot" className="mt-0">
-          <SavedPapersView papers={hot} type="hot" />
+        <TabsContent value="hot" className="mt-0 flex-1 min-h-0 flex flex-col">
+          <SavedPapersView papers={hot} type="hot" showPdf={showPdf} />
         </TabsContent>
 
-        <TabsContent value="bookmarks" className="mt-0">
-          <SavedPapersView papers={bookmarked} type="bookmark" />
+        <TabsContent value="bookmarks" className="mt-0 flex-1 min-h-0 flex flex-col">
+          <SavedPapersView papers={bookmarked} type="bookmark" showPdf={showPdf} />
         </TabsContent>
       </Tabs>
     </div>
