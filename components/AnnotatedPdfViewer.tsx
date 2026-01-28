@@ -10,6 +10,7 @@ import {
   FreetextHighlight,
   MonitoredHighlightContainer,
   useHighlightContainerContext,
+  usePdfHighlighterContext,
   PdfHighlighterUtils,
   exportPdf,
   type Highlight,
@@ -968,6 +969,7 @@ function HighlightPopup({
   onUpdate: (id: string, updates: Partial<Highlight>) => void;
   onDelete: (id: string) => void;
 }) {
+  const { setTip } = usePdfHighlighterContext();
   const hasNote = highlight.comment?.text && highlight.comment.text.length > 0;
   const currentColor =
     highlight.style?.background || "rgba(255, 226, 143, 0.4)";
@@ -976,6 +978,11 @@ function HighlightPopup({
     onUpdate(highlight.id, {
       style: { ...highlight.style, background: colorBg },
     });
+  };
+
+  const handleDelete = () => {
+    setTip(null); // Hide the popup first
+    onDelete(highlight.id);
   };
 
   return (
@@ -1008,7 +1015,7 @@ function HighlightPopup({
         <button
           onClick={(e) => {
             e.stopPropagation();
-            onDelete(highlight.id);
+            handleDelete();
           }}
           className="p-1 rounded hover:bg-destructive/10 text-destructive hover:text-destructive transition-colors"
           title="Delete annotation"
