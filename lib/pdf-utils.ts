@@ -1,11 +1,18 @@
 /**
  * Client-side PDF utilities for compression, hashing, and validation
+ *
+ * Compression strategy:
+ * 1. Copy pages to new document (removes orphaned objects)
+ * 2. Remove metadata (title, author, etc.)
+ * 3. Remove XMP metadata
+ * 4. Use object streams for better compression
+ *
+ * Note: True image recompression like smallpdf requires server-side tools (Ghostscript).
+ * Client-side compression preserves text selectability but has limits on achievable compression.
  */
 
 const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4MB (Vercel serverless limit)
-const MAX_ORIGINAL_SIZE = 50 * 1024 * 1024; // 50MB max original file size for compression
-const COMPRESSION_DPI = 150; // DPI for rendered pages (150 is good for reading)
-const JPEG_QUALITY = 0.75; // JPEG quality (0.75 = good balance of quality/size)
+const MAX_ORIGINAL_SIZE = 50 * 1024 * 1024; // 50MB max original file size
 
 export interface ValidationResult {
   valid: boolean;
@@ -44,15 +51,14 @@ export function validatePDF(file: File): ValidationResult {
 }
 
 /**
- * Compress a PDF by rendering pages to JPEG images and rebuilding
- * This is similar to what smallpdf.com does - aggressive but effective
- * Falls back to basic compression if image-based compression fails
+ * Compress a PDF while preserving text selectability
+ * Uses pdf-lib optimizations: metadata removal, object streams, page copying
  */
 export async function compressPDF(file: File): Promise<CompressionResult> {
   const arrayBuffer = await file.arrayBuffer();
   const originalSize = arrayBuffer.byteLength;
 
-  // Skip compression for very large files (would take too long)
+  // Skip compression for very large files
   if (originalSize > MAX_ORIGINAL_SIZE) {
     return {
       blob: file,
@@ -63,136 +69,52 @@ export async function compressPDF(file: File): Promise<CompressionResult> {
   }
 
   try {
-    // Try aggressive image-based compression first
-    const aggressiveResult = await compressPDFAggressive(arrayBuffer, originalSize);
-
-    // If aggressive compression worked and is smaller, use it
-    if (aggressiveResult && aggressiveResult.compressedSize < originalSize) {
-      return aggressiveResult;
-    }
-
-    // Fall back to basic compression
-    return await compressPDFBasic(arrayBuffer, originalSize, file);
+    return await compressPDFOptimized(arrayBuffer, originalSize, file);
   } catch (error) {
-    console.warn('Aggressive compression failed, trying basic:', error);
-    try {
-      return await compressPDFBasic(arrayBuffer, originalSize, file);
-    } catch {
-      return {
-        blob: file,
-        originalSize,
-        compressedSize: originalSize,
-        compressionRatio: 1,
-      };
-    }
+    console.warn('PDF compression failed:', error);
+    return {
+      blob: file,
+      originalSize,
+      compressedSize: originalSize,
+      compressionRatio: 1,
+    };
   }
 }
 
 /**
- * Aggressive compression: render pages to JPEG and rebuild PDF
- * This loses text selectability but dramatically reduces file size
+ * Optimized PDF compression that preserves text selectability
+ * - Copies pages to new document (removes orphaned objects)
+ * - Removes metadata
+ * - Uses object streams for better compression
  */
-async function compressPDFAggressive(
-  arrayBuffer: ArrayBuffer,
-  originalSize: number
-): Promise<CompressionResult | null> {
-  const pdfjs = await import('pdfjs-dist');
-  const { PDFDocument } = await import('pdf-lib');
-
-  // Set worker path
-  if (typeof window !== 'undefined') {
-    pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.mjs`;
-  }
-
-  const pdf = await pdfjs.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
-  const numPages = pdf.numPages;
-
-  // Create new PDF document
-  const newPdfDoc = await PDFDocument.create();
-
-  for (let i = 1; i <= numPages; i++) {
-    const page = await pdf.getPage(i);
-    const viewport = page.getViewport({ scale: COMPRESSION_DPI / 72 }); // 72 is PDF default DPI
-
-    // Create canvas for rendering
-    const canvas = document.createElement('canvas');
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
-    const ctx = canvas.getContext('2d');
-
-    if (!ctx) {
-      throw new Error('Failed to get canvas context');
-    }
-
-    // Render page to canvas
-    await page.render({
-      canvasContext: ctx,
-      viewport: viewport,
-    }).promise;
-
-    // Convert to JPEG with compression
-    const jpegDataUrl = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
-    const jpegBase64 = jpegDataUrl.split(',')[1];
-    const jpegBytes = Uint8Array.from(atob(jpegBase64), c => c.charCodeAt(0));
-
-    // Embed image in new PDF
-    const image = await newPdfDoc.embedJpg(jpegBytes);
-
-    // Add page with same dimensions as original (in points, not pixels)
-    const originalViewport = page.getViewport({ scale: 1 });
-    const newPage = newPdfDoc.addPage([originalViewport.width, originalViewport.height]);
-
-    // Draw image to fill page
-    newPage.drawImage(image, {
-      x: 0,
-      y: 0,
-      width: originalViewport.width,
-      height: originalViewport.height,
-    });
-
-    // Clean up
-    canvas.width = 0;
-    canvas.height = 0;
-  }
-
-  // Save with maximum compression
-  const compressedBytes = await newPdfDoc.save({
-    useObjectStreams: true,
-    addDefaultPage: false,
-  });
-
-  const compressedBlob = new Blob([new Uint8Array(compressedBytes)], { type: 'application/pdf' });
-  const compressedSize = compressedBytes.length;
-
-  return {
-    blob: compressedBlob,
-    originalSize,
-    compressedSize,
-    compressionRatio: compressedSize / originalSize,
-  };
-}
-
-/**
- * Basic compression: uses pdf-lib to optimize without re-rendering
- * Preserves text selectability but less aggressive
- */
-async function compressPDFBasic(
+async function compressPDFOptimized(
   arrayBuffer: ArrayBuffer,
   originalSize: number,
   originalFile: File
 ): Promise<CompressionResult> {
   const { PDFDocument, PDFName, PDFDict } = await import('pdf-lib');
 
-  const pdfDoc = await PDFDocument.load(arrayBuffer, {
+  // Load original document
+  const srcDoc = await PDFDocument.load(arrayBuffer, {
     ignoreEncryption: true,
     updateMetadata: false,
   });
 
-  // Remove document metadata to save space
+  // Create new document and copy all pages
+  // This removes orphaned objects and can reduce size
+  const newDoc = await PDFDocument.create();
+  const pageIndices = srcDoc.getPageIndices();
+  const copiedPages = await newDoc.copyPages(srcDoc, pageIndices);
+
+  for (const page of copiedPages) {
+    newDoc.addPage(page);
+  }
+
+  // Remove document metadata
   try {
-    const infoDict = pdfDoc.context.trailerInfo.Info;
+    const infoDict = newDoc.context.trailerInfo.Info;
     if (infoDict) {
-      const info = pdfDoc.context.lookup(infoDict);
+      const info = newDoc.context.lookup(infoDict);
       if (info instanceof PDFDict) {
         const metadataKeys = [
           'Title', 'Author', 'Subject', 'Keywords', 'Creator',
@@ -209,19 +131,21 @@ async function compressPDFBasic(
 
   // Remove XMP metadata
   try {
-    pdfDoc.catalog.delete(PDFName.of('Metadata'));
+    newDoc.catalog.delete(PDFName.of('Metadata'));
   } catch {
     // Ignore XMP removal errors
   }
 
-  // Save with compression options
-  const compressedBytes = await pdfDoc.save({
+  // Save with maximum compression options
+  const compressedBytes = await newDoc.save({
     useObjectStreams: true,
     addDefaultPage: false,
   });
 
   const compressedBlob = new Blob([new Uint8Array(compressedBytes)], { type: 'application/pdf' });
   const compressedSize = compressedBytes.length;
+
+  console.log(`PDF compression: ${(originalSize / 1024).toFixed(1)}KB -> ${(compressedSize / 1024).toFixed(1)}KB (${((1 - compressedSize / originalSize) * 100).toFixed(1)}% reduction)`);
 
   // Only return compressed version if it's actually smaller
   if (compressedSize >= originalSize) {
