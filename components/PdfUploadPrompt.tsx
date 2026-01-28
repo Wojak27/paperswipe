@@ -366,7 +366,7 @@ export function PdfUploadPrompt({
             Drag and drop or click to select
           </p>
           <p className="text-xs text-muted-foreground">
-            Max 50MB
+            Max 4MB
           </p>
         </div>
       </div>

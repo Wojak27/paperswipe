@@ -188,7 +188,19 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
         body: formData,
       });
 
-      const result = await response.json();
+      // Handle non-JSON responses (e.g., Vercel 413 "Request Entity Too Large")
+      const contentType = response.headers.get('content-type');
+      let result;
+      if (contentType && contentType.includes('application/json')) {
+        result = await response.json();
+      } else {
+        const text = await response.text();
+        // Map common HTTP errors to user-friendly messages
+        if (response.status === 413) {
+          throw new Error('File too large. Please try a smaller PDF (max 4MB).');
+        }
+        throw new Error(text || `Upload failed (${response.status})`);
+      }
 
       if (!response.ok) {
         throw new Error(result.error || 'Upload failed');

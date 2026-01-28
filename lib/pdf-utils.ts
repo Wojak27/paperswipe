@@ -2,7 +2,7 @@
  * Client-side PDF utilities for compression, hashing, and validation
  */
 
-const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4MB (Vercel serverless limit)
 
 export interface ValidationResult {
   valid: boolean;
@@ -24,7 +24,7 @@ export function validatePDF(file: File): ValidationResult {
   if (file.size > MAX_FILE_SIZE) {
     return {
       valid: false,
-      error: `File is too large (${Math.round(file.size / 1024 / 1024)}MB). Maximum size is 50MB.`,
+      error: `File is too large (${Math.round(file.size / 1024 / 1024)}MB). Maximum size is 4MB.`,
     };
   }
 

@@ -1,7 +1,7 @@
 // PDF compression and upload utility for the extension
 // Uses pdf-lib for compression, similar to the main app
 
-const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4MB (Vercel serverless limit)
 
 /**
  * Load pdf-lib dynamically
@@ -24,7 +24,7 @@ export function validatePdf(blob, filename = 'file.pdf') {
   if (blob.size > MAX_FILE_SIZE) {
     return {
       valid: false,
-      error: `File is too large (${Math.round(blob.size / 1024 / 1024)}MB). Maximum size is 50MB.`,
+      error: `File is too large (${Math.round(blob.size / 1024 / 1024)}MB). Maximum size is 4MB.`,
     };
   }
 
