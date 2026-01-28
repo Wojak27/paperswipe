@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server';
+import { createClientFromRequest } from '@/lib/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -12,7 +12,7 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ paperId: string }> }
 ) {
-  const supabase = await createClient();
+  const supabase = await createClientFromRequest(request);
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
@@ -41,7 +41,7 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ paperId: string }> }
 ) {
-  const supabase = await createClient();
+  const supabase = await createClientFromRequest(request);
 
   const { data: { user } } = await supabase.auth.getUser();
 

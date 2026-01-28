@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tinder for arXiv</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Loading State -->
+    <div id="loading" class="state">
+      <div class="spinner"></div>
+      <p>Detecting paper...</p>
+    </div>
+
+    <!-- Not Logged In State -->
+    <div id="not-logged-in" class="state hidden">
+      <div class="icon">🔒</div>
+      <h2>Sign in required</h2>
+      <p>Connect your Tinder for arXiv account to save papers.</p>
+      <button id="login-btn" class="btn btn-primary">Sign In</button>
+    </div>
+
+    <!-- No Paper Detected State - Show Search -->
+    <div id="no-paper" class="state hidden">
+      <div class="icon">🔍</div>
+      <h2>Search for a paper</h2>
+      <p>Enter a DOI, arXiv ID, title, or paste a URL</p>
+      <div class="search-section">
+        <input type="text" id="search-input" placeholder="10.1234/example or paper title..." />
+        <button id="search-btn" class="btn btn-primary">Search</button>
+      </div>
+      <div id="search-results" class="search-results hidden"></div>
+    </div>
+
+    <!-- Paper Detected State -->
+    <div id="paper-found" class="state hidden">
+      <div class="paper-info">
+        <h2 id="paper-title">Loading...</h2>
+        <p id="paper-authors" class="authors">—</p>
+        <p id="paper-meta" class="meta">—</p>
+      </div>
+
+      <div id="current-status" class="status-bar hidden">
+        <span id="status-text"></span>
+      </div>
+
+      <div class="actions">
+        <button id="hot-btn" class="btn btn-hot">
+          <span class="icon">🔥</span>
+          <span class="label">Add to Hot</span>
+        </button>
+
+        <div class="project-section">
+          <select id="project-select">
+            <option value="">Save to project...</option>
+          </select>
+          <button id="save-project-btn" class="btn btn-secondary" disabled>Save</button>
+        </div>
+
+        <!-- PDF Upload Section -->
+        <div id="pdf-upload-section" class="pdf-upload-section hidden">
+          <button id="upload-pdf-btn" class="btn btn-secondary">
+            <span class="icon">📄</span>
+            <span class="label">Upload PDF</span>
+          </button>
+          <div id="upload-progress" class="upload-progress hidden">
+            <div class="progress-bar">
+              <div id="progress-fill" class="progress-fill"></div>
+            </div>
+            <span id="upload-status">Processing...</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="quota-info" class="quota hidden">
+        <span id="quota-text"></span>
+      </div>
+    </div>
+
+    <!-- Error State -->
+    <div id="error" class="state hidden">
+      <div class="icon">⚠️</div>
+      <h2>Something went wrong</h2>
+      <p id="error-message">Please try again.</p>
+      <button id="retry-btn" class="btn btn-secondary">Retry</button>
+    </div>
+  </div>
+
+  <script src="popup.js" type="module"></script>
+</body>
+</html>

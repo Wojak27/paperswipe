@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClientFromRequest } from '@/lib/supabase/server';
 
 export const runtime = 'edge';
 
@@ -16,7 +16,7 @@ export async function GET(
 ) {
   try {
     const { workId } = await params;
-    const supabase = await createClient();
+    const supabase = await createClientFromRequest(request);
 
     // Extract short ID if full URL provided
     const shortId = workId.replace(/^https:\/\/openalex\.org\//, '');

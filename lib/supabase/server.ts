@@ -1,5 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
+import { NextRequest } from 'next/server';
 
 export async function createClient() {
   const cookieStore = await cookies();
@@ -29,6 +31,34 @@ export async function createClient() {
       },
     }
   );
+}
+
+/**
+ * Create a Supabase client from a request, supporting both cookie and header-based auth.
+ * Useful for Chrome extensions that pass tokens via Authorization header.
+ */
+export async function createClientFromRequest(request: NextRequest) {
+  const authHeader = request.headers.get('Authorization');
+
+  // If Authorization header is present, use token-based auth
+  if (authHeader?.startsWith('Bearer ')) {
+    const token = authHeader.substring(7);
+    const supabase = createSupabaseClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        global: {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      }
+    );
+    return supabase;
+  }
+
+  // Otherwise, fall back to cookie-based auth
+  return createClient();
 }
 
 /**

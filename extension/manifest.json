@@ -1,0 +1,62 @@
+{
+  "manifest_version": 3,
+  "name": "Paperswipe - Save Papers",
+  "version": "1.0.0",
+  "description": "Save papers to your Paperswipe collections from any page",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "scripting",
+    "offscreen"
+  ],
+  "host_permissions": [
+    "https://api.openalex.org/*",
+    "https://paperswipe.co/*",
+    "https://*.paperswipe.co/*",
+    "http://localhost:3000/*",
+    "<all_urls>"
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content-scripts/paper-detector.js"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://paperswipe.co/extension-auth*",
+        "https://*.paperswipe.co/extension-auth*",
+        "http://localhost:3000/extension-auth*"
+      ],
+      "js": ["content-scripts/auth-listener.js"],
+      "run_at": "document_end"
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "lib/pdfjs/pdf.min.mjs",
+        "lib/pdfjs/pdf.worker.min.mjs",
+        "lib/pdf-lib.esm.min.js"
+      ],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

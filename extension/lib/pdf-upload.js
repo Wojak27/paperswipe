@@ -1,0 +1,220 @@
+// PDF compression and upload utility for the extension
+// Uses pdf-lib for compression, similar to the main app
+
+const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+
+/**
+ * Load pdf-lib dynamically
+ * Uses the locally bundled version
+ */
+let pdfLibModule = null;
+async function loadPdfLib() {
+  if (pdfLibModule) return pdfLibModule;
+
+  // Import from the local bundle
+  const module = await import('./pdf-lib.esm.min.js');
+  pdfLibModule = module;
+  return module;
+}
+
+/**
+ * Validate a PDF file/blob
+ */
+export function validatePdf(blob, filename = 'file.pdf') {
+  if (blob.size > MAX_FILE_SIZE) {
+    return {
+      valid: false,
+      error: `File is too large (${Math.round(blob.size / 1024 / 1024)}MB). Maximum size is 50MB.`,
+    };
+  }
+
+  // Check filename extension
+  if (filename && !filename.toLowerCase().endsWith('.pdf')) {
+    return {
+      valid: false,
+      error: 'File must be a PDF.',
+    };
+  }
+
+  return { valid: true };
+}
+
+/**
+ * Check if data is a valid PDF by checking magic bytes
+ */
+export async function isPdf(blob) {
+  const buffer = await blob.slice(0, 5).arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+
+  // PDF magic bytes: %PDF-
+  return (
+    bytes[0] === 0x25 && // %
+    bytes[1] === 0x50 && // P
+    bytes[2] === 0x44 && // D
+    bytes[3] === 0x46 && // F
+    bytes[4] === 0x2D    // -
+  );
+}
+
+/**
+ * Compress a PDF blob using pdf-lib
+ * - Uses object streams for better compression
+ * - Removes metadata to reduce size
+ */
+export async function compressPdf(blob) {
+  const pdfLib = await loadPdfLib();
+  const { PDFDocument, PDFName, PDFDict } = pdfLib;
+
+  const arrayBuffer = await blob.arrayBuffer();
+  const originalSize = arrayBuffer.byteLength;
+
+  try {
+    const pdfDoc = await PDFDocument.load(arrayBuffer, {
+      ignoreEncryption: true,
+      updateMetadata: false,
+    });
+
+    // Remove document metadata to save space
+    try {
+      const infoDict = pdfDoc.context.trailerInfo.Info;
+      if (infoDict) {
+        const info = pdfDoc.context.lookup(infoDict);
+        if (info instanceof PDFDict) {
+          const metadataKeys = [
+            'Title', 'Author', 'Subject', 'Keywords', 'Creator',
+            'Producer', 'CreationDate', 'ModDate'
+          ];
+          for (const key of metadataKeys) {
+            info.delete(PDFName.of(key));
+          }
+        }
+      }
+    } catch {
+      // Ignore metadata removal errors
+    }
+
+    // Remove XMP metadata
+    try {
+      pdfDoc.catalog.delete(PDFName.of('Metadata'));
+    } catch {
+      // Ignore XMP removal errors
+    }
+
+    // Save with compression options
+    const compressedBytes = await pdfDoc.save({
+      useObjectStreams: true, // Enables zlib compression
+      addDefaultPage: false,
+    });
+
+    const compressedBlob = new Blob([new Uint8Array(compressedBytes)], { type: 'application/pdf' });
+    const compressedSize = compressedBytes.length;
+
+    // Only return compressed version if it's actually smaller
+    if (compressedSize >= originalSize) {
+      return {
+        blob: blob,
+        originalSize,
+        compressedSize: originalSize,
+        compressionRatio: 1,
+      };
+    }
+
+    return {
+      blob: compressedBlob,
+      originalSize,
+      compressedSize,
+      compressionRatio: compressedSize / originalSize,
+    };
+  } catch (error) {
+    console.warn('PDF compression failed, using original:', error);
+    return {
+      blob: blob,
+      originalSize,
+      compressedSize: originalSize,
+      compressionRatio: 1,
+    };
+  }
+}
+
+/**
+ * Generate SHA-256 hash of a blob
+ */
+export async function hashPdf(blob) {
+  const buffer = await blob.arrayBuffer();
+  const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+
+  // Convert to hex string
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+
+  return hashHex;
+}
+
+/**
+ * Fetch a PDF from URL
+ */
+export async function fetchPdf(url) {
+  const response = await fetch(url, {
+    headers: {
+      'Accept': 'application/pdf',
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch PDF: ${response.status}`);
+  }
+
+  const blob = await response.blob();
+
+  // Verify it's a PDF
+  const valid = await isPdf(blob);
+  if (!valid) {
+    throw new Error('Downloaded file is not a valid PDF');
+  }
+
+  return blob;
+}
+
+/**
+ * Process a PDF: validate, compress, and hash
+ * @param {Blob} blob - The PDF blob
+ * @param {string} filename - Original filename (optional)
+ * @returns {Promise<{blob: Blob, hash: string, originalSize: number, compressedSize: number, compressionRatio: number}>}
+ */
+export async function processPdf(blob, filename = 'paper.pdf') {
+  // Validate
+  const validation = validatePdf(blob, filename);
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+
+  // Verify it's actually a PDF
+  const valid = await isPdf(blob);
+  if (!valid) {
+    throw new Error('File does not appear to be a valid PDF.');
+  }
+
+  // Compress
+  const { blob: compressedBlob, originalSize, compressedSize, compressionRatio } = await compressPdf(blob);
+
+  // Hash the compressed blob
+  const hash = await hashPdf(compressedBlob);
+
+  return {
+    blob: compressedBlob,
+    hash,
+    originalSize,
+    compressedSize,
+    compressionRatio,
+  };
+}
+
+/**
+ * Fetch, process, and prepare a PDF for upload
+ * @param {string} url - URL of the PDF to fetch
+ * @returns {Promise<{blob: Blob, hash: string, originalSize: number, compressedSize: number, compressionRatio: number}>}
+ */
+export async function fetchAndProcessPdf(url) {
+  const blob = await fetchPdf(url);
+  return processPdf(blob);
+}

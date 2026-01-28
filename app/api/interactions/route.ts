@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClientFromRequest } from '@/lib/supabase/server';
 import { createClient as createServiceClient } from '@supabase/supabase-js';
 import { incrementRightQuota, incrementBookmarkQuota, getUserQuota } from '@/lib/quota';
 import { updateStreak, getUserStreak } from '@/lib/streaks';
@@ -7,7 +7,7 @@ import { updateStreak, getUserStreak } from '@/lib/streaks';
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient();
+    const supabase = await createClientFromRequest(request);
 
     // Check auth
     const { data: { user } } = await supabase.auth.getUser();
