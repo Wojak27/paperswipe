@@ -66,6 +66,14 @@ export function AnnotatedPdfViewer({
   initialHighlights = [],
   onHighlightsChange,
 }: AnnotatedPdfViewerProps) {
+  // Pending highlight type for the tip popup
+  type PendingHighlight = {
+    position: ScaledPosition;
+    content: Content;
+    type: "text" | "area";
+    removeGhostHighlight?: () => void;
+  } | null;
+
   // State
   const [highlights, setHighlights] = useState<Highlight[]>(initialHighlights);
   const [mode, setMode] = useState<AnnotationMode>("select");
@@ -77,6 +85,8 @@ export function AnnotatedPdfViewer({
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
+  const [pendingHighlight, setPendingHighlight] = useState<PendingHighlight>(null);
+  const [noteText, setNoteText] = useState("");
 
   // Refs
   const highlighterUtilsRef = useRef<PdfHighlighterUtils | null>(null);
@@ -121,7 +131,7 @@ export function AnnotatedPdfViewer({
     [highlights, updateHighlights]
   );
 
-  // Handle text selection completion
+  // Handle text selection completion - show tip popup
   const handleSelection = useCallback(
     (selection: {
       content: Content;
@@ -133,23 +143,18 @@ export function AnnotatedPdfViewer({
 
       selection.makeGhostHighlight?.();
 
-      const newHighlight: NewHighlight = {
+      setPendingHighlight({
         position: selection.position,
         content: selection.content,
         type: "text",
-        style: {
-          background: selectedColor.bg,
-        },
-        comment: { text: "", emoji: "" },
-      };
-
-      addHighlight(newHighlight);
-      selection.removeGhostHighlight?.();
+        removeGhostHighlight: selection.removeGhostHighlight,
+      });
+      setNoteText("");
     },
-    [mode, selectedColor, addHighlight]
+    [mode]
   );
 
-  // Handle area selection completion
+  // Handle area selection completion - show tip popup
   const handleAreaSelection = useCallback(
     (selection: {
       position: ScaledPosition;
@@ -159,21 +164,45 @@ export function AnnotatedPdfViewer({
     }) => {
       selection.makeGhostHighlight?.();
 
-      const newHighlight: NewHighlight = {
+      setPendingHighlight({
         position: selection.position,
         content: selection.content || { image: "" },
         type: "area",
-        style: {
-          background: selectedColor.bg,
-        },
-        comment: { text: "", emoji: "" },
-      };
-
-      addHighlight(newHighlight);
-      selection.removeGhostHighlight?.();
+        removeGhostHighlight: selection.removeGhostHighlight,
+      });
+      setNoteText("");
     },
-    [selectedColor, addHighlight]
+    []
   );
+
+  // Confirm the pending highlight with optional note
+  const confirmHighlight = useCallback(() => {
+    if (!pendingHighlight) return;
+
+    const newHighlight: NewHighlight = {
+      position: pendingHighlight.position,
+      content: pendingHighlight.content,
+      type: pendingHighlight.type,
+      style: {
+        background: selectedColor.bg,
+      },
+      comment: { text: noteText, emoji: "" },
+    };
+
+    addHighlight(newHighlight);
+    pendingHighlight.removeGhostHighlight?.();
+    setPendingHighlight(null);
+    setNoteText("");
+  }, [pendingHighlight, selectedColor, noteText, addHighlight]);
+
+  // Cancel the pending highlight
+  const cancelHighlight = useCallback(() => {
+    if (pendingHighlight) {
+      pendingHighlight.removeGhostHighlight?.();
+    }
+    setPendingHighlight(null);
+    setNoteText("");
+  }, [pendingHighlight]);
 
   // Handle freetext creation
   const handleFreetextClick = useCallback(
@@ -562,6 +591,73 @@ export function AnnotatedPdfViewer({
               </div>
             </div>
           )}
+
+          {/* Selection Tip Popup */}
+          {pendingHighlight && (
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 bg-popover border border-border rounded-lg shadow-xl p-3 w-72">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">
+                    {pendingHighlight.type === "text" ? "Add Highlight" : "Add Area Selection"}
+                  </span>
+                  <button
+                    onClick={cancelHighlight}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {pendingHighlight.type === "text" && pendingHighlight.content.text && (
+                  <div className="text-xs text-muted-foreground bg-muted/50 p-2 rounded max-h-16 overflow-y-auto">
+                    "{pendingHighlight.content.text.slice(0, 100)}
+                    {pendingHighlight.content.text.length > 100 ? "..." : ""}"
+                  </div>
+                )}
+
+                <textarea
+                  value={noteText}
+                  onChange={(e) => setNoteText(e.target.value)}
+                  placeholder="Add a note (optional)..."
+                  className="w-full h-20 text-sm p-2 border border-border rounded bg-background resize-none focus:outline-none focus:ring-2 focus:ring-primary/50"
+                  autoFocus
+                />
+
+                <div className="flex items-center justify-between">
+                  <div className="flex gap-1">
+                    {HIGHLIGHT_COLORS.map((color) => (
+                      <button
+                        key={color.name}
+                        onClick={() => setSelectedColor(color)}
+                        className={`w-5 h-5 rounded border-2 ${
+                          selectedColor.name === color.name
+                            ? "border-primary"
+                            : "border-transparent"
+                        }`}
+                        style={{ backgroundColor: color.value }}
+                        title={color.name}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={cancelHighlight}
+                      className="h-7 px-3 text-xs rounded hover:bg-muted transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={confirmHighlight}
+                      className="h-7 px-3 text-xs rounded bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           <PdfLoader
             document={pdfUrl}
             onError={(error: Error) => {
@@ -666,10 +762,16 @@ function HighlightContainer({
   const renderTip = () => {
     if (!showTip) return null;
 
+    const hasNote = highlight.comment?.text && highlight.comment.text.length > 0;
+
     return (
       <div className="absolute -top-8 left-0 z-50 bg-popover border border-border rounded shadow-lg px-2 py-1 flex items-center gap-2 text-xs whitespace-nowrap">
-        {highlight.type === "text" && highlight.content.text && (
-          <span className="max-w-[200px] truncate">{highlight.content.text}</span>
+        {hasNote ? (
+          <span className="max-w-[200px] truncate font-medium">{highlight.comment?.text}</span>
+        ) : highlight.type === "text" && highlight.content.text ? (
+          <span className="max-w-[200px] truncate text-muted-foreground">{highlight.content.text}</span>
+        ) : (
+          <span className="text-muted-foreground">No note</span>
         )}
         <button
           onClick={(e) => {
@@ -741,7 +843,14 @@ function HighlightItem({
   onClick: () => void;
   onDelete: () => void;
 }) {
+  const hasNote = highlight.comment?.text && highlight.comment.text.length > 0;
+
   const getPreviewText = () => {
+    // Show the note if it exists
+    if (hasNote) {
+      const noteText = highlight.comment!.text;
+      return noteText.slice(0, 50) + (noteText.length > 50 ? "..." : "");
+    }
     if (highlight.type === "text" && highlight.content.text) {
       return highlight.content.text.slice(0, 50) + (highlight.content.text.length > 50 ? "..." : "");
     }
@@ -750,12 +859,6 @@ function HighlightItem({
     }
     if (highlight.type === "area") {
       return "Area selection";
-    }
-    if (highlight.type === "drawing") {
-      return "Freehand drawing";
-    }
-    if (highlight.type === "image") {
-      return "Image/Signature";
     }
     return "Annotation";
   };
@@ -770,13 +873,25 @@ function HighlightItem({
       }`}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-foreground flex-1 line-clamp-2">{getPreviewText()}</p>
+        <div className="flex-1 min-w-0">
+          {hasNote && (
+            <p className="text-foreground font-medium line-clamp-2">{getPreviewText()}</p>
+          )}
+          {!hasNote && (
+            <p className="text-foreground line-clamp-2">{getPreviewText()}</p>
+          )}
+          {hasNote && highlight.type === "text" && highlight.content.text && (
+            <p className="text-muted-foreground line-clamp-1 mt-0.5">
+              "{highlight.content.text.slice(0, 30)}..."
+            </p>
+          )}
+        </div>
         <button
           onClick={(e) => {
             e.stopPropagation();
             onDelete();
           }}
-          className="opacity-0 group-hover:opacity-100 text-destructive hover:text-destructive/80 transition-opacity"
+          className="opacity-0 group-hover:opacity-100 text-destructive hover:text-destructive/80 transition-opacity flex-shrink-0"
         >
           <X className="h-3 w-3" />
         </button>
