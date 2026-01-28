@@ -84,7 +84,7 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
   const workId = paper.id?.replace(/^https:\/\/openalex\.org\//, "") || "";
 
   // Check for existing uploaded PDF
-  const { existingPdfUrl } = useWorkPdfUpload(workId);
+  const { existingPdfUrl, isCheckingUpload } = useWorkPdfUpload(workId);
 
   // Check for approved sources
   const {
@@ -101,10 +101,19 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
     }
   }, [existingPdfUrl, uploadedPdfUrl]);
 
-  // Auto-load PDF if there's an approved source
+  // Auto-load PDF with priority: user-uploaded first, then approved/open source
   useEffect(() => {
-    if (!loadingApproved && primarySource && !activePdfUrl) {
-      // We have an approved source - auto-load it
+    if (activePdfUrl) return; // Already have an active PDF
+
+    // Priority 1: User-uploaded PDF
+    if (uploadedPdfUrl) {
+      setActivePdfUrl(uploadedPdfUrl);
+      setIsLoading(true);
+      return;
+    }
+
+    // Priority 2: Approved open source (only after we've finished checking for user uploads)
+    if (!isCheckingUpload && !loadingApproved && primarySource) {
       setActivePdfUrl(primarySource.pdf_url);
       setIsLoading(true);
       setSourceStatuses((prev) => ({
@@ -112,15 +121,7 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
         [primarySource.pdf_url]: "working",
       }));
     }
-  }, [loadingApproved, primarySource, activePdfUrl]);
-
-  // Also auto-load if there's an uploaded PDF
-  useEffect(() => {
-    if (uploadedPdfUrl && !activePdfUrl && !primarySource) {
-      setActivePdfUrl(uploadedPdfUrl);
-      setIsLoading(true);
-    }
-  }, [uploadedPdfUrl, activePdfUrl, primarySource]);
+  }, [isCheckingUpload, loadingApproved, primarySource, activePdfUrl, uploadedPdfUrl]);
 
   // Reset states when paper changes
   useEffect(() => {

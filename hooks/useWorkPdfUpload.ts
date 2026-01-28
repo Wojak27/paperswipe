@@ -35,6 +35,7 @@ interface UseWorkPdfUploadResult {
   canUploadReason?: string;
   existingPdfUrl?: string;
   hasOwnUpload: boolean;
+  isCheckingUpload: boolean;
   upload: (file: File) => Promise<void>;
   removeUpload: () => Promise<boolean>;
   reset: () => void;
@@ -64,6 +65,7 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
   const [canUploadReason, setCanUploadReason] = useState<string | undefined>();
   const [existingPdfUrl, setExistingPdfUrl] = useState<string | undefined>();
   const [hasOwnUpload, setHasOwnUpload] = useState(false);
+  const [isCheckingUpload, setIsCheckingUpload] = useState(true);
 
   // Extract short ID
   const shortId = workId.replace(/^https:\/\/openalex\.org\//, '');
@@ -89,6 +91,7 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
 
   // Check if user has their own upload
   const checkOwnUpload = useCallback(async () => {
+    setIsCheckingUpload(true);
     try {
       const response = await fetch(`/api/works/${shortId}/uploaded-pdf`);
       const data = await response.json();
@@ -99,6 +102,8 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
     } catch (error) {
       console.error('Error checking own upload:', error);
       setHasOwnUpload(false);
+    } finally {
+      setIsCheckingUpload(false);
     }
   }, [shortId]);
 
@@ -217,6 +222,7 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
     canUploadReason,
     existingPdfUrl,
     hasOwnUpload,
+    isCheckingUpload,
     upload,
     removeUpload,
     reset,
