@@ -779,7 +779,10 @@ function SelectionTip({
 
   if (showNoteInput) {
     return (
-      <div className="bg-popover border border-border rounded-lg shadow-xl p-3 w-72">
+      <div
+        className="bg-popover border border-border rounded-lg shadow-xl p-3 w-72"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium">Add Highlight</span>
@@ -811,7 +814,11 @@ function SelectionTip({
               {HIGHLIGHT_COLORS.map((color) => (
                 <button
                   key={color.name}
-                  onClick={() => setSelectedColor(color)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setSelectedColor(color);
+                  }}
                   className={`w-5 h-5 rounded border-2 ${
                     selectedColor.name === color.name
                       ? "border-primary"
@@ -843,13 +850,20 @@ function SelectionTip({
   }
 
   return (
-    <div className="bg-popover border border-border rounded-lg shadow-xl p-2 flex items-center gap-2">
+    <div
+      className="bg-popover border border-border rounded-lg shadow-xl p-2 flex items-center gap-2"
+      onMouseDown={(e) => e.stopPropagation()}
+    >
       {/* Color options */}
       <div className="flex gap-1">
         {HIGHLIGHT_COLORS.map((color) => (
           <button
             key={color.name}
-            onClick={() => setSelectedColor(color)}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setSelectedColor(color);
+            }}
             className={`w-5 h-5 rounded border-2 transition-transform hover:scale-110 ${
               selectedColor.name === color.name
                 ? "border-primary"
