@@ -307,12 +307,15 @@ export default function SavedPapersView({
   }, []);
 
   // Handle no PDF available - keep skeleton visible with message
+  // Only set if the info matches the currently selected paper
   const handleNoPdf = useCallback((info: NoPdfInfo) => {
-    setIsPdfLoading(false);
-    setNoPdfInfo(info);
-    // Keep skeleton visible but stop hiding animation
-    setIsSkeletonHiding(false);
-  }, []);
+    if (selectedPaper && selectedPaper.id === info.id) {
+      setIsPdfLoading(false);
+      setNoPdfInfo(info);
+      // Keep skeleton visible but stop hiding animation
+      setIsSkeletonHiding(false);
+    }
+  }, [selectedPaper]);
 
   const handleAddToProject = (paper: UserSavedDBPaper) => {
     setSelectedPaper(paper);

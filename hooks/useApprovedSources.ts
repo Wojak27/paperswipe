@@ -35,6 +35,13 @@ export function useApprovedSources(workId: string): UseApprovedSourcesResult {
   // Extract short ID
   const shortId = workId.replace(/^https:\/\/openalex\.org\//, '');
 
+  // Reset loading state immediately when workId changes
+  useEffect(() => {
+    setIsLoading(true);
+    setSources([]);
+    setTestStats({});
+  }, [shortId]);
+
   // Fetch approved sources
   const fetchSources = useCallback(async () => {
     if (!shortId) {

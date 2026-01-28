@@ -58,7 +58,9 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
   const [testingUrl, setTestingUrl] = useState<string | null>(null);
   // Track if we're loading the PDF
   const [isLoading, setIsLoading] = useState(false);
-  
+  // Track if we've completed checking sources for the current paper
+  const [hasCheckedSources, setHasCheckedSources] = useState(false);
+
   // Get the work ID
   const workId = paper.id?.replace(/^https:\/\/openalex\.org\//, "") || "";
 
@@ -109,7 +111,15 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
     setTestingUrl(null);
     setIsLoading(false);
     setRetryCount(0);
+    setHasCheckedSources(false);
   }, [paper.id]);
+
+  // Mark that we've completed checking sources for this paper
+  useEffect(() => {
+    if (!loadingApproved) {
+      setHasCheckedSources(true);
+    }
+  }, [loadingApproved]);
 
   // Call onPdfLoaded when showing metadata view (no PDF loading needed)
   useEffect(() => {
@@ -120,15 +130,20 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
   }, [showPdf, onPdfLoaded, paper.id]);
 
   // Call onNoPdf when we know there's no PDF available
+  // Only call after we've completed checking sources for this paper (hasCheckedSources)
+  // Use a small delay to ensure auto-load effects have had a chance to set activePdfUrl
   useEffect(() => {
-    if (showPdf && !loadingApproved && !activePdfUrl && !uploadedPdfUrl && !primarySource) {
-      onNoPdf?.({
-        title: paper.title,
-        locations: paper.locations,
-        id: paper.id,
-      });
+    if (showPdf && hasCheckedSources && !loadingApproved && !activePdfUrl && !uploadedPdfUrl && !primarySource) {
+      const timeoutId = setTimeout(() => {
+        onNoPdf?.({
+          title: paper.title,
+          locations: paper.locations,
+          id: paper.id,
+        });
+      }, 100);
+      return () => clearTimeout(timeoutId);
     }
-  }, [showPdf, loadingApproved, activePdfUrl, uploadedPdfUrl, primarySource, paper.title, paper.locations, paper.id, onNoPdf]);
+  }, [showPdf, hasCheckedSources, loadingApproved, activePdfUrl, uploadedPdfUrl, primarySource, paper.title, paper.locations, paper.id, onNoPdf]);
 
   const handleLoadSuccess = useCallback(() => {
     setIsLoading(false);

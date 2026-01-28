@@ -355,11 +355,17 @@ export default function ProjectDetailContent({
   }, []);
 
   // Handle no PDF available - keep skeleton visible with message
+  // Only set if the info matches the currently selected paper
   const handleNoPdf = useCallback((info: NoPdfInfo) => {
-    setIsPdfLoading(false);
-    setNoPdfInfo(info);
-    // Keep skeleton visible but stop hiding animation
-    setIsSkeletonHiding(false);
+    setSelectedPaperState((currentPaper) => {
+      if (currentPaper && currentPaper.id === info.id) {
+        setIsPdfLoading(false);
+        setNoPdfInfo(info);
+        // Keep skeleton visible but stop hiding animation
+        setIsSkeletonHiding(false);
+      }
+      return currentPaper;
+    });
   }, []);
   const [selectedExternalCitation, setSelectedExternalCitation] = useState<
     string | null
