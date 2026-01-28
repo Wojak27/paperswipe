@@ -209,7 +209,7 @@ export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
     <div className="h-full flex flex-col overflow-hidden">
       {/* PDF viewer */}
       <div className="flex-1 overflow-y-auto p-4 bg-muted/20">
-        <div className="flex flex-col items-center max-w-4xl mx-auto">
+        <div className="flex flex-col items-center max-w-4xl mx-auto h-full">
           {/* Collapsed metadata toggle */}
           {!showMetadata && (
             <Button

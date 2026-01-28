@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useCallback, useMemo } from "react";
+import { useRef, useState, useCallback, useMemo, useEffect } from "react";
 import * as pdfjsLib from "pdfjs-dist";
 import {
   PdfLoader,
@@ -99,9 +99,13 @@ export function AnnotatedPdfViewer({
   const [isExporting, setIsExporting] = useState(false);
   const [scrolledToHighlightId, setScrolledToHighlightId] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
+  const [singlePageMode, setSinglePageMode] = useState(false);
 
   // Refs
   const highlighterUtilsRef = useRef<PdfHighlighterUtils | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   // Update highlights and notify parent
   const updateHighlights = useCallback(
@@ -300,6 +304,63 @@ export function AnnotatedPdfViewer({
     }
   }, [updateHighlights]);
 
+  // Navigate to a specific page
+  const goToPage = useCallback((pageNumber: number) => {
+    if (pageNumber < 1 || pageNumber > totalPages) return;
+    setCurrentPage(pageNumber);
+
+    // Scroll to the page in the PDF viewer
+    if (containerRef.current) {
+      const pageElement = containerRef.current.querySelector(
+        `[data-page-number="${pageNumber}"], .page[data-page-number="${pageNumber}"]`
+      ) as HTMLElement;
+      if (pageElement) {
+        pageElement.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+  }, [totalPages]);
+
+  // Track current page based on scroll position
+  useEffect(() => {
+    if (!containerRef.current || totalPages === 0) return;
+
+    const container = containerRef.current;
+
+    const handleScroll = () => {
+      const pages = container.querySelectorAll('[data-page-number], .page');
+      if (pages.length === 0) return;
+
+      let closestPage = 1;
+      let closestDistance = Infinity;
+
+      pages.forEach((page) => {
+        const rect = page.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        const distance = Math.abs(rect.top - containerRect.top);
+
+        if (distance < closestDistance) {
+          closestDistance = distance;
+          const pageNum = parseInt(page.getAttribute('data-page-number') || '1', 10);
+          if (!isNaN(pageNum)) {
+            closestPage = pageNum;
+          }
+        }
+      });
+
+      if (closestPage !== currentPage) {
+        setCurrentPage(closestPage);
+      }
+    };
+
+    // Find the scrollable element (might be nested)
+    const scrollContainer = container.querySelector('.PdfHighlighter') || container;
+    scrollContainer.addEventListener('scroll', handleScroll);
+
+    return () => {
+      scrollContainer.removeEventListener('scroll', handleScroll);
+    };
+  }, [totalPages, currentPage]);
+
   // Group highlights by type for sidebar
   const groupedHighlights = useMemo(() => {
     return {
@@ -312,10 +373,10 @@ export function AnnotatedPdfViewer({
   }, [highlights]);
 
   return (
-    <div className="flex h-full w-full bg-background">
+    <div className="flex h-full w-full bg-background min-h-0 overflow-hidden">
       {/* Sidebar */}
       {showSidebar && (
-        <div className="w-72 border-r border-border bg-muted/30 flex flex-col overflow-hidden">
+        <div className="w-72 border-r border-border bg-muted/30 flex flex-col overflow-hidden min-h-0 flex-shrink-0">
           {/* Sidebar Header */}
           <div className="p-3 border-b border-border flex items-center justify-between">
             <h3 className="font-semibold text-sm">Annotations</h3>
@@ -471,7 +532,7 @@ export function AnnotatedPdfViewer({
       )}
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 flex flex-col overflow-hidden min-h-0 min-w-0">
         {/* Toolbar */}
         <div className="border-b border-border bg-muted/30 p-2 flex items-center gap-2 flex-wrap">
           {/* Sidebar Toggle */}
@@ -602,6 +663,37 @@ export function AnnotatedPdfViewer({
             )}
           </div>
 
+          <div className="w-px h-6 bg-border" />
+
+          {/* Page Navigation */}
+          {totalPages > 0 && (
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => goToPage(currentPage - 1)}
+                disabled={currentPage <= 1}
+                className="h-8 w-8 p-0"
+                title="Previous page"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <span className="text-xs text-muted-foreground min-w-[60px] text-center">
+                {currentPage} / {totalPages}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => goToPage(currentPage + 1)}
+                disabled={currentPage >= totalPages}
+                className="h-8 w-8 p-0"
+                title="Next page"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
+
           <div className="flex-1" />
 
           {/* Mode indicator */}
@@ -611,7 +703,7 @@ export function AnnotatedPdfViewer({
         </div>
 
         {/* PDF Viewer */}
-        <div className="flex-1 overflow-hidden relative">
+        <div className="flex-1 overflow-hidden relative min-h-0 h-full" ref={containerRef}>
           {pdfError && (
             <div className="absolute inset-0 flex items-center justify-center bg-background z-10">
               <div className="text-center p-4">
@@ -627,7 +719,12 @@ export function AnnotatedPdfViewer({
               setPdfError(error?.message || "Unknown error loading PDF");
             }}
           >
-            {(pdfDocument) => (
+            {(pdfDocument) => {
+              // Get total pages from the PDF document
+              if (pdfDocument.numPages !== totalPages) {
+                setTotalPages(pdfDocument.numPages);
+              }
+              return (
               <PdfHighlighter
                 pdfDocument={pdfDocument}
                 highlights={highlights}
@@ -656,7 +753,8 @@ export function AnnotatedPdfViewer({
                   scrolledToId={scrolledToHighlightId}
                 />
               </PdfHighlighter>
-            )}
+              );
+            }}
           </PdfLoader>
         </div>
       </div>
