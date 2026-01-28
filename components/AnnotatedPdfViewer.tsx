@@ -94,6 +94,13 @@ export function AnnotatedPdfViewer({
   // Refs
   const highlighterUtilsRef = useRef<PdfHighlighterUtils | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const selectedColorRef = useRef(selectedColor);
+
+  // Keep ref in sync with state
+  useEffect(() => {
+    selectedColorRef.current = selectedColor;
+  }, [selectedColor]);
+
 
   // Update highlights and notify parent
   const updateHighlights = useCallback(
@@ -194,12 +201,15 @@ export function AnnotatedPdfViewer({
   const quickHighlight = useCallback(() => {
     if (!pendingHighlight) return;
 
+    // Use ref to get the most current color value
+    const currentColor = selectedColorRef.current;
+
     const newHighlight: NewHighlight = {
       position: pendingHighlight.position,
       content: pendingHighlight.content,
       type: pendingHighlight.type,
       style: {
-        background: selectedColor.bg,
+        background: currentColor.bg,
       },
       comment: { text: "", emoji: "" },
     };
@@ -207,7 +217,7 @@ export function AnnotatedPdfViewer({
     addHighlight(newHighlight);
     pendingHighlight.removeGhostHighlight?.();
     setPendingHighlight(null);
-  }, [pendingHighlight, selectedColor, addHighlight]);
+  }, [pendingHighlight, addHighlight]);
 
   // Show note input for pending highlight
   const showNoteInput = useCallback(() => {
@@ -222,12 +232,15 @@ export function AnnotatedPdfViewer({
   const confirmHighlight = useCallback(() => {
     if (!pendingHighlight) return;
 
+    // Use ref to get the most current color value
+    const currentColor = selectedColorRef.current;
+
     const newHighlight: NewHighlight = {
       position: pendingHighlight.position,
       content: pendingHighlight.content,
       type: pendingHighlight.type,
       style: {
-        background: selectedColor.bg,
+        background: currentColor.bg,
       },
       comment: { text: noteText, emoji: "" },
     };
@@ -236,7 +249,7 @@ export function AnnotatedPdfViewer({
     pendingHighlight.removeGhostHighlight?.();
     setPendingHighlight(null);
     setNoteText("");
-  }, [pendingHighlight, selectedColor, noteText, addHighlight]);
+  }, [pendingHighlight, noteText, addHighlight]);
 
   // Cancel the pending highlight
   const cancelHighlight = useCallback(() => {
@@ -246,6 +259,25 @@ export function AnnotatedPdfViewer({
     setPendingHighlight(null);
     setNoteText("");
   }, [pendingHighlight]);
+
+  // Handle escape key to cancel pending highlight
+  useEffect(() => {
+    if (!pendingHighlight) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        cancelHighlight();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [pendingHighlight, cancelHighlight]);
 
   // Handle freetext creation
   const handleFreetextClick = useCallback(
@@ -646,6 +678,25 @@ export function AnnotatedPdfViewer({
             </div>
           )}
 
+          {/* Backdrop to prevent clicks from dismissing selection */}
+          {pendingHighlight && (
+            <div
+              className="absolute inset-0 z-20"
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+              }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+              }}
+              onMouseUp={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+              }}
+            />
+          )}
+
           {/* Selection Tip Popup */}
           {pendingHighlight && !pendingHighlight.showNoteInput && (
             <div
@@ -655,13 +706,20 @@ export function AnnotatedPdfViewer({
                 left: pendingHighlight.tipPosition?.left ?? 200,
                 transform: 'translate(-50%, -100%)',
               }}
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onMouseUp={(e) => e.stopPropagation()}
             >
               {/* Color options */}
               <div className="flex gap-1">
                 {HIGHLIGHT_COLORS.map((color) => (
                   <button
                     key={color.name}
-                    onClick={() => setSelectedColor(color)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      setSelectedColor(color);
+                    }}
                     className={`w-5 h-5 rounded border-2 ${
                       selectedColor.name === color.name
                         ? "border-primary"
@@ -711,6 +769,9 @@ export function AnnotatedPdfViewer({
                 left: pendingHighlight.tipPosition?.left ?? 200,
                 transform: 'translate(-50%, -100%)',
               }}
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onMouseUp={(e) => e.stopPropagation()}
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -738,6 +799,8 @@ export function AnnotatedPdfViewer({
                   placeholder="Add a note..."
                   className="w-full h-20 text-sm p-2 border border-border rounded bg-background resize-none focus:outline-none focus:ring-2 focus:ring-primary/50"
                   autoFocus
+                  onClick={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
                 />
 
                 <div className="flex items-center justify-between">
@@ -745,7 +808,11 @@ export function AnnotatedPdfViewer({
                     {HIGHLIGHT_COLORS.map((color) => (
                       <button
                         key={color.name}
-                        onClick={() => setSelectedColor(color)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          e.preventDefault();
+                          setSelectedColor(color);
+                        }}
                         className={`w-5 h-5 rounded border-2 ${
                           selectedColor.name === color.name
                             ? "border-primary"
