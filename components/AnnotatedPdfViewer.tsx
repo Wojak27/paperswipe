@@ -14,11 +14,33 @@ import {
   PdfHighlighterUtils,
   exportPdf,
   type Highlight,
-  type NewHighlight,
   type ScaledPosition,
   type Content,
   type Tip,
 } from "react-pdf-highlighter-plus";
+
+// Extended Highlight type with style and comment properties used in this app
+type ExtendedHighlight = Highlight & {
+  style?: {
+    background?: string;
+    color?: string;
+    fontSize?: string;
+  };
+  comment?: {
+    text: string;
+    emoji: string;
+  };
+};
+
+// NewHighlight is an ExtendedHighlight without an id (before assignment)
+type NewHighlight = Omit<ExtendedHighlight, "id">;
+
+// Local type for PDF outline nodes (not exported from pdfjs-dist)
+interface PdfOutlineNode {
+  title: string;
+  dest: string | unknown[] | null;
+  items?: PdfOutlineNode[];
+}
 import "pdfjs-dist/web/pdf_viewer.css";
 import "react-pdf-highlighter-plus/style/style.css";
 
@@ -81,9 +103,11 @@ const HIGHLIGHT_COLORS = [
 
 interface AnnotatedPdfViewerProps {
   pdfUrl: string;
+  workId?: string; // Required for annotation persistence (e.g., "W1234567890")
+  projectId?: string; // Optional project ID for project-specific annotations
   onLoadSuccess?: () => void;
-  initialHighlights?: Highlight[];
-  onHighlightsChange?: (highlights: Highlight[]) => void;
+  initialHighlights?: ExtendedHighlight[];
+  onHighlightsChange?: (highlights: ExtendedHighlight[]) => void;
 }
 
 // Generate unique ID for highlights
@@ -92,12 +116,17 @@ const generateId = () =>
 
 export function AnnotatedPdfViewer({
   pdfUrl,
+  workId,
+  projectId,
   onLoadSuccess,
   initialHighlights = [],
   onHighlightsChange,
 }: AnnotatedPdfViewerProps) {
   // State
-  const [highlights, setHighlights] = useState<Highlight[]>(initialHighlights);
+  const [highlights, setHighlights] = useState<ExtendedHighlight[]>(initialHighlights);
+  const [isLoadingAnnotations, setIsLoadingAnnotations] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [hasLoadedFromDb, setHasLoadedFromDb] = useState(false);
   const [mode, setMode] = useState<AnnotationMode>("select");
   const [selectedColor, setSelectedColor] = useState(HIGHLIGHT_COLORS[0]);
   const [showSidebar, setShowSidebar] = useState(false);
@@ -118,10 +147,99 @@ export function AnnotatedPdfViewer({
   const highlighterUtilsRef = useRef<PdfHighlighterUtils | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pdfDocumentRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
+  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const lastSavedHighlightsRef = useRef<string>("");
+
+  // Load annotations from database on mount
+  useEffect(() => {
+    if (!workId) return;
+
+    const loadAnnotations = async () => {
+      setIsLoadingAnnotations(true);
+      try {
+        const url = projectId
+          ? `/api/works/${workId}/annotations?projectId=${projectId}`
+          : `/api/works/${workId}/annotations`;
+
+        const response = await fetch(url);
+        if (response.ok) {
+          const data = await response.json();
+          if (data.annotations && data.annotations.length > 0) {
+            // Convert API format back to ExtendedHighlight format
+            const loadedHighlights: ExtendedHighlight[] = data.annotations.map(
+              (ann: { annotation_data: ExtendedHighlight }) => ann.annotation_data
+            );
+            setHighlights(loadedHighlights);
+            lastSavedHighlightsRef.current = JSON.stringify(loadedHighlights);
+          }
+        }
+      } catch (error) {
+        console.error("Failed to load annotations:", error);
+      } finally {
+        setIsLoadingAnnotations(false);
+        setHasLoadedFromDb(true);
+      }
+    };
+
+    loadAnnotations();
+  }, [workId, projectId]);
+
+  // Auto-save annotations with debounce
+  useEffect(() => {
+    if (!workId || !hasLoadedFromDb) return;
+
+    // Check if highlights actually changed
+    const currentHighlightsJson = JSON.stringify(highlights);
+    if (currentHighlightsJson === lastSavedHighlightsRef.current) return;
+
+    // Clear existing timeout
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+    }
+
+    // Debounce save by 1 second
+    saveTimeoutRef.current = setTimeout(async () => {
+      setIsSaving(true);
+      try {
+        // Convert highlights to API format
+        const annotations = highlights.map((h) => ({
+          annotation_data: h,
+          page_number: h.position?.boundingRect?.pageNumber ?? null,
+          annotation_type: h.type || "text",
+        }));
+
+        const response = await fetch(`/api/works/${workId}/annotations`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            annotations,
+            project_id: projectId || null,
+          }),
+        });
+
+        if (response.ok) {
+          lastSavedHighlightsRef.current = currentHighlightsJson;
+        } else {
+          console.error("Failed to save annotations:", await response.text());
+        }
+      } catch (error) {
+        console.error("Failed to save annotations:", error);
+      } finally {
+        setIsSaving(false);
+      }
+    }, 1000);
+
+    // Cleanup timeout on unmount
+    return () => {
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current);
+      }
+    };
+  }, [workId, projectId, highlights, hasLoadedFromDb]);
 
   // Update highlights and notify parent
   const updateHighlights = useCallback(
-    (newHighlights: Highlight[]) => {
+    (newHighlights: ExtendedHighlight[]) => {
       setHighlights(newHighlights);
       onHighlightsChange?.(newHighlights);
     },
@@ -131,7 +249,7 @@ export function AnnotatedPdfViewer({
   // Add a new highlight
   const addHighlight = useCallback(
     (highlight: NewHighlight) => {
-      const newHighlight: Highlight = {
+      const newHighlight: ExtendedHighlight = {
         ...highlight,
         id: generateId(),
       };
@@ -142,7 +260,7 @@ export function AnnotatedPdfViewer({
 
   // Update an existing highlight
   const updateHighlight = useCallback(
-    (id: string, updates: Partial<Highlight>) => {
+    (id: string, updates: Partial<ExtendedHighlight>) => {
       updateHighlights(
         highlights.map((h) => (h.id === id ? { ...h, ...updates } : h)),
       );
@@ -192,7 +310,7 @@ export function AnnotatedPdfViewer({
         },
       });
 
-      const blob = new Blob([pdfBytes], { type: "application/pdf" });
+      const blob = new Blob([new Uint8Array(pdfBytes)], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -221,7 +339,7 @@ export function AnnotatedPdfViewer({
 
       setScrolledToHighlightId(highlightId);
       try {
-        highlighterUtilsRef.current?.scrollToHighlight(highlightId);
+        highlighterUtilsRef.current?.scrollToHighlight(highlight);
       } catch (error) {
         console.warn("Failed to scroll to highlight:", error);
       }
@@ -323,7 +441,7 @@ export function AnnotatedPdfViewer({
       }
 
       const flattenOutline = async (
-        items: pdfjsLib.OutlineNode[],
+        items: PdfOutlineNode[],
         level: number = 0
       ): Promise<Array<{ title: string; pageNumber: number; level: number }>> => {
         const result: Array<{ title: string; pageNumber: number; level: number }> = [];
@@ -745,6 +863,14 @@ export function AnnotatedPdfViewer({
           {/* Spacer to push zoom to right */}
           <div className="flex-1" />
 
+          {/* Saving indicator */}
+          {workId && (isSaving || isLoadingAnnotations) && (
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <div className="animate-spin h-3 w-3 border-2 border-primary border-t-transparent rounded-full" />
+              <span>{isLoadingAnnotations ? "Loading..." : "Saving..."}</span>
+            </div>
+          )}
+
           {/* Zoom Controls - Right aligned */}
           <div className="flex items-center gap-1">
             <Button
@@ -1101,8 +1227,8 @@ function HighlightPopup({
   onUpdate,
   onDelete,
 }: {
-  highlight: Highlight;
-  onUpdate: (id: string, updates: Partial<Highlight>) => void;
+  highlight: ExtendedHighlight;
+  onUpdate: (id: string, updates: Partial<ExtendedHighlight>) => void;
   onDelete: (id: string) => void;
 }) {
   const { setTip } = usePdfHighlighterContext();
@@ -1167,7 +1293,7 @@ function HighlightPopup({
             {highlight.comment?.text}
           </p>
         )}
-        {highlight.type === "text" && highlight.content.text && (
+        {highlight.type === "text" && highlight.content?.text && (
           <p
             className={`text-muted-foreground line-clamp-2 ${hasNote ? "mt-1 text-[10px]" : ""}`}
           >
@@ -1188,30 +1314,49 @@ function HighlightContainer({
   onDelete,
   scrolledToId,
 }: {
-  onUpdate: (id: string, updates: Partial<Highlight>) => void;
+  onUpdate: (id: string, updates: Partial<ExtendedHighlight>) => void;
   onDelete: (id: string) => void;
   scrolledToId: string | null;
 }) {
-  const { highlight, isScrolledTo } = useHighlightContainerContext();
+  const { highlight: baseHighlight, isScrolledTo } = useHighlightContainerContext();
+  // Cast to ExtendedHighlight since we store extended data in annotation_data
+  const highlight = baseHighlight as unknown as ExtendedHighlight;
 
   const isActive = isScrolledTo || highlight.id === scrolledToId;
 
-  const handlePositionChange = (position: ScaledPosition) => {
-    onUpdate(highlight.id, { position });
+  // Handler for AreaHighlight onChange - converts LTWHP to ScaledPosition
+  const handleAreaChange = (rect: { left: number; top: number; width: number; height: number; pageNumber: number }) => {
+    const newBoundingRect = {
+      x1: rect.left,
+      y1: rect.top,
+      x2: rect.left + rect.width,
+      y2: rect.top + rect.height,
+      width: rect.width,
+      height: rect.height,
+      pageNumber: rect.pageNumber,
+    };
+    onUpdate(highlight.id, {
+      position: {
+        ...highlight.position,
+        boundingRect: newBoundingRect,
+      },
+    });
   };
 
   const handleTextChange = (text: string) => {
     onUpdate(highlight.id, { content: { ...highlight.content, text } });
   };
 
+  // Use baseHighlight for library component props (expects ViewportHighlight)
   const commonProps = {
-    highlight,
+    highlight: baseHighlight,
     isScrolledTo: isActive,
   };
 
   // Create tip for text and area highlights
+  // Use baseHighlight.position for Tip (ViewportPosition type)
   const highlightTip: Tip = {
-    position: highlight.position,
+    position: baseHighlight.position,
     content: (
       <HighlightPopup
         highlight={highlight}
@@ -1240,7 +1385,7 @@ function HighlightContainer({
         <MonitoredHighlightContainer highlightTip={highlightTip}>
           <AreaHighlight
             {...commonProps}
-            onChange={handlePositionChange}
+            onChange={handleAreaChange}
             style={{
               background:
                 highlight.style?.background || "rgba(255, 226, 143, 0.4)",
@@ -1253,7 +1398,7 @@ function HighlightContainer({
       return (
         <FreetextHighlight
           {...commonProps}
-          onChange={handlePositionChange}
+          onChange={handleAreaChange}
           onTextChange={handleTextChange}
           color={highlight.style?.color || "#333333"}
           backgroundColor={highlight.style?.background || "#ffffc8"}
@@ -1273,7 +1418,7 @@ function HighlightItem({
   onClick,
   onDelete,
 }: {
-  highlight: Highlight;
+  highlight: ExtendedHighlight;
   isActive: boolean;
   onClick: () => void;
   onDelete: () => void;
@@ -1286,13 +1431,13 @@ function HighlightItem({
       const noteText = highlight.comment!.text;
       return noteText.slice(0, 50) + (noteText.length > 50 ? "..." : "");
     }
-    if (highlight.type === "text" && highlight.content.text) {
+    if (highlight.type === "text" && highlight.content?.text) {
       return (
         highlight.content.text.slice(0, 50) +
         (highlight.content.text.length > 50 ? "..." : "")
       );
     }
-    if (highlight.type === "freetext" && highlight.content.text) {
+    if (highlight.type === "freetext" && highlight.content?.text) {
       return (
         highlight.content.text.slice(0, 50) +
         (highlight.content.text.length > 50 ? "..." : "")
@@ -1323,7 +1468,7 @@ function HighlightItem({
           {!hasNote && (
             <p className="text-foreground line-clamp-2">{getPreviewText()}</p>
           )}
-          {hasNote && highlight.type === "text" && highlight.content.text && (
+          {hasNote && highlight.type === "text" && highlight.content?.text && (
             <p className="text-muted-foreground line-clamp-1 mt-0.5">
               "{highlight.content.text.slice(0, 30)}..."
             </p>
@@ -1340,7 +1485,7 @@ function HighlightItem({
         </button>
       </div>
       <div className="flex items-center gap-2 mt-1 text-muted-foreground">
-        <span>Page {highlight.position.pageNumber}</span>
+        <span>Page {highlight.position.boundingRect?.pageNumber}</span>
         {highlight.style?.background && (
           <div
             className="w-3 h-3 rounded"

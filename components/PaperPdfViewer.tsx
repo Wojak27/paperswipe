@@ -36,7 +36,7 @@ interface PaperPdfViewerProps {
 // Track PDF source testing status
 type SourceStatus = "untested" | "testing" | "working" | "failed";
 
-export default function PaperPdfViewer({ paper, showPdf = true }: PaperPdfViewerProps) {
+export default function PaperPdfViewer({ paper, showPdf = true, projectId }: PaperPdfViewerProps) {
   const [uploadedPdfUrl, setUploadedPdfUrl] = useState<string | null>(null);
 
   // Track which PDF URL is currently active in the viewer
@@ -583,6 +583,8 @@ export default function PaperPdfViewer({ paper, showPdf = true }: PaperPdfViewer
                 <AnnotatedPdfViewer
                   key={`${paper.id}-${retryCount}-${activePdfUrl || ""}`}
                   pdfUrl={activePdfUrl || ""}
+                  workId={workId}
+                  projectId={projectId}
                   onLoadSuccess={() => setIsLoading(false)}
                 />
               </>
