@@ -16,6 +16,7 @@ import {
 import PaperPdfViewer from './PaperPdfViewer';
 import PaperMetadataView from './PaperMetadataView';
 import { useLayoutPreference } from '@/hooks/useLayoutPreference';
+import { usePdfVisibility } from '@/hooks/usePdfVisibility';
 import { useProjectSelection } from '@/hooks/useProjectSelection';
 import { PDFCacheProvider } from '@/lib/pdfCache';
 import PaperList from './PaperList';
@@ -29,6 +30,7 @@ import { DBPaper } from '@/lib/papers';
 import { UserSavedDBPaper } from './HotPapersList';
 import ConfirmDeleteDialog from './ConfirmDeleteDialog';
 import MetadataDrawer from './MetadataDrawer';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 
 interface ProjectPaper extends DBPaper {
   added_at?: string;
@@ -135,6 +137,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers,
   const [metadataDrawerOpen, setMetadataDrawerOpen] = useState(false);
   const [drawerPaper, setDrawerPaper] = useState<UserSavedDBPaper | null>(null);
   const { layout, swapLayout } = useLayoutPreference();
+  const { showPdf, togglePdf } = usePdfVisibility();
   const { showToast } = useToast();
   const { setQuota } = useQuotaStore();
 
@@ -378,10 +381,10 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers,
     // Show PDF viewer for project papers
     return (
       <PDFCacheProvider>
-        <PaperPdfViewer paper={selectedPaper} projectId={projectId} enableAnnotations />
+        <PaperPdfViewer paper={selectedPaper} projectId={projectId} enableAnnotations showPdf={showPdf} />
       </PDFCacheProvider>
     );
-  }, [selectedExternalCitation, selectedPaper, projectId, papers, handlePaperAdded, setSelectedPaper]);
+  }, [selectedExternalCitation, selectedPaper, projectId, papers, handlePaperAdded, setSelectedPaper, showPdf]);
 
   // Left panel with integrated controls (as JSX variable to avoid remounting)
   const leftPanelContent = (
@@ -603,6 +606,39 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers,
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {/* PDF visibility toggle */}
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <label
+                  className="flex items-center gap-2 cursor-pointer select-none"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    togglePdf();
+                  }}
+                >
+                  <span className="text-xs text-muted-foreground">
+                    Always show PDF
+                  </span>
+                  <div className="relative inline-block w-11 h-6">
+                    <div
+                      className={`w-full h-full rounded-full transition-colors ${
+                        showPdf ? 'bg-primary' : 'bg-slate-200 dark:bg-slate-700'
+                      }`}
+                    ></div>
+                    <div
+                      className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-slate-100 rounded-full shadow-sm transition-transform ${
+                        showPdf ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    ></div>
+                  </div>
+                </label>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="max-w-[250px]">
+                <p>When you upload your PDF, it takes priority. Otherwise, open source PDF links are used, which might not always work.</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
           {/* Paper Info button */}
           {selectedPaper && (
             <Button
@@ -912,7 +948,7 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers,
                 ) : (
                   // PDF view
                   <PDFCacheProvider>
-                    <PaperPdfViewer paper={selectedPaper!} projectId={projectId} enableAnnotations />
+                    <PaperPdfViewer paper={selectedPaper!} projectId={projectId} enableAnnotations showPdf={showPdf} />
                   </PDFCacheProvider>
                 )}
               </div>
