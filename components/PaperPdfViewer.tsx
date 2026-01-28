@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import {
   Loader2,
@@ -101,7 +101,26 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
     }
   }, [existingPdfUrl, uploadedPdfUrl]);
 
-  // Auto-load PDF with priority: user-uploaded first, then approved/open source
+  // Get first available PDF URL from paper locations
+  const firstAvailablePdfUrl = useMemo(() => {
+    // Check best_oa_location first
+    if (paper.best_oa_location?.pdf_url) {
+      return paper.best_oa_location.pdf_url;
+    }
+    // Check open_access url
+    if (paper.open_access?.oa_url) {
+      return paper.open_access.oa_url;
+    }
+    // Check primary_location
+    if (paper.primary_location?.pdf_url) {
+      return paper.primary_location.pdf_url;
+    }
+    // Check all locations
+    const locationWithPdf = paper.locations?.find(loc => loc.pdf_url);
+    return locationWithPdf?.pdf_url || null;
+  }, [paper]);
+
+  // Auto-load PDF with priority: user-uploaded first, then approved, then any open source
   useEffect(() => {
     if (activePdfUrl) return; // Already have an active PDF
 
@@ -112,16 +131,26 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
       return;
     }
 
-    // Priority 2: Approved open source (only after we've finished checking for user uploads)
-    if (!isCheckingUpload && !loadingApproved && primarySource) {
+    // Wait for both checks to complete before falling back
+    if (isCheckingUpload || loadingApproved) return;
+
+    // Priority 2: Approved source
+    if (primarySource) {
       setActivePdfUrl(primarySource.pdf_url);
       setIsLoading(true);
       setSourceStatuses((prev) => ({
         ...prev,
         [primarySource.pdf_url]: "working",
       }));
+      return;
     }
-  }, [isCheckingUpload, loadingApproved, primarySource, activePdfUrl, uploadedPdfUrl]);
+
+    // Priority 3: Any available open source PDF from paper locations
+    if (firstAvailablePdfUrl) {
+      setActivePdfUrl(firstAvailablePdfUrl);
+      setIsLoading(true);
+    }
+  }, [isCheckingUpload, loadingApproved, primarySource, activePdfUrl, uploadedPdfUrl, firstAvailablePdfUrl]);
 
   // Reset states when paper changes
   useEffect(() => {
@@ -149,11 +178,16 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
     }
   }, [showPdf, onPdfLoaded, paper.id]);
 
-  // Call onNoPdf when we know there's no PDF available
-  // Only call after we've completed checking sources for this paper (hasCheckedSources)
-  // Use a small delay to ensure auto-load effects have had a chance to set activePdfUrl
+  // Call onNoPdf when we know there's no PDF available from any source
+  // Only call after all checks are complete
   useEffect(() => {
-    if (showPdf && hasCheckedSources && !loadingApproved && !activePdfUrl && !uploadedPdfUrl && !primarySource) {
+    // Wait for all checks to complete
+    if (isCheckingUpload || loadingApproved || !hasCheckedSources) return;
+
+    // Check if there's truly no PDF from any source
+    const hasNoPdf = !activePdfUrl && !uploadedPdfUrl && !primarySource && !firstAvailablePdfUrl;
+
+    if (showPdf && hasNoPdf) {
       const timeoutId = setTimeout(() => {
         onNoPdf?.({
           title: paper.title,
@@ -163,7 +197,7 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
       }, 100);
       return () => clearTimeout(timeoutId);
     }
-  }, [showPdf, hasCheckedSources, loadingApproved, activePdfUrl, uploadedPdfUrl, primarySource, paper.title, paper.locations, paper.id, onNoPdf]);
+  }, [showPdf, hasCheckedSources, isCheckingUpload, loadingApproved, activePdfUrl, uploadedPdfUrl, primarySource, firstAvailablePdfUrl, paper.title, paper.locations, paper.id, onNoPdf]);
 
   const handleLoadSuccess = useCallback(() => {
     setIsLoading(false);
