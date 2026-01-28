@@ -274,7 +274,8 @@ export default function SavedPapersView({
   );
   const [isPdfLoading, setIsPdfLoading] = useState(false);
   const [isSkeletonHiding, setIsSkeletonHiding] = useState(false);
-  const [showSkeleton, setShowSkeleton] = useState(false);
+  // Start with skeleton visible if we have a paper selected (for initial load)
+  const [showSkeleton, setShowSkeleton] = useState(() => initialPapers.length > 0);
   const [noPdfInfo, setNoPdfInfo] = useState<NoPdfInfo | null>(null);
   const { showToast } = useToast();
   const { setQuota } = useQuotaStore();

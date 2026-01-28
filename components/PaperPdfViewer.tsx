@@ -21,9 +21,10 @@ import { useWorkPdfUpload } from "@/hooks/useWorkPdfUpload";
 import { useApprovedSources } from "@/hooks/useApprovedSources";
 
 // Dynamic import with SSR disabled to avoid window/document errors from pdfjs-dist
+// No loading fallback - parent skeleton handles the loading state
 const AnnotatedPdfViewer = dynamic(
   () => import("./AnnotatedPdfViewer").then((mod) => mod.AnnotatedPdfViewer),
-  { ssr: false, loading: () => <div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div> }
+  { ssr: false, loading: () => null }
 );
 
 export interface NoPdfInfo {
@@ -598,34 +599,17 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
           )}
 
           {/* PDF Viewer - only show if showPdf is true and we have a PDF to display */}
-          {showPdf && (
-            hasPdfToShow ? (
-              <AnnotatedPdfViewer
-                  key={`${paper.id}-${retryCount}-${activePdfUrl || ""}`}
-                  pdfUrl={activePdfUrl || ""}
-                  workId={workId}
-                  projectId={projectId}
-                  onLoadSuccess={() => {
-                    setIsLoading(false);
-                    onPdfLoaded?.();
-                  }}
-                />
-            ) : (
-              <div className="w-full p-8 bg-muted/30 rounded-lg border border-dashed border-border text-center">
-                <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <h3 className="text-lg font-medium text-foreground mb-2">
-                  No PDF Loaded
-                </h3>
-                <p className="text-sm text-muted-foreground mb-4">
-                  {loadingApproved
-                    ? "Checking for approved sources..."
-                    : "Try one of the available sources above to view the PDF in the reader."}
-                </p>
-                {loadingApproved && (
-                  <Loader2 className="h-5 w-5 animate-spin mx-auto text-primary" />
-                )}
-              </div>
-            )
+          {showPdf && hasPdfToShow && (
+            <AnnotatedPdfViewer
+              key={`${paper.id}-${retryCount}`}
+              pdfUrl={activePdfUrl || ""}
+              workId={workId}
+              projectId={projectId}
+              onLoadSuccess={() => {
+                setIsLoading(false);
+                onPdfLoaded?.();
+              }}
+            />
           )}
         </div>
       </div>

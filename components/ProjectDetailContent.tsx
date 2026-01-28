@@ -439,7 +439,8 @@ export default function ProjectDetailContent({
   const [drawerPaper, setDrawerPaper] = useState<UserSavedDBPaper | null>(null);
   const [isPdfLoading, setIsPdfLoading] = useState(false);
   const [isSkeletonHiding, setIsSkeletonHiding] = useState(false);
-  const [showSkeleton, setShowSkeleton] = useState(false);
+  // Start with skeleton visible if we have a paper selected (for initial load)
+  const [showSkeleton, setShowSkeleton] = useState(() => papersWithSavedAt.length > 0);
   const [noPdfInfo, setNoPdfInfo] = useState<NoPdfInfo | null>(null);
   const { layout, swapLayout } = useLayoutPreference();
   const { showPdf, togglePdf } = usePdfVisibility();
