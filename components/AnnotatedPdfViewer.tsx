@@ -8,6 +8,7 @@ import {
   TextHighlight,
   AreaHighlight,
   FreetextHighlight,
+  MonitoredHighlightContainer,
   useHighlightContainerContext,
   PdfHighlighterUtils,
   exportPdf,
@@ -15,9 +16,10 @@ import {
   type NewHighlight,
   type ScaledPosition,
   type Content,
+  type Tip,
 } from "react-pdf-highlighter-plus";
-import "react-pdf-highlighter-plus/style/style.css";
 import "pdfjs-dist/web/pdf_viewer.css";
+import "react-pdf-highlighter-plus/style/style.css";
 
 // Configure PDF.js worker - must match pdfjs-dist version (4.4.168)
 if (typeof window !== "undefined") {
@@ -43,11 +45,31 @@ type AnnotationMode = "select" | "text" | "area" | "freetext";
 
 // Highlight colors
 const HIGHLIGHT_COLORS = [
-  { name: "Yellow", value: "rgba(255, 226, 143, 1)", bg: "rgba(255, 226, 143, 0.4)" },
-  { name: "Green", value: "rgba(134, 239, 172, 1)", bg: "rgba(134, 239, 172, 0.4)" },
-  { name: "Blue", value: "rgba(147, 197, 253, 1)", bg: "rgba(147, 197, 253, 0.4)" },
-  { name: "Pink", value: "rgba(249, 168, 212, 1)", bg: "rgba(249, 168, 212, 0.4)" },
-  { name: "Orange", value: "rgba(253, 186, 116, 1)", bg: "rgba(253, 186, 116, 0.4)" },
+  {
+    name: "Yellow",
+    value: "rgba(255, 226, 143, 1)",
+    bg: "rgba(255, 226, 143, 0.4)",
+  },
+  {
+    name: "Green",
+    value: "rgba(134, 239, 172, 1)",
+    bg: "rgba(134, 239, 172, 0.4)",
+  },
+  {
+    name: "Blue",
+    value: "rgba(147, 197, 253, 1)",
+    bg: "rgba(147, 197, 253, 0.4)",
+  },
+  {
+    name: "Pink",
+    value: "rgba(249, 168, 212, 1)",
+    bg: "rgba(249, 168, 212, 0.4)",
+  },
+  {
+    name: "Orange",
+    value: "rgba(253, 186, 116, 1)",
+    bg: "rgba(253, 186, 116, 0.4)",
+  },
 ];
 
 interface AnnotatedPdfViewerProps {
@@ -58,7 +80,8 @@ interface AnnotatedPdfViewerProps {
 }
 
 // Generate unique ID for highlights
-const generateId = () => `highlight-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+const generateId = () =>
+  `highlight-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
 
 export function AnnotatedPdfViewer({
   pdfUrl,
@@ -84,11 +107,14 @@ export function AnnotatedPdfViewer({
   const [showSidebar, setShowSidebar] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [scrolledToHighlightId, setScrolledToHighlightId] = useState<string | null>(null);
+  const [scrolledToHighlightId, setScrolledToHighlightId] = useState<
+    string | null
+  >(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
-  const [pendingHighlight, setPendingHighlight] = useState<PendingHighlight>(null);
+  const [pendingHighlight, setPendingHighlight] =
+    useState<PendingHighlight>(null);
   const [noteText, setNoteText] = useState("");
 
   // Refs
@@ -101,14 +127,13 @@ export function AnnotatedPdfViewer({
     selectedColorRef.current = selectedColor;
   }, [selectedColor]);
 
-
   // Update highlights and notify parent
   const updateHighlights = useCallback(
     (newHighlights: Highlight[]) => {
       setHighlights(newHighlights);
       onHighlightsChange?.(newHighlights);
     },
-    [onHighlightsChange]
+    [onHighlightsChange],
   );
 
   // Add a new highlight
@@ -120,17 +145,17 @@ export function AnnotatedPdfViewer({
       };
       updateHighlights([...highlights, newHighlight]);
     },
-    [highlights, updateHighlights]
+    [highlights, updateHighlights],
   );
 
   // Update an existing highlight
   const updateHighlight = useCallback(
     (id: string, updates: Partial<Highlight>) => {
       updateHighlights(
-        highlights.map((h) => (h.id === id ? { ...h, ...updates } : h))
+        highlights.map((h) => (h.id === id ? { ...h, ...updates } : h)),
       );
     },
-    [highlights, updateHighlights]
+    [highlights, updateHighlights],
   );
 
   // Delete a highlight
@@ -138,7 +163,7 @@ export function AnnotatedPdfViewer({
     (id: string) => {
       updateHighlights(highlights.filter((h) => h.id !== id));
     },
-    [highlights, updateHighlights]
+    [highlights, updateHighlights],
   );
 
   // Handle text selection completion - show tip popup
@@ -173,7 +198,7 @@ export function AnnotatedPdfViewer({
       });
       setNoteText("");
     },
-    [mode]
+    [mode],
   );
 
   // Handle area selection completion - show tip popup
@@ -194,7 +219,7 @@ export function AnnotatedPdfViewer({
       });
       setNoteText("");
     },
-    []
+    [],
   );
 
   // Quick highlight without note
@@ -265,17 +290,17 @@ export function AnnotatedPdfViewer({
     if (!pendingHighlight) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
         cancelHighlight();
       }
     };
 
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, [pendingHighlight, cancelHighlight]);
 
@@ -296,7 +321,7 @@ export function AnnotatedPdfViewer({
 
       addHighlight(newHighlight);
     },
-    [addHighlight]
+    [addHighlight],
   );
 
   // Export PDF with annotations
@@ -328,21 +353,27 @@ export function AnnotatedPdfViewer({
   }, [pdfUrl, highlights, selectedColor, isExporting]);
 
   // Scroll to highlight
-  const scrollToHighlight = useCallback((highlightId: string) => {
-    // Find the highlight and verify it has a valid position
-    const highlight = highlights.find((h) => h.id === highlightId);
-    if (!highlight?.position?.boundingRect) {
-      console.warn("Cannot scroll to highlight: invalid position", highlightId);
-      return;
-    }
+  const scrollToHighlight = useCallback(
+    (highlightId: string) => {
+      // Find the highlight and verify it has a valid position
+      const highlight = highlights.find((h) => h.id === highlightId);
+      if (!highlight?.position?.boundingRect) {
+        console.warn(
+          "Cannot scroll to highlight: invalid position",
+          highlightId,
+        );
+        return;
+      }
 
-    setScrolledToHighlightId(highlightId);
-    try {
-      highlighterUtilsRef.current?.scrollToHighlight(highlightId);
-    } catch (error) {
-      console.warn("Failed to scroll to highlight:", error);
-    }
-  }, [highlights]);
+      setScrolledToHighlightId(highlightId);
+      try {
+        highlighterUtilsRef.current?.scrollToHighlight(highlightId);
+      } catch (error) {
+        console.warn("Failed to scroll to highlight:", error);
+      }
+    },
+    [highlights],
+  );
 
   // Clear all highlights
   const clearAllHighlights = useCallback(() => {
@@ -352,20 +383,23 @@ export function AnnotatedPdfViewer({
   }, [updateHighlights]);
 
   // Navigate to a specific page
-  const goToPage = useCallback((pageNumber: number) => {
-    if (pageNumber < 1 || pageNumber > totalPages) return;
-    setCurrentPage(pageNumber);
+  const goToPage = useCallback(
+    (pageNumber: number) => {
+      if (pageNumber < 1 || pageNumber > totalPages) return;
+      setCurrentPage(pageNumber);
 
-    // Scroll to the page in the PDF viewer
-    if (containerRef.current) {
-      const pageElement = containerRef.current.querySelector(
-        `[data-page-number="${pageNumber}"], .page[data-page-number="${pageNumber}"]`
-      ) as HTMLElement;
-      if (pageElement) {
-        pageElement.scrollIntoView({ behavior: "smooth", block: "start" });
+      // Scroll to the page in the PDF viewer
+      if (containerRef.current) {
+        const pageElement = containerRef.current.querySelector(
+          `[data-page-number="${pageNumber}"], .page[data-page-number="${pageNumber}"]`,
+        ) as HTMLElement;
+        if (pageElement) {
+          pageElement.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
       }
-    }
-  }, [totalPages]);
+    },
+    [totalPages],
+  );
 
   // Track current page based on scroll position
   useEffect(() => {
@@ -374,7 +408,7 @@ export function AnnotatedPdfViewer({
     const container = containerRef.current;
 
     const handleScroll = () => {
-      const pages = container.querySelectorAll('[data-page-number], .page');
+      const pages = container.querySelectorAll("[data-page-number], .page");
       if (pages.length === 0) return;
 
       let closestPage = 1;
@@ -387,7 +421,10 @@ export function AnnotatedPdfViewer({
 
         if (distance < closestDistance) {
           closestDistance = distance;
-          const pageNum = parseInt(page.getAttribute('data-page-number') || '1', 10);
+          const pageNum = parseInt(
+            page.getAttribute("data-page-number") || "1",
+            10,
+          );
           if (!isNaN(pageNum)) {
             closestPage = pageNum;
           }
@@ -400,11 +437,12 @@ export function AnnotatedPdfViewer({
     };
 
     // Find the scrollable element (might be nested)
-    const scrollContainer = container.querySelector('.PdfHighlighter') || container;
-    scrollContainer.addEventListener('scroll', handleScroll);
+    const scrollContainer =
+      container.querySelector(".PdfHighlighter") || container;
+    scrollContainer.addEventListener("scroll", handleScroll);
 
     return () => {
-      scrollContainer.removeEventListener('scroll', handleScroll);
+      scrollContainer.removeEventListener("scroll", handleScroll);
     };
   }, [totalPages, currentPage]);
 
@@ -456,7 +494,9 @@ export function AnnotatedPdfViewer({
               <div className="text-center py-8 text-muted-foreground text-sm">
                 <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
                 <p>No annotations yet</p>
-                <p className="text-xs mt-1">Select text or use tools to annotate</p>
+                <p className="text-xs mt-1">
+                  Select text or use tools to annotate
+                </p>
               </div>
             ) : (
               <>
@@ -522,7 +562,6 @@ export function AnnotatedPdfViewer({
                     </div>
                   </div>
                 )}
-
               </>
             )}
           </div>
@@ -668,11 +707,16 @@ export function AnnotatedPdfViewer({
         </div>
 
         {/* PDF Viewer */}
-        <div className="flex-1 overflow-hidden relative min-h-0 h-full" ref={containerRef}>
+        <div
+          className="flex-1 overflow-hidden relative min-h-0 h-full"
+          ref={containerRef}
+        >
           {pdfError && (
             <div className="absolute inset-0 flex items-center justify-center bg-background z-10">
               <div className="text-center p-4">
-                <p className="text-destructive font-medium">Failed to load PDF</p>
+                <p className="text-destructive font-medium">
+                  Failed to load PDF
+                </p>
                 <p className="text-sm text-muted-foreground mt-1">{pdfError}</p>
               </div>
             </div>
@@ -704,7 +748,7 @@ export function AnnotatedPdfViewer({
               style={{
                 top: pendingHighlight.tipPosition?.top ?? 100,
                 left: pendingHighlight.tipPosition?.left ?? 200,
-                transform: 'translate(-50%, -100%)',
+                transform: "translate(-50%, -100%)",
               }}
               onClick={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
@@ -767,7 +811,7 @@ export function AnnotatedPdfViewer({
               style={{
                 top: pendingHighlight.tipPosition?.top ?? 100,
                 left: pendingHighlight.tipPosition?.left ?? 200,
-                transform: 'translate(-50%, -100%)',
+                transform: "translate(-50%, -100%)",
               }}
               onClick={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
@@ -776,7 +820,9 @@ export function AnnotatedPdfViewer({
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium">
-                    {pendingHighlight.type === "text" ? "Add Highlight" : "Add Area Selection"}
+                    {pendingHighlight.type === "text"
+                      ? "Add Highlight"
+                      : "Add Area Selection"}
                   </span>
                   <button
                     onClick={cancelHighlight}
@@ -786,12 +832,13 @@ export function AnnotatedPdfViewer({
                   </button>
                 </div>
 
-                {pendingHighlight.type === "text" && pendingHighlight.content.text && (
-                  <div className="text-xs text-muted-foreground bg-muted/50 p-2 rounded max-h-16 overflow-y-auto">
-                    "{pendingHighlight.content.text.slice(0, 100)}
-                    {pendingHighlight.content.text.length > 100 ? "..." : ""}"
-                  </div>
-                )}
+                {pendingHighlight.type === "text" &&
+                  pendingHighlight.content.text && (
+                    <div className="text-xs text-muted-foreground bg-muted/50 p-2 rounded max-h-16 overflow-y-auto">
+                      "{pendingHighlight.content.text.slice(0, 100)}
+                      {pendingHighlight.content.text.length > 100 ? "..." : ""}"
+                    </div>
+                  )}
 
                 <textarea
                   value={noteText}
@@ -855,33 +902,32 @@ export function AnnotatedPdfViewer({
                 setTotalPages(pdfDocument.numPages);
               }
               return (
-              <PdfHighlighter
-                pdfDocument={pdfDocument}
-                highlights={highlights}
-                enableAreaSelection={() => mode === "area"}
-                enableFreetextCreation={() => mode === "freetext"}
-                onSelection={handleSelection}
-                onAreaSelection={handleAreaSelection}
-                onFreetextClick={handleFreetextClick}
-                utilsRef={(utils) => {
-                  highlighterUtilsRef.current = utils;
-                  if (utils && onLoadSuccess) {
-                    onLoadSuccess();
-                  }
-                }}
-              >
-                <HighlightContainer
-                  onUpdate={updateHighlight}
-                  onDelete={deleteHighlight}
-                  scrolledToId={scrolledToHighlightId}
-                />
-              </PdfHighlighter>
+                <PdfHighlighter
+                  pdfDocument={pdfDocument}
+                  highlights={highlights}
+                  enableAreaSelection={() => mode === "area"}
+                  enableFreetextCreation={() => mode === "freetext"}
+                  onSelection={handleSelection}
+                  onAreaSelection={handleAreaSelection}
+                  onFreetextClick={handleFreetextClick}
+                  utilsRef={(utils) => {
+                    highlighterUtilsRef.current = utils;
+                    if (utils && onLoadSuccess) {
+                      onLoadSuccess();
+                    }
+                  }}
+                >
+                  <HighlightContainer
+                    onUpdate={updateHighlight}
+                    onDelete={deleteHighlight}
+                    scrolledToId={scrolledToHighlightId}
+                  />
+                </PdfHighlighter>
               );
             }}
           </PdfLoader>
         </div>
       </div>
-
     </div>
   );
 }
@@ -912,6 +958,87 @@ function ToolbarButton({
   );
 }
 
+// Highlight Popup Component for tips
+function HighlightPopup({
+  highlight,
+  onUpdate,
+  onDelete,
+}: {
+  highlight: Highlight;
+  onUpdate: (id: string, updates: Partial<Highlight>) => void;
+  onDelete: (id: string) => void;
+}) {
+  const hasNote = highlight.comment?.text && highlight.comment.text.length > 0;
+  const currentColor =
+    highlight.style?.background || "rgba(255, 226, 143, 0.4)";
+
+  const handleColorChange = (colorBg: string) => {
+    onUpdate(highlight.id, {
+      style: { ...highlight.style, background: colorBg },
+    });
+  };
+
+  return (
+    <div className="bg-popover border border-border rounded-lg shadow-xl p-2 text-xs">
+      {/* Color options and delete */}
+      <div className="flex items-center gap-2 mb-2">
+        {/* Color picker */}
+        <div className="flex gap-1">
+          {HIGHLIGHT_COLORS.map((color) => (
+            <button
+              key={color.name}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleColorChange(color.bg);
+              }}
+              className={`w-5 h-5 rounded border-2 transition-transform hover:scale-110 ${
+                currentColor === color.bg
+                  ? "border-primary"
+                  : "border-transparent"
+              }`}
+              style={{ backgroundColor: color.value }}
+              title={color.name}
+            />
+          ))}
+        </div>
+
+        <div className="w-px h-5 bg-border" />
+
+        {/* Delete button */}
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete(highlight.id);
+          }}
+          className="p-1 rounded hover:bg-destructive/10 text-destructive hover:text-destructive transition-colors"
+          title="Delete annotation"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Text content */}
+      <div className="max-w-[250px]">
+        {hasNote && (
+          <p className="font-medium text-foreground line-clamp-2">
+            {highlight.comment?.text}
+          </p>
+        )}
+        {highlight.type === "text" && highlight.content.text && (
+          <p
+            className={`text-muted-foreground line-clamp-2 ${hasNote ? "mt-1 text-[10px]" : ""}`}
+          >
+            {hasNote ? `"${highlight.content.text}"` : highlight.content.text}
+          </p>
+        )}
+        {highlight.type === "area" && !hasNote && (
+          <p className="text-muted-foreground">Area selection</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // Highlight Container Component
 function HighlightContainer({
   onUpdate,
@@ -923,7 +1050,6 @@ function HighlightContainer({
   scrolledToId: string | null;
 }) {
   const { highlight, isScrolledTo } = useHighlightContainerContext();
-  const [showTip, setShowTip] = useState(false);
 
   const isActive = isScrolledTo || highlight.id === scrolledToId;
 
@@ -938,64 +1064,46 @@ function HighlightContainer({
   const commonProps = {
     highlight,
     isScrolledTo: isActive,
-    onMouseEnter: () => setShowTip(true),
-    onMouseLeave: () => setShowTip(false),
   };
 
-  // Render highlight tip on hover
-  const renderTip = () => {
-    if (!showTip) return null;
-
-    const hasNote = highlight.comment?.text && highlight.comment.text.length > 0;
-
-    return (
-      <div className="absolute -top-8 left-0 z-50 bg-popover border border-border rounded shadow-lg px-2 py-1 flex items-center gap-2 text-xs whitespace-nowrap">
-        {hasNote ? (
-          <span className="max-w-[200px] truncate font-medium">{highlight.comment?.text}</span>
-        ) : highlight.type === "text" && highlight.content.text ? (
-          <span className="max-w-[200px] truncate text-muted-foreground">{highlight.content.text}</span>
-        ) : (
-          <span className="text-muted-foreground">No note</span>
-        )}
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete(highlight.id);
-          }}
-          className="text-destructive hover:text-destructive/80"
-        >
-          <X className="h-3 w-3" />
-        </button>
-      </div>
-    );
+  // Create tip for text and area highlights
+  const highlightTip: Tip = {
+    position: highlight.position,
+    content: (
+      <HighlightPopup
+        highlight={highlight}
+        onUpdate={onUpdate}
+        onDelete={onDelete}
+      />
+    ),
   };
 
   switch (highlight.type) {
     case "text":
       return (
-        <div className="relative">
-          {renderTip()}
+        <MonitoredHighlightContainer highlightTip={highlightTip}>
           <TextHighlight
             {...commonProps}
             style={{
-              background: highlight.style?.background || "rgba(255, 226, 143, 0.4)",
+              background:
+                highlight.style?.background || "rgba(255, 226, 143, 0.4)",
             }}
           />
-        </div>
+        </MonitoredHighlightContainer>
       );
 
     case "area":
       return (
-        <div className="relative">
-          {renderTip()}
+        <MonitoredHighlightContainer highlightTip={highlightTip}>
           <AreaHighlight
             {...commonProps}
             onChange={handlePositionChange}
             style={{
-              background: highlight.style?.background || "rgba(255, 226, 143, 0.4)",
+              background:
+                highlight.style?.background || "rgba(255, 226, 143, 0.4)",
             }}
           />
-        </div>
+        </MonitoredHighlightContainer>
       );
 
     case "freetext":
@@ -1036,10 +1144,16 @@ function HighlightItem({
       return noteText.slice(0, 50) + (noteText.length > 50 ? "..." : "");
     }
     if (highlight.type === "text" && highlight.content.text) {
-      return highlight.content.text.slice(0, 50) + (highlight.content.text.length > 50 ? "..." : "");
+      return (
+        highlight.content.text.slice(0, 50) +
+        (highlight.content.text.length > 50 ? "..." : "")
+      );
     }
     if (highlight.type === "freetext" && highlight.content.text) {
-      return highlight.content.text.slice(0, 50) + (highlight.content.text.length > 50 ? "..." : "");
+      return (
+        highlight.content.text.slice(0, 50) +
+        (highlight.content.text.length > 50 ? "..." : "")
+      );
     }
     if (highlight.type === "area") {
       return "Area selection";
@@ -1059,7 +1173,9 @@ function HighlightItem({
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
           {hasNote && (
-            <p className="text-foreground font-medium line-clamp-2">{getPreviewText()}</p>
+            <p className="text-foreground font-medium line-clamp-2">
+              {getPreviewText()}
+            </p>
           )}
           {!hasNote && (
             <p className="text-foreground line-clamp-2">{getPreviewText()}</p>
