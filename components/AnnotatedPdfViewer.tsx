@@ -35,7 +35,6 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
-  Palette,
   X,
   FileText,
   ZoomIn,
@@ -98,7 +97,6 @@ export function AnnotatedPdfViewer({
   const [mode, setMode] = useState<AnnotationMode>("select");
   const [selectedColor, setSelectedColor] = useState(HIGHLIGHT_COLORS[0]);
   const [showSidebar, setShowSidebar] = useState(false);
-  const [showColorPicker, setShowColorPicker] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [scrolledToHighlightId, setScrolledToHighlightId] = useState<
     string | null
@@ -482,48 +480,6 @@ export function AnnotatedPdfViewer({
               active={mode === "area"}
               onClick={() => setMode("area")}
             />
-          </div>
-
-          <div className="w-px h-6 bg-border" />
-
-          {/* Color Picker */}
-          <div className="relative">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowColorPicker(!showColorPicker)}
-              className="h-8 gap-2"
-              title="Highlight color"
-            >
-              <div
-                className="w-4 h-4 rounded border border-border"
-                style={{ backgroundColor: selectedColor.value }}
-              />
-              <Palette className="h-3.5 w-3.5" />
-            </Button>
-
-            {showColorPicker && (
-              <div className="absolute top-full left-0 mt-1 p-2 bg-popover border border-border rounded-md shadow-lg z-50">
-                <div className="flex gap-1">
-                  {HIGHLIGHT_COLORS.map((color) => (
-                    <button
-                      key={color.name}
-                      onClick={() => {
-                        setSelectedColor(color);
-                        setShowColorPicker(false);
-                      }}
-                      className={`w-6 h-6 rounded border-2 ${
-                        selectedColor.name === color.name
-                          ? "border-primary"
-                          : "border-transparent"
-                      }`}
-                      style={{ backgroundColor: color.value }}
-                      title={color.name}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Spacer to push pagination to center */}
