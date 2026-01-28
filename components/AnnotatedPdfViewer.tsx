@@ -106,7 +106,7 @@ export function AnnotatedPdfViewer({
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
-  const [pdfScaleValue, setPdfScaleValue] = useState(1);
+  const [pdfScaleValue, setPdfScaleValue] = useState<number | "page-fit">("page-fit");
 
   // Refs
   const highlighterUtilsRef = useRef<PdfHighlighterUtils | null>(null);
@@ -250,15 +250,21 @@ export function AnnotatedPdfViewer({
 
   // Zoom handlers
   const handleZoomIn = useCallback(() => {
-    setPdfScaleValue((prev) => Math.min(prev + 0.25, 3));
+    setPdfScaleValue((prev) => {
+      const currentScale = prev === "page-fit" ? 1 : prev;
+      return Math.min(currentScale + 0.25, 3);
+    });
   }, []);
 
   const handleZoomOut = useCallback(() => {
-    setPdfScaleValue((prev) => Math.max(prev - 0.25, 0.5));
+    setPdfScaleValue((prev) => {
+      const currentScale = prev === "page-fit" ? 1 : prev;
+      return Math.max(currentScale - 0.25, 0.5);
+    });
   }, []);
 
   const handleZoomReset = useCallback(() => {
-    setPdfScaleValue(1);
+    setPdfScaleValue("page-fit");
   }, []);
 
   // Track current page based on scroll position
@@ -571,7 +577,7 @@ export function AnnotatedPdfViewer({
               variant="ghost"
               size="sm"
               onClick={handleZoomOut}
-              disabled={pdfScaleValue <= 0.5}
+              disabled={typeof pdfScaleValue === "number" && pdfScaleValue <= 0.5}
               className="h-8 w-8 p-0"
               title="Zoom out"
             >
@@ -582,15 +588,15 @@ export function AnnotatedPdfViewer({
               size="sm"
               onClick={handleZoomReset}
               className="h-8 px-2 text-xs min-w-[50px]"
-              title="Reset zoom"
+              title="Fit to page"
             >
-              {Math.round(pdfScaleValue * 100)}%
+              {pdfScaleValue === "page-fit" ? "Fit" : `${Math.round(pdfScaleValue * 100)}%`}
             </Button>
             <Button
               variant="ghost"
               size="sm"
               onClick={handleZoomIn}
-              disabled={pdfScaleValue >= 3}
+              disabled={typeof pdfScaleValue === "number" && pdfScaleValue >= 3}
               className="h-8 w-8 p-0"
               title="Zoom in"
             >
