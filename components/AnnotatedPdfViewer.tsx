@@ -8,9 +8,6 @@ import {
   TextHighlight,
   AreaHighlight,
   FreetextHighlight,
-  ImageHighlight,
-  DrawingHighlight,
-  SignaturePad,
   useHighlightContainerContext,
   PdfHighlighterUtils,
   exportPdf,
@@ -31,8 +28,6 @@ import {
   Highlighter,
   Square,
   StickyNote,
-  Pencil,
-  Image as ImageIcon,
   Download,
   Trash2,
   ChevronLeft,
@@ -44,13 +39,7 @@ import {
 import { Button } from "./ui/button";
 
 // Annotation modes
-type AnnotationMode =
-  | "select"
-  | "text"
-  | "area"
-  | "freetext"
-  | "draw"
-  | "image";
+type AnnotationMode = "select" | "text" | "area" | "freetext";
 
 // Highlight colors
 const HIGHLIGHT_COLORS = [
@@ -59,15 +48,6 @@ const HIGHLIGHT_COLORS = [
   { name: "Blue", value: "rgba(147, 197, 253, 1)", bg: "rgba(147, 197, 253, 0.4)" },
   { name: "Pink", value: "rgba(249, 168, 212, 1)", bg: "rgba(249, 168, 212, 0.4)" },
   { name: "Orange", value: "rgba(253, 186, 116, 1)", bg: "rgba(253, 186, 116, 0.4)" },
-];
-
-// Drawing stroke colors
-const STROKE_COLORS = [
-  { name: "Red", value: "#ef4444" },
-  { name: "Blue", value: "#3b82f6" },
-  { name: "Green", value: "#22c55e" },
-  { name: "Black", value: "#000000" },
-  { name: "Orange", value: "#f97316" },
 ];
 
 interface AnnotatedPdfViewerProps {
@@ -90,18 +70,13 @@ export function AnnotatedPdfViewer({
   const [highlights, setHighlights] = useState<Highlight[]>(initialHighlights);
   const [mode, setMode] = useState<AnnotationMode>("select");
   const [selectedColor, setSelectedColor] = useState(HIGHLIGHT_COLORS[0]);
-  const [strokeColor, setStrokeColor] = useState(STROKE_COLORS[0].value);
-  const [strokeWidth, setStrokeWidth] = useState(2);
-  const [showSidebar, setShowSidebar] = useState(true);
+  const [showSidebar, setShowSidebar] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
-  const [signaturePadOpen, setSignaturePadOpen] = useState(false);
-  const [pendingImagePosition, setPendingImagePosition] = useState<ScaledPosition | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [scrolledToHighlightId, setScrolledToHighlightId] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
-  const [singlePageMode, setSinglePageMode] = useState(false);
 
   // Refs
   const highlighterUtilsRef = useRef<PdfHighlighterUtils | null>(null);
@@ -220,49 +195,6 @@ export function AnnotatedPdfViewer({
     [addHighlight]
   );
 
-  // Handle drawing completion
-  const handleDrawingComplete = useCallback(
-    (position: ScaledPosition, dataUrl: string) => {
-      const newHighlight: NewHighlight = {
-        position,
-        content: { image: dataUrl },
-        type: "drawing",
-        comment: { text: "", emoji: "" },
-      };
-
-      addHighlight(newHighlight);
-    },
-    [addHighlight]
-  );
-
-  // Handle image click (for image mode)
-  const handleImageClick = useCallback(
-    (position: ScaledPosition) => {
-      setPendingImagePosition(position);
-      setSignaturePadOpen(true);
-    },
-    []
-  );
-
-  // Handle signature/image completion
-  const handleSignatureComplete = useCallback(
-    (dataUrl: string) => {
-      if (pendingImagePosition) {
-        const newHighlight: NewHighlight = {
-          position: pendingImagePosition,
-          content: { image: dataUrl },
-          type: "image",
-          comment: { text: "", emoji: "" },
-        };
-
-        addHighlight(newHighlight);
-        setPendingImagePosition(null);
-      }
-      setSignaturePadOpen(false);
-    },
-    [pendingImagePosition, addHighlight]
-  );
-
   // Export PDF with annotations
   const handleExport = useCallback(async () => {
     if (isExporting) return;
@@ -367,16 +299,14 @@ export function AnnotatedPdfViewer({
       text: highlights.filter((h) => h.type === "text"),
       area: highlights.filter((h) => h.type === "area"),
       freetext: highlights.filter((h) => h.type === "freetext"),
-      drawing: highlights.filter((h) => h.type === "drawing"),
-      image: highlights.filter((h) => h.type === "image"),
     };
   }, [highlights]);
 
   return (
-    <div className="flex h-full w-full bg-background min-h-0 overflow-hidden">
-      {/* Sidebar */}
+    <div className="relative h-full w-full bg-background min-h-0 overflow-hidden">
+      {/* Sidebar - Overlay */}
       {showSidebar && (
-        <div className="w-72 border-r border-border bg-muted/30 flex flex-col overflow-hidden min-h-0 flex-shrink-0">
+        <div className="absolute top-0 left-0 h-full w-72 border-r border-border bg-background/95 backdrop-blur-sm flex flex-col overflow-hidden z-20 shadow-lg">
           {/* Sidebar Header */}
           <div className="p-3 border-b border-border flex items-center justify-between">
             <h3 className="font-semibold text-sm">Annotations</h3>
@@ -395,6 +325,13 @@ export function AnnotatedPdfViewer({
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               )}
+              <button
+                onClick={() => setShowSidebar(false)}
+                className="h-6 w-6 p-0 rounded hover:bg-muted flex items-center justify-center"
+                title="Close sidebar"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
           </div>
 
@@ -471,47 +408,6 @@ export function AnnotatedPdfViewer({
                   </div>
                 )}
 
-                {/* Drawings */}
-                {groupedHighlights.drawing.length > 0 && (
-                  <div>
-                    <h4 className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
-                      <Pencil className="h-3 w-3" />
-                      Drawings ({groupedHighlights.drawing.length})
-                    </h4>
-                    <div className="space-y-1">
-                      {groupedHighlights.drawing.map((h) => (
-                        <HighlightItem
-                          key={h.id}
-                          highlight={h}
-                          isActive={scrolledToHighlightId === h.id}
-                          onClick={() => scrollToHighlight(h.id)}
-                          onDelete={() => deleteHighlight(h.id)}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Images */}
-                {groupedHighlights.image.length > 0 && (
-                  <div>
-                    <h4 className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
-                      <ImageIcon className="h-3 w-3" />
-                      Images ({groupedHighlights.image.length})
-                    </h4>
-                    <div className="space-y-1">
-                      {groupedHighlights.image.map((h) => (
-                        <HighlightItem
-                          key={h.id}
-                          highlight={h}
-                          isActive={scrolledToHighlightId === h.id}
-                          onClick={() => scrollToHighlight(h.id)}
-                          onDelete={() => deleteHighlight(h.id)}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
               </>
             )}
           </div>
@@ -532,7 +428,7 @@ export function AnnotatedPdfViewer({
       )}
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col overflow-hidden min-h-0 min-w-0">
+      <div className="h-full w-full flex flex-col overflow-hidden min-h-0">
         {/* Toolbar */}
         <div className="border-b border-border bg-muted/30 p-2 flex items-center gap-2 flex-wrap">
           {/* Sidebar Toggle */}
@@ -578,18 +474,6 @@ export function AnnotatedPdfViewer({
               active={mode === "freetext"}
               onClick={() => setMode("freetext")}
             />
-            <ToolbarButton
-              icon={Pencil}
-              label="Draw"
-              active={mode === "draw"}
-              onClick={() => setMode("draw")}
-            />
-            <ToolbarButton
-              icon={ImageIcon}
-              label="Image"
-              active={mode === "image"}
-              onClick={() => setMode("image")}
-            />
           </div>
 
           <div className="w-px h-6 bg-border" />
@@ -612,7 +496,7 @@ export function AnnotatedPdfViewer({
 
             {showColorPicker && (
               <div className="absolute top-full left-0 mt-1 p-2 bg-popover border border-border rounded-md shadow-lg z-50">
-                <div className="flex gap-1 mb-2">
+                <div className="flex gap-1">
                   {HIGHLIGHT_COLORS.map((color) => (
                     <button
                       key={color.name}
@@ -630,35 +514,6 @@ export function AnnotatedPdfViewer({
                     />
                   ))}
                 </div>
-                {mode === "draw" && (
-                  <>
-                    <div className="text-xs text-muted-foreground mb-1">Stroke</div>
-                    <div className="flex gap-1 mb-2">
-                      {STROKE_COLORS.map((color) => (
-                        <button
-                          key={color.name}
-                          onClick={() => setStrokeColor(color.value)}
-                          className={`w-6 h-6 rounded border-2 ${
-                            strokeColor === color.value
-                              ? "border-primary"
-                              : "border-transparent"
-                          }`}
-                          style={{ backgroundColor: color.value }}
-                          title={color.name}
-                        />
-                      ))}
-                    </div>
-                    <div className="text-xs text-muted-foreground mb-1">Width</div>
-                    <input
-                      type="range"
-                      min="1"
-                      max="10"
-                      value={strokeWidth}
-                      onChange={(e) => setStrokeWidth(parseInt(e.target.value))}
-                      className="w-full"
-                    />
-                  </>
-                )}
               </div>
             )}
           </div>
@@ -695,11 +550,6 @@ export function AnnotatedPdfViewer({
           )}
 
           <div className="flex-1" />
-
-          {/* Mode indicator */}
-          <span className="text-xs text-muted-foreground">
-            Mode: <span className="font-medium capitalize">{mode}</span>
-          </span>
         </div>
 
         {/* PDF Viewer */}
@@ -730,16 +580,9 @@ export function AnnotatedPdfViewer({
                 highlights={highlights}
                 enableAreaSelection={() => mode === "area"}
                 enableFreetextCreation={() => mode === "freetext"}
-                enableDrawingCreation={() => mode === "draw"}
                 onSelection={handleSelection}
                 onAreaSelection={handleAreaSelection}
                 onFreetextClick={handleFreetextClick}
-                onDrawingComplete={handleDrawingComplete}
-                onImageClick={mode === "image" ? handleImageClick : undefined}
-                drawingConfig={{
-                  strokeColor,
-                  strokeWidth,
-                }}
                 utilsRef={(utils) => {
                   highlighterUtilsRef.current = utils;
                   if (utils && onLoadSuccess) {
@@ -759,15 +602,6 @@ export function AnnotatedPdfViewer({
         </div>
       </div>
 
-      {/* Signature Pad Modal */}
-      <SignaturePad
-        isOpen={signaturePadOpen}
-        onComplete={handleSignatureComplete}
-        onClose={() => {
-          setSignaturePadOpen(false);
-          setPendingImagePosition(null);
-        }}
-      />
     </div>
   );
 }
@@ -888,22 +722,6 @@ function HighlightContainer({
           backgroundColor={highlight.style?.background || "#ffffc8"}
           fontSize={highlight.style?.fontSize || "14px"}
         />
-      );
-
-    case "drawing":
-      return (
-        <div className="relative">
-          {renderTip()}
-          <DrawingHighlight {...commonProps} onChange={handlePositionChange} />
-        </div>
-      );
-
-    case "image":
-      return (
-        <div className="relative">
-          {renderTip()}
-          <ImageHighlight {...commonProps} onChange={handlePositionChange} />
-        </div>
       );
 
     default:
