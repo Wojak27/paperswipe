@@ -13,14 +13,17 @@ create table if not exists user_streaks (
 alter table user_streaks enable row level security;
 
 -- Users can view/update only their own streaks
+drop policy if exists "Users can view own streaks" on user_streaks;
 create policy "Users can view own streaks"
   on user_streaks for select
   using (auth.uid() = user_id);
 
+drop policy if exists "Users can insert own streaks" on user_streaks;
 create policy "Users can insert own streaks"
   on user_streaks for insert
   with check (auth.uid() = user_id);
 
+drop policy if exists "Users can update own streaks" on user_streaks;
 create policy "Users can update own streaks"
   on user_streaks for update
   using (auth.uid() = user_id);

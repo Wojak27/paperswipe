@@ -12,6 +12,7 @@ create table if not exists admin_emails (
 alter table admin_emails enable row level security;
 
 -- Only admins can view admin_emails
+drop policy if exists "Admins can view admin emails" on admin_emails;
 create policy "Admins can view admin emails"
   on admin_emails for select
   using (
@@ -23,6 +24,7 @@ create policy "Admins can view admin emails"
   );
 
 -- Only admins can insert admin_emails
+drop policy if exists "Admins can insert admin emails" on admin_emails;
 create policy "Admins can insert admin emails"
   on admin_emails for insert
   with check (
@@ -34,6 +36,7 @@ create policy "Admins can insert admin emails"
   );
 
 -- Only admins can delete admin_emails
+drop policy if exists "Admins can delete admin emails" on admin_emails;
 create policy "Admins can delete admin emails"
   on admin_emails for delete
   using (
@@ -57,6 +60,7 @@ end;
 $$ language plpgsql security definer;
 
 -- Trigger to check admin email on user creation
+drop trigger if exists on_auth_user_created_check_admin on auth.users;
 create trigger on_auth_user_created_check_admin
   after insert on auth.users
   for each row execute function check_admin_email();
@@ -71,6 +75,7 @@ create policy "Anyone can view active promo codes"
     and (max_uses is null or current_uses < max_uses)
   );
 
+drop policy if exists "Admins can insert promo codes" on promo_codes;
 create policy "Admins can insert promo codes"
   on promo_codes for insert
   with check (
@@ -81,6 +86,7 @@ create policy "Admins can insert promo codes"
     )
   );
 
+drop policy if exists "Admins can update promo codes" on promo_codes;
 create policy "Admins can update promo codes"
   on promo_codes for update
   using (
@@ -91,6 +97,7 @@ create policy "Admins can update promo codes"
     )
   );
 
+drop policy if exists "Admins can delete promo codes" on promo_codes;
 create policy "Admins can delete promo codes"
   on promo_codes for delete
   using (
@@ -102,6 +109,7 @@ create policy "Admins can delete promo codes"
   );
 
 -- Add policy for admins to view all profiles
+drop policy if exists "Admins can view all profiles" on profiles;
 create policy "Admins can view all profiles"
   on profiles for select
   using (
@@ -113,6 +121,7 @@ create policy "Admins can view all profiles"
   );
 
 -- Add policy for admins to update any profile (e.g., subscription tier)
+drop policy if exists "Admins can update profiles" on profiles;
 create policy "Admins can update profiles"
   on profiles for update
   using (
@@ -142,6 +151,7 @@ create table if not exists admin_audit_log (
 alter table admin_audit_log enable row level security;
 
 -- Only admins can view audit logs
+drop policy if exists "Admins can view audit logs" on admin_audit_log;
 create policy "Admins can view audit logs"
   on admin_audit_log for select
   using (
@@ -153,6 +163,7 @@ create policy "Admins can view audit logs"
   );
 
 -- Only admins can insert audit logs
+drop policy if exists "Admins can insert audit logs" on admin_audit_log;
 create policy "Admins can insert audit logs"
   on admin_audit_log for insert
   with check (

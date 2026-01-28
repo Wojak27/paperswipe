@@ -11,20 +11,5 @@ create table if not exists job_logs (
 -- Enable RLS
 alter table job_logs enable row level security;
 
--- Policies
--- Admins can read all logs
-create policy "Admins can view job logs"
-  on job_logs
-  for select
-  using (
-    exists (
-      select 1 from users
-      where users.id = auth.uid()
-      and users.is_admin = true
-    )
-  );
-
--- System (service role) can insert logs
--- We'll use service role key in API routes so no specific RLS needed for insert if bypass RLS is used, 
--- but explicit allow is safer if we ever drop service role context.
--- However, for cron jobs we use service key which bypasses RLS.
+-- Note: Admin policy will be created in 050_fix_admin_policies after role column exists
+-- For now, service role bypasses RLS for inserting logs

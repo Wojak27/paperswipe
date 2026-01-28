@@ -12,6 +12,13 @@ WHERE citation_source IS NOT NULL;
 
 -- Optional: Add check constraint to ensure valid values
 -- (Note: This will only apply to new inserts/updates, not existing data)
-ALTER TABLE papers
-ADD CONSTRAINT citation_source_valid_values
-CHECK (citation_source IS NULL OR citation_source IN ('semantic_scholar', 'llm', 'manual'));
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'citation_source_valid_values'
+  ) THEN
+    ALTER TABLE papers
+    ADD CONSTRAINT citation_source_valid_values
+    CHECK (citation_source IS NULL OR citation_source IN ('semantic_scholar', 'llm', 'manual'));
+  END IF;
+END $$;
