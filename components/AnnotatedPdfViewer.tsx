@@ -526,9 +526,10 @@ export function AnnotatedPdfViewer({
             )}
           </div>
 
-          <div className="w-px h-6 bg-border" />
+          {/* Spacer to push pagination to center */}
+          <div className="flex-1" />
 
-          {/* Page Navigation */}
+          {/* Page Navigation - Centered */}
           {totalPages > 0 && (
             <div className="flex items-center gap-1">
               <Button
@@ -557,9 +558,10 @@ export function AnnotatedPdfViewer({
             </div>
           )}
 
-          <div className="w-px h-6 bg-border" />
+          {/* Spacer to push zoom to right */}
+          <div className="flex-1" />
 
-          {/* Zoom Controls */}
+          {/* Zoom Controls - Right aligned */}
           <div className="flex items-center gap-1">
             <Button
               variant="ghost"
@@ -591,8 +593,6 @@ export function AnnotatedPdfViewer({
               <ZoomIn className="h-4 w-4" />
             </Button>
           </div>
-
-          <div className="flex-1" />
         </div>
 
         {/* PDF Viewer */}
