@@ -126,12 +126,12 @@ export function AnnotatedPdfViewer({
     (selection: {
       content: Content;
       position: ScaledPosition;
-      makeGhostHighlight: () => void;
-      removeGhostHighlight: () => void;
+      makeGhostHighlight?: () => void;
+      removeGhostHighlight?: () => void;
     }) => {
       if (mode === "select") return;
 
-      selection.makeGhostHighlight();
+      selection.makeGhostHighlight?.();
 
       const newHighlight: NewHighlight = {
         position: selection.position,
@@ -144,7 +144,7 @@ export function AnnotatedPdfViewer({
       };
 
       addHighlight(newHighlight);
-      selection.removeGhostHighlight();
+      selection.removeGhostHighlight?.();
     },
     [mode, selectedColor, addHighlight]
   );
@@ -154,10 +154,10 @@ export function AnnotatedPdfViewer({
     (selection: {
       position: ScaledPosition;
       content?: Content;
-      makeGhostHighlight: () => void;
-      removeGhostHighlight: () => void;
+      makeGhostHighlight?: () => void;
+      removeGhostHighlight?: () => void;
     }) => {
-      selection.makeGhostHighlight();
+      selection.makeGhostHighlight?.();
 
       const newHighlight: NewHighlight = {
         position: selection.position,
@@ -170,7 +170,7 @@ export function AnnotatedPdfViewer({
       };
 
       addHighlight(newHighlight);
-      selection.removeGhostHighlight();
+      selection.removeGhostHighlight?.();
     },
     [selectedColor, addHighlight]
   );
