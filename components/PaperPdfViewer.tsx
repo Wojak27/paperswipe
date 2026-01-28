@@ -45,6 +45,25 @@ interface PaperPdfViewerProps {
 // Track PDF source testing status
 type SourceStatus = "untested" | "testing" | "working" | "failed";
 
+// Helper to construct proxy URL for PDFs (avoids CORS issues)
+function getProxiedPdfUrl(paperId: string, pdfUrl: string, doi?: string | null): string {
+  // Skip proxying for already-proxied URLs or local URLs
+  if (pdfUrl.startsWith('/api/pdf-proxy') || pdfUrl.startsWith('blob:')) {
+    return pdfUrl;
+  }
+
+  const proxyParams = new URLSearchParams({
+    paperId,
+    pdfUrl,
+  });
+
+  if (doi) {
+    proxyParams.append('doi', doi);
+  }
+
+  return `/api/pdf-proxy?${proxyParams.toString()}`;
+}
+
 export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdfLoaded, onNoPdf }: PaperPdfViewerProps) {
   const [uploadedPdfUrl, setUploadedPdfUrl] = useState<string | null>(null);
 
@@ -614,10 +633,10 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
           )}
 
           {/* PDF Viewer - only show if showPdf is true and we have a PDF to display */}
-          {showPdf && hasPdfToShow && (
+          {showPdf && hasPdfToShow && activePdfUrl && (
             <AnnotatedPdfViewer
               key={`${paper.id}-${retryCount}`}
-              pdfUrl={activePdfUrl || ""}
+              pdfUrl={getProxiedPdfUrl(paper.id, activePdfUrl, paper.doi)}
               workId={workId}
               projectId={projectId}
               onLoadSuccess={() => {
