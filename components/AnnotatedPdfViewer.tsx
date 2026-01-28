@@ -39,10 +39,11 @@ import {
   FileText,
   ZoomIn,
   ZoomOut,
-  RotateCcw,
   LayoutGrid,
   List,
   MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { Button } from "./ui/button";
 
@@ -273,6 +274,10 @@ export function AnnotatedPdfViewer({
     setPdfScaleValue("page-fit");
   }, []);
 
+  // Memoized callbacks for PdfHighlighter to prevent re-renders
+  const enableAreaSelection = useCallback(() => mode === "area", [mode]);
+  const enableFreetextCreation = useCallback(() => mode === "freetext", [mode]);
+
   // Generate thumbnails from PDF document
   const generateThumbnails = useCallback(async (pdfDoc: pdfjsLib.PDFDocumentProxy) => {
     if (loadingThumbnails || thumbnails.length > 0) return;
@@ -421,10 +426,10 @@ export function AnnotatedPdfViewer({
 
   return (
     <div className="flex h-full w-full bg-background min-h-0 overflow-hidden">
-      {/* Sidebar - Inline with animation */}
+      {/* Sidebar - Uses transform for smooth animation without causing layout shifts */}
       <div
-        className={`h-full overflow-hidden transition-[width] duration-300 ease-in-out ${
-          showSidebar ? "w-72" : "w-0"
+        className={`h-full w-72 flex-shrink-0 transition-[margin] duration-300 ease-in-out ${
+          showSidebar ? "ml-0" : "-ml-72"
         }`}
       >
         <div className="w-72 h-full border-r border-border bg-background flex flex-col">
@@ -471,13 +476,6 @@ export function AnnotatedPdfViewer({
                   )}
                 </button>
               </div>
-              <button
-                onClick={() => setShowSidebar(false)}
-                className="h-6 w-6 p-0 rounded hover:bg-muted flex items-center justify-center"
-                title="Close sidebar"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
             </div>
           </div>
 
@@ -684,13 +682,13 @@ export function AnnotatedPdfViewer({
             variant="ghost"
             size="sm"
             onClick={() => setShowSidebar(!showSidebar)}
-            className="h-8 w-8 p-0"
+            className="h-10 w-10 p-0"
             title={showSidebar ? "Hide sidebar" : "Show sidebar"}
           >
             {showSidebar ? (
-              <ChevronLeft className="h-4 w-4" />
+              <PanelLeftClose className="h-5 w-5" />
             ) : (
-              <ChevronRight className="h-4 w-4" />
+              <PanelLeftOpen className="h-5 w-5" />
             )}
           </Button>
 
@@ -805,24 +803,23 @@ export function AnnotatedPdfViewer({
             }}
           >
             {(pdfDocument) => {
-              // Get total pages from the PDF document
-              if (pdfDocument.numPages !== totalPages) {
-                setTotalPages(pdfDocument.numPages);
-              }
-              // Store the PDF document reference and generate thumbnails/outline
-              if (!pdfDocumentRef.current || pdfDocumentRef.current !== pdfDocument) {
+              // Defer state updates to avoid setState during render
+              if (pdfDocumentRef.current !== pdfDocument) {
                 pdfDocumentRef.current = pdfDocument;
-                // Generate thumbnails and extract outline asynchronously
-                generateThumbnails(pdfDocument);
-                extractOutline(pdfDocument);
+                // Use queueMicrotask to defer state updates outside render cycle
+                queueMicrotask(() => {
+                  setTotalPages(pdfDocument.numPages);
+                  generateThumbnails(pdfDocument);
+                  extractOutline(pdfDocument);
+                });
               }
               return (
                 <PdfHighlighter
                   pdfDocument={pdfDocument}
                   highlights={highlights}
                   pdfScaleValue={pdfScaleValue}
-                  enableAreaSelection={() => mode === "area"}
-                  enableFreetextCreation={() => mode === "freetext"}
+                  enableAreaSelection={enableAreaSelection}
+                  enableFreetextCreation={enableFreetextCreation}
                   onFreetextClick={handleFreetextClick}
                   selectionTip={
                     <SelectionTip
