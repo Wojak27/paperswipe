@@ -101,22 +101,32 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
     }
   }, [existingPdfUrl, uploadedPdfUrl]);
 
-  // Get first available PDF URL from paper locations
+  // Helper to check if URL is a valid direct PDF URL (not a DOI resolver)
+  const isValidPdfUrl = (url: string | null | undefined): boolean => {
+    if (!url) return false;
+    // DOI URLs are resolvers, not direct PDF links
+    if (url.includes('doi.org')) return false;
+    // Must be http/https
+    if (!url.startsWith('http')) return false;
+    return true;
+  };
+
+  // Get first available PDF URL from paper locations (excluding DOI resolvers)
   const firstAvailablePdfUrl = useMemo(() => {
     // Check best_oa_location first
-    if (paper.best_oa_location?.pdf_url) {
-      return paper.best_oa_location.pdf_url;
+    if (isValidPdfUrl(paper.best_oa_location?.pdf_url)) {
+      return paper.best_oa_location!.pdf_url;
     }
     // Check open_access url
-    if (paper.open_access?.oa_url) {
-      return paper.open_access.oa_url;
+    if (isValidPdfUrl(paper.open_access?.oa_url)) {
+      return paper.open_access!.oa_url;
     }
     // Check primary_location
-    if (paper.primary_location?.pdf_url) {
-      return paper.primary_location.pdf_url;
+    if (isValidPdfUrl(paper.primary_location?.pdf_url)) {
+      return paper.primary_location!.pdf_url;
     }
     // Check all locations
-    const locationWithPdf = paper.locations?.find(loc => loc.pdf_url);
+    const locationWithPdf = paper.locations?.find(loc => isValidPdfUrl(loc.pdf_url));
     return locationWithPdf?.pdf_url || null;
   }, [paper]);
 

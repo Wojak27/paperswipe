@@ -541,12 +541,19 @@ export async function GET(request: NextRequest) {
         { status }
       );
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('[pdf-proxy] Error in GET handler:', error);
-    inflightRequests.delete(paperId);
+    inflightRequests.delete(paperId!);
+
+    // Return 400 for known/expected errors (not server failures)
+    const message = error instanceof Error ? error.message : 'Failed to proxy PDF';
+    const isExpectedError = message.includes('DOI Resolver') ||
+                            message.includes('Known Blocked Domain') ||
+                            message.includes('Not a PDF');
+
     return NextResponse.json(
-      { error: 'Failed to proxy PDF' },
-      { status: 500 }
+      { error: message },
+      { status: isExpectedError ? 400 : 500 }
     );
   }
 }
