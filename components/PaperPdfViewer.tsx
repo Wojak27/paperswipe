@@ -26,18 +26,25 @@ const AnnotatedPdfViewer = dynamic(
   { ssr: false, loading: () => <div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div> }
 );
 
+export interface NoPdfInfo {
+  title: string;
+  locations: DBPaper['locations'];
+  id: string;
+}
+
 interface PaperPdfViewerProps {
   paper: DBPaper;
   showPdf?: boolean;
   projectId?: string;
   enableAnnotations?: boolean;
   onPdfLoaded?: () => void;
+  onNoPdf?: (info: NoPdfInfo) => void;
 }
 
 // Track PDF source testing status
 type SourceStatus = "untested" | "testing" | "working" | "failed";
 
-export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdfLoaded }: PaperPdfViewerProps) {
+export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdfLoaded, onNoPdf }: PaperPdfViewerProps) {
   const [uploadedPdfUrl, setUploadedPdfUrl] = useState<string | null>(null);
 
   // Track which PDF URL is currently active in the viewer
@@ -110,6 +117,17 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
       onPdfLoaded?.();
     }
   }, [showPdf, onPdfLoaded, paper.id]);
+
+  // Call onNoPdf when we know there's no PDF available
+  useEffect(() => {
+    if (showPdf && !loadingApproved && !activePdfUrl && !uploadedPdfUrl && !primarySource) {
+      onNoPdf?.({
+        title: paper.title,
+        locations: paper.locations,
+        id: paper.id,
+      });
+    }
+  }, [showPdf, loadingApproved, activePdfUrl, uploadedPdfUrl, primarySource, paper.title, paper.locations, paper.id, onNoPdf]);
 
   const handleLoadSuccess = useCallback(() => {
     setIsLoading(false);

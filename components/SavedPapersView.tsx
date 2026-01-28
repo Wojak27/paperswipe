@@ -1,17 +1,17 @@
-'use client';
+"use client";
 
-import { useState, useCallback } from 'react';
-import { Button } from './ui/button';
-import BookmarkDialog from './BookmarkDialog';
-import { useToast } from './ui/toast';
-import { useQuotaStore } from '@/lib/store';
-import PaperPdfViewer from './PaperPdfViewer';
-import { useLayoutPreference } from '@/hooks/useLayoutPreference';
-import { PDFCacheProvider } from '@/lib/pdfCache';
-import PaperList from './PaperList';
-import SwappableResizableLayout from './SwappableResizableLayout';
-import { UserSavedDBPaper } from './HotPapersList';
-import ConfirmDeleteDialog from './ConfirmDeleteDialog';
+import { useState, useCallback } from "react";
+import { Button } from "./ui/button";
+import BookmarkDialog from "./BookmarkDialog";
+import { useToast } from "./ui/toast";
+import { useQuotaStore } from "@/lib/store";
+import PaperPdfViewer, { NoPdfInfo } from "./PaperPdfViewer";
+import { useLayoutPreference } from "@/hooks/useLayoutPreference";
+import { PDFCacheProvider } from "@/lib/pdfCache";
+import PaperList from "./PaperList";
+import SwappableResizableLayout from "./SwappableResizableLayout";
+import { UserSavedDBPaper } from "./HotPapersList";
+import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 import {
   PanelLeftOpen,
   MousePointer2,
@@ -21,11 +21,13 @@ import {
   ZoomOut,
   ZoomIn,
   Maximize2,
-} from 'lucide-react';
+  FileText,
+  ExternalLink,
+} from "lucide-react";
 
 interface SavedPapersViewProps {
   papers: UserSavedDBPaper[];
-  type: 'hot' | 'bookmark';
+  type: "hot" | "bookmark";
   showPdf?: boolean;
 }
 
@@ -50,164 +52,247 @@ const shimmerStyle = `
 `;
 
 // Loading skeleton for PDF viewer
-function PdfLoadingSkeleton({ isHiding }: { isHiding: boolean }) {
+function PdfLoadingSkeleton({
+  isHiding,
+  noPdfInfo,
+}: {
+  isHiding: boolean;
+  noPdfInfo?: NoPdfInfo | null;
+}) {
+  // Get unique sources with PDF URLs or landing pages
+  const sources =
+    noPdfInfo?.locations?.filter(
+      (loc) => loc.pdf_url || loc.landing_page_url,
+    ) || [];
+
   return (
     <>
       <style>{shimmerStyle}</style>
       <div
         className="absolute inset-0 z-10 bg-background flex flex-col"
         style={{
-          animation: isHiding ? 'fadeOut 0.3s ease-out forwards' : 'none',
+          animation: isHiding ? "fadeOut 0.3s ease-out forwards" : "none",
         }}
       >
-        {/* Toolbar - exact copy of real toolbar but disabled */}
-        <div className="border-b border-border bg-muted/30 p-2 flex items-center gap-2 flex-wrap">
-          {/* Sidebar Toggle */}
-          <div className="h-10 w-10 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-            <PanelLeftOpen className="h-5 w-5" />
-          </div>
-
-          <div className="w-px h-6 bg-border" />
-
-          {/* Mode Selection */}
-          <div className="flex items-center gap-1">
-            <div className="h-8 gap-1.5 px-3 flex items-center rounded-md bg-primary/10 text-muted-foreground/50">
-              <MousePointer2 className="h-4 w-4" />
-              <span className="hidden sm:inline text-xs">Select</span>
+        {/* Toolbar - only show when loading (not for "No PDF" state) */}
+        {!noPdfInfo && (
+          <div className="border-b border-border bg-muted/30 p-2 flex items-center gap-2 flex-wrap">
+            {/* Sidebar Toggle */}
+            <div className="h-10 w-10 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+              <PanelLeftOpen className="h-5 w-5" />
             </div>
-            <div className="h-8 gap-1.5 px-3 flex items-center rounded-md text-muted-foreground/50">
-              <Square className="h-4 w-4" />
-              <span className="hidden sm:inline text-xs">Area</span>
+
+            <div className="w-px h-6 bg-border" />
+
+            {/* Mode Selection */}
+            <div className="flex items-center gap-1">
+              <div className="h-8 gap-1.5 px-3 flex items-center rounded-md bg-primary/10 text-muted-foreground/50">
+                <MousePointer2 className="h-4 w-4" />
+                <span className="hidden sm:inline text-xs">Select</span>
+              </div>
+              <div className="h-8 gap-1.5 px-3 flex items-center rounded-md text-muted-foreground/50">
+                <Square className="h-4 w-4" />
+                <span className="hidden sm:inline text-xs">Area</span>
+              </div>
             </div>
-          </div>
 
-          {/* Spacer */}
-          <div className="flex-1" />
+            {/* Spacer */}
+            <div className="flex-1" />
 
-          {/* Page Navigation */}
-          <div className="flex items-center gap-1">
+            {/* Page Navigation */}
+            <div className="flex items-center gap-1">
+              <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+                <ChevronLeft className="h-4 w-4" />
+              </div>
+              <span className="text-xs text-muted-foreground/50 min-w-[60px] text-center">
+                1 / 1
+              </span>
+              <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+                <ChevronRight className="h-4 w-4" />
+              </div>
+            </div>
+
+            {/* Spacer */}
+            <div className="flex-1" />
+
+            {/* Zoom Controls */}
+            <div className="flex items-center gap-1">
+              <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+                <ZoomOut className="h-4 w-4" />
+              </div>
+              <div className="h-8 px-2 flex items-center justify-center rounded-md text-xs text-muted-foreground/50 min-w-[50px]">
+                Fit
+              </div>
+              <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+                <ZoomIn className="h-4 w-4" />
+              </div>
+            </div>
+
+            <div className="w-px h-6 bg-border" />
+
+            {/* Fullscreen Button */}
             <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-              <ChevronLeft className="h-4 w-4" />
-            </div>
-            <span className="text-xs text-muted-foreground/50 min-w-[60px] text-center">
-              1 / 1
-            </span>
-            <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-              <ChevronRight className="h-4 w-4" />
+              <Maximize2 className="h-4 w-4" />
             </div>
           </div>
+        )}
 
-          {/* Spacer */}
-          <div className="flex-1" />
+        {/* Content area - either shimmer or "No PDF" message */}
+        <div className="flex-1 flex items-center justify-center overflow-hidden p-4">
+          {noPdfInfo ? (
+            // No PDF available - show message with source buttons
+            <div className="bg-card border border-border shadow-lg rounded-sm flex flex-col items-center justify-center p-8 gap-6 w-full h-full max-w-3xl">
+              <FileText className="h-16 w-16 text-muted-foreground/50" />
+              <div className="text-center">
+                <h3 className="text-lg font-semibold text-foreground mb-2">
+                  No PDF Available
+                </h3>
+                <p className="text-sm text-muted-foreground max-w-md">
+                  We couldn&apos;t find an open access PDF for this paper. You
+                  can try one of the sources below or upload your own PDF.
+                </p>
+              </div>
 
-          {/* Zoom Controls */}
-          <div className="flex items-center gap-1">
-            <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-              <ZoomOut className="h-4 w-4" />
-            </div>
-            <div className="h-8 px-2 flex items-center justify-center rounded-md text-xs text-muted-foreground/50 min-w-[50px]">
-              Fit
-            </div>
-            <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-              <ZoomIn className="h-4 w-4" />
-            </div>
-          </div>
+              {/* Source buttons */}
+              {sources.length > 0 && (
+                <div className="flex flex-col gap-2 w-full max-w-sm">
+                  <p className="text-xs text-muted-foreground text-center mb-1">
+                    Available sources:
+                  </p>
+                  {sources.slice(0, 4).map((loc, i) => (
+                    <a
+                      key={i}
+                      href={loc.pdf_url || loc.landing_page_url || "#"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between gap-2 px-4 py-2 bg-muted/50 hover:bg-muted rounded-md text-sm transition-colors"
+                    >
+                      <span className="truncate font-medium">
+                        {loc.source?.display_name || "Unknown Source"}
+                      </span>
+                      <ExternalLink className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+                    </a>
+                  ))}
+                </div>
+              )}
 
-          <div className="w-px h-6 bg-border" />
-
-          {/* Fullscreen Button */}
-          <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-            <Maximize2 className="h-4 w-4" />
-          </div>
-        </div>
-        {/* PDF content skeleton - A4 paper ratio (1:1.414) */}
-        <div className="flex-1 flex items-start justify-center overflow-hidden p-4">
-          <div
-            className="bg-card border border-border shadow-lg rounded-sm flex flex-col p-8 gap-4 w-full max-w-3xl"
-            style={{
-              aspectRatio: '1 / 1.414',
-            }}
-          >
-            {/* Paper header skeleton */}
-            <div
-              className="h-6 w-3/4 rounded"
-              style={{
-                background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
-                backgroundSize: '200% 100%',
-                animation: 'shimmer 2.5s infinite',
-              }}
-            />
-            <div
-              className="h-4 w-1/2 rounded"
-              style={{
-                background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
-                backgroundSize: '200% 100%',
-                animation: 'shimmer 2.5s infinite',
-              }}
-            />
-            {/* Abstract skeleton */}
-            <div className="mt-4 space-y-2">
-              {[...Array(6)].map((_, i) => (
-                <div
-                  key={i}
-                  className="h-3 rounded"
-                  style={{
-                    width: i === 5 ? '60%' : '100%',
-                    background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
-                    backgroundSize: '200% 100%',
-                    animation: 'shimmer 2.5s infinite',
-                    animationDelay: `${i * 0.1}s`,
-                  }}
-                />
-              ))}
+              {/* OpenAlex link */}
+              {noPdfInfo.id && (
+                <a
+                  href={
+                    noPdfInfo.id.startsWith("http")
+                      ? noPdfInfo.id
+                      : `https://openalex.org/${noPdfInfo.id}`
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-muted-foreground hover:text-foreground underline"
+                >
+                  View on OpenAlex
+                </a>
+              )}
             </div>
-            {/* Content skeleton */}
-            <div className="mt-6 space-y-2 flex-1">
-              {[...Array(12)].map((_, i) => (
-                <div
-                  key={i}
-                  className="h-2.5 rounded"
-                  style={{
-                    width: i % 4 === 3 ? '75%' : '100%',
-                    background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
-                    backgroundSize: '200% 100%',
-                    animation: 'shimmer 2.5s infinite',
-                    animationDelay: `${i * 0.05}s`,
-                  }}
-                />
-              ))}
+          ) : (
+            // Loading - show shimmer
+            <div className="bg-card border border-border shadow-lg rounded-sm flex flex-col p-8 gap-4 w-full h-full max-w-3xl">
+              {/* Paper header skeleton */}
+              <div
+                className="h-6 w-3/4 rounded"
+                style={{
+                  background:
+                    "linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)",
+                  backgroundSize: "200% 100%",
+                  animation: "shimmer 2.5s infinite",
+                }}
+              />
+              <div
+                className="h-4 w-1/2 rounded"
+                style={{
+                  background:
+                    "linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)",
+                  backgroundSize: "200% 100%",
+                  animation: "shimmer 2.5s infinite",
+                }}
+              />
+              {/* Abstract skeleton */}
+              <div className="mt-4 space-y-2">
+                {[...Array(6)].map((_, i) => (
+                  <div
+                    key={i}
+                    className="h-3 rounded"
+                    style={{
+                      width: i === 5 ? "60%" : "100%",
+                      background:
+                        "linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)",
+                      backgroundSize: "200% 100%",
+                      animation: "shimmer 2.5s infinite",
+                      animationDelay: `${i * 0.1}s`,
+                    }}
+                  />
+                ))}
+              </div>
+              {/* Content skeleton */}
+              <div className="mt-6 space-y-2 flex-1">
+                {[...Array(12)].map((_, i) => (
+                  <div
+                    key={i}
+                    className="h-2.5 rounded"
+                    style={{
+                      width: i % 4 === 3 ? "75%" : "100%",
+                      background:
+                        "linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)",
+                      backgroundSize: "200% 100%",
+                      animation: "shimmer 2.5s infinite",
+                      animationDelay: `${i * 0.05}s`,
+                    }}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </>
   );
 }
 
-export default function SavedPapersView({ papers: initialPapers, type, showPdf = true }: SavedPapersViewProps) {
+export default function SavedPapersView({
+  papers: initialPapers,
+  type,
+  showPdf = true,
+}: SavedPapersViewProps) {
   const [papers, setPapers] = useState(initialPapers);
-  const [selectedPaper, setSelectedPaper] = useState<UserSavedDBPaper | null>(initialPapers[0] || null);
+  const [selectedPaper, setSelectedPaper] = useState<UserSavedDBPaper | null>(
+    initialPapers[0] || null,
+  );
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [paperToDelete, setPaperToDelete] = useState<UserSavedDBPaper | null>(null);
+  const [paperToDelete, setPaperToDelete] = useState<UserSavedDBPaper | null>(
+    null,
+  );
   const [isPdfLoading, setIsPdfLoading] = useState(false);
   const [isSkeletonHiding, setIsSkeletonHiding] = useState(false);
   const [showSkeleton, setShowSkeleton] = useState(false);
+  const [noPdfInfo, setNoPdfInfo] = useState<NoPdfInfo | null>(null);
   const { showToast } = useToast();
   const { setQuota } = useQuotaStore();
   const { layout, swapLayout } = useLayoutPreference();
 
   // Handle paper selection with loading state
-  const handleSelectPaper = useCallback((paper: UserSavedDBPaper) => {
-    if (paper.id !== selectedPaper?.id) {
-      setIsPdfLoading(true);
-      setIsSkeletonHiding(false);
-      setShowSkeleton(true);
-    }
-    setSelectedPaper(paper);
-  }, [selectedPaper?.id]);
+  const handleSelectPaper = useCallback(
+    (paper: UserSavedDBPaper) => {
+      if (paper.id !== selectedPaper?.id) {
+        setIsPdfLoading(true);
+        setIsSkeletonHiding(false);
+        setShowSkeleton(true);
+        setNoPdfInfo(null); // Reset no PDF state for new paper
+      }
+      setSelectedPaper(paper);
+    },
+    [selectedPaper?.id],
+  );
 
   // Handle PDF load complete - trigger fadeout animation
   const handlePdfLoaded = useCallback(() => {
@@ -220,6 +305,14 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
     }, 300);
   }, []);
 
+  // Handle no PDF available - keep skeleton visible with message
+  const handleNoPdf = useCallback((info: NoPdfInfo) => {
+    setIsPdfLoading(false);
+    setNoPdfInfo(info);
+    // Keep skeleton visible but stop hiding animation
+    setIsSkeletonHiding(false);
+  }, []);
+
   const handleAddToProject = (paper: UserSavedDBPaper) => {
     setSelectedPaper(paper);
     setShowBookmarkDialog(true);
@@ -230,29 +323,36 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
 
     try {
       const response = await fetch(`/api/projects/${projectId}/papers`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           paperId: selectedPaper.id,
-          paper: selectedPaper
+          paper: selectedPaper,
         }),
       });
 
       if (response.ok) {
         // Delete the interaction after successfully adding to project
-        const deleteResponse = await fetch(`/api/interactions/${selectedPaper.id}`, {
-          method: 'DELETE',
-        });
+        const deleteResponse = await fetch(
+          `/api/interactions/${selectedPaper.id}`,
+          {
+            method: "DELETE",
+          },
+        );
 
         if (deleteResponse.ok) {
           const data = await deleteResponse.json();
           if (data.quota) {
-            setQuota(data.quota.rights_used, data.quota.bookmarks_used, data.quota.subscription_tier);
+            setQuota(
+              data.quota.rights_used,
+              data.quota.bookmarks_used,
+              data.quota.subscription_tier,
+            );
           }
 
           // Remove paper from UI
-          setPapers(prev => {
-            const updated = prev.filter(p => p.id !== selectedPaper.id);
+          setPapers((prev) => {
+            const updated = prev.filter((p) => p.id !== selectedPaper.id);
             // Select the first paper if available
             setSelectedPaper(updated[0] || null);
             return updated;
@@ -260,19 +360,21 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
         }
 
         showToast({
-          message: 'Paper added to project',
-          type: 'success',
+          message: "Paper added to project",
+          type: "success",
         });
       } else {
-        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        const errorData = await response
+          .json()
+          .catch(() => ({ error: "Unknown error" }));
         showToast({
-          message: errorData.error || 'Failed to add to project',
-          type: 'error'
+          message: errorData.error || "Failed to add to project",
+          type: "error",
         });
       }
     } catch (error) {
-      console.error('Error adding paper to project:', error);
-      showToast({ message: 'Failed to add to project', type: 'error' });
+      console.error("Error adding paper to project:", error);
+      showToast({ message: "Failed to add to project", type: "error" });
     }
   };
 
@@ -288,19 +390,23 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
 
     try {
       const response = await fetch(`/api/interactions/${paperToDelete.id}`, {
-        method: 'DELETE',
+        method: "DELETE",
       });
 
       if (response.ok) {
         const data = await response.json();
 
         if (data.quota) {
-          setQuota(data.quota.rights_used, data.quota.bookmarks_used, data.quota.subscription_tier);
+          setQuota(
+            data.quota.rights_used,
+            data.quota.bookmarks_used,
+            data.quota.subscription_tier,
+          );
         }
 
         // Remove paper from UI
-        setPapers(prev => {
-          const updated = prev.filter(p => p.id !== paperToDelete.id);
+        setPapers((prev) => {
+          const updated = prev.filter((p) => p.id !== paperToDelete.id);
           // If deleted paper was selected, select the first paper
           if (selectedPaper?.id === paperToDelete.id) {
             setSelectedPaper(updated[0] || null);
@@ -309,19 +415,21 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
         });
 
         showToast({
-          message: type === 'hot' ? 'Removed from Hot' : 'Bookmark removed',
-          type: 'success',
+          message: type === "hot" ? "Removed from Hot" : "Bookmark removed",
+          type: "success",
         });
       } else {
-        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        const errorData = await response
+          .json()
+          .catch(() => ({ error: "Unknown error" }));
         showToast({
-          message: errorData.error || 'Failed to remove',
-          type: 'error'
+          message: errorData.error || "Failed to remove",
+          type: "error",
         });
       }
     } catch (error) {
-      console.error('Error deleting paper:', error);
-      showToast({ message: 'Failed to remove', type: 'error' });
+      console.error("Error deleting paper:", error);
+      showToast({ message: "Failed to remove", type: "error" });
     } finally {
       setDeletingPaper(null);
       setPaperToDelete(null);
@@ -335,25 +443,29 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
 
   const handleAddToBookmarks = async (paper: UserSavedDBPaper) => {
     try {
-      const response = await fetch('/api/interactions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const response = await fetch("/api/interactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           paperId: paper.id,
-          action: 'bookmark'
+          action: "bookmark",
         }),
       });
 
       if (response.ok) {
         const data = await response.json();
         if (data.quota) {
-          setQuota(data.quota.rights_used, data.quota.bookmarks_used, data.quota.subscription_tier);
+          setQuota(
+            data.quota.rights_used,
+            data.quota.bookmarks_used,
+            data.quota.subscription_tier,
+          );
         }
 
         // For hot papers, remove from list. For bookmarks, it's already bookmarked
-        if (type === 'hot') {
-          setPapers(prev => {
-            const updated = prev.filter(p => p.id !== paper.id);
+        if (type === "hot") {
+          setPapers((prev) => {
+            const updated = prev.filter((p) => p.id !== paper.id);
             // If deleted paper was selected, select the first paper
             if (selectedPaper?.id === paper.id) {
               setSelectedPaper(updated[0] || null);
@@ -363,19 +475,21 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
         }
 
         showToast({
-          message: 'Added to Bookmarks',
-          type: 'success',
+          message: "Added to Bookmarks",
+          type: "success",
         });
       } else {
-        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        const errorData = await response
+          .json()
+          .catch(() => ({ error: "Unknown error" }));
         showToast({
-          message: errorData.error || 'Failed to add to bookmarks',
-          type: 'error'
+          message: errorData.error || "Failed to add to bookmarks",
+          type: "error",
         });
       }
     } catch (error) {
-      console.error('Error adding to bookmarks:', error);
-      showToast({ message: 'Failed to add to bookmarks', type: 'error' });
+      console.error("Error adding to bookmarks:", error);
+      showToast({ message: "Failed to add to bookmarks", type: "error" });
     }
   };
 
@@ -393,22 +507,22 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
           url: paperUrl,
         });
         showToast({
-          message: 'Shared successfully',
-          type: 'success',
+          message: "Shared successfully",
+          type: "success",
         });
       } else {
         // Fallback to clipboard
         await navigator.clipboard.writeText(shareText);
         showToast({
-          message: 'Link copied to clipboard',
-          type: 'success',
+          message: "Link copied to clipboard",
+          type: "success",
         });
       }
     } catch (error) {
       // If user cancels share dialog, error is thrown but it's not really an error
-      if (error instanceof Error && error.name !== 'AbortError') {
-        console.error('Error sharing paper:', error);
-        showToast({ message: 'Failed to share', type: 'error' });
+      if (error instanceof Error && error.name !== "AbortError") {
+        console.error("Error sharing paper:", error);
+        showToast({ message: "Failed to share", type: "error" });
       }
     }
   };
@@ -418,18 +532,15 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
       <div className="flex flex-col items-center justify-center py-16 space-y-4">
         <div className="text-center space-y-2">
           <h3 className="text-2xl font-semibold">
-            {type === 'hot' ? '🎉 Great job!' : '📚 No bookmarks yet'}
+            {type === "hot" ? "🎉 Great job!" : "📚 No bookmarks yet"}
           </h3>
           <p className="text-muted-foreground">
-            {type === 'hot'
+            {type === "hot"
               ? "You've reviewed all your hot papers"
-              : 'Start bookmarking papers you want to save for later'}
+              : "Start bookmarking papers you want to save for later"}
           </p>
         </div>
-        <Button
-          size="lg"
-          onClick={() => window.location.href = '/deck'}
-        >
+        <Button size="lg" onClick={() => (window.location.href = "/deck")}>
           Find more papers
         </Button>
       </div>
@@ -437,7 +548,8 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
   }
 
   // Map layout preference to component layout
-  const componentLayout: 'list-left' | 'pdf-left' = layout === 'list-left' ? 'list-left' : 'pdf-left';
+  const componentLayout: "list-left" | "pdf-left" =
+    layout === "list-left" ? "list-left" : "pdf-left";
 
   // Paper list component (reused in multiple places)
   const paperListContent = (
@@ -446,11 +558,11 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
       selectedPaperId={selectedPaper?.id || null}
       onSelectPaper={handleSelectPaper}
       onAddToProject={handleAddToProject}
-      onAddToBookmarks={type === 'hot' ? handleAddToBookmarks : undefined}
+      onAddToBookmarks={type === "hot" ? handleAddToBookmarks : undefined}
       onShare={handleShare}
       onDelete={handleDelete}
       deletingPaper={deletingPaper}
-      hideTimeRemaining={type === 'bookmark'}
+      hideTimeRemaining={type === "bookmark"}
     />
   );
 
@@ -467,13 +579,19 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
         rightContent={
           selectedPaper ? (
             <div className="relative h-full w-full">
-              {showSkeleton && <PdfLoadingSkeleton isHiding={isSkeletonHiding} />}
+              {showSkeleton && (
+                <PdfLoadingSkeleton
+                  isHiding={isSkeletonHiding}
+                  noPdfInfo={noPdfInfo}
+                />
+              )}
               <PDFCacheProvider>
                 <PaperPdfViewer
                   key={selectedPaper.id}
                   paper={selectedPaper}
                   showPdf={showPdf}
                   onPdfLoaded={handlePdfLoaded}
+                  onNoPdf={handleNoPdf}
                 />
               </PDFCacheProvider>
             </div>
@@ -494,11 +612,11 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
               setShowMobilePaperList(false);
             }}
             onAddToProject={handleAddToProject}
-            onAddToBookmarks={type === 'hot' ? handleAddToBookmarks : undefined}
+            onAddToBookmarks={type === "hot" ? handleAddToBookmarks : undefined}
             onShare={handleShare}
             onDelete={handleDelete}
             deletingPaper={deletingPaper}
-            hideTimeRemaining={type === 'bookmark'}
+            hideTimeRemaining={type === "bookmark"}
           />
         }
         mobileButtonLabel="Papers"
@@ -519,10 +637,11 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         onConfirm={confirmDelete}
-        title={type === 'hot' ? 'Remove from Hot?' : 'Remove bookmark?'}
-        description={type === 'hot'
-          ? 'This paper will be removed from your Hot list. This action cannot be undone.'
-          : 'This paper will be removed from your bookmarks. This action cannot be undone.'
+        title={type === "hot" ? "Remove from Hot?" : "Remove bookmark?"}
+        description={
+          type === "hot"
+            ? "This paper will be removed from your Hot list. This action cannot be undone."
+            : "This paper will be removed from your bookmarks. This action cannot be undone."
         }
         confirmText="Remove"
       />
