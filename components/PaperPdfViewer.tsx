@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import dynamic from "next/dynamic";
 import PdfViewer from "./PdfViewer";
 import {
   Loader2,
@@ -11,51 +10,27 @@ import {
   ExternalLink,
   Link as LinkIcon,
   Upload,
+  ChevronDown,
   ChevronUp,
   CheckCircle,
   Play,
   XCircle,
   Star,
-  Info,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { DBPaper } from "@/lib/papers";
 import { PdfUploadPrompt } from "./PdfUploadPrompt";
 import { useWorkPdfUpload } from "@/hooks/useWorkPdfUpload";
 import { useApprovedSources } from "@/hooks/useApprovedSources";
-import PaperReferencesSection from "./PaperReferencesSection";
-import MetadataDrawer from "./MetadataDrawer";
-import { Skeleton, MetadataSkeleton, ReferencesSectionSkeleton } from "./ui/skeleton";
-
-// Dynamically import AnnotatedPdfViewer to avoid SSR issues with @embedpdf library
-const AnnotatedPdfViewer = dynamic(() => import("./AnnotatedPdfViewer"), {
-  ssr: false,
-  loading: () => (
-    <div className="flex items-center justify-center h-full bg-muted/30">
-      <div className="flex items-center gap-2 text-muted-foreground">
-        <Loader2 className="h-5 w-5 animate-spin" />
-        <span>Loading PDF viewer...</span>
-      </div>
-    </div>
-  ),
-});
 
 interface PaperPdfViewerProps {
   paper: DBPaper;
-  /** Project ID for annotation support - only enable annotations when in a project context */
-  projectId?: string;
-  /** Enable PDF annotations (requires projectId) */
-  enableAnnotations?: boolean;
 }
 
 // Track PDF source testing status
 type SourceStatus = "untested" | "testing" | "working" | "failed";
 
-export default function PaperPdfViewer({
-  paper,
-  projectId,
-  enableAnnotations = false,
-}: PaperPdfViewerProps) {
+export default function PaperPdfViewer({ paper }: PaperPdfViewerProps) {
   const [showMetadata, setShowMetadata] = useState(true);
   const [uploadedPdfUrl, setUploadedPdfUrl] = useState<string | null>(null);
 
@@ -69,10 +44,8 @@ export default function PaperPdfViewer({
   const [testingUrl, setTestingUrl] = useState<string | null>(null);
   // Track if we're loading the PDF
   const [isLoading, setIsLoading] = useState(false);
-  // Option to always show PDF (metadata in drawer) vs metadata first (inline)
-  const [alwaysShowPdf, setAlwaysShowPdf] = useState(true);
-  // Metadata drawer state
-  const [metadataDrawerOpen, setMetadataDrawerOpen] = useState(false);
+  // Option to always show metadata when there are working sources
+  const [alwaysShowApproved, setAlwaysShowApproved] = useState(false);
 
   // Get the work ID
   const workId = paper.id?.replace(/^https:\/\/openalex\.org\//, "") || "";
@@ -80,14 +53,12 @@ export default function PaperPdfViewer({
   // Check for existing uploaded PDF
   const { existingPdfUrl } = useWorkPdfUpload(workId);
 
-  // Check for approved sources and test stats
+  // Check for approved sources
   const {
     sources: approvedSources,
     isLoading: loadingApproved,
     primarySource,
-    testStats,
     approveSource,
-    logTestResult,
   } = useApprovedSources(workId);
 
   // Set uploaded PDF URL when existing one is found (e.g., on page refresh)
@@ -97,41 +68,26 @@ export default function PaperPdfViewer({
     }
   }, [existingPdfUrl, uploadedPdfUrl]);
 
-  // Get the paper's own PDF URL (from best_oa_location or pdf_url field)
-  const paperPdfUrl = paper.best_oa_location?.pdf_url || paper.pdf_url || null;
-
-  // Auto-load PDF - priority: 1) User's uploaded PDF, 2) Approved source, 3) Paper's own PDF URL
+  // Auto-load PDF if there's an approved source
   useEffect(() => {
-    // Don't auto-load if already have an active PDF
-    if (activePdfUrl) return;
-
-    // Priority 1: User's own uploaded PDF (highest priority)
-    if (uploadedPdfUrl) {
-      setActivePdfUrl(uploadedPdfUrl);
-      setIsLoading(true);
-      return;
-    }
-
-    // Wait for approved sources check to complete
-    if (loadingApproved) return;
-
-    // Priority 2: Approved source
-    if (primarySource) {
+    if (!loadingApproved && primarySource && !activePdfUrl) {
+      // We have an approved source - auto-load it
       setActivePdfUrl(primarySource.pdf_url);
       setIsLoading(true);
       setSourceStatuses((prev) => ({
         ...prev,
         [primarySource.pdf_url]: "working",
       }));
-      return;
     }
+  }, [loadingApproved, primarySource, activePdfUrl]);
 
-    // Priority 3: Paper's own PDF URL (fallback when no approved source)
-    if (paperPdfUrl) {
-      setActivePdfUrl(paperPdfUrl);
+  // Also auto-load if there's an uploaded PDF
+  useEffect(() => {
+    if (uploadedPdfUrl && !activePdfUrl && !primarySource) {
+      setActivePdfUrl(uploadedPdfUrl);
       setIsLoading(true);
     }
-  }, [uploadedPdfUrl, loadingApproved, primarySource, activePdfUrl, paperPdfUrl]);
+  }, [uploadedPdfUrl, activePdfUrl, primarySource]);
 
   // Determine the fallback URL for when PDF fails to load
   const getFallbackUrl = () => {
@@ -147,40 +103,31 @@ export default function PaperPdfViewer({
     return undefined;
   };
 
-  // Reset states when paper changes (but not when toggle changes)
+  // Reset states when paper changes
   useEffect(() => {
+    setShowMetadata(true);
     setUploadedPdfUrl(null);
     setActivePdfUrl(null);
     setSourceStatuses({});
     setTestingUrl(null);
     setIsLoading(false);
     setRetryCount(0);
-    setMetadataDrawerOpen(false);
   }, [paper.id]);
-
-  // Update metadata visibility when toggle changes or paper changes
-  useEffect(() => {
-    // When alwaysShowPdf is on, we start with metadata hidden (will show in drawer)
-    // When off, we show metadata inline first
-    setShowMetadata(!alwaysShowPdf);
-  }, [paper.id, alwaysShowPdf]);
 
   const handleLoadSuccess = useCallback(() => {
     setIsLoading(false);
-    // If we were testing a URL, mark it as working and log the result
+    // If we were testing a URL, mark it as working
     if (testingUrl) {
       setSourceStatuses((prev) => ({ ...prev, [testingUrl]: "working" }));
-      // Log successful test to database
-      logTestResult(testingUrl, true);
       setTestingUrl(null);
     }
-    // Hide inline metadata after a delay when PDF loads (if alwaysShowPdf is enabled)
-    if (alwaysShowPdf) {
+    // Hide metadata after a delay when PDF loads (unless alwaysShowApproved is enabled)
+    if (!alwaysShowApproved) {
       setTimeout(() => {
         setShowMetadata(false);
-      }, 1000);
+      }, 2000);
     }
-  }, [testingUrl, alwaysShowPdf, logTestResult]);
+  }, [testingUrl, alwaysShowApproved]);
 
   const formatDate = (dateString?: string) => {
     if (!dateString) return null;
@@ -206,16 +153,14 @@ export default function PaperPdfViewer({
   // Handle PDF load error
   const handleLoadError = useCallback(() => {
     setIsLoading(false);
-    // If we were testing a URL, mark it as failed and log the result
+    // If we were testing a URL, mark it as failed
     if (testingUrl) {
       setSourceStatuses((prev) => ({ ...prev, [testingUrl]: "failed" }));
-      // Log failed test to database
-      logTestResult(testingUrl, false, undefined, "PDF failed to load");
       setTestingUrl(null);
       // Revert to no active URL
       setActivePdfUrl(null);
     }
-  }, [testingUrl, logTestResult]);
+  }, [testingUrl]);
 
   // Handle successful upload
   const handleUploadComplete = useCallback((newPdfUrl: string) => {
@@ -264,36 +209,47 @@ export default function PaperPdfViewer({
       {/* PDF viewer */}
       <div className="flex-1 overflow-y-auto p-4 bg-muted/20">
         <div className="flex flex-col items-center max-w-4xl mx-auto">
-          {/* Show metadata inline (when alwaysShowPdf is off OR initially loading) */}
+          {/* Collapsed metadata toggle */}
+          {!showMetadata && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowMetadata(true)}
+              className="mb-4 gap-2"
+            >
+              <ChevronDown className="h-4 w-4" />
+              Show Paper Details
+            </Button>
+          )}
+
+          {/* Show metadata */}
           {showMetadata && (
             <div className="w-full mb-6 bg-background border border-border rounded-lg p-6 shadow-sm">
-              {/* Header with toggle and collapse button */}
+              {/* Header with collapse button */}
               <div className="flex items-center justify-between mb-4">
                 <span className="text-sm font-medium text-muted-foreground">
                   Paper Details
                 </span>
                 <div className="flex items-center gap-3">
-                  {/* Toggle for always showing PDF first */}
+                  {/* Checkbox for always showing when there are working sources */}
                   <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={alwaysShowPdf}
-                      onChange={(e) => setAlwaysShowPdf(e.target.checked)}
+                      checked={alwaysShowApproved}
+                      onChange={(e) => setAlwaysShowApproved(e.target.checked)}
                       className="rounded border-border"
                     />
-                    Always show PDF
+                    Always show sources
                   </label>
-                  {!alwaysShowPdf && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowMetadata(false)}
-                      className="gap-1 h-8"
-                    >
-                      <ChevronUp className="h-4 w-4" />
-                      Hide
-                    </Button>
-                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowMetadata(false)}
+                    className="gap-1 h-8"
+                  >
+                    <ChevronUp className="h-4 w-4" />
+                    Hide
+                  </Button>
                 </div>
               </div>
 
@@ -357,13 +313,6 @@ export default function PaperPdfViewer({
                     </p>
                   </div>
                 )}
-
-                {/* References and Related Works */}
-                <PaperReferencesSection
-                  referencedWorks={paper.referenced_works}
-                  relatedWorks={paper.related_works}
-                  compact
-                />
 
                 {/* Upload Your Own PDF Section */}
                 {workId && (
@@ -694,112 +643,23 @@ export default function PaperPdfViewer({
           {/* PDF Viewer - only show if we have a PDF to display */}
           {hasPdfToShow ? (
             <>
-              {isLoading && !(enableAnnotations && projectId) && (
-                <div className="w-full mb-4 space-y-4">
-                  {/* PDF toolbar skeleton */}
-                  <div className="flex items-center justify-between p-3 bg-background border rounded-lg">
-                    <div className="flex items-center gap-2">
-                      <Skeleton className="h-8 w-8" />
-                      <Skeleton className="h-8 w-8" />
-                      <Skeleton className="h-4 w-24" />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Skeleton className="h-8 w-8" />
-                      <Skeleton className="h-8 w-8" />
-                      <Skeleton className="h-8 w-20" />
-                    </div>
-                  </div>
-                  {/* PDF page skeleton */}
-                  <div className="bg-background border rounded-lg p-4 space-y-3">
-                    <Skeleton className="h-6 w-3/4 mx-auto" />
-                    <Skeleton className="h-4 w-1/2 mx-auto" />
-                    <div className="space-y-2 pt-4">
-                      <Skeleton className="h-4 w-full" />
-                      <Skeleton className="h-4 w-full" />
-                      <Skeleton className="h-4 w-5/6" />
-                      <Skeleton className="h-4 w-full" />
-                      <Skeleton className="h-4 w-4/5" />
-                    </div>
-                    <Skeleton className="h-48 w-full mt-4" />
-                    <div className="space-y-2 pt-4">
-                      <Skeleton className="h-4 w-full" />
-                      <Skeleton className="h-4 w-full" />
-                      <Skeleton className="h-4 w-3/4" />
-                    </div>
-                  </div>
+              {isLoading && (
+                <div className="flex items-center gap-2 text-primary mb-4">
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <span className="font-medium">Loading PDF...</span>
                 </div>
               )}
-              {enableAnnotations && projectId ? (
-                <AnnotatedPdfViewer
-                  key={`annotated-${paper.id}-${activePdfUrl || ""}`}
-                  pdfUrl={activePdfUrl || ""}
-                  workId={workId}
-                  projectId={projectId}
-                  className="w-full h-full"
-                />
-              ) : (
-                <PdfViewer
-                  key={`${paper.id}-${retryCount}-${activePdfUrl || ""}`}
-                  pdfUrl={activePdfUrl || ""}
-                  paperAbsUrl={getFallbackUrl()}
-                  originalPdfUrl={paper.best_oa_location?.pdf_url || ""}
-                  className="w-full"
-                  onLoadSuccess={handleLoadSuccess}
-                  onLoadError={handleLoadError}
-                  onRetry={handleRetry}
-                />
-              )}
+              <PdfViewer
+                key={`${paper.id}-${retryCount}-${activePdfUrl || ""}`}
+                pdfUrl={activePdfUrl || ""}
+                paperAbsUrl={getFallbackUrl()}
+                originalPdfUrl={paper.best_oa_location?.pdf_url || ""}
+                className="w-full"
+                onLoadSuccess={handleLoadSuccess}
+                onLoadError={handleLoadError}
+                onRetry={handleRetry}
+              />
             </>
-          ) : loadingApproved ? (
-            <div className="w-full space-y-4">
-              {/* Loading sources skeleton */}
-              <div className="bg-background border rounded-lg p-6 space-y-4">
-                <div className="flex items-center gap-3">
-                  <Skeleton className="h-5 w-5 rounded-full" />
-                  <Skeleton className="h-5 w-48" />
-                </div>
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-md">
-                    <div className="flex items-center gap-2">
-                      <Skeleton className="h-4 w-32" />
-                      <Skeleton className="h-5 w-16 rounded" />
-                    </div>
-                    <div className="flex gap-2">
-                      <Skeleton className="h-7 w-14 rounded" />
-                      <Skeleton className="h-7 w-18 rounded" />
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-md">
-                    <div className="flex items-center gap-2">
-                      <Skeleton className="h-4 w-28" />
-                      <Skeleton className="h-5 w-20 rounded" />
-                    </div>
-                    <div className="flex gap-2">
-                      <Skeleton className="h-7 w-14 rounded" />
-                      <Skeleton className="h-7 w-18 rounded" />
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-md">
-                    <div className="flex items-center gap-2">
-                      <Skeleton className="h-4 w-36" />
-                      <Skeleton className="h-5 w-14 rounded" />
-                    </div>
-                    <div className="flex gap-2">
-                      <Skeleton className="h-7 w-14 rounded" />
-                      <Skeleton className="h-7 w-18 rounded" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-              {/* PDF viewer placeholder skeleton */}
-              <div className="bg-muted/30 rounded-lg border border-dashed p-8">
-                <div className="flex flex-col items-center gap-4">
-                  <Skeleton className="h-12 w-12 rounded" />
-                  <Skeleton className="h-5 w-32" />
-                  <Skeleton className="h-4 w-48" />
-                </div>
-              </div>
-            </div>
           ) : (
             <div className="w-full p-8 bg-muted/30 rounded-lg border border-dashed border-border text-center">
               <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
@@ -807,19 +667,17 @@ export default function PaperPdfViewer({
                 No PDF Loaded
               </h3>
               <p className="text-sm text-muted-foreground mb-4">
-                Try one of the available sources above to view the PDF in the reader.
+                {loadingApproved
+                  ? "Checking for approved sources..."
+                  : "Try one of the available sources above to view the PDF in the reader."}
               </p>
+              {loadingApproved && (
+                <Loader2 className="h-5 w-5 animate-spin mx-auto text-primary" />
+              )}
             </div>
           )}
         </div>
       </div>
-
-      {/* Metadata Drawer for alwaysShowPdf mode */}
-      <MetadataDrawer
-        paper={paper}
-        open={metadataDrawerOpen}
-        onClose={() => setMetadataDrawerOpen(false)}
-      />
     </div>
   );
 }
