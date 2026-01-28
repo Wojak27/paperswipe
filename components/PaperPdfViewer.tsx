@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import dynamic from "next/dynamic";
 import PdfViewer from "./PdfViewer";
 import {
   Loader2,
@@ -22,7 +23,12 @@ import { DBPaper } from "@/lib/papers";
 import { PdfUploadPrompt } from "./PdfUploadPrompt";
 import { useWorkPdfUpload } from "@/hooks/useWorkPdfUpload";
 import { useApprovedSources } from "@/hooks/useApprovedSources";
-import { AnnotatedPdfViewer } from "./AnnotatedPdfViewer";
+
+// Dynamic import with SSR disabled to avoid window/document errors from pdfjs-dist
+const AnnotatedPdfViewer = dynamic(
+  () => import("./AnnotatedPdfViewer").then((mod) => mod.AnnotatedPdfViewer),
+  { ssr: false, loading: () => <div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div> }
+);
 
 interface PaperPdfViewerProps {
   paper: DBPaper;
