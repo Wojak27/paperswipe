@@ -12,6 +12,16 @@ import PaperList from './PaperList';
 import SwappableResizableLayout from './SwappableResizableLayout';
 import { UserSavedDBPaper } from './HotPapersList';
 import ConfirmDeleteDialog from './ConfirmDeleteDialog';
+import {
+  PanelLeftOpen,
+  MousePointer2,
+  Square,
+  ChevronLeft,
+  ChevronRight,
+  ZoomOut,
+  ZoomIn,
+  Maximize2,
+} from 'lucide-react';
 
 interface SavedPapersViewProps {
   papers: UserSavedDBPaper[];
@@ -50,51 +60,65 @@ function PdfLoadingSkeleton({ isHiding }: { isHiding: boolean }) {
           animation: isHiding ? 'fadeOut 0.3s ease-out forwards' : 'none',
         }}
       >
-        {/* Toolbar skeleton */}
-        <div className="border-b border-border bg-muted/30 p-2 flex items-center gap-2">
-          <div
-            className="h-8 w-8 rounded"
-            style={{
-              background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
-              backgroundSize: '200% 100%',
-              animation: 'shimmer 2.5s infinite',
-            }}
-          />
+        {/* Toolbar - exact copy of real toolbar but disabled */}
+        <div className="border-b border-border bg-muted/30 p-2 flex items-center gap-2 flex-wrap">
+          {/* Sidebar Toggle */}
+          <div className="h-10 w-10 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+            <PanelLeftOpen className="h-5 w-5" />
+          </div>
+
           <div className="w-px h-6 bg-border" />
-          <div
-            className="h-8 w-16 rounded"
-            style={{
-              background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
-              backgroundSize: '200% 100%',
-              animation: 'shimmer 2.5s infinite',
-            }}
-          />
-          <div
-            className="h-8 w-16 rounded"
-            style={{
-              background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
-              backgroundSize: '200% 100%',
-              animation: 'shimmer 2.5s infinite',
-            }}
-          />
+
+          {/* Mode Selection */}
+          <div className="flex items-center gap-1">
+            <div className="h-8 gap-1.5 px-3 flex items-center rounded-md bg-primary/10 text-muted-foreground/50">
+              <MousePointer2 className="h-4 w-4" />
+              <span className="hidden sm:inline text-xs">Select</span>
+            </div>
+            <div className="h-8 gap-1.5 px-3 flex items-center rounded-md text-muted-foreground/50">
+              <Square className="h-4 w-4" />
+              <span className="hidden sm:inline text-xs">Area</span>
+            </div>
+          </div>
+
+          {/* Spacer */}
           <div className="flex-1" />
-          <div
-            className="h-8 w-20 rounded"
-            style={{
-              background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
-              backgroundSize: '200% 100%',
-              animation: 'shimmer 2.5s infinite',
-            }}
-          />
+
+          {/* Page Navigation */}
+          <div className="flex items-center gap-1">
+            <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+              <ChevronLeft className="h-4 w-4" />
+            </div>
+            <span className="text-xs text-muted-foreground/50 min-w-[60px] text-center">
+              1 / 1
+            </span>
+            <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+              <ChevronRight className="h-4 w-4" />
+            </div>
+          </div>
+
+          {/* Spacer */}
           <div className="flex-1" />
-          <div
-            className="h-8 w-8 rounded"
-            style={{
-              background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
-              backgroundSize: '200% 100%',
-              animation: 'shimmer 2.5s infinite',
-            }}
-          />
+
+          {/* Zoom Controls */}
+          <div className="flex items-center gap-1">
+            <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+              <ZoomOut className="h-4 w-4" />
+            </div>
+            <div className="h-8 px-2 flex items-center justify-center rounded-md text-xs text-muted-foreground/50 min-w-[50px]">
+              Fit
+            </div>
+            <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+              <ZoomIn className="h-4 w-4" />
+            </div>
+          </div>
+
+          <div className="w-px h-6 bg-border" />
+
+          {/* Fullscreen Button */}
+          <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+            <Maximize2 className="h-4 w-4" />
+          </div>
         </div>
         {/* PDF content skeleton - A4 paper ratio (1:1.414) */}
         <div className="flex-1 flex items-start justify-center overflow-hidden p-4">

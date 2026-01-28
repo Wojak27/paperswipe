@@ -897,14 +897,6 @@ export function AnnotatedPdfViewer({
           {/* Spacer to push zoom to right */}
           <div className="flex-1" />
 
-          {/* Saving indicator */}
-          {workId && (isSaving || isLoadingAnnotations) && (
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <div className="animate-spin h-3 w-3 border-2 border-primary border-t-transparent rounded-full" />
-              <span>{isLoadingAnnotations ? "Loading..." : "Saving..."}</span>
-            </div>
-          )}
-
           {/* Zoom Controls - Right aligned */}
           <div className="flex items-center gap-1">
             <Button
