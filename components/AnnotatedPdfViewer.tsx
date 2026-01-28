@@ -965,6 +965,7 @@ export function AnnotatedPdfViewer({
                     onUpdate={updateHighlight}
                     onDelete={deleteHighlight}
                     scrolledToId={scrolledToHighlightId}
+                    highlights={highlights}
                   />
                 </PdfHighlighter>
               );
@@ -1313,14 +1314,17 @@ function HighlightContainer({
   onUpdate,
   onDelete,
   scrolledToId,
+  highlights,
 }: {
   onUpdate: (id: string, updates: Partial<ExtendedHighlight>) => void;
   onDelete: (id: string) => void;
   scrolledToId: string | null;
+  highlights: ExtendedHighlight[];
 }) {
   const { highlight: baseHighlight, isScrolledTo } = useHighlightContainerContext();
-  // Cast to ExtendedHighlight since we store extended data in annotation_data
-  const highlight = baseHighlight as unknown as ExtendedHighlight;
+  // Find the original highlight from our state to get custom properties (style, comment)
+  // The library's context strips out custom properties, so we need to look it up
+  const highlight = highlights.find(h => h.id === baseHighlight.id) || (baseHighlight as unknown as ExtendedHighlight);
 
   const isActive = isScrolledTo || highlight.id === scrolledToId;
 
@@ -1372,10 +1376,7 @@ function HighlightContainer({
         <MonitoredHighlightContainer highlightTip={highlightTip}>
           <TextHighlight
             {...commonProps}
-            style={{
-              background:
-                highlight.style?.background || "rgba(255, 226, 143, 0.4)",
-            }}
+            highlightColor={highlight.style?.background || "rgba(255, 226, 143, 0.4)"}
           />
         </MonitoredHighlightContainer>
       );
@@ -1386,10 +1387,7 @@ function HighlightContainer({
           <AreaHighlight
             {...commonProps}
             onChange={handleAreaChange}
-            style={{
-              background:
-                highlight.style?.background || "rgba(255, 226, 143, 0.4)",
-            }}
+            highlightColor={highlight.style?.background || "rgba(255, 226, 143, 0.4)"}
           />
         </MonitoredHighlightContainer>
       );
