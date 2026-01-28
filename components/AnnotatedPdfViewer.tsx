@@ -254,9 +254,20 @@ export function AnnotatedPdfViewer({
 
   // Scroll to highlight
   const scrollToHighlight = useCallback((highlightId: string) => {
+    // Find the highlight and verify it has a valid position
+    const highlight = highlights.find((h) => h.id === highlightId);
+    if (!highlight?.position?.boundingRect) {
+      console.warn("Cannot scroll to highlight: invalid position", highlightId);
+      return;
+    }
+
     setScrolledToHighlightId(highlightId);
-    highlighterUtilsRef.current?.scrollToHighlight(highlightId);
-  }, []);
+    try {
+      highlighterUtilsRef.current?.scrollToHighlight(highlightId);
+    } catch (error) {
+      console.warn("Failed to scroll to highlight:", error);
+    }
+  }, [highlights]);
 
   // Clear all highlights
   const clearAllHighlights = useCallback(() => {
