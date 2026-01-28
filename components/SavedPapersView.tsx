@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { Button } from './ui/button';
 import BookmarkDialog from './BookmarkDialog';
 import { useToast } from './ui/toast';
@@ -19,6 +19,147 @@ interface SavedPapersViewProps {
   showPdf?: boolean;
 }
 
+// Shimmer animation styles
+const shimmerStyle = `
+  @keyframes shimmer {
+    0% {
+      background-position: -200% 0;
+    }
+    100% {
+      background-position: 200% 0;
+    }
+  }
+  @keyframes fadeOut {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+`;
+
+// Loading skeleton for PDF viewer
+function PdfLoadingSkeleton({ isHiding }: { isHiding: boolean }) {
+  return (
+    <>
+      <style>{shimmerStyle}</style>
+      <div
+        className="absolute inset-0 z-10 bg-background flex flex-col"
+        style={{
+          animation: isHiding ? 'fadeOut 0.3s ease-out forwards' : 'none',
+        }}
+      >
+        {/* Toolbar skeleton */}
+        <div className="border-b border-border bg-muted/30 p-2 flex items-center gap-2">
+          <div
+            className="h-8 w-8 rounded"
+            style={{
+              background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
+              backgroundSize: '200% 100%',
+              animation: 'shimmer 2.5s infinite',
+            }}
+          />
+          <div className="w-px h-6 bg-border" />
+          <div
+            className="h-8 w-16 rounded"
+            style={{
+              background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
+              backgroundSize: '200% 100%',
+              animation: 'shimmer 2.5s infinite',
+            }}
+          />
+          <div
+            className="h-8 w-16 rounded"
+            style={{
+              background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
+              backgroundSize: '200% 100%',
+              animation: 'shimmer 2.5s infinite',
+            }}
+          />
+          <div className="flex-1" />
+          <div
+            className="h-8 w-20 rounded"
+            style={{
+              background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
+              backgroundSize: '200% 100%',
+              animation: 'shimmer 2.5s infinite',
+            }}
+          />
+          <div className="flex-1" />
+          <div
+            className="h-8 w-8 rounded"
+            style={{
+              background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
+              backgroundSize: '200% 100%',
+              animation: 'shimmer 2.5s infinite',
+            }}
+          />
+        </div>
+        {/* PDF content skeleton - A4 paper ratio (1:1.414) */}
+        <div className="flex-1 flex items-start justify-center overflow-hidden p-4">
+          <div
+            className="bg-card border border-border shadow-lg rounded-sm flex flex-col p-8 gap-4 w-full max-w-3xl"
+            style={{
+              aspectRatio: '1 / 1.414',
+            }}
+          >
+            {/* Paper header skeleton */}
+            <div
+              className="h-6 w-3/4 rounded"
+              style={{
+                background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
+                backgroundSize: '200% 100%',
+                animation: 'shimmer 2.5s infinite',
+              }}
+            />
+            <div
+              className="h-4 w-1/2 rounded"
+              style={{
+                background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
+                backgroundSize: '200% 100%',
+                animation: 'shimmer 2.5s infinite',
+              }}
+            />
+            {/* Abstract skeleton */}
+            <div className="mt-4 space-y-2">
+              {[...Array(6)].map((_, i) => (
+                <div
+                  key={i}
+                  className="h-3 rounded"
+                  style={{
+                    width: i === 5 ? '60%' : '100%',
+                    background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
+                    backgroundSize: '200% 100%',
+                    animation: 'shimmer 2.5s infinite',
+                    animationDelay: `${i * 0.1}s`,
+                  }}
+                />
+              ))}
+            </div>
+            {/* Content skeleton */}
+            <div className="mt-6 space-y-2 flex-1">
+              {[...Array(12)].map((_, i) => (
+                <div
+                  key={i}
+                  className="h-2.5 rounded"
+                  style={{
+                    width: i % 4 === 3 ? '75%' : '100%',
+                    background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
+                    backgroundSize: '200% 100%',
+                    animation: 'shimmer 2.5s infinite',
+                    animationDelay: `${i * 0.05}s`,
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
 export default function SavedPapersView({ papers: initialPapers, type, showPdf = true }: SavedPapersViewProps) {
   const [papers, setPapers] = useState(initialPapers);
   const [selectedPaper, setSelectedPaper] = useState<UserSavedDBPaper | null>(initialPapers[0] || null);
@@ -27,9 +168,33 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [paperToDelete, setPaperToDelete] = useState<UserSavedDBPaper | null>(null);
+  const [isPdfLoading, setIsPdfLoading] = useState(false);
+  const [isSkeletonHiding, setIsSkeletonHiding] = useState(false);
+  const [showSkeleton, setShowSkeleton] = useState(false);
   const { showToast } = useToast();
   const { setQuota } = useQuotaStore();
   const { layout, swapLayout } = useLayoutPreference();
+
+  // Handle paper selection with loading state
+  const handleSelectPaper = useCallback((paper: UserSavedDBPaper) => {
+    if (paper.id !== selectedPaper?.id) {
+      setIsPdfLoading(true);
+      setIsSkeletonHiding(false);
+      setShowSkeleton(true);
+    }
+    setSelectedPaper(paper);
+  }, [selectedPaper?.id]);
+
+  // Handle PDF load complete - trigger fadeout animation
+  const handlePdfLoaded = useCallback(() => {
+    setIsPdfLoading(false);
+    setIsSkeletonHiding(true);
+    // Remove skeleton after fadeout animation completes
+    setTimeout(() => {
+      setShowSkeleton(false);
+      setIsSkeletonHiding(false);
+    }, 300);
+  }, []);
 
   const handleAddToProject = (paper: UserSavedDBPaper) => {
     setSelectedPaper(paper);
@@ -255,7 +420,7 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
     <PaperList
       papers={papers}
       selectedPaperId={selectedPaper?.id || null}
-      onSelectPaper={setSelectedPaper}
+      onSelectPaper={handleSelectPaper}
       onAddToProject={handleAddToProject}
       onAddToBookmarks={type === 'hot' ? handleAddToBookmarks : undefined}
       onShare={handleShare}
@@ -277,9 +442,17 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
         leftContent={paperListContent}
         rightContent={
           selectedPaper ? (
-            <PDFCacheProvider>
-              <PaperPdfViewer paper={selectedPaper} showPdf={showPdf} />
-            </PDFCacheProvider>
+            <div className="relative h-full w-full">
+              {showSkeleton && <PdfLoadingSkeleton isHiding={isSkeletonHiding} />}
+              <PDFCacheProvider>
+                <PaperPdfViewer
+                  key={selectedPaper.id}
+                  paper={selectedPaper}
+                  showPdf={showPdf}
+                  onPdfLoaded={handlePdfLoaded}
+                />
+              </PDFCacheProvider>
+            </div>
           ) : (
             <div className="flex items-center justify-center h-full text-muted-foreground">
               Select a paper to view
@@ -293,7 +466,7 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
             papers={papers}
             selectedPaperId={selectedPaper?.id || null}
             onSelectPaper={(paper) => {
-              setSelectedPaper(paper);
+              handleSelectPaper(paper);
               setShowMobilePaperList(false);
             }}
             onAddToProject={handleAddToProject}

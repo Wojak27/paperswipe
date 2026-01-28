@@ -31,12 +31,13 @@ interface PaperPdfViewerProps {
   showPdf?: boolean;
   projectId?: string;
   enableAnnotations?: boolean;
+  onPdfLoaded?: () => void;
 }
 
 // Track PDF source testing status
 type SourceStatus = "untested" | "testing" | "working" | "failed";
 
-export default function PaperPdfViewer({ paper, showPdf = true, projectId }: PaperPdfViewerProps) {
+export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdfLoaded }: PaperPdfViewerProps) {
   const [uploadedPdfUrl, setUploadedPdfUrl] = useState<string | null>(null);
 
   // Track which PDF URL is currently active in the viewer
@@ -101,6 +102,14 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId }: Pap
     setIsLoading(false);
     setRetryCount(0);
   }, [paper.id]);
+
+  // Call onPdfLoaded when showing metadata view (no PDF loading needed)
+  useEffect(() => {
+    if (!showPdf) {
+      // Metadata view loads instantly
+      onPdfLoaded?.();
+    }
+  }, [showPdf, onPdfLoaded, paper.id]);
 
   const handleLoadSuccess = useCallback(() => {
     setIsLoading(false);
@@ -578,7 +587,10 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId }: Pap
                   pdfUrl={activePdfUrl || ""}
                   workId={workId}
                   projectId={projectId}
-                  onLoadSuccess={() => setIsLoading(false)}
+                  onLoadSuccess={() => {
+                    setIsLoading(false);
+                    onPdfLoaded?.();
+                  }}
                 />
             ) : (
               <div className="w-full p-8 bg-muted/30 rounded-lg border border-dashed border-border text-center">

@@ -154,27 +154,6 @@ export function AnnotatedPdfViewer({
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastSavedHighlightsRef = useRef<string>("");
 
-  // Reset all state when pdfUrl changes (switching papers)
-  useEffect(() => {
-    // Reset viewer state
-    setThumbnails([]);
-    setOutline([]);
-    setCurrentPage(1);
-    setTotalPages(0);
-    setPdfError(null);
-    setPdfScaleValue("page-fit");
-    setScrolledToHighlightId(null);
-    setLoadingThumbnails(false);
-
-    // Reset annotation state (will be reloaded by workId effect)
-    setHighlights([]);
-    setHasLoadedFromDb(false);
-    lastSavedHighlightsRef.current = "";
-
-    // Reset PDF document ref
-    pdfDocumentRef.current = null;
-  }, [pdfUrl]);
-
   // Load annotations from database on mount
   useEffect(() => {
     if (!workId) return;
