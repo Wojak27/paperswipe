@@ -68,3 +68,19 @@ CRON_SECRET
 - Custom swipe implementation in `SimpleSwipeCard.tsx` (no external swipe library)
 - PDF preview using pdf.js (lazy-loaded)
 - Quota enforcement is server-side only (10 hot/day, 5 bookmarks/day for free tier)
+- PDFs are loaded through `/api/pdf-proxy` to avoid CORS issues
+
+### PDF Loading Priority
+In Today's Hot and Projects views, PDFs load in this order:
+1. User-uploaded PDF (highest priority)
+2. Approved source (previously tested/working)
+3. Any open access PDF from paper locations (arXiv, bioRxiv, etc.)
+
+## Cache Busting
+
+To force a frontend cache reload on deploy, increment the version in `public/sw.js`:
+```js
+const CACHE_NAME = 'arxiv-swipe-v3';  // bump this number
+```
+
+The service worker uses `skipWaiting()` and `clients.claim()` to activate immediately without requiring users to close all tabs.
