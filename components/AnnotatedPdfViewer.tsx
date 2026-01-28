@@ -72,6 +72,9 @@ export function AnnotatedPdfViewer({
     content: Content;
     type: "text" | "area";
     removeGhostHighlight?: () => void;
+    // Screen position for positioning the popup near the selection
+    tipPosition?: { top: number; left: number };
+    showNoteInput?: boolean;
   } | null;
 
   // State
@@ -139,15 +142,27 @@ export function AnnotatedPdfViewer({
       makeGhostHighlight?: () => void;
       removeGhostHighlight?: () => void;
     }) => {
-      if (mode === "select") return;
-
       selection.makeGhostHighlight?.();
+
+      // Calculate tip position based on the selection's bounding rect
+      const boundingRect = selection.position.boundingRect;
+      let tipPosition = { top: 100, left: 200 };
+
+      if (boundingRect) {
+        // Position above the selection, centered horizontally
+        tipPosition = {
+          top: boundingRect.y1 - 10,
+          left: boundingRect.x1 + (boundingRect.x2 - boundingRect.x1) / 2,
+        };
+      }
 
       setPendingHighlight({
         position: selection.position,
         content: selection.content,
         type: "text",
         removeGhostHighlight: selection.removeGhostHighlight,
+        tipPosition,
+        showNoteInput: mode !== "select", // Auto-show note input if in highlight mode
       });
       setNoteText("");
     },
@@ -174,6 +189,34 @@ export function AnnotatedPdfViewer({
     },
     []
   );
+
+  // Quick highlight without note
+  const quickHighlight = useCallback(() => {
+    if (!pendingHighlight) return;
+
+    const newHighlight: NewHighlight = {
+      position: pendingHighlight.position,
+      content: pendingHighlight.content,
+      type: pendingHighlight.type,
+      style: {
+        background: selectedColor.bg,
+      },
+      comment: { text: "", emoji: "" },
+    };
+
+    addHighlight(newHighlight);
+    pendingHighlight.removeGhostHighlight?.();
+    setPendingHighlight(null);
+  }, [pendingHighlight, selectedColor, addHighlight]);
+
+  // Show note input for pending highlight
+  const showNoteInput = useCallback(() => {
+    if (!pendingHighlight) return;
+    setPendingHighlight({
+      ...pendingHighlight,
+      showNoteInput: true,
+    });
+  }, [pendingHighlight]);
 
   // Confirm the pending highlight with optional note
   const confirmHighlight = useCallback(() => {
@@ -604,8 +647,71 @@ export function AnnotatedPdfViewer({
           )}
 
           {/* Selection Tip Popup */}
-          {pendingHighlight && (
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 bg-popover border border-border rounded-lg shadow-xl p-3 w-72">
+          {pendingHighlight && !pendingHighlight.showNoteInput && (
+            <div
+              className="absolute z-30 bg-popover border border-border rounded-lg shadow-xl p-2 flex items-center gap-2"
+              style={{
+                top: pendingHighlight.tipPosition?.top ?? 100,
+                left: pendingHighlight.tipPosition?.left ?? 200,
+                transform: 'translate(-50%, -100%)',
+              }}
+            >
+              {/* Color options */}
+              <div className="flex gap-1">
+                {HIGHLIGHT_COLORS.map((color) => (
+                  <button
+                    key={color.name}
+                    onClick={() => setSelectedColor(color)}
+                    className={`w-5 h-5 rounded border-2 ${
+                      selectedColor.name === color.name
+                        ? "border-primary"
+                        : "border-transparent"
+                    }`}
+                    style={{ backgroundColor: color.value }}
+                    title={color.name}
+                  />
+                ))}
+              </div>
+              <div className="w-px h-5 bg-border" />
+              {/* Quick highlight button */}
+              <button
+                onClick={quickHighlight}
+                className="h-7 px-3 text-xs rounded bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-1"
+                title="Quick highlight"
+              >
+                <Highlighter className="h-3 w-3" />
+                Highlight
+              </button>
+              {/* Add note button */}
+              <button
+                onClick={showNoteInput}
+                className="h-7 px-3 text-xs rounded hover:bg-muted transition-colors flex items-center gap-1"
+                title="Add note"
+              >
+                <StickyNote className="h-3 w-3" />
+                Note
+              </button>
+              {/* Cancel button */}
+              <button
+                onClick={cancelHighlight}
+                className="h-7 w-7 flex items-center justify-center rounded hover:bg-muted transition-colors text-muted-foreground"
+                title="Cancel"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
+          {/* Note Input Popup */}
+          {pendingHighlight && pendingHighlight.showNoteInput && (
+            <div
+              className="absolute z-30 bg-popover border border-border rounded-lg shadow-xl p-3 w-72"
+              style={{
+                top: pendingHighlight.tipPosition?.top ?? 100,
+                left: pendingHighlight.tipPosition?.left ?? 200,
+                transform: 'translate(-50%, -100%)',
+              }}
+            >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium">
@@ -629,7 +735,7 @@ export function AnnotatedPdfViewer({
                 <textarea
                   value={noteText}
                   onChange={(e) => setNoteText(e.target.value)}
-                  placeholder="Add a note (optional)..."
+                  placeholder="Add a note..."
                   className="w-full h-20 text-sm p-2 border border-border rounded bg-background resize-none focus:outline-none focus:ring-2 focus:ring-primary/50"
                   autoFocus
                 />
