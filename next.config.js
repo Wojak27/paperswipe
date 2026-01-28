@@ -8,6 +8,8 @@ const nextConfig = {
       bodySizeLimit: '2mb',
     },
   },
+  // Transpile react-pdf-highlighter-plus to fix EventBus import issues
+  transpilePackages: ['react-pdf-highlighter-plus'],
   webpack: (config, { isServer }) => {
     // Exclude native modules from webpack bundling
     if (isServer) {

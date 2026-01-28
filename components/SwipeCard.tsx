@@ -9,9 +9,9 @@ import { Maximize2, ChevronLeft, ChevronRight, ExternalLink, Zap, BookOpen, Home
 import { marked } from "marked";
 import Link from "next/link";
 
-// Set up PDF.js worker (v3 syntax)
+// Set up PDF.js worker - use https and .mjs for ES module
 if (typeof window !== "undefined") {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+  pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
 }
 
 interface SwipeCardProps {
