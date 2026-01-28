@@ -420,10 +420,14 @@ export function AnnotatedPdfViewer({
   }, [highlights]);
 
   return (
-    <div className="relative h-full w-full bg-background min-h-0 overflow-hidden">
-      {/* Sidebar - Overlay */}
-      {showSidebar && (
-        <div className="absolute top-0 left-0 h-full w-72 border-r border-border bg-background/95 backdrop-blur-sm flex flex-col overflow-hidden z-20 shadow-lg">
+    <div className="flex h-full w-full bg-background min-h-0 overflow-hidden">
+      {/* Sidebar - Inline with animation */}
+      <div
+        className={`h-full overflow-hidden transition-[width] duration-300 ease-in-out ${
+          showSidebar ? "w-72" : "w-0"
+        }`}
+      >
+        <div className="w-72 h-full border-r border-border bg-background flex flex-col">
           {/* Sidebar Header with Tabs */}
           <div className="border-b border-border">
             <div className="flex items-center justify-between p-2">
@@ -669,10 +673,10 @@ export function AnnotatedPdfViewer({
             </Button>
           </div>
         </div>
-      )}
+      </div>
 
       {/* Main Content */}
-      <div className="h-full w-full flex flex-col overflow-hidden min-h-0">
+      <div className="flex-1 h-full flex flex-col overflow-hidden min-h-0">
         {/* Toolbar */}
         <div className="border-b border-border bg-muted/30 p-2 flex items-center gap-2 flex-wrap">
           {/* Sidebar Toggle */}
