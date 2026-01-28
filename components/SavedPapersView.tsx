@@ -277,8 +277,8 @@ export default function SavedPapersView({ papers: initialPapers, type, showPdf =
         leftContent={paperListContent}
         rightContent={
           selectedPaper ? (
-            <PDFCacheProvider key={selectedPaper.id}>
-              <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper} showPdf={showPdf} />
+            <PDFCacheProvider>
+              <PaperPdfViewer paper={selectedPaper} showPdf={showPdf} />
             </PDFCacheProvider>
           ) : (
             <div className="flex items-center justify-center h-full text-muted-foreground">

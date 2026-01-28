@@ -573,21 +573,13 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId }: Pap
           {/* PDF Viewer - only show if showPdf is true and we have a PDF to display */}
           {showPdf && (
             hasPdfToShow ? (
-              <>
-                {isLoading && (
-                  <div className="flex items-center gap-2 text-primary mb-4">
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                    <span className="font-medium">Loading PDF...</span>
-                  </div>
-                )}
-                <AnnotatedPdfViewer
+              <AnnotatedPdfViewer
                   key={`${paper.id}-${retryCount}-${activePdfUrl || ""}`}
                   pdfUrl={activePdfUrl || ""}
                   workId={workId}
                   projectId={projectId}
                   onLoadSuccess={() => setIsLoading(false)}
                 />
-              </>
             ) : (
               <div className="w-full p-8 bg-muted/30 rounded-lg border border-dashed border-border text-center">
                 <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
