@@ -78,9 +78,8 @@ In Today's Hot and Projects views, PDFs load in this order:
 
 ## Cache Busting
 
-To force a frontend cache reload on deploy, increment the version in `public/sw.js`:
-```js
-const CACHE_NAME = 'arxiv-swipe-v3';  // bump this number
-```
+Cache versioning is **automatic**. The service worker (`public/sw.js`) is regenerated at build time with the git commit SHA as the version. This happens via `scripts/generate-sw.js` which runs as a prebuild step.
 
 The service worker uses `skipWaiting()` and `clients.claim()` to activate immediately without requiring users to close all tabs.
+
+To manually regenerate: `node scripts/generate-sw.js`
