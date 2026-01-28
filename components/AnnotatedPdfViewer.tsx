@@ -38,6 +38,9 @@ import {
   Palette,
   X,
   FileText,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
 } from "lucide-react";
 import { Button } from "./ui/button";
 
@@ -103,6 +106,7 @@ export function AnnotatedPdfViewer({
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
+  const [pdfScaleValue, setPdfScaleValue] = useState(1);
 
   // Refs
   const highlighterUtilsRef = useRef<PdfHighlighterUtils | null>(null);
@@ -243,6 +247,19 @@ export function AnnotatedPdfViewer({
     },
     [totalPages],
   );
+
+  // Zoom handlers
+  const handleZoomIn = useCallback(() => {
+    setPdfScaleValue((prev) => Math.min(prev + 0.25, 3));
+  }, []);
+
+  const handleZoomOut = useCallback(() => {
+    setPdfScaleValue((prev) => Math.max(prev - 0.25, 0.5));
+  }, []);
+
+  const handleZoomReset = useCallback(() => {
+    setPdfScaleValue(1);
+  }, []);
 
   // Track current page based on scroll position
   useEffect(() => {
@@ -546,6 +563,41 @@ export function AnnotatedPdfViewer({
             </div>
           )}
 
+          <div className="w-px h-6 bg-border" />
+
+          {/* Zoom Controls */}
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleZoomOut}
+              disabled={pdfScaleValue <= 0.5}
+              className="h-8 w-8 p-0"
+              title="Zoom out"
+            >
+              <ZoomOut className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleZoomReset}
+              className="h-8 px-2 text-xs min-w-[50px]"
+              title="Reset zoom"
+            >
+              {Math.round(pdfScaleValue * 100)}%
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleZoomIn}
+              disabled={pdfScaleValue >= 3}
+              className="h-8 w-8 p-0"
+              title="Zoom in"
+            >
+              <ZoomIn className="h-4 w-4" />
+            </Button>
+          </div>
+
           <div className="flex-1" />
         </div>
 
@@ -581,6 +633,7 @@ export function AnnotatedPdfViewer({
                 <PdfHighlighter
                   pdfDocument={pdfDocument}
                   highlights={highlights}
+                  pdfScaleValue={pdfScaleValue}
                   enableAreaSelection={() => mode === "area"}
                   enableFreetextCreation={() => mode === "freetext"}
                   onFreetextClick={handleFreetextClick}
