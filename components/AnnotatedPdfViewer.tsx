@@ -701,8 +701,8 @@ function ToolbarButton({
 // Selection Tip Component - shown when text/area is selected
 function SelectionTip({
   addHighlight,
-  selectedColor,
-  setSelectedColor,
+  selectedColor: initialColor,
+  setSelectedColor: setParentColor,
 }: {
   addHighlight: (highlight: NewHighlight) => void;
   selectedColor: { name: string; value: string; bg: string };
@@ -710,6 +710,8 @@ function SelectionTip({
 }) {
   const [showNoteInput, setShowNoteInput] = useState(false);
   const [noteText, setNoteText] = useState("");
+  // Track color locally to avoid stale prop issues
+  const [localColor, setLocalColor] = useState(initialColor);
   const selectionRef = useRef<{
     content: Content;
     position: ScaledPosition;
@@ -722,15 +724,33 @@ function SelectionTip({
     setTip,
   } = usePdfHighlighterContext();
 
-  const handleQuickHighlight = () => {
+  // Capture selection immediately when tip is shown
+  useEffect(() => {
     const selection = getCurrentSelection();
-    if (!selection) return;
+    if (selection) {
+      selectionRef.current = {
+        content: selection.content,
+        position: selection.position,
+        type: selection.type as "text" | "area",
+      };
+      selection.makeGhostHighlight?.();
+    }
+  }, [getCurrentSelection]);
+
+  // Update both local and parent color
+  const handleColorChange = (color: { name: string; value: string; bg: string }) => {
+    setLocalColor(color);
+    setParentColor(color);
+  };
+
+  const handleQuickHighlight = () => {
+    if (!selectionRef.current) return;
 
     const newHighlight: NewHighlight = {
-      position: selection.position,
-      content: selection.content,
-      type: selection.type as "text" | "area",
-      style: { background: selectedColor.bg },
+      position: selectionRef.current.position,
+      content: selectionRef.current.content,
+      type: selectionRef.current.type,
+      style: { background: localColor.bg },
       comment: { text: "", emoji: "" },
     };
 
@@ -740,15 +760,7 @@ function SelectionTip({
   };
 
   const handleShowNoteInput = () => {
-    const selection = getCurrentSelection();
-    if (!selection) return;
-
-    selectionRef.current = {
-      content: selection.content,
-      position: selection.position,
-      type: selection.type as "text" | "area",
-    };
-    selection.makeGhostHighlight?.();
+    if (!selectionRef.current) return;
     setShowNoteInput(true);
   };
 
@@ -759,7 +771,7 @@ function SelectionTip({
       position: selectionRef.current.position,
       content: selectionRef.current.content,
       type: selectionRef.current.type,
-      style: { background: selectedColor.bg },
+      style: { background: localColor.bg },
       comment: { text: noteText, emoji: "" },
     };
 
@@ -817,10 +829,10 @@ function SelectionTip({
                   onMouseDown={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    setSelectedColor(color);
+                    handleColorChange(color);
                   }}
                   className={`w-5 h-5 rounded border-2 ${
-                    selectedColor.name === color.name
+                    localColor.name === color.name
                       ? "border-primary"
                       : "border-transparent"
                   }`}
@@ -862,10 +874,10 @@ function SelectionTip({
             onMouseDown={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              setSelectedColor(color);
+              handleColorChange(color);
             }}
             className={`w-5 h-5 rounded border-2 transition-transform hover:scale-110 ${
-              selectedColor.name === color.name
+              localColor.name === color.name
                 ? "border-primary"
                 : "border-transparent"
             }`}
