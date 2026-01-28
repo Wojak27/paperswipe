@@ -4,7 +4,25 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from './ui/button';
-import { Loader2, MoreVertical, RotateCw, X, FileText, Info, Download, Notebook, ArrowLeft } from 'lucide-react';
+import {
+  Loader2,
+  MoreVertical,
+  RotateCw,
+  X,
+  FileText,
+  Info,
+  Download,
+  Notebook,
+  ArrowLeft,
+  PanelLeftOpen,
+  MousePointer2,
+  Square,
+  ChevronLeft,
+  ChevronRight,
+  ZoomOut,
+  ZoomIn,
+  Maximize2,
+} from 'lucide-react';
 import PublishButton from './PublishButton';
 import ProjectGraphView from './ProjectGraphView';
 import {
@@ -34,6 +52,161 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/t
 
 interface ProjectPaper extends DBPaper {
   added_at?: string;
+}
+
+// Shimmer animation styles
+const shimmerStyle = `
+  @keyframes shimmer {
+    0% {
+      background-position: -200% 0;
+    }
+    100% {
+      background-position: 200% 0;
+    }
+  }
+  @keyframes fadeOut {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+`;
+
+// Loading skeleton for PDF viewer
+function PdfLoadingSkeleton({ isHiding }: { isHiding: boolean }) {
+  return (
+    <>
+      <style>{shimmerStyle}</style>
+      <div
+        className="absolute inset-0 z-10 bg-background flex flex-col"
+        style={{
+          animation: isHiding ? 'fadeOut 0.3s ease-out forwards' : 'none',
+        }}
+      >
+        {/* Toolbar - exact copy of real toolbar but disabled */}
+        <div className="border-b border-border bg-muted/30 p-2 flex items-center gap-2 flex-wrap">
+          {/* Sidebar Toggle */}
+          <div className="h-10 w-10 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+            <PanelLeftOpen className="h-5 w-5" />
+          </div>
+
+          <div className="w-px h-6 bg-border" />
+
+          {/* Mode Selection */}
+          <div className="flex items-center gap-1">
+            <div className="h-8 gap-1.5 px-3 flex items-center rounded-md bg-primary/10 text-muted-foreground/50">
+              <MousePointer2 className="h-4 w-4" />
+              <span className="hidden sm:inline text-xs">Select</span>
+            </div>
+            <div className="h-8 gap-1.5 px-3 flex items-center rounded-md text-muted-foreground/50">
+              <Square className="h-4 w-4" />
+              <span className="hidden sm:inline text-xs">Area</span>
+            </div>
+          </div>
+
+          {/* Spacer */}
+          <div className="flex-1" />
+
+          {/* Page Navigation */}
+          <div className="flex items-center gap-1">
+            <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+              <ChevronLeft className="h-4 w-4" />
+            </div>
+            <span className="text-xs text-muted-foreground/50 min-w-[60px] text-center">
+              1 / 1
+            </span>
+            <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+              <ChevronRight className="h-4 w-4" />
+            </div>
+          </div>
+
+          {/* Spacer */}
+          <div className="flex-1" />
+
+          {/* Zoom Controls */}
+          <div className="flex items-center gap-1">
+            <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+              <ZoomOut className="h-4 w-4" />
+            </div>
+            <div className="h-8 px-2 flex items-center justify-center rounded-md text-xs text-muted-foreground/50 min-w-[50px]">
+              Fit
+            </div>
+            <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+              <ZoomIn className="h-4 w-4" />
+            </div>
+          </div>
+
+          <div className="w-px h-6 bg-border" />
+
+          {/* Fullscreen Button */}
+          <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
+            <Maximize2 className="h-4 w-4" />
+          </div>
+        </div>
+        {/* PDF content skeleton - A4 paper ratio (1:1.414) */}
+        <div className="flex-1 flex items-start justify-center overflow-hidden p-4">
+          <div
+            className="bg-card border border-border shadow-lg rounded-sm flex flex-col p-8 gap-4 w-full max-w-3xl"
+            style={{
+              aspectRatio: '1 / 1.414',
+            }}
+          >
+            {/* Paper header skeleton */}
+            <div
+              className="h-6 w-3/4 rounded"
+              style={{
+                background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
+                backgroundSize: '200% 100%',
+                animation: 'shimmer 2.5s infinite',
+              }}
+            />
+            <div
+              className="h-4 w-1/2 rounded"
+              style={{
+                background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
+                backgroundSize: '200% 100%',
+                animation: 'shimmer 2.5s infinite',
+              }}
+            />
+            {/* Abstract skeleton */}
+            <div className="mt-4 space-y-2">
+              {[...Array(6)].map((_, i) => (
+                <div
+                  key={i}
+                  className="h-3 rounded"
+                  style={{
+                    width: i === 5 ? '60%' : '100%',
+                    background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
+                    backgroundSize: '200% 100%',
+                    animation: 'shimmer 2.5s infinite',
+                    animationDelay: `${i * 0.1}s`,
+                  }}
+                />
+              ))}
+            </div>
+            {/* Content skeleton */}
+            <div className="mt-6 space-y-2 flex-1">
+              {[...Array(12)].map((_, i) => (
+                <div
+                  key={i}
+                  className="h-2.5 rounded"
+                  style={{
+                    width: i % 4 === 3 ? '75%' : '100%',
+                    background: 'linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)',
+                    backgroundSize: '200% 100%',
+                    animation: 'shimmer 2.5s infinite',
+                    animationDelay: `${i * 0.05}s`,
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
 }
 
 interface ProjectDetailContentProps {
@@ -68,11 +241,30 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers,
     return papersWithSavedAt[0] || null;
   });
 
-  // Memoized wrapper to save selection when paper changes
+  // Memoized wrapper to save selection when paper changes - also triggers loading state
   const setSelectedPaper = useCallback((paper: UserSavedDBPaper | null) => {
-    setSelectedPaperState(paper);
+    setSelectedPaperState((prev) => {
+      // Only trigger loading if changing to a different paper
+      if (paper && paper.id !== prev?.id) {
+        setIsPdfLoading(true);
+        setIsSkeletonHiding(false);
+        setShowSkeleton(true);
+      }
+      return paper;
+    });
     saveSelection(paper?.id || null);
   }, [saveSelection]);
+
+  // Handle PDF load complete - trigger fadeout animation
+  const handlePdfLoaded = useCallback(() => {
+    setIsPdfLoading(false);
+    setIsSkeletonHiding(true);
+    // Remove skeleton after fadeout animation completes
+    setTimeout(() => {
+      setShowSkeleton(false);
+      setIsSkeletonHiding(false);
+    }, 300);
+  }, []);
   const [selectedExternalCitation, setSelectedExternalCitation] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'papers' | 'notes'>('papers');
   const [userTier, setUserTier] = useState<'free' | 'pro' | 'lifetime'>('free');
@@ -136,6 +328,9 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers,
   const [selectedCitationCount, setSelectedCitationCount] = useState<number | undefined>(undefined);
   const [metadataDrawerOpen, setMetadataDrawerOpen] = useState(false);
   const [drawerPaper, setDrawerPaper] = useState<UserSavedDBPaper | null>(null);
+  const [isPdfLoading, setIsPdfLoading] = useState(false);
+  const [isSkeletonHiding, setIsSkeletonHiding] = useState(false);
+  const [showSkeleton, setShowSkeleton] = useState(false);
   const { layout, swapLayout } = useLayoutPreference();
   const { showPdf, togglePdf } = usePdfVisibility();
   const { showToast } = useToast();
@@ -378,13 +573,23 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers,
       );
     }
 
-    // Show PDF viewer for project papers
+    // Show PDF viewer for project papers with loading skeleton
     return (
-      <PDFCacheProvider>
-        <PaperPdfViewer paper={selectedPaper} projectId={projectId} enableAnnotations showPdf={showPdf} />
-      </PDFCacheProvider>
+      <div className="relative h-full w-full">
+        {showSkeleton && <PdfLoadingSkeleton isHiding={isSkeletonHiding} />}
+        <PDFCacheProvider>
+          <PaperPdfViewer
+            key={selectedPaper.id}
+            paper={selectedPaper}
+            projectId={projectId}
+            enableAnnotations
+            showPdf={showPdf}
+            onPdfLoaded={handlePdfLoaded}
+          />
+        </PDFCacheProvider>
+      </div>
     );
-  }, [selectedExternalCitation, selectedPaper, projectId, papers, handlePaperAdded, setSelectedPaper, showPdf]);
+  }, [selectedExternalCitation, selectedPaper, projectId, papers, handlePaperAdded, setSelectedPaper, showPdf, showSkeleton, isSkeletonHiding, handlePdfLoaded]);
 
   // Left panel with integrated controls (as JSX variable to avoid remounting)
   const leftPanelContent = (
@@ -946,10 +1151,20 @@ export default function ProjectDetailContent({ projectId, papers: initialPapers,
                     </div>
                   ) : null
                 ) : (
-                  // PDF view
-                  <PDFCacheProvider>
-                    <PaperPdfViewer paper={selectedPaper!} projectId={projectId} enableAnnotations showPdf={showPdf} />
-                  </PDFCacheProvider>
+                  // PDF view with loading skeleton
+                  <div className="relative h-full w-full">
+                    {showSkeleton && <PdfLoadingSkeleton isHiding={isSkeletonHiding} />}
+                    <PDFCacheProvider>
+                      <PaperPdfViewer
+                        key={selectedPaper!.id}
+                        paper={selectedPaper!}
+                        projectId={projectId}
+                        enableAnnotations
+                        showPdf={showPdf}
+                        onPdfLoaded={handlePdfLoaded}
+                      />
+                    </PDFCacheProvider>
+                  </div>
                 )}
               </div>
             </div>
