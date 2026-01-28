@@ -66,6 +66,8 @@ import {
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import { Button } from "./ui/button";
 
@@ -142,10 +144,12 @@ export function AnnotatedPdfViewer({
   const [thumbnails, setThumbnails] = useState<string[]>([]);
   const [outline, setOutline] = useState<Array<{ title: string; pageNumber: number; level: number }>>([]);
   const [loadingThumbnails, setLoadingThumbnails] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Refs
   const highlighterUtilsRef = useRef<PdfHighlighterUtils | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const fullscreenContainerRef = useRef<HTMLDivElement | null>(null);
   const pdfDocumentRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastSavedHighlightsRef = useRef<string>("");
@@ -392,6 +396,33 @@ export function AnnotatedPdfViewer({
     setPdfScaleValue("page-fit");
   }, []);
 
+  // Fullscreen toggle
+  const toggleFullscreen = useCallback(async () => {
+    if (!fullscreenContainerRef.current) return;
+
+    try {
+      if (!document.fullscreenElement) {
+        await fullscreenContainerRef.current.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (error) {
+      console.error("Fullscreen error:", error);
+    }
+  }, []);
+
+  // Listen for fullscreen changes
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+    };
+  }, []);
+
   // Memoized callbacks for PdfHighlighter to prevent re-renders
   const enableAreaSelection = useCallback(() => mode === "area", [mode]);
   const enableFreetextCreation = useCallback(() => mode === "freetext", [mode]);
@@ -543,7 +574,10 @@ export function AnnotatedPdfViewer({
   }, [highlights]);
 
   return (
-    <div className="flex h-full w-full bg-background min-h-0 overflow-hidden">
+    <div
+      ref={fullscreenContainerRef}
+      className={`flex h-full w-full bg-background min-h-0 overflow-hidden ${isFullscreen ? "fixed inset-0 z-50" : ""}`}
+    >
       {/* Sidebar - Uses transform for smooth animation without causing layout shifts */}
       <div
         className={`h-full w-72 flex-shrink-0 transition-[margin] duration-300 ease-in-out ${
@@ -903,6 +937,23 @@ export function AnnotatedPdfViewer({
               <ZoomIn className="h-4 w-4" />
             </Button>
           </div>
+
+          <div className="w-px h-6 bg-border" />
+
+          {/* Fullscreen Button */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => toggleFullscreen()}
+            className="h-8 w-8 p-0"
+            title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-4 w-4" />
+            ) : (
+              <Maximize2 className="h-4 w-4" />
+            )}
+          </Button>
         </div>
 
         {/* PDF Viewer */}
