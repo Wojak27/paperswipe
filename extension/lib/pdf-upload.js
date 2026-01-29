@@ -1,8 +1,11 @@
 // PDF compression and upload utility for the extension
-// Uses pdf-lib for compression while preserving text selectability
+// Uses pdf-lib for compression with image recompression (similar to smallpdf.com)
 
 const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4MB (Vercel serverless limit)
 const MAX_ORIGINAL_SIZE = 50 * 1024 * 1024; // 50MB max original file for compression
+const JPEG_QUALITY = 0.65; // JPEG quality for recompressed images
+const MAX_IMAGE_DIMENSION = 1500; // Max width/height for images (pixels)
+const MIN_IMAGE_SIZE_TO_COMPRESS = 50 * 1024; // Only compress images > 50KB
 
 /**
  * Load pdf-lib dynamically
@@ -58,10 +61,54 @@ export async function isPdf(blob) {
 }
 
 /**
- * Compress a PDF blob while preserving text selectability
- * - Copies pages to new document (removes orphaned objects)
- * - Removes metadata
- * - Uses object streams for better compression
+ * Recompress a JPEG image via Canvas API
+ * Downscales if too large and applies JPEG compression
+ */
+async function recompressJpegImage(streamData) {
+  try {
+    // Create blob from JPEG data
+    const imageBlob = new Blob([new Uint8Array(streamData)], { type: 'image/jpeg' });
+
+    // Load as ImageBitmap
+    const imageBitmap = await createImageBitmap(imageBlob);
+
+    // Calculate target dimensions (downscale if needed)
+    let targetWidth = imageBitmap.width;
+    let targetHeight = imageBitmap.height;
+
+    if (targetWidth > MAX_IMAGE_DIMENSION || targetHeight > MAX_IMAGE_DIMENSION) {
+      const scale = Math.min(MAX_IMAGE_DIMENSION / targetWidth, MAX_IMAGE_DIMENSION / targetHeight);
+      targetWidth = Math.round(targetWidth * scale);
+      targetHeight = Math.round(targetHeight * scale);
+    }
+
+    // Draw to canvas and export as JPEG with compression
+    const canvas = document.createElement('canvas');
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.drawImage(imageBitmap, 0, 0, targetWidth, targetHeight);
+
+    const jpegDataUrl = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
+    const jpegBase64 = jpegDataUrl.split(',')[1];
+    const jpegBytes = Uint8Array.from(atob(jpegBase64), c => c.charCodeAt(0));
+
+    // Clean up
+    canvas.width = 0;
+    canvas.height = 0;
+
+    return jpegBytes;
+  } catch (e) {
+    console.warn('JPEG recompression error:', e);
+    return null;
+  }
+}
+
+/**
+ * Compress a PDF blob with image recompression
+ * Recompresses embedded JPEG images for significant size reduction
  */
 export async function compressPdf(blob) {
   const arrayBuffer = await blob.arrayBuffer();
@@ -79,52 +126,93 @@ export async function compressPdf(blob) {
 
   try {
     const pdfLib = await loadPdfLib();
-    const { PDFDocument, PDFName, PDFDict } = pdfLib;
+    const { PDFDocument, PDFName, PDFDict, PDFRawStream } = pdfLib;
 
-    // Load original document
-    const srcDoc = await PDFDocument.load(arrayBuffer, {
+    // Load document
+    const pdfDoc = await PDFDocument.load(arrayBuffer, {
       ignoreEncryption: true,
       updateMetadata: false,
     });
 
-    // Create new document and copy all pages
-    // This removes orphaned objects and can reduce size
-    const newDoc = await PDFDocument.create();
-    const pageIndices = srcDoc.getPageIndices();
-    const copiedPages = await newDoc.copyPages(srcDoc, pageIndices);
+    // Find all JPEG image XObjects
+    const jpegImages = [];
 
-    for (const page of copiedPages) {
-      newDoc.addPage(page);
+    pdfDoc.context.enumerateIndirectObjects().forEach(([, obj]) => {
+      if (obj instanceof PDFRawStream) {
+        const subtype = obj.dict.get(PDFName.of('Subtype'));
+        const filter = obj.dict.get(PDFName.of('Filter'));
+
+        if (subtype?.toString() === '/Image' && filter?.toString().includes('DCTDecode')) {
+          const streamData = obj.contents;
+          if (streamData && streamData.length > MIN_IMAGE_SIZE_TO_COMPRESS) {
+            jpegImages.push({ obj, streamData });
+          }
+        }
+      }
+    });
+
+    let imagesProcessed = 0;
+    let bytesSaved = 0;
+
+    // Process each JPEG image
+    for (const { obj, streamData } of jpegImages) {
+      // Skip images with masks (complex to handle)
+      const hasMask = obj.dict.has(PDFName.of('SMask')) || obj.dict.has(PDFName.of('Mask'));
+      if (hasMask) continue;
+
+      try {
+        // Recompress the JPEG image
+        const compressedImage = await recompressJpegImage(streamData);
+
+        // Only use if significantly smaller (>20% reduction)
+        if (compressedImage && compressedImage.length < streamData.length * 0.8) {
+          // Embed new JPEG and get its properties
+          const newImage = await pdfDoc.embedJpg(compressedImage);
+          const newImageRef = newImage.ref;
+
+          if (newImageRef) {
+            const newImageObj = pdfDoc.context.lookup(newImageRef);
+
+            if (newImageObj instanceof PDFRawStream) {
+              // Replace the original stream contents with compressed data
+              obj.contents = newImageObj.contents;
+
+              // Copy dict entries from new image
+              for (const [key, value] of newImageObj.dict.entries()) {
+                obj.dict.set(key, value);
+              }
+
+              bytesSaved += streamData.length - compressedImage.length;
+              imagesProcessed++;
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to recompress image:', e);
+      }
     }
 
     // Remove document metadata
     try {
-      const infoDict = newDoc.context.trailerInfo.Info;
+      const infoDict = pdfDoc.context.trailerInfo.Info;
       if (infoDict) {
-        const info = newDoc.context.lookup(infoDict);
+        const info = pdfDoc.context.lookup(infoDict);
         if (info instanceof PDFDict) {
-          const metadataKeys = [
-            'Title', 'Author', 'Subject', 'Keywords', 'Creator',
-            'Producer', 'CreationDate', 'ModDate'
-          ];
+          const metadataKeys = ['Title', 'Author', 'Subject', 'Keywords', 'Creator', 'Producer', 'CreationDate', 'ModDate'];
           for (const key of metadataKeys) {
             info.delete(PDFName.of(key));
           }
         }
       }
-    } catch {
-      // Ignore metadata removal errors
-    }
+    } catch { /* ignore */ }
 
     // Remove XMP metadata
     try {
-      newDoc.catalog.delete(PDFName.of('Metadata'));
-    } catch {
-      // Ignore XMP removal errors
-    }
+      pdfDoc.catalog.delete(PDFName.of('Metadata'));
+    } catch { /* ignore */ }
 
     // Save with maximum compression options
-    const compressedBytes = await newDoc.save({
+    const compressedBytes = await pdfDoc.save({
       useObjectStreams: true,
       addDefaultPage: false,
     });
@@ -132,7 +220,7 @@ export async function compressPdf(blob) {
     const compressedBlob = new Blob([new Uint8Array(compressedBytes)], { type: 'application/pdf' });
     const compressedSize = compressedBytes.length;
 
-    console.log(`PDF compression: ${(originalSize / 1024).toFixed(1)}KB -> ${(compressedSize / 1024).toFixed(1)}KB (${((1 - compressedSize / originalSize) * 100).toFixed(1)}% reduction)`);
+    console.log(`PDF compression: ${(originalSize / 1024).toFixed(1)}KB -> ${(compressedSize / 1024).toFixed(1)}KB (${((1 - compressedSize / originalSize) * 100).toFixed(1)}% reduction, ${imagesProcessed} images recompressed, ${(bytesSaved / 1024).toFixed(1)}KB saved from images)`);
 
     // Only return compressed version if it's actually smaller
     if (compressedSize >= originalSize) {
