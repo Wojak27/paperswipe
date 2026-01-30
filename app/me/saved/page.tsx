@@ -133,8 +133,52 @@ export default function SavedPage() {
 
   if (loading) {
     return (
-      <div className="container mx-auto px-4 pb-8 flex items-center justify-center min-h-[400px]">
-        <p className="text-muted-foreground">Loading...</p>
+      <div
+        className="w-full h-[calc(100vh-var(--header-offset,3.5rem))] px-4 py-4 flex flex-col gap-4"
+        style={{ animation: 'skeletonFadeIn 0.3s ease-out' }}
+      >
+        <style>{`
+          @keyframes skeletonFadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+          }
+          @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+          }
+          .shimmer {
+            background: linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.08) 50%, hsl(var(--muted)) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s ease-in-out infinite;
+          }
+        `}</style>
+
+        {/* Tab bar skeleton */}
+        <div className="flex gap-4 border-b pb-3">
+          <div className="h-5 w-24 rounded shimmer" />
+          <div className="h-5 w-24 rounded shimmer" />
+        </div>
+
+        {/* Two-column layout skeleton */}
+        <div className="flex gap-4 flex-1 min-h-0">
+          <div className="w-80 space-y-3 flex-shrink-0 overflow-hidden">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="border rounded-lg p-3 space-y-2">
+                <div className="h-4 w-full rounded shimmer" />
+                <div className="h-4 w-3/4 rounded shimmer" />
+                <div className="h-3 w-1/2 rounded shimmer" />
+                <div className="flex gap-2">
+                  <div className="h-5 w-16 rounded-full shimmer" />
+                  <div className="h-5 w-12 rounded-full shimmer" />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex-1 hidden md:block">
+            <div className="h-full rounded-lg shimmer" />
+          </div>
+        </div>
       </div>
     );
   }

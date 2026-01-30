@@ -1129,23 +1129,30 @@ export default function ProjectDetailContent({
               )}
             </div>
 
-            {/* Debug menu */}
-            {showGraph && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 w-8 p-0"
-                    disabled={extractingCitations}
-                  >
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-64">
-                  <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
-                    Graph Filter
-                  </div>
+            <div className="flex items-center gap-2">
+              <PublishButton
+                projectId={projectId}
+                projectName={projectName || ""}
+                isPublic={isPublic || false}
+                slug={slug || null}
+              />
+              {/* Debug menu */}
+              {showGraph && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 w-8 p-0"
+                      disabled={extractingCitations}
+                    >
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-64">
+                    <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
+                      Graph Filter
+                    </div>
                   <DropdownMenuItem onClick={() => setGraphFilterMode(1)}>
                     <input
                       type="radio"
@@ -1217,6 +1224,7 @@ export default function ProjectDetailContent({
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
+            </div>
           </div>
 
           {/* Content area */}
@@ -1324,17 +1332,17 @@ export default function ProjectDetailContent({
                   <span className="text-xs text-muted-foreground">
                     Always show PDF
                   </span>
-                  <div className="relative inline-block w-11 h-6">
+                  <div className="relative inline-block w-9 h-5">
                     <div
                       className={`w-full h-full rounded-full transition-colors ${
                         showPdf
-                          ? "bg-primary"
+                          ? "bg-slate-500 dark:bg-slate-400"
                           : "bg-slate-200 dark:bg-slate-700"
                       }`}
                     ></div>
                     <div
-                      className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-slate-100 rounded-full shadow-sm transition-transform ${
-                        showPdf ? "translate-x-5" : "translate-x-0"
+                      className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${
+                        showPdf ? "translate-x-4" : "translate-x-0"
                       }`}
                     ></div>
                   </div>
@@ -1361,13 +1369,6 @@ export default function ProjectDetailContent({
               Info
             </Button>
           )}
-          {/* Publish button for reading list feature */}
-          <PublishButton
-            projectId={projectId}
-            projectName={projectName || ""}
-            isPublic={isPublic || false}
-            slug={slug || null}
-          />
         </div>
       </div>
     </div>
@@ -1399,6 +1400,13 @@ export default function ProjectDetailContent({
                   </span>
                 </div>
 
+                <div className="flex items-center gap-2">
+                <PublishButton
+                  projectId={projectId}
+                  projectName={projectName || ""}
+                  isPublic={isPublic || false}
+                  slug={slug || null}
+                />
                 {/* Graph filter menu */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -1502,6 +1510,7 @@ export default function ProjectDetailContent({
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+                </div>
               </div>
 
               {/* Graph area - full width */}

@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from './ui/button';
-import { FolderPlus, Trash2, Bookmark, Share2 } from 'lucide-react';
+import { FolderPlus, Trash2, Bookmark, Share2, Quote } from 'lucide-react';
 import { timeAgo, timeRemaining, getTimeRemainingColor } from '@/lib/time';
 import { generateBadges, getBadgeClasses } from '@/lib/badges';
 import { UserSavedDBPaper } from './HotPapersList';
@@ -58,19 +58,36 @@ export default function PaperListItem({
             <span>{paper.publication_year}</span>
           )}
           {paper.cited_by_count > 0 && (
-            <span>
+            <span className="flex items-center gap-0.5">
+              <Quote className="h-3 w-3" />
               {paper.cited_by_count >= 1000
                 ? `${(paper.cited_by_count / 1000).toFixed(1).replace(/\.0$/, '')}k`
-                : paper.cited_by_count} cited
+                : paper.cited_by_count}
             </span>
           )}
-          {(() => {
-            const venue = paper.primary_location?.source?.display_name
-              || paper.locations?.find((loc: any) => loc.source?.display_name)?.source?.display_name;
-            if (!venue) return null;
-            return <span className="truncate max-w-[180px]">{venue}</span>;
-          })()}
         </div>
+        {(() => {
+          // Check all locations for a venue/source name
+          const loc = paper.primary_location || paper.locations?.[0];
+          const venue = loc?.source?.display_name || loc?.raw_source_name;
+          if (!venue) return null;
+          const lower = venue.toLowerCase();
+          let colorClasses = 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300';
+          if (lower.includes('arxiv')) colorClasses = 'bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300';
+          else if (lower.includes('biorxiv')) colorClasses = 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300';
+          else if (lower.includes('medrxiv')) colorClasses = 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300';
+          else if (lower.includes('nature')) colorClasses = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300';
+          else if (lower.includes('science')) colorClasses = 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300';
+          else if (lower.includes('ieee') || lower.includes('cvpr') || lower.includes('iccv') || lower.includes('eccv') || lower.includes('icml') || lower.includes('neurips') || lower.includes('nips') || lower.includes('iclr') || lower.includes('aaai') || lower.includes('acl')) colorClasses = 'bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300';
+          else if (lower.includes('plos')) colorClasses = 'bg-teal-100 text-teal-700 dark:bg-teal-900/50 dark:text-teal-300';
+          else if (lower.includes('cell')) colorClasses = 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/50 dark:text-cyan-300';
+          else if (lower.includes('lancet') || lower.includes('bmj') || lower.includes('jama')) colorClasses = 'bg-pink-100 text-pink-700 dark:bg-pink-900/50 dark:text-pink-300';
+          return (
+            <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium truncate max-w-full ${colorClasses}`}>
+              {venue}
+            </span>
+          );
+        })()}
 
         {/* Badges */}
         {badges.length > 0 && (

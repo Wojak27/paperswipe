@@ -63,7 +63,7 @@ export default function PublishButton({
   return (
     <>
       <Button
-        variant={isPublic ? 'default' : 'outline'}
+        variant="outline"
         size="sm"
         onClick={() => setShowDialog(true)}
       >
