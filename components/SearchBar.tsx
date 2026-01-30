@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Search, X, Heart, FolderPlus, Loader2, Library, Layers } from 'lucide-react';
+import { Search, X, Flame, FolderPlus, Loader2, Library, Layers, Calendar, Quote } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { useToast } from './ui/toast';
@@ -105,6 +105,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
       }
 
       const data = await response.json();
+      console.log('Search results:', data.papers);
       setResults(data.papers || []);
     } catch (error) {
       console.error('Search error:', error);
@@ -370,7 +371,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
 
           return (
             <div
-              className="fixed top-14 left-1/2 -translate-x-1/2 w-[90vw] sm:w-[500px] max-h-[70vh] bg-background/95 backdrop-blur-xl border border-border/50 rounded-2xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200"
+              className="fixed top-14 left-1/2 -translate-x-1/2 w-[90vw] sm:w-[560px] md:w-[620px] max-h-[70vh] bg-background/95 backdrop-blur-xl border border-border/50 rounded-2xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200"
               style={{
                 animationTimingFunction: 'cubic-bezier(0.32, 0.72, 0, 1)',
               }}
@@ -466,49 +467,120 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
                               {paper.title}
                             </h3>
                           </Link>
-                          {paper.authorships?.length > 0 && (
-                            <p className="text-xs text-muted-foreground mb-2">
-                              {paper.authorships.map((authorship) => authorship.author.display_name).slice(0, 2).join(', ')}
-                              {paper.authorships.length > 2 && ` +${paper.authorships.length - 2}`}
-                            </p>
-                          )}
-                          <div className="flex flex-wrap gap-1.5 mb-3">
-                            {paper.topics?.slice(0, 3).map((topic) => (
-                              <span
-                                key={topic.display_name}
-                                className="px-2.5 py-0.5 bg-secondary/80 text-secondary-foreground text-xs rounded-full transition-colors hover:bg-secondary"
+                          {/* Source / venue — full-width row */}
+                          {(() => {
+                            const sourceName = paper.primary_location?.source?.display_name
+                              || paper.primary_location?.raw_source_name
+                              || paper.locations?.find((loc: any) => loc.source?.display_name || loc.raw_source_name)?.source?.display_name
+                              || paper.locations?.find((loc: any) => loc.raw_source_name)?.raw_source_name;
+                            if (!sourceName) return null;
+                            const lower = sourceName.toLowerCase();
+                            let colorClasses = 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300';
+                            if (lower.includes('arxiv')) colorClasses = 'bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300';
+                            else if (lower.includes('biorxiv')) colorClasses = 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300';
+                            else if (lower.includes('medrxiv')) colorClasses = 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300';
+                            else if (lower.includes('nature')) colorClasses = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300';
+                            else if (lower.includes('science')) colorClasses = 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300';
+                            else if (lower.includes('ieee') || lower.includes('cvpr') || lower.includes('iccv') || lower.includes('eccv') || lower.includes('icml') || lower.includes('neurips') || lower.includes('nips') || lower.includes('iclr') || lower.includes('aaai') || lower.includes('acl')) colorClasses = 'bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300';
+                            else if (lower.includes('plos')) colorClasses = 'bg-teal-100 text-teal-700 dark:bg-teal-900/50 dark:text-teal-300';
+                            else if (lower.includes('cell')) colorClasses = 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/50 dark:text-cyan-300';
+                            else if (lower.includes('lancet') || lower.includes('bmj') || lower.includes('jama')) colorClasses = 'bg-pink-100 text-pink-700 dark:bg-pink-900/50 dark:text-pink-300';
+                            return (
+                              <div className={`inline-block px-2.5 py-1 mb-1.5 rounded-full text-[11px] font-medium truncate max-w-full ${colorClasses}`}>
+                                {sourceName}
+                              </div>
+                            );
+                          })()}
+                          {/* Metadata row with actions on right */}
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex flex-col gap-1 min-w-0">
+                              {/* Date, citations, type */}
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {paper.publication_date && (
+                                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                                    <Calendar className="h-3 w-3" />
+                                    {new Date(paper.publication_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
+                                  </span>
+                                )}
+                                {paper.cited_by_count > 0 && (
+                                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                                    <Quote className="h-3 w-3" />
+                                    {paper.cited_by_count >= 1000
+                                      ? `${(paper.cited_by_count / 1000).toFixed(1).replace(/\.0$/, '')}k`
+                                      : paper.cited_by_count} cited
+                                  </span>
+                                )}
+                                {(() => {
+                                  const rawType = paper.type_crossref || paper.type;
+                                  if (!rawType || rawType === 'article') return null;
+                                  const typeLabels: Record<string, string> = {
+                                    'proceedings-article': 'Proceedings',
+                                    'posted-content': 'Preprint',
+                                    'preprint': 'Preprint',
+                                    'book-chapter': 'Book Chapter',
+                                    'book-section': 'Book Section',
+                                    'book': 'Book',
+                                    'dataset': 'Dataset',
+                                    'dissertation': 'Dissertation',
+                                    'report': 'Report',
+                                    'peer-review': 'Peer Review',
+                                    'journal-article': 'Journal',
+                                    'edited-book': 'Edited Book',
+                                    'reference-entry': 'Reference',
+                                    'monograph': 'Monograph',
+                                    'grant': 'Grant',
+                                  };
+                                  const label = typeLabels[rawType] || rawType.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                                  return (
+                                    <span className="px-2 py-0.5 text-[10px] font-medium rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">
+                                      {label}
+                                    </span>
+                                  );
+                                })()}
+                              </div>
+                              {/* Authors */}
+                              {paper.authorships?.length > 0 && (
+                                <p className="text-xs text-muted-foreground truncate">
+                                  {paper.authorships.map((authorship) => authorship.author.display_name).slice(0, 2).join(', ')}
+                                  {paper.authorships.length > 2 && ` +${paper.authorships.length - 2}`}
+                                </p>
+                              )}
+                              {/* Topic */}
+                              {paper.topics?.[0] && (
+                                <span className="inline-block w-fit px-2.5 py-0.5 bg-secondary/80 text-secondary-foreground text-xs rounded-full">
+                                  {paper.topics[0].display_name}
+                                </span>
+                              )}
+                            </div>
+                            {/* Action buttons */}
+                            <div className="flex gap-1.5 flex-shrink-0">
+                              <button
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  handleAddToHot(paper);
+                                }}
+                                className="group/hot inline-flex items-center h-8 text-xs rounded-full border border-border bg-background hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-200 px-2.5 gap-1.5 md:px-2 md:gap-0"
                               >
-                                {topic.display_name}
-                              </span>
-                            ))}
-                          </div>
-                          <div className="flex gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                handleAddToHot(paper);
-                              }}
-                              className="gap-1.5 h-8 text-xs rounded-full hover:scale-105 active:scale-95 transition-all duration-200"
-                            >
-                              <Heart className="h-3 w-3" />
-                              Add to Hot
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                handleAddToProject(paper);
-                              }}
-                              className="gap-1.5 h-8 text-xs rounded-full hover:scale-105 active:scale-95 transition-all duration-200"
-                            >
-                              <FolderPlus className="h-3 w-3" />
-                              Add to Project
-                            </Button>
+                                <Flame className="h-3.5 w-3.5 flex-shrink-0" />
+                                <span className="whitespace-nowrap md:w-0 md:overflow-hidden md:opacity-0 md:group-hover/hot:w-[60px] md:group-hover/hot:opacity-100 md:group-hover/hot:ml-1 transition-all duration-300 ease-out">
+                                  Add to Hot
+                                </span>
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  handleAddToProject(paper);
+                                }}
+                                className="group/proj inline-flex items-center h-8 text-xs rounded-full border border-border bg-background hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-200 px-2.5 gap-1.5 md:px-2 md:gap-0"
+                              >
+                                <FolderPlus className="h-3.5 w-3.5 flex-shrink-0" />
+                                <span className="whitespace-nowrap md:w-0 md:overflow-hidden md:opacity-0 md:group-hover/proj:w-[85px] md:group-hover/proj:opacity-100 md:group-hover/proj:ml-1 transition-all duration-300 ease-out">
+                                  Add to Project
+                                </span>
+                              </button>
+                            </div>
                           </div>
                         </div>
                       ))}

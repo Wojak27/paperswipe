@@ -152,6 +152,8 @@ export interface Location {
   version: 'publishedVersion' | 'acceptedVersion' | 'submittedVersion' | null;
   is_accepted: boolean;
   is_published: boolean;
+  raw_source_name?: string;
+  raw_type?: string;
 }
 
 export interface Source {

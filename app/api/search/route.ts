@@ -1,16 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { fetchById, searchByKeyword, DBPaper } from '@/lib/papers';
+import { advancedSearch } from '@/lib/openalex';
 
 export const runtime = 'nodejs';
 
-// Search using OpenAlex API 
+// Search using OpenAlex API (skip abstract reconstruction for search bar)
 async function searchOpenAlex(query: string): Promise<DBPaper[]> {
-
-  // Search by title/keywords using OpenAlex API (respects rate limits)
   try {
-    const papers = await searchByKeyword(query, undefined, 20);
-    return papers;
+    const papers = await advancedSearch({
+      keywords: query,
+      maxResults: 20,
+      sortBy: 'relevance',
+    });
+    // Cast directly — no abstract reconstruction needed for search results
+    return papers.map(p => ({ ...p, abstract: '' }) as DBPaper);
   } catch (error) {
     console.error('Error searching with OpenAlex:', error);
     return [];
