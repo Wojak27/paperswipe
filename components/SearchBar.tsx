@@ -74,8 +74,10 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
 
       if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
         setShowResults(false);
-        // On mobile, allow collapsing. On desktop, keep expanded
-        if (!query && !isDesktop) {
+        setQuery('');
+        setResults([]);
+        // On mobile, collapse
+        if (!isDesktop) {
           setIsExpanded(false);
         }
       }
@@ -161,10 +163,10 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
   };
 
   const handleProjectConfirm = async (projectId: string | null) => {
-    if (!selectedPaper || !projectId) return;
+    if (!selectedPaper) return;
 
     try {
-      // First save the bookmark interaction
+      // Save the bookmark interaction
       const interactionResponse = await fetch('/api/interactions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -183,31 +185,38 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
         return;
       }
 
-      // Then add to the selected project
-      const response = await fetch(`/api/projects/${projectId}/papers`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          paperId: selectedPaper.id,
-          paper: selectedPaper
-        }),
-      });
-
-      if (response.ok) {
-        showToast({
-          message: 'Paper added to project',
-          type: 'success',
+      // If a project was selected, also add to the project
+      if (projectId) {
+        const response = await fetch(`/api/projects/${projectId}/papers`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            paperId: selectedPaper.id,
+            paper: selectedPaper
+          }),
         });
+
+        if (response.ok) {
+          showToast({
+            message: 'Paper added to project',
+            type: 'success',
+          });
+        } else {
+          const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+          showToast({
+            message: errorData.error || 'Failed to add to project',
+            type: 'error'
+          });
+        }
       } else {
-        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
         showToast({
-          message: errorData.error || 'Failed to add to project',
-          type: 'error'
+          message: 'Paper bookmarked',
+          type: 'success',
         });
       }
     } catch (error) {
-      console.error('Error adding paper to project:', error);
-      showToast({ message: 'Failed to add to project', type: 'error' });
+      console.error('Error saving paper:', error);
+      showToast({ message: 'Failed to save paper', type: 'error' });
     }
   };
 
