@@ -39,6 +39,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
   const [selectedPaper, setSelectedPaper] = useState<DBPaper | null>(null);
   const [showDeckLimitModal, setShowDeckLimitModal] = useState(false);
   const [creatingDeckId, setCreatingDeckId] = useState<string | null>(null);
+  const [resultRevision, setResultRevision] = useState(0);
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -107,6 +108,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
       const data = await response.json();
       console.log('Search results:', data.papers);
       setResults(data.papers || []);
+      setResultRevision(r => r + 1);
     } catch (error) {
       console.error('Search error:', error);
       showToast({
@@ -378,8 +380,23 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
               }}
             >
               {loading && !hasResults && (
-                <div className="flex items-center justify-center py-12">
-                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                <div className="divide-y divide-border/50">
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="p-4 space-y-2.5" style={{ animationDelay: `${i * 80}ms` }}>
+                      {/* Title skeleton */}
+                      <div className="h-4 rounded-md bg-muted/60 animate-pulse w-[85%]" />
+                      <div className="h-4 rounded-md bg-muted/40 animate-pulse w-[60%]" />
+                      {/* Source skeleton */}
+                      <div className="h-6 rounded-full bg-muted/50 animate-pulse w-[45%]" />
+                      {/* Meta row skeleton */}
+                      <div className="flex items-center gap-3">
+                        <div className="h-3.5 rounded-md bg-muted/40 animate-pulse w-[90px]" />
+                        <div className="h-3.5 rounded-md bg-muted/40 animate-pulse w-[60px]" />
+                      </div>
+                      {/* Author skeleton */}
+                      <div className="h-3 rounded-md bg-muted/30 animate-pulse w-[50%]" />
+                    </div>
+                  ))}
                 </div>
               )}
               {!loading && !hasResults && results.length === 0 && (
@@ -388,7 +405,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
                   <p className="text-sm">No results found</p>
                 </div>
               )}
-              <div className="overflow-y-auto max-h-[70vh]">
+              <div key={resultRevision} className="overflow-y-auto max-h-[70vh] animate-in fade-in duration-300">
                 {/* Venues Section - extracted from paper results */}
                 {venues.length > 0 && (
                   <>

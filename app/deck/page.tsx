@@ -39,9 +39,9 @@ async function getDeckQueries(searchParams: {
   topics?: string;
   works?: string;
   keywords?: string;
-  sortBy?: "relevance" | "date";
-  mode?: "new" | "relevant";
-}): Promise<{ queries: string[]; sortBy?: "relevance" | "date" } | { papers: DBPaper[] }> {
+  sortBy?: "relevance" | "date" | "citations";
+  mode?: "new" | "relevant" | "citations";
+}): Promise<{ queries: string[]; sortBy?: "relevance" | "date" | "citations" } | { papers: DBPaper[] }> {
   const { query, queries, mode, authors, topics, works, keywords } = searchParams;
 
   const hasStructuredParams = authors || topics || works || keywords;
@@ -68,7 +68,7 @@ async function getDeckQueries(searchParams: {
     }
 
     // Determine sortBy based on mode
-    const sortBy = mode === "relevant" ? "relevance" : "date";
+    const sortBy = mode === "citations" ? "citations" : mode === "relevant" ? "relevance" : "date";
 
     console.log("[Deck] Using smart loader with queries:", queryList, "sortBy:", sortBy);
 
@@ -91,8 +91,8 @@ export default async function DeckPage({
     topics?: string;
     works?: string;
     keywords?: string;
-    sortBy?: "relevance" | "date";
-    mode?: "new" | "relevant";
+    sortBy?: "relevance" | "date" | "citations";
+    mode?: "new" | "relevant" | "citations";
   }>;
 }) {
   const params = await searchParams;

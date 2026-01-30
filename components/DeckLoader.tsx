@@ -11,7 +11,7 @@ import PaperLoadingAnimation from "./PaperLoadingAnimation";
 
 interface DeckLoaderProps {
   queries: string[];
-  sortBy?: "relevance" | "date";
+  sortBy?: "relevance" | "date" | "citations";
 }
 
 export default function DeckLoader({

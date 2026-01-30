@@ -11,7 +11,7 @@ async function searchOpenAlex(query: string): Promise<DBPaper[]> {
     const papers = await advancedSearch({
       keywords: query,
       maxResults: 20,
-      sortBy: 'cited_by_count',
+      sortBy: 'relevance',
     });
     // Cast directly — no abstract reconstruction needed for search results
     return papers.map(p => ({ ...p, abstract: '' }) as DBPaper);
@@ -68,17 +68,18 @@ export async function POST(request: NextRequest) {
 
     // DATABASE-FIRST APPROACH: Try to search database before hitting OpenAlex API
     // This dramatically reduces API calls and improves response time
-    // BUT: If sorting by citations (relevance) OR filtering by source, we must skip DB to get global results
-    // OpenAlex is the source of truth for citations and multi-source filtering
+    // BUT: If sorting by citations or relevance OR filtering by source, we must skip DB to get global results
+    // OpenAlex is the source of truth for citations, relevance ranking, and multi-source filtering
     const shouldCheckDb = sortBy === 'date' && (!sources || sources.length === 0);
 
     // Parse filters from request body
     const { filters } = body; // { authors: string[], topics: string[], keywords: string[] }
 
-    // Use different search methods based on sortBy parameter
-    // Map 'relevance' (from frontend 'relevant' mode) to 'citations' for actual citation count sorting
-    // oaSortBy matches the expected type for searchByKeyword and advancedSearch logic
-    const oaSortBy = sortBy === 'date' ? 'submittedDate' : 'citations';
+    // Map frontend sortBy to OpenAlex sort parameters:
+    // 'date' → 'submittedDate' (for searchByKeyword) / 'publication_date' (for advancedSearch)
+    // 'relevance' → 'relevance' (OpenAlex native relevance ranking, no explicit sort)
+    // 'citations' → 'citations' (cited_by_count descending)
+    const oaSortBy = sortBy === 'date' ? 'submittedDate' : sortBy === 'citations' ? 'citations' : 'relevance';
 
     // If we have specific filters, use advanced OpenAlex search immediately
     if (filters && (filters.authors?.length || filters.topics?.length)) {
@@ -88,7 +89,7 @@ export async function POST(request: NextRequest) {
       // Build OpenAlex params
       const oaParams: any = {
         maxResults: fetchMaxResults,
-        sortBy: oaSortBy === 'submittedDate' ? 'publication_date' : 'relevance',
+        sortBy: oaSortBy === 'submittedDate' ? 'publication_date' : oaSortBy === 'citations' ? 'cited_by_count' : 'relevance',
       };
 
       if (filters.keywords?.length) {
@@ -113,8 +114,8 @@ export async function POST(request: NextRequest) {
     } else if (shouldCheckDb) {
       try {
         // Determine sort column for database query
-        // If sortBy is 'relevance' (Citations mode), sort by citation_count
-        const dbSortColumn = sortBy === 'date' ? 'published_at' : 'citation_count';
+        // Only 'date' mode hits DB (shouldCheckDb guards this), so sort by published_at
+        const dbSortColumn = 'published_at';
 
         const { data: dbPapers, error: dbError } = await supabase
           .from('works')
@@ -144,7 +145,7 @@ export async function POST(request: NextRequest) {
       if (prefixMatch) {
         const params: any = {
           maxResults: fetchMaxResults,
-          sortBy: oaSortBy === 'submittedDate' ? 'publication_date' : 'cited_by_count',
+          sortBy: oaSortBy === 'submittedDate' ? 'publication_date' : oaSortBy === 'citations' ? 'cited_by_count' : 'relevance',
         };
 
         const type = prefixMatch[1];

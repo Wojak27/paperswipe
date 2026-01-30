@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { X, Pencil, Check, Plus, Clock, Zap, Share2, BookOpen, ChevronDown, Search, User, Hash, Building, FileText, GripVertical, Layers } from "lucide-react";
+import { X, Pencil, Check, Plus, Clock, Zap, Share2, BookOpen, ChevronDown, Search, User, Hash, Building, FileText, GripVertical, Layers, Sparkles } from "lucide-react";
 import {
   DndContext,
   closestCenter,
@@ -306,14 +306,15 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
       // For papers: References, Citations, Related
       return [
         { value: 'references' as FeedMode, label: 'References', icon: BookOpen, description: 'Papers referenced by this one' },
-        { value: 'relevant' as FeedMode, label: 'Citations', icon: Zap, description: 'Papers that cite this one' },
+        { value: 'citations' as FeedMode, label: 'Citations', icon: Zap, description: 'Papers that cite this one' },
         { value: 'related' as FeedMode, label: 'Related', icon: Share2, description: 'Similar papers' },
       ];
     }
-    // For categories (author, topic, source, institution): Newest, Citations
+    // For categories (author, topic, source, institution): Newest, Relevance, Citations
     return [
       { value: 'new' as FeedMode, label: 'Newest', icon: Clock, description: 'Latest papers' },
-      { value: 'relevant' as FeedMode, label: 'Citations', icon: Zap, description: 'Most cited papers' },
+      { value: 'relevant' as FeedMode, label: 'Relevance', icon: Sparkles, description: 'Most relevant papers' },
+      { value: 'citations' as FeedMode, label: 'Citations', icon: Zap, description: 'Most cited papers' },
     ];
   };
 
@@ -350,8 +351,8 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
     try {
       let papers: any[] = [];
       let totalCount: number | null = null;
-      // Map mode to sortBy parameter: 'new' -> 'date', 'relevant' -> 'relevance'
-      const sortBy = mode === 'new' ? 'date' : 'relevance';
+      // Map mode to sortBy parameter: 'new' -> 'date', 'relevant' -> 'relevance', 'citations' -> 'citations'
+      const sortBy = mode === 'new' ? 'date' : mode === 'citations' ? 'citations' : 'relevance';
 
       if (tag.type === 'work') {
         // For papers, use different queries based on mode

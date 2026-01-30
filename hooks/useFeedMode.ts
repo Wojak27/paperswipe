@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 
-export type FeedMode = 'new' | 'relevant' | 'smart' | 'related' | 'references';
+export type FeedMode = 'new' | 'relevant' | 'citations' | 'smart' | 'related' | 'references';
 
 /**
  * Hook to manage feed mode preference
@@ -30,7 +30,7 @@ export function useFeedMode() {
 
         if (!user) {
           // Not authenticated, use URL mode or default
-          if (urlMode && ['new', 'relevant', 'related', 'references'].includes(urlMode)) {
+          if (urlMode && ['new', 'relevant', 'citations', 'related', 'references'].includes(urlMode)) {
             setModeState(urlMode);
           }
           setLoading(false);
@@ -48,7 +48,7 @@ export function useFeedMode() {
           setIsPro(profile.subscription_tier === 'pro' || profile.subscription_tier === 'lifetime');
 
           // URL parameter takes precedence over database
-          if (urlMode && (urlMode === 'new' || urlMode === 'relevant' || urlMode === 'smart' || urlMode === 'related' || urlMode === 'references')) {
+          if (urlMode && (urlMode === 'new' || urlMode === 'relevant' || urlMode === 'citations' || urlMode === 'smart' || urlMode === 'related' || urlMode === 'references')) {
             // If user is free tier and URL has smart mode, fall back to 'relevant'
             if (urlMode === 'smart' && profile.subscription_tier !== 'pro' && profile.subscription_tier !== 'lifetime') {
               console.log('[useFeedMode] Setting mode to relevant (smart mode not allowed for free tier)');
@@ -68,7 +68,7 @@ export function useFeedMode() {
               setModeState(savedMode);
             }
           }
-        } else if (urlMode && (urlMode === 'new' || urlMode === 'relevant' || urlMode === 'related' || urlMode === 'references')) {
+        } else if (urlMode && (urlMode === 'new' || urlMode === 'relevant' || urlMode === 'citations' || urlMode === 'related' || urlMode === 'references')) {
           // No profile but has valid URL mode
           setModeState(urlMode);
         }
