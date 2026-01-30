@@ -1,16 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Check, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { Button } from './ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from './ui/dialog';
 
 interface Project {
   id: string;
@@ -119,81 +111,76 @@ export default function ProjectPicker({ onSelectProject, selectedProjectId }: Pr
   return (
     <div className="space-y-2">
       <label className="text-sm font-medium">Save to project</label>
-      <div className="flex gap-2">
-        <select
-          value={selectedProjectId || ''}
-          onChange={(e) => onSelectProject(e.target.value)}
-          className="flex-1 px-3 py-2 bg-background border border-border rounded-md text-sm"
-          disabled={loading}
-        >
-          {loading ? (
-            <option>Loading...</option>
-          ) : (
-            <>
-              {!selectedProjectId && <option value="">Select a project...</option>}
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name} {project.is_default ? '(Default)' : ''}
-                </option>
-              ))}
-            </>
-          )}
-        </select>
+      <select
+        value={selectedProjectId || ''}
+        onChange={(e) => onSelectProject(e.target.value)}
+        className="w-full px-3 py-2 bg-background border border-border rounded-md text-sm"
+        disabled={loading}
+      >
+        {loading ? (
+          <option>Loading...</option>
+        ) : (
+          <>
+            {!selectedProjectId && <option value="">Select a project...</option>}
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name} {project.is_default ? '(Default)' : ''}
+              </option>
+            ))}
+          </>
+        )}
+      </select>
 
-        <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-          <DialogTrigger asChild>
-            <Button variant="outline" size="sm">
-              <Plus className="w-4 h-4" />
+      {!showCreateDialog ? (
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-full gap-1.5"
+          onClick={() => setShowCreateDialog(true)}
+        >
+          <Plus className="w-4 h-4" />
+          Create New Project
+        </Button>
+      ) : (
+        <div className="border border-border rounded-md p-3 space-y-3">
+          <input
+            type="text"
+            value={newProjectName}
+            onChange={(e) => setNewProjectName(e.target.value)}
+            placeholder="Project name"
+            className="w-full px-3 py-2 bg-background border border-border rounded-md text-sm"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                handleCreateProject();
+              }
+            }}
+            autoFocus
+          />
+          {error && (
+            <div className="text-sm text-destructive">{error}</div>
+          )}
+          <div className="flex gap-2 justify-end">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setShowCreateDialog(false);
+                setError(null);
+                setNewProjectName('');
+              }}
+            >
+              Cancel
             </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Create New Project</DialogTitle>
-              <DialogDescription>
-                Organize your saved papers into projects. Free tier: 2 custom projects. Pro: unlimited.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 mt-4">
-              <div>
-                <input
-                  type="text"
-                  value={newProjectName}
-                  onChange={(e) => setNewProjectName(e.target.value)}
-                  placeholder="Project name"
-                  className="w-full px-3 py-2 bg-background border border-border rounded-md text-sm"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      handleCreateProject();
-                    }
-                  }}
-                  autoFocus
-                />
-              </div>
-              {error && (
-                <div className="text-sm text-destructive">{error}</div>
-              )}
-              <div className="flex gap-2 justify-end">
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setShowCreateDialog(false);
-                    setError(null);
-                    setNewProjectName('');
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleCreateProject}
-                  disabled={creating || !newProjectName.trim()}
-                >
-                  {creating ? 'Creating...' : 'Create'}
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-      </div>
+            <Button
+              size="sm"
+              onClick={handleCreateProject}
+              disabled={creating || !newProjectName.trim()}
+            >
+              {creating ? 'Creating...' : 'Create'}
+            </Button>
+          </div>
+        </div>
+      )}
       {selectedProject && (
         <p className="text-xs text-muted-foreground">
           Paper will be saved to "{selectedProject.name}"
