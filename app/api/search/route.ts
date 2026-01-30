@@ -11,7 +11,7 @@ async function searchOpenAlex(query: string): Promise<DBPaper[]> {
     const papers = await advancedSearch({
       keywords: query,
       maxResults: 20,
-      sortBy: 'relevance',
+      sortBy: 'cited_by_count',
     });
     // Cast directly — no abstract reconstruction needed for search results
     return papers.map(p => ({ ...p, abstract: '' }) as DBPaper);

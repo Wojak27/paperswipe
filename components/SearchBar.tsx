@@ -216,31 +216,32 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
     setQuery('');
   };
 
-  const handleCreateDeck = async (venueId: string, venueName: string) => {
-    setCreatingDeckId(venueId);
+  const handleCreateDeck = async (deckId: string, deckName: string) => {
+    setCreatingDeckId(deckId);
+    // Determine query format: search: prefix means keyword search, otherwise venue/source
+    const deckQuery = deckId.startsWith('search:') ? deckId.replace('search:', '') : `source:${deckId}`;
     try {
       const response = await fetch('/api/decks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: venueName,
-          queries: [`source:${venueId}`],
+          name: deckName,
+          queries: [deckQuery],
           position: 0,
         }),
       });
 
       if (response.status === 403) {
-        // Free user hit deck limit
         setShowDeckLimitModal(true);
         return;
       }
 
       if (response.ok) {
         const { deck } = await response.json();
-        // Close search and navigate to deck
         setShowResults(false);
         setQuery('');
-        router.push(`/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([`source:${venueId}`]))}&mode=new`);
+        const mode = deckId.startsWith('search:') ? 'relevant' : 'new';
+        router.push(`/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([deckQuery]))}&mode=${mode}`);
       } else {
         showToast({ message: 'Failed to create deck', type: 'error' });
       }
@@ -447,11 +448,27 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
                 {/* Papers Section */}
                 {papers.length > 0 && (
                   <>
-                    {venues.length > 0 && (
-                      <div className="px-4 py-2.5 bg-muted/30 border-y border-border/50 backdrop-blur-sm">
-                        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Papers</span>
-                      </div>
-                    )}
+                    <div className={`px-4 py-2.5 bg-muted/30 ${venues.length > 0 ? 'border-y' : 'border-b'} border-border/50 backdrop-blur-sm flex items-center justify-between`}>
+                      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Papers</span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handleCreateDeck(`search:${query.trim()}`, query.trim());
+                        }}
+                        disabled={creatingDeckId === `search:${query.trim()}`}
+                        className="gap-1.5 h-7 text-xs rounded-full bg-gradient-to-r from-pink-500/10 to-rose-500/10 border-pink-200 dark:border-pink-800 hover:from-pink-500/20 hover:to-rose-500/20 text-pink-700 dark:text-pink-300 flex-shrink-0"
+                      >
+                        {creatingDeckId === `search:${query.trim()}` ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Layers className="h-3 w-3" />
+                        )}
+                        Create Deck
+                      </Button>
+                    </div>
                     <div className="divide-y divide-border/50">
                       {papers.map((paper, index) => (
                         <div
