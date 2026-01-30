@@ -201,6 +201,10 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
             message: 'Paper added to project',
             type: 'success',
           });
+          // Notify other components (e.g. ProjectDetailContent) about the new paper
+          window.dispatchEvent(new CustomEvent('paper-added-to-project', {
+            detail: { projectId, paper: selectedPaper },
+          }));
         } else {
           const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
           showToast({

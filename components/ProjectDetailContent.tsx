@@ -499,6 +499,24 @@ export default function ProjectDetailContent({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Only run on mount
 
+  // Listen for papers added to this project from other components (e.g. SearchBar)
+  useEffect(() => {
+    const handleExternalPaperAdd = (e: Event) => {
+      const { projectId: targetProjectId, paper } = (e as CustomEvent).detail;
+      if (targetProjectId !== projectId || !paper) return;
+      setPapers((prev) => {
+        if (prev.some((p) => p.id === paper.id)) return prev;
+        return [...prev, { ...paper, saved_at: new Date().toISOString() }];
+      });
+    };
+    window.addEventListener("paper-added-to-project", handleExternalPaperAdd);
+    return () =>
+      window.removeEventListener(
+        "paper-added-to-project",
+        handleExternalPaperAdd
+      );
+  }, [projectId]);
+
   // Handle PDF load complete - trigger fadeout animation
   const handlePdfLoaded = useCallback(() => {
     setIsPdfLoading(false);
@@ -872,6 +890,17 @@ export default function ProjectDetailContent({
 
       if (response.ok) {
         showToast({ message: "Paper added to project", type: "success" });
+        // If added to the current project, update the local list
+        if (targetProjectId === projectId) {
+          const alreadyExists = papers.some((p) => p.id === selectedPaper.id);
+          if (!alreadyExists) {
+            const paperWithSavedAt: UserSavedDBPaper = {
+              ...selectedPaper,
+              saved_at: new Date().toISOString(),
+            };
+            setPapers((prev) => [...prev, paperWithSavedAt]);
+          }
+        }
       } else {
         const errorData = await response
           .json()
