@@ -10,7 +10,7 @@
  * This preserves text selectability while achieving 60-90% size reduction.
  */
 
-const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4MB (Vercel serverless limit)
+const MAX_UPLOAD_SIZE = 50 * 1024 * 1024; // 50MB max upload size (Supabase bucket limit)
 const MAX_ORIGINAL_SIZE = 50 * 1024 * 1024; // 50MB max original file size
 const JPEG_QUALITY = 0.65; // JPEG quality for recompressed images
 const MAX_IMAGE_DIMENSION = 1500; // Max width/height for images (pixels)
@@ -486,12 +486,12 @@ export async function processPDF(file: File): Promise<{
   const { blob, originalSize, compressedSize, compressionRatio } = await compressPDF(file);
 
   // Check if compressed size is within upload limit
-  if (compressedSize > MAX_FILE_SIZE) {
+  if (compressedSize > MAX_UPLOAD_SIZE) {
     const originalMB = Math.round(originalSize / 1024 / 1024);
     const compressedMB = (compressedSize / 1024 / 1024).toFixed(1);
     throw new Error(
       `File is still too large after compression (${originalMB}MB → ${compressedMB}MB). ` +
-      `Maximum upload size is 4MB. Try a shorter document or one with fewer images.`
+      `Maximum upload size is 50MB.`
     );
   }
 

@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { processPDF } from '@/lib/pdf-utils';
+import { createClient } from '@/lib/supabase/client';
 
 export type UploadStatus =
   | 'idle'
@@ -158,7 +159,8 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
     setState(initialState);
   }, []);
 
-  // Upload function
+  // Upload function — uploads directly to Supabase Storage (bypasses Vercel body limit),
+  // then registers the file in the database via a lightweight API call.
   const upload = useCallback(async (file: File) => {
     try {
       // Start processing
@@ -175,32 +177,39 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
         compressionRatio: processed.compressionRatio,
       });
 
-      // Upload to server
-      setState(prev => ({ ...prev, status: 'uploading', progress: 80 }));
+      // Upload directly to Supabase Storage from the browser
+      setState(prev => ({ ...prev, status: 'uploading', progress: 70 }));
 
-      const formData = new FormData();
-      formData.append('file', processed.blob, file.name);
-      formData.append('hash', processed.hash);
-      formData.append('originalSize', processed.originalSize.toString());
+      const storagePath = `${processed.hash}.pdf`;
+      const supabase = createClient();
 
-      const response = await fetch(`/api/works/${shortId}/upload`, {
+      const { error: storageError } = await supabase.storage
+        .from('user-pdfs')
+        .upload(storagePath, processed.blob, {
+          contentType: 'application/pdf',
+          upsert: false,
+        });
+
+      // Ignore duplicate error — file already exists and we can reuse it
+      if (storageError && !storageError.message?.includes('already exists')
+          && !storageError.message?.includes('Duplicate')) {
+        throw new Error(`Storage upload failed: ${storageError.message}`);
+      }
+
+      // Register the upload in the database (lightweight JSON call, no file body)
+      setState(prev => ({ ...prev, progress: 90 }));
+
+      const response = await fetch(`/api/works/${shortId}/register-upload`, {
         method: 'POST',
-        body: formData,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          hash: processed.hash,
+          fileSize: processed.compressedSize,
+          originalSize: processed.originalSize,
+        }),
       });
 
-      // Handle non-JSON responses (e.g., Vercel 413 "Request Entity Too Large")
-      const contentType = response.headers.get('content-type');
-      let result;
-      if (contentType && contentType.includes('application/json')) {
-        result = await response.json();
-      } else {
-        const text = await response.text();
-        // Map common HTTP errors to user-friendly messages
-        if (response.status === 413) {
-          throw new Error('File too large. Please try a smaller PDF (max 4MB).');
-        }
-        throw new Error(text || `Upload failed (${response.status})`);
-      }
+      const result = await response.json();
 
       if (!response.ok) {
         throw new Error(result.error || 'Upload failed');

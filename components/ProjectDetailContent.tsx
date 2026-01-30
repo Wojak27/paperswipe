@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "./ui/button";
@@ -23,6 +23,9 @@ import {
   ZoomIn,
   Maximize2,
   ExternalLink,
+  Upload,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import PublishButton from "./PublishButton";
 import ProjectGraphView from "./ProjectGraphView";
@@ -60,6 +63,15 @@ interface ProjectPaper extends DBPaper {
   added_at?: string;
 }
 
+function extractDomain(url?: string | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return null;
+  }
+}
+
 // Shimmer animation styles
 const shimmerStyle = `
   @keyframes shimmer {
@@ -84,15 +96,50 @@ const shimmerStyle = `
 function PdfLoadingSkeleton({
   isHiding,
   noPdfInfo,
+  onUploadPdf,
 }: {
   isHiding: boolean;
   noPdfInfo?: NoPdfInfo | null;
+  onUploadPdf?: (file: File) => Promise<void>;
 }) {
+  const [showAllSources, setShowAllSources] = useState(false);
+  const [uploadState, setUploadState] = useState<
+    "idle" | "uploading" | "success" | "error"
+  >("idle");
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   // Get unique sources with PDF URLs or landing pages
   const sources =
     noPdfInfo?.locations?.filter(
       (loc) => loc.pdf_url || loc.landing_page_url,
     ) || [];
+
+  const displayedSources = showAllSources ? sources : sources.slice(0, 4);
+  const hasMoreSources = sources.length > 4;
+
+  const getSourceName = (loc: (typeof sources)[0]) =>
+    loc.source?.display_name ||
+    extractDomain(loc.landing_page_url || loc.pdf_url) ||
+    "Unknown Source";
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && onUploadPdf) {
+      setUploadState("uploading");
+      setUploadError(null);
+      try {
+        await onUploadPdf(file);
+        setUploadState("success");
+      } catch (err) {
+        setUploadState("error");
+        setUploadError(
+          err instanceof Error ? err.message : "Upload failed",
+        );
+      }
+    }
+    if (e.target) e.target.value = "";
+  };
 
   return (
     <>
@@ -188,38 +235,110 @@ function PdfLoadingSkeleton({
                   <p className="text-xs text-muted-foreground text-center mb-1">
                     Available sources:
                   </p>
-                  {sources.slice(0, 4).map((loc, i) => (
-                    <a
-                      key={i}
-                      href={loc.pdf_url || loc.landing_page_url || "#"}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between gap-2 px-4 py-2 bg-muted/50 hover:bg-muted rounded-md text-sm transition-colors"
+                  {displayedSources.map((loc, i) => {
+                    const name = getSourceName(loc);
+                    return (
+                      <div key={i} className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-medium text-muted-foreground truncate">
+                            {name}
+                          </span>
+                        </div>
+                        <div className="flex gap-2">
+                          {loc.landing_page_url && (
+                            <a
+                              href={loc.landing_page_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex-1 flex items-center justify-between gap-2 px-3 py-1.5 bg-muted/50 hover:bg-muted rounded-md text-xs transition-colors"
+                            >
+                              <span className="truncate">Page</span>
+                              <ExternalLink className="h-3 w-3 flex-shrink-0 text-muted-foreground" />
+                            </a>
+                          )}
+                          {loc.pdf_url && (
+                            <a
+                              href={loc.pdf_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex-1 flex items-center justify-between gap-2 px-3 py-1.5 bg-muted/50 hover:bg-muted rounded-md text-xs transition-colors"
+                            >
+                              <span className="truncate">PDF</span>
+                              <ExternalLink className="h-3 w-3 flex-shrink-0 text-muted-foreground" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {hasMoreSources && (
+                    <button
+                      onClick={() => setShowAllSources(!showAllSources)}
+                      className="flex items-center justify-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors py-1"
                     >
-                      <span className="truncate font-medium">
-                        {loc.source?.display_name || "Unknown Source"}
-                      </span>
-                      <ExternalLink className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
-                    </a>
-                  ))}
+                      {showAllSources ? (
+                        <>
+                          Show less <ChevronUp className="h-3 w-3" />
+                        </>
+                      ) : (
+                        <>
+                          Show all ({sources.length}) <ChevronDown className="h-3 w-3" />
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
               )}
 
-              {/* OpenAlex link */}
-              {noPdfInfo.id && (
-                <a
-                  href={
-                    noPdfInfo.id.startsWith("http")
-                      ? noPdfInfo.id
-                      : `https://openalex.org/${noPdfInfo.id}`
-                  }
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-muted-foreground hover:text-foreground underline"
-                >
-                  View on OpenAlex
-                </a>
+              {/* Upload PDF button */}
+              {onUploadPdf && (
+                <div className="flex flex-col items-center gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                  {uploadState === "uploading" ? (
+                    <div className="flex flex-col items-center gap-2">
+                      <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                      <p className="text-sm text-muted-foreground">
+                        Uploading PDF...
+                      </p>
+                    </div>
+                  ) : uploadState === "error" ? (
+                    <div className="flex flex-col items-center gap-2">
+                      <p className="text-sm text-red-600">
+                        {uploadError || "Upload failed"}
+                      </p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setUploadState("idle");
+                          fileInputRef.current?.click();
+                        }}
+                        className="gap-2"
+                      >
+                        <Upload className="h-4 w-4" />
+                        Try Again
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="gap-2"
+                    >
+                      <Upload className="h-4 w-4" />
+                      Upload PDF
+                    </Button>
+                  )}
+                </div>
               )}
+
             </div>
           ) : (
             // Loading - show shimmer
@@ -452,6 +571,67 @@ export default function ProjectDetailContent({
   const { showPdf, togglePdf } = usePdfVisibility();
   const { showToast } = useToast();
   const { setQuota } = useQuotaStore();
+
+  // Handle PDF upload from the "No PDF" skeleton state
+  // Uses direct Supabase Storage upload to bypass Vercel body size limits
+  const handleUploadPdf = useCallback(
+    async (file: File) => {
+      if (!selectedPaper?.id) return;
+      const shortId = selectedPaper.id.replace(/^https:\/\/openalex\.org\//, "");
+      try {
+        const { processPDF } = await import("@/lib/pdf-utils");
+        const { createClient } = await import("@/lib/supabase/client");
+        const processed = await processPDF(file);
+
+        // Upload directly to Supabase Storage
+        const storagePath = `${processed.hash}.pdf`;
+        const supabase = createClient();
+
+        const { error: storageError } = await supabase.storage
+          .from("user-pdfs")
+          .upload(storagePath, processed.blob, {
+            contentType: "application/pdf",
+            upsert: false,
+          });
+
+        // Ignore duplicate — file already exists and can be reused
+        if (
+          storageError &&
+          !storageError.message?.includes("already exists") &&
+          !storageError.message?.includes("Duplicate")
+        ) {
+          throw new Error(`Storage upload failed: ${storageError.message}`);
+        }
+
+        // Register in database
+        const response = await fetch(`/api/works/${shortId}/register-upload`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            hash: processed.hash,
+            fileSize: processed.compressedSize,
+            originalSize: processed.originalSize,
+          }),
+        });
+
+        if (!response.ok) {
+          const result = await response.json();
+          throw new Error(result.error || "Upload failed");
+        }
+
+        showToast({ message: "PDF uploaded successfully", type: "success" });
+        // Re-select the paper to trigger PDF reload
+        const paper = selectedPaper;
+        setSelectedPaper(null);
+        setTimeout(() => setSelectedPaper(paper), 100);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Upload failed";
+        showToast({ message, type: "error" });
+        throw error; // Re-throw so skeleton can show error state
+      }
+    },
+    [selectedPaper, showToast, setSelectedPaper],
+  );
 
   // Handle showing paper info in drawer (uses currently selected paper)
   const handleShowInfo = () => {
@@ -709,6 +889,7 @@ export default function ProjectDetailContent({
           <PdfLoadingSkeleton
             isHiding={isSkeletonHiding}
             noPdfInfo={noPdfInfo}
+            onUploadPdf={handleUploadPdf}
           />
         )}
         <PDFCacheProvider>
@@ -737,6 +918,7 @@ export default function ProjectDetailContent({
     handlePdfLoaded,
     noPdfInfo,
     handleNoPdf,
+    handleUploadPdf,
   ]);
 
   // Left panel with integrated controls (as JSX variable to avoid remounting)

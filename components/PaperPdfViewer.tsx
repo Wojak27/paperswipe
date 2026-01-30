@@ -20,6 +20,15 @@ import { PdfUploadPrompt } from "./PdfUploadPrompt";
 import { useWorkPdfUpload } from "@/hooks/useWorkPdfUpload";
 import { useApprovedSources } from "@/hooks/useApprovedSources";
 
+function extractDomain(url?: string | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return null;
+  }
+}
+
 // Dynamic import with SSR disabled to avoid window/document errors from pdfjs-dist
 // No loading fallback - parent skeleton handles the loading state
 const AnnotatedPdfViewer = dynamic(
@@ -460,6 +469,7 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
                                   }`}
                                 >
                                   {location.source?.display_name ||
+                                    extractDomain(location.landing_page_url || location.pdf_url) ||
                                     "Unknown Source"}
                                 </span>
                                 {/* Approved indicator */}
