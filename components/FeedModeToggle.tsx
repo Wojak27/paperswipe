@@ -1,7 +1,7 @@
 "use client";
 
 import { useFeedMode, FeedMode } from "@/hooks/useFeedMode";
-import { Clock, Zap, ChevronDown, Lock, BookOpen, Share2, Sparkles } from "lucide-react";
+import { Clock, Quote, ChevronDown, Lock, BookOpen, Share2, Sparkles } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -76,7 +76,7 @@ export default function FeedModeToggle({
     {
       value: "citations" as FeedMode,
       label: "Citations",
-      icon: Zap,
+      icon: Quote,
       description: "Most cited papers in your field",
       available: true,
       proOnly: false,

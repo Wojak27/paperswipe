@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { X, Pencil, Check, Plus, Clock, Zap, Share2, BookOpen, ChevronDown, Search, User, Hash, Building, FileText, GripVertical, Layers, Sparkles } from "lucide-react";
+import { X, Pencil, Check, Plus, Clock, Quote, Share2, BookOpen, ChevronDown, Search, User, Hash, Building, FileText, GripVertical, Layers, Sparkles } from "lucide-react";
 import {
   DndContext,
   closestCenter,
@@ -306,15 +306,22 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
       // For papers: References, Citations, Related
       return [
         { value: 'references' as FeedMode, label: 'References', icon: BookOpen, description: 'Papers referenced by this one' },
-        { value: 'citations' as FeedMode, label: 'Citations', icon: Zap, description: 'Papers that cite this one' },
+        { value: 'citations' as FeedMode, label: 'Citations', icon: Quote, description: 'Papers that cite this one' },
         { value: 'related' as FeedMode, label: 'Related', icon: Share2, description: 'Similar papers' },
       ];
     }
-    // For categories (author, topic, source, institution): Newest, Relevance, Citations
+    if (tagType === 'keyword') {
+      // For keyword searches: Relevance, Newest, Citations
+      return [
+        { value: 'relevant' as FeedMode, label: 'Relevance', icon: Sparkles, description: 'Most relevant papers' },
+        { value: 'new' as FeedMode, label: 'Newest', icon: Clock, description: 'Latest papers' },
+        { value: 'citations' as FeedMode, label: 'Citations', icon: Quote, description: 'Most cited papers' },
+      ];
+    }
+    // For entities (author, topic, source, institution): Newest, Citations
     return [
       { value: 'new' as FeedMode, label: 'Newest', icon: Clock, description: 'Latest papers' },
-      { value: 'relevant' as FeedMode, label: 'Relevance', icon: Sparkles, description: 'Most relevant papers' },
-      { value: 'citations' as FeedMode, label: 'Citations', icon: Zap, description: 'Most cited papers' },
+      { value: 'citations' as FeedMode, label: 'Citations', icon: Quote, description: 'Most cited papers' },
     ];
   };
 
@@ -455,8 +462,11 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
     if (tags.length > 0) {
       const tag = tags[0];
       setPendingTag(tag);
-      // Set default mode based on tag type
-      const defaultMode = tag.type === 'work' ? 'related' : 'new';
+      // Set default mode based on tag type:
+      // - work: related papers
+      // - keyword: relevance (OpenAlex native ranking)
+      // - entities (author, topic, source, institution): citations
+      const defaultMode = tag.type === 'work' ? 'related' : tag.type === 'keyword' ? 'relevant' : 'citations';
       setPendingMode(defaultMode);
 
       // Fetch preview results with default mode
@@ -1091,7 +1101,26 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                          </div>
                        ) : previewResults.length > 0 ? (
                          <div className="divide-y divide-gray-100 dark:divide-gray-700">
-                           {previewResults.map((paper, index) => (
+                           {previewResults.map((paper, index) => {
+                             const sourceName = paper.primary_location?.source?.display_name
+                               || paper.primary_location?.raw_source_name
+                               || paper.locations?.find((loc: any) => loc.source?.display_name || loc.raw_source_name)?.source?.display_name
+                               || paper.locations?.find((loc: any) => loc.raw_source_name)?.raw_source_name;
+                             let sourceColor = 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300';
+                             if (sourceName) {
+                               const lower = sourceName.toLowerCase();
+                               if (lower.includes('arxiv')) sourceColor = 'bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300';
+                               else if (lower.includes('biorxiv')) sourceColor = 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300';
+                               else if (lower.includes('medrxiv')) sourceColor = 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300';
+                               else if (lower.includes('nature')) sourceColor = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300';
+                               else if (lower.includes('science')) sourceColor = 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300';
+                               else if (lower.includes('ieee') || lower.includes('cvpr') || lower.includes('iccv') || lower.includes('eccv') || lower.includes('icml') || lower.includes('neurips') || lower.includes('nips') || lower.includes('iclr') || lower.includes('aaai') || lower.includes('acl')) sourceColor = 'bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300';
+                               else if (lower.includes('plos')) sourceColor = 'bg-teal-100 text-teal-700 dark:bg-teal-900/50 dark:text-teal-300';
+                               else if (lower.includes('cell')) sourceColor = 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/50 dark:text-cyan-300';
+                               else if (lower.includes('lancet') || lower.includes('bmj') || lower.includes('jama')) sourceColor = 'bg-pink-100 text-pink-700 dark:bg-pink-900/50 dark:text-pink-300';
+                             }
+                             const citationCount = paper.citedByCount || paper.cited_by_count;
+                             return (
                              <div
                                key={paper.id || index}
                                className="p-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
@@ -1099,12 +1128,24 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                                <h4 className="text-sm font-medium text-gray-900 dark:text-gray-100 line-clamp-2 mb-1">
                                  {paper.title}
                                </h4>
+                               {sourceName && (
+                                 <div className={`inline-block px-2.5 py-0.5 mb-1.5 rounded-full text-[11px] font-medium truncate max-w-full ${sourceColor}`} title={sourceName}>
+                                   {sourceName}
+                                 </div>
+                               )}
                                <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
                                  {/* Authors */}
-                                 <span className="truncate max-w-[200px]">
-                                   {paper.authors?.slice(0, 2).map((a: any) => a.name || a.display_name).join(', ')}
-                                   {paper.authors?.length > 2 && ' et al.'}
-                                 </span>
+                                 {paper.authorships?.length > 0 ? (
+                                   <span className="truncate max-w-[200px]">
+                                     {paper.authorships.slice(0, 2).map((a: any) => a.author?.display_name || a.display_name).join(', ')}
+                                     {paper.authorships.length > 2 && ` +${paper.authorships.length - 2}`}
+                                   </span>
+                                 ) : paper.authors?.length > 0 && (
+                                   <span className="truncate max-w-[200px]">
+                                     {paper.authors.slice(0, 2).map((a: any) => a.name || a.display_name).join(', ')}
+                                     {paper.authors.length > 2 && ` +${paper.authors.length - 2}`}
+                                   </span>
+                                 )}
                                  {/* Year */}
                                  {(paper.publicationYear || paper.publication_year) && (
                                    <span className="flex-shrink-0">
@@ -1112,15 +1153,18 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                                    </span>
                                  )}
                                  {/* Citations */}
-                                 {(paper.citedByCount || paper.cited_by_count) > 0 && (
+                                 {citationCount > 0 && (
                                    <span className="flex-shrink-0 flex items-center gap-1">
-                                     <Zap className="w-3 h-3" />
-                                     {paper.citedByCount || paper.cited_by_count}
+                                     <Quote className="w-3 h-3" />
+                                     {citationCount >= 1000
+                                       ? `${(citationCount / 1000).toFixed(1).replace(/\.0$/, '')}k`
+                                       : citationCount}
                                    </span>
                                  )}
                                </div>
                              </div>
-                           ))}
+                             );
+                           })}
                          </div>
                        ) : (
                          <div className="flex items-center justify-center py-12">

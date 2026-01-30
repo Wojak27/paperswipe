@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { BookOpen, Zap, Library, Unlock, Lock, X, Heart, FolderPlus, Globe, Calendar, ChevronDown, FileText, ExternalLink } from 'lucide-react';
+import { BookOpen, Quote, Library, Unlock, Lock, X, Heart, FolderPlus, Globe, Calendar, ChevronDown, FileText, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import BookmarkDialog from '@/components/BookmarkDialog';
@@ -322,7 +322,7 @@ export default function SourcePage() {
                   <span>{source.worksCount?.toLocaleString()} papers</span>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Zap className="h-4 w-4 text-amber-500" />
+                  <Quote className="h-4 w-4 text-amber-500" />
                   <span>{source.citedByCount?.toLocaleString()} citations</span>
                 </div>
                 {source.isOa && (
@@ -567,7 +567,7 @@ export default function SourcePage() {
 
                       <div className="flex flex-col items-end gap-2 flex-shrink-0">
                         <div className="flex items-center gap-1 text-amber-600 dark:text-amber-500 font-medium">
-                          <Zap className="h-4 w-4 fill-current" />
+                          <Quote className="h-4 w-4 fill-current" />
                           <span>{work.citedByCount}</span>
                         </div>
                         {work.openAccess?.is_oa ? (

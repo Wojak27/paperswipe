@@ -5,7 +5,7 @@ import { timeAgo } from "@/lib/time";
 import { DBPaper } from "@/lib/papers";
 import { usePDFCache } from "@/lib/pdfCache";
 import * as pdfjsLib from "pdfjs-dist";
-import { Maximize2, ChevronLeft, ChevronRight, ExternalLink, Zap, BookOpen, Home, Lock, Unlock, Users, FileText } from "lucide-react";
+import { Maximize2, ChevronLeft, ChevronRight, ExternalLink, Zap, Quote, BookOpen, Home, Lock, Unlock, Users, FileText } from "lucide-react";
 import { marked } from "marked";
 import Link from "next/link";
 
@@ -391,7 +391,7 @@ export default function SwipeCard({
             {/* Citations Count - below category */}
             {paper.cited_by_count !== undefined && (
               <div className={`flex items-center gap-1 text-amber-600 dark:text-amber-500 font-medium mb-4 ${loadPdf ? 'text-sm' : 'text-base'}`}>
-                <Zap size={loadPdf ? 14 : 16} className="fill-amber-600 dark:fill-amber-500" />
+                <Quote size={loadPdf ? 14 : 16} className="text-amber-600 dark:text-amber-500" />
                 <span>{paper.cited_by_count} citations</span>
               </div>
             )}
@@ -1179,7 +1179,7 @@ export default function SwipeCard({
             {/* Citations Count - below category */}
             {paper.cited_by_count !== undefined && (
               <div className={`flex items-center gap-1.5 text-amber-600 dark:text-amber-500 font-medium mb-4 ${loadPdf ? 'text-sm' : 'text-base'}`}>
-                <Zap size={loadPdf ? 14 : 18} className="fill-amber-600 dark:fill-amber-500" />
+                <Quote size={loadPdf ? 14 : 18} className="text-amber-600 dark:text-amber-500" />
                 <span>{paper.cited_by_count} citations</span>
               </div>
             )}

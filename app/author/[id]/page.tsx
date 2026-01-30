@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, BookOpen, Zap, Building2, ExternalLink, Unlock, Lock, Layers, Loader2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, Quote, Building2, ExternalLink, Unlock, Lock, Layers, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import DeckLimitModal from '@/components/DeckLimitModal';
 import { useToast } from '@/components/ui/toast';
@@ -194,7 +194,7 @@ export default function AuthorPage() {
                   <span>{author.worksCount?.toLocaleString()} papers</span>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Zap className="h-4 w-4 text-amber-500" />
+                  <Quote className="h-4 w-4 text-amber-500" />
                   <span>{author.citedByCount?.toLocaleString()} citations</span>
                 </div>
                 {author.orcid && (
@@ -327,7 +327,7 @@ export default function AuthorPage() {
 
                       <div className="flex flex-col items-end gap-2 flex-shrink-0">
                         <div className="flex items-center gap-1 text-amber-600 dark:text-amber-500 font-medium">
-                          <Zap className="h-4 w-4 fill-current" />
+                          <Quote className="h-4 w-4 fill-current" />
                           <span>{work.citedByCount}</span>
                         </div>
                         {work.openAccess?.is_oa ? (

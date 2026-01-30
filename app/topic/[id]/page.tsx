@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, BookOpen, Zap, Users, ExternalLink, Unlock, Lock } from 'lucide-react';
+import { ArrowLeft, BookOpen, Quote, Users, ExternalLink, Unlock, Lock } from 'lucide-react';
 
 interface Topic {
   id: string;
@@ -147,7 +147,7 @@ export default function TopicPage() {
                   <span>{topic.worksCount?.toLocaleString()} papers</span>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Zap className="h-4 w-4 text-amber-500" />
+                  <Quote className="h-4 w-4 text-amber-500" />
                   <span>{topic.citedByCount?.toLocaleString()} citations</span>
                 </div>
               </div>
@@ -242,7 +242,7 @@ export default function TopicPage() {
 
                       <div className="flex flex-col items-end gap-2 flex-shrink-0">
                         <div className="flex items-center gap-1 text-amber-600 dark:text-amber-500 font-medium">
-                          <Zap className="h-4 w-4 fill-current" />
+                          <Quote className="h-4 w-4 fill-current" />
                           <span>{work.citedByCount}</span>
                         </div>
                         {work.openAccess?.is_oa ? (
