@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Folder, Plus } from 'lucide-react';
 import { Button } from './ui/button';
@@ -27,11 +28,22 @@ interface ProjectsListProps {
 }
 
 export default function ProjectsList({ initialProjects, tier }: ProjectsListProps) {
+  const router = useRouter();
   const [projects, setProjects] = useState(initialProjects);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [projectName, setProjectName] = useState('');
   const [creating, setCreating] = useState(false);
   const { showToast } = useToast();
+
+  // Redirect to last visited project if one exists
+  useEffect(() => {
+    try {
+      const lastProjectId = localStorage.getItem('paperswipe-last-visited-project');
+      if (lastProjectId && initialProjects.some(p => p.id === lastProjectId)) {
+        router.replace(`/me/projects/${lastProjectId}`);
+      }
+    } catch {}
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const customProjectsCount = projects.filter(p => !p.is_default).length;
   const canCreateMore = tier === 'pro' || tier === 'lifetime' || customProjectsCount < 2;

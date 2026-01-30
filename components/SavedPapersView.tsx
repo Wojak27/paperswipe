@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import { Button } from "./ui/button";
 import BookmarkDialog from "./BookmarkDialog";
 import { useToast } from "./ui/toast";
@@ -261,10 +262,49 @@ export default function SavedPapersView({
   type,
   showPdf = true,
 }: SavedPapersViewProps) {
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const [papers, setPapers] = useState(initialPapers);
   const [selectedPaper, setSelectedPaper] = useState<UserSavedDBPaper | null>(
     initialPapers[0] || null,
   );
+
+  // Track whether initial URL restore has completed
+  const urlInitializedRef = useRef(false);
+
+  // Restore selected paper from URL param after hydration
+  // Uses window.location directly because useSearchParams may be empty during SSR hydration
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paperParam = params.get("paper");
+    if (paperParam) {
+      const fullId = paperParam.startsWith("http") ? paperParam : `https://openalex.org/${paperParam}`;
+      const found = initialPapers.find((p) => p.id === fullId);
+      if (found) {
+        setSelectedPaper(found);
+      }
+    }
+    urlInitializedRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Only run on mount
+
+  // Sync selected paper to URL — skip until initial restore is done
+  useEffect(() => {
+    if (!urlInitializedRef.current) return;
+
+    const params = new URLSearchParams(searchParams.toString());
+    const shortId = selectedPaper?.id?.replace(/^https:\/\/openalex\.org\//, "") || null;
+    const currentPaperParam = params.get("paper");
+
+    if (shortId && currentPaperParam !== shortId) {
+      params.set("paper", shortId);
+      router.replace(`?${params.toString()}`, { scroll: false });
+    } else if (!shortId && currentPaperParam) {
+      params.delete("paper");
+      router.replace(`?${params.toString()}`, { scroll: false });
+    }
+  }, [selectedPaper, searchParams, router]);
+
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);

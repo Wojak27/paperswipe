@@ -37,6 +37,10 @@ export default function BookmarkDialog({ open, onClose, onConfirm, paperTitle }:
 
     setSaving(true);
     await onConfirm(selectedProjectId);
+    // Cache the last-used project for future picker sessions
+    try {
+      localStorage.setItem('paperswipe-last-project', selectedProjectId);
+    } catch {}
     setSaving(false);
     onClose();
     setMode('choose'); // Reset for next time

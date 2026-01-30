@@ -47,13 +47,33 @@ export default function ProjectPicker({ onSelectProject, selectedProjectId }: Pr
       const response = await fetch('/api/projects');
       if (response.ok) {
         const data = await response.json();
-        setProjects(data.projects || []);
+        const fetchedProjects: Project[] = data.projects || [];
 
-        // Auto-select default project if none selected
-        if (!selectedProjectId && data.projects?.length > 0) {
-          const defaultProject = data.projects.find((p: Project) => p.is_default);
-          if (defaultProject) {
-            onSelectProject(defaultProject.id);
+        // Sort: last-used first, then default, then alphabetical
+        let lastUsedId: string | null = null;
+        try {
+          lastUsedId = localStorage.getItem('paperswipe-last-project');
+        } catch {}
+
+        const sorted = [...fetchedProjects].sort((a, b) => {
+          if (lastUsedId) {
+            if (a.id === lastUsedId) return -1;
+            if (b.id === lastUsedId) return 1;
+          }
+          if (a.is_default && !b.is_default) return -1;
+          if (!a.is_default && b.is_default) return 1;
+          return a.name.localeCompare(b.name);
+        });
+
+        setProjects(sorted);
+
+        // Auto-select: last-used project first, then default
+        if (!selectedProjectId && sorted.length > 0) {
+          const lastUsed = lastUsedId ? sorted.find((p) => p.id === lastUsedId) : null;
+          const defaultProject = sorted.find((p: Project) => p.is_default);
+          const toSelect = lastUsed || defaultProject;
+          if (toSelect) {
+            onSelectProject(toSelect.id);
           }
         }
       }

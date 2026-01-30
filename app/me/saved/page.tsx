@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import SavedPapersView from '@/components/SavedPapersView';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { createClient } from '@/lib/supabase/client';
@@ -12,10 +12,28 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 
 export default function SavedPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [hot, setHot] = useState<UserSavedDBPaper[]>([]);
   const [bookmarked, setBookmarked] = useState<UserSavedDBPaper[]>([]);
   const [loading, setLoading] = useState(true);
   const { showPdf, togglePdf } = usePdfVisibility();
+  const [activeTab, setActiveTab] = useState(() => {
+    const tabParam = searchParams.get("tab");
+    return tabParam === "bookmarks" ? "bookmarks" : "hot";
+  });
+
+  const handleTabChange = (value: string) => {
+    setActiveTab(value);
+    const params = new URLSearchParams(searchParams.toString());
+    if (value === "hot") {
+      params.delete("tab");
+    } else {
+      params.set("tab", value);
+    }
+    // Remove paper param when switching tabs since papers differ per tab
+    params.delete("paper");
+    router.replace(`?${params.toString()}`, { scroll: false });
+  };
 
   useEffect(() => {
     async function fetchPapers() {
@@ -123,7 +141,7 @@ export default function SavedPage() {
 
   return (
     <div className="w-full flex flex-col flex-1 min-h-0">
-      <Tabs defaultValue="hot" className="w-full flex flex-col flex-1 min-h-0">
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full flex flex-col flex-1 min-h-0">
         <TabsList className="sticky top-14 z-30 bg-background border-b w-full justify-between rounded-none h-auto p-0 px-4">
           <div className="flex">
             <TabsTrigger
