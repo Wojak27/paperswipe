@@ -69,6 +69,9 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
+      // Don't close results when a dialog is open (portaled outside searchRef)
+      if (showBookmarkDialog || showDeckLimitModal) return;
+
       if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
         setShowResults(false);
         // On mobile, allow collapsing. On desktop, keep expanded
@@ -80,7 +83,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [query, isDesktop]);
+  }, [query, isDesktop, showBookmarkDialog, showDeckLimitModal]);
 
   useEffect(() => {
     const debounceTimer = setTimeout(() => {
