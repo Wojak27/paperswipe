@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 
 interface DialogProps {
@@ -23,14 +24,15 @@ const Dialog = ({ open, onOpenChange, children }: DialogProps) => {
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div
         className="fixed inset-0 bg-black/80"
         onClick={() => onOpenChange?.(false)}
       />
-      <div className="relative z-50">{children}</div>
-    </div>
+      <div className="relative z-50 mx-4 w-full max-w-lg">{children}</div>
+    </div>,
+    document.body
   );
 };
 
@@ -41,7 +43,7 @@ const DialogContent = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "relative z-50 grid w-full max-w-lg gap-4 border bg-background p-6 shadow-lg sm:rounded-lg",
+      "relative z-50 grid w-full gap-4 border bg-background p-6 shadow-lg rounded-lg overflow-hidden",
       className
     )}
     {...props}
