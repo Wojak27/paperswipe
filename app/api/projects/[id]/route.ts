@@ -32,7 +32,7 @@ export async function PATCH(
 
   try {
     const body = await request.json();
-    const { is_public, reading_list_name } = body;
+    const { is_public, reading_list_name, sort_preference } = body;
 
     // Verify project belongs to user
     const { data: project, error: projectError } = await supabase
@@ -46,7 +46,11 @@ export async function PATCH(
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
 
-    const updateData: { is_public?: boolean; slug?: string | null; name?: string } = {};
+    const updateData: { is_public?: boolean; slug?: string | null; name?: string; sort_preference?: string } = {};
+
+    if (sort_preference && ['newest', 'oldest', 'most_cited', 'least_cited'].includes(sort_preference)) {
+      updateData.sort_preference = sort_preference;
+    }
 
     if (typeof is_public === 'boolean') {
       updateData.is_public = is_public;

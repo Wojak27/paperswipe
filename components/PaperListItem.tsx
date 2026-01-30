@@ -52,6 +52,26 @@ export default function PaperListItem({
           {(paper.authorships?.length || 0) > 2 && ` +${paper.authorships.length - 2}`}
         </p>
 
+        {/* Year, citations, venue */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+          {paper.publication_year && (
+            <span>{paper.publication_year}</span>
+          )}
+          {paper.cited_by_count > 0 && (
+            <span>
+              {paper.cited_by_count >= 1000
+                ? `${(paper.cited_by_count / 1000).toFixed(1).replace(/\.0$/, '')}k`
+                : paper.cited_by_count} cited
+            </span>
+          )}
+          {(() => {
+            const venue = paper.primary_location?.source?.display_name
+              || paper.locations?.find((loc: any) => loc.source?.display_name)?.source?.display_name;
+            if (!venue) return null;
+            return <span className="truncate max-w-[180px]">{venue}</span>;
+          })()}
+        </div>
+
         {/* Badges */}
         {badges.length > 0 && (
           <div className="flex flex-wrap gap-1.5">

@@ -29,7 +29,7 @@ export default async function ProjectDetailPage({
   // Fetch project details including is_public and slug for reading list feature
   const { data: project, error: projectError } = await supabase
     .from('projects')
-    .select('id, name, is_default, is_public, slug, created_at')
+    .select('id, name, is_default, is_public, slug, created_at, sort_preference')
     .eq('id', params.id)
     .eq('user_id', user.id)
     .single();
@@ -90,6 +90,7 @@ export default async function ProjectDetailPage({
         isDefault={project.is_default}
         isPublic={project.is_public || false}
         slug={project.slug || null}
+        initialSortPreference={project.sort_preference || 'newest'}
       />
     </div>
   );

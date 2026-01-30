@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "./ui/button";
 import {
+  ArrowUpDown,
   Loader2,
   MoreVertical,
   RotateCw,
@@ -404,6 +405,8 @@ function PdfLoadingSkeleton({
   );
 }
 
+type SortPreference = 'newest' | 'oldest' | 'most_cited' | 'least_cited';
+
 interface ProjectDetailContentProps {
   projectId: string;
   papers: ProjectPaper[];
@@ -411,6 +414,7 @@ interface ProjectDetailContentProps {
   isDefault?: boolean;
   isPublic?: boolean;
   slug?: string | null;
+  initialSortPreference?: SortPreference;
 }
 
 export default function ProjectDetailContent({
@@ -420,6 +424,7 @@ export default function ProjectDetailContent({
   isDefault,
   isPublic,
   slug,
+  initialSortPreference = 'newest',
 }: ProjectDetailContentProps) {
   // Transform papers to match PaperListPaper format
   // Use added_at (when paper was added to project) as saved_at
@@ -435,6 +440,38 @@ export default function ProjectDetailContent({
   const router = useRouter();
 
   const [papers, setPapers] = useState<UserSavedDBPaper[]>(papersWithSavedAt);
+  const [sortPreference, setSortPreference] = useState<SortPreference>(initialSortPreference);
+
+  const sortPapers = useCallback((list: UserSavedDBPaper[], sort: SortPreference) => {
+    return [...list].sort((a, b) => {
+      switch (sort) {
+        case 'newest':
+          return (b.publication_date || '').localeCompare(a.publication_date || '');
+        case 'oldest':
+          return (a.publication_date || '').localeCompare(b.publication_date || '');
+        case 'most_cited':
+          return (b.cited_by_count || 0) - (a.cited_by_count || 0);
+        case 'least_cited':
+          return (a.cited_by_count || 0) - (b.cited_by_count || 0);
+        default:
+          return 0;
+      }
+    });
+  }, []);
+
+  const sortedPapers = useMemo(() => sortPapers(papers, sortPreference), [papers, sortPreference, sortPapers]);
+
+  const handleSortChange = useCallback(async (sort: SortPreference) => {
+    setSortPreference(sort);
+    // Persist to DB
+    try {
+      await fetch(`/api/projects/${projectId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sort_preference: sort }),
+      });
+    } catch {}
+  }, [projectId]);
 
   // Always initialize to first paper to match SSR (no localStorage on server).
   // Restoration from URL/localStorage happens in useEffect after hydration.
@@ -1066,6 +1103,30 @@ export default function ProjectDetailContent({
                   size="sm"
                 />
               )}
+              {papers.length > 1 && !showGraph && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="sm" className="h-8 text-xs gap-1">
+                      <ArrowUpDown className="h-3 w-3" />
+                      {sortPreference === 'newest' ? 'Newest' : sortPreference === 'oldest' ? 'Oldest' : sortPreference === 'most_cited' ? 'Most cited' : 'Least cited'}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuItem onClick={() => handleSortChange('newest')}>
+                      {sortPreference === 'newest' && '✓ '}Newest first
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleSortChange('oldest')}>
+                      {sortPreference === 'oldest' && '✓ '}Oldest first
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleSortChange('most_cited')}>
+                      {sortPreference === 'most_cited' && '✓ '}Most cited
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleSortChange('least_cited')}>
+                      {sortPreference === 'least_cited' && '✓ '}Least cited
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
 
             {/* Debug menu */}
@@ -1204,7 +1265,7 @@ export default function ProjectDetailContent({
               />
             ) : (
               <PaperList
-                papers={papers}
+                papers={sortedPapers}
                 selectedPaperId={selectedPaper?.id || null}
                 onSelectPaper={setSelectedPaper}
                 onAddToProject={handleAddToProject}
@@ -1706,7 +1767,7 @@ export default function ProjectDetailContent({
           onMobileSheetChange={setShowMobilePaperList}
           mobileSheetContent={
             <PaperList
-              papers={papers}
+              papers={sortedPapers}
               selectedPaperId={selectedPaper?.id || null}
               onSelectPaper={(paper) => {
                 setSelectedPaper(paper);
