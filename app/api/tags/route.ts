@@ -14,11 +14,13 @@ export async function GET() {
   }
 
   try {
-    let { data: tags, error } = await supabase
+    const { data: initialTags, error } = await supabase
       .from('user_work_tags')
       .select('*')
       .eq('user_id', user.id)
       .order('priority', { ascending: true });
+    
+    let tags = initialTags;
 
     if (error) throw error;
 

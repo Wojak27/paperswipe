@@ -67,7 +67,7 @@ async function handlePapersView(
 ) {
   // Build the query based on period
   let orderColumn: string;
-  let selectColumns = `
+  const selectColumns = `
     work_id,
     hot_count,
     bookmark_count,
@@ -287,7 +287,7 @@ async function handleRisingView(
   }
 
   // Calculate growth rate and filter
-  let rising = data?.map((item: any) => {
+  const rising = data?.map((item: any) => {
     const thisWeek = (item.weekly_hot_count || 0) + (item.weekly_bookmark_count || 0);
     const prevWeek = item.prev_week_positive_count || 0;
     const growthRate = prevWeek > 0 ? (thisWeek - prevWeek) / prevWeek : thisWeek > 0 ? 1 : 0;

@@ -110,7 +110,8 @@ export async function POST(request: NextRequest) {
       }
 
       const oaPapers = await advancedSearch(oaParams);
-      papers = oaPapers.map(require('@/lib/papers').convertOpenAlexToPaper);
+      const { convertOpenAlexToPaper } = await import('@/lib/papers');
+      papers = oaPapers.map(convertOpenAlexToPaper);
     } else if (shouldCheckDb) {
       try {
         // Determine sort column for database query
@@ -191,7 +192,8 @@ export async function POST(request: NextRequest) {
           console.log('[Search] Parsed prefixed query:', { type, id });
           const { advancedSearch } = await import('@/lib/openalex');
           const oaPapers = await advancedSearch(params);
-          papers = oaPapers.map(require('@/lib/papers').convertOpenAlexToPaper);
+          const { convertOpenAlexToPaper } = await import('@/lib/papers');
+          papers = oaPapers.map(convertOpenAlexToPaper);
         }
       }
 

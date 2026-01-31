@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readFile } from 'fs/promises';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
-import { cookies } from 'next/headers';
 import { normalizePdfUrl } from '@/lib/url-normalizer';
 import { join } from 'path';
 import { createServiceClient } from '@/lib/supabase/server';
@@ -16,28 +15,7 @@ const DEMO_PDFS: Record<string, string> = {
   'demo-unet': '1505.04597v1.pdf',
 };
 
-// Helper to sanitize headers for the proxy response
-function getSafeHeaders(headers: Headers): Record<string, string> {
-  const safeHeaders: Record<string, string> = {};
-  const allowedHeaders = [
-    'content-type',
-    'content-length',
-    'content-disposition',
-    'cache-control',
-    'last-modified',
-    'etag',
-    'accept-ranges',
-    'date',
-  ];
 
-  headers.forEach((value, key) => {
-    if (allowedHeaders.includes(key.toLowerCase())) {
-      safeHeaders[key] = value;
-    }
-  });
-
-  return safeHeaders;
-}
 
 // Rate limiting configuration
 const MIN_REQUEST_DELAY = 2000; // 2 seconds minimum between requests
@@ -355,9 +333,9 @@ async function fetchPDFWithRetry(
       }
 
       const error = new Error(`HTTP Error ${response.status}: ${response.statusText}`);
-      // @ts-ignore
+      // @ts-expect-error - Custom property
       error.status = response.status;
-      // @ts-ignore
+      // @ts-expect-error - Custom property
       error.noRetry = true; // Stop retries immediately for blocked domains
       throw error;
     }
@@ -370,9 +348,9 @@ async function fetchPDFWithRetry(
         nextRetryTime: Date.now() + (60 * 1000),
       });
       const error = new Error('Rate limiting detected (429)');
-      // @ts-ignore
+      // @ts-expect-error - Custom property
       error.status = 429;
-      // @ts-ignore
+      // @ts-expect-error - Custom property
       error.noRetry = true;
       throw error;
     }

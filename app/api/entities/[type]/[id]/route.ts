@@ -39,7 +39,7 @@ export async function GET(
 
     // Handle topic -> concept mapping if ID starts with 'C'
     let actualEndpoint = endpoint;
-    let actualId = id;
+    const actualId = id;
     if (entityType === 'topic' && id.startsWith('C')) {
       // This is a Concept ID, use concepts endpoint
       actualEndpoint = 'concepts';

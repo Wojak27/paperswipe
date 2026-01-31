@@ -7,7 +7,7 @@
 export function normalizePdfUrl(url: string | null | undefined): string {
     if (!url) return '';
 
-    let normalized = url.trim();
+    const normalized = url.trim();
 
     try {
         const urlObj = new URL(normalized);

@@ -20,12 +20,12 @@ export function kMeans(data: Vector[], k: number, maxIterations = 20): ClusterRe
 
     const dim = data[0].vector.length;
     // Initialize centroids randomly
-    let centroids = data
+    const centroids = data
         .sort(() => 0.5 - Math.random())
         .slice(0, k)
         .map(d => [...d.vector]);
 
-    let assignments = new Array(data.length).fill(0);
+    const assignments = new Array(data.length).fill(0);
     let changed = true;
     let iter = 0;
 
