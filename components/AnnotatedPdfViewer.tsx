@@ -112,6 +112,7 @@ interface AnnotatedPdfViewerProps {
   initialHighlights?: ExtendedHighlight[];
   onHighlightsChange?: (highlights: ExtendedHighlight[]) => void;
   onPageChange?: (currentPage: number, totalPages: number) => void;
+  initialPage?: number;
 }
 
 // Generate unique ID for highlights
@@ -126,6 +127,7 @@ export function AnnotatedPdfViewer({
   initialHighlights = [],
   onHighlightsChange,
   onPageChange,
+  initialPage,
 }: AnnotatedPdfViewerProps) {
   // Theme
   const { resolvedTheme } = useTheme();
@@ -146,7 +148,8 @@ export function AnnotatedPdfViewer({
     string | null
   >(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(initialPage || 1);
+  const hasScrolledToInitialPage = useRef(false);
   const [totalPages, setTotalPages] = useState(0);
   const [pdfScaleValue, setPdfScaleValue] = useState<number | "page-fit">("page-fit");
   const [sidebarTab, setSidebarTab] = useState<"pages" | "outline" | "annotations">("pages");
@@ -385,6 +388,23 @@ export function AnnotatedPdfViewer({
     },
     [totalPages],
   );
+
+  // Scroll to initial page after PDF loads
+  useEffect(() => {
+    if (
+      !hasScrolledToInitialPage.current &&
+      initialPage &&
+      initialPage > 1 &&
+      totalPages > 0 &&
+      containerRef.current
+    ) {
+      const timer = setTimeout(() => {
+        goToPage(initialPage);
+        hasScrolledToInitialPage.current = true;
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [initialPage, totalPages, goToPage]);
 
   // Zoom handlers
   const handleZoomIn = useCallback(() => {

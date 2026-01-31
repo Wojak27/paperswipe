@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
 
     const { data, error } = await supabase
       .from('reading_progress')
-      .select('work_id, max_page_reached, total_pages')
+      .select('work_id, max_page_reached, total_pages, current_page')
       .eq('user_id', user.id)
       .in('work_id', workIds);
 
@@ -74,6 +74,7 @@ export async function PUT(request: NextRequest) {
         user_id: user.id,
         work_id: workId,
         max_page_reached: newMaxPage,
+        current_page: currentPage,
         total_pages: totalPages,
         updated_at: new Date().toISOString(),
       }, {

@@ -454,7 +454,7 @@ export default function ProjectDetailContent({
 
   // Reading progress state
   const [readingProgressMap, setReadingProgressMap] = useState<
-    Record<string, { maxPageReached: number; totalPages: number }>
+    Record<string, { maxPageReached: number; totalPages: number; currentPage: number }>
   >({});
   const progressSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -471,12 +471,13 @@ export default function ProjectDetailContent({
           const { progress } = await res.json();
           const map: Record<
             string,
-            { maxPageReached: number; totalPages: number }
+            { maxPageReached: number; totalPages: number; currentPage: number }
           > = {};
           for (const item of progress) {
             map[item.work_id] = {
               maxPageReached: item.max_page_reached,
               totalPages: item.total_pages,
+              currentPage: item.current_page || 1,
             };
           }
           setReadingProgressMap(map);
@@ -715,6 +716,7 @@ export default function ProjectDetailContent({
             currentPage,
           ),
           totalPages,
+          currentPage,
         },
       }));
 
@@ -1345,6 +1347,7 @@ export default function ProjectDetailContent({
             onPdfLoaded={handlePdfLoaded}
             onNoPdf={handleNoPdf}
             onPageChange={handlePageChange}
+            initialPage={readingProgressMap[selectedPaper.id]?.currentPage}
           />
         </PDFCacheProvider>
       </div>
@@ -2349,6 +2352,7 @@ export default function ProjectDetailContent({
                           onPdfLoaded={handlePdfLoaded}
                           onNoPdf={handleNoPdf}
                           onPageChange={handlePageChange}
+                          initialPage={readingProgressMap[selectedPaper!.id]?.currentPage}
                         />
                       </PDFCacheProvider>
                     </div>

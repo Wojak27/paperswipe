@@ -28,6 +28,25 @@ import {
 } from "lucide-react";
 import MarkdownRenderer from "./MarkdownRenderer";
 
+const NOTE_ADJECTIVES = [
+  "fabulous", "brilliant", "legendary", "magnificent", "glorious",
+  "spectacular", "marvelous", "extraordinary", "phenomenal", "splendid",
+  "majestic", "supreme", "epic", "grand", "mighty", "noble", "superb",
+  "exquisite", "dazzling", "stellar", "radical", "ultimate", "prime",
+];
+
+const NOTE_NOUNS = [
+  "note", "scribble", "thought", "memo", "jotting", "brain-dump",
+  "musings", "findings", "discovery", "insight", "revelation",
+  "masterpiece", "opus", "draft", "sketch", "rambling",
+];
+
+function randomNoteName(): string {
+  const adj = NOTE_ADJECTIVES[Math.floor(Math.random() * NOTE_ADJECTIVES.length)];
+  const noun = NOTE_NOUNS[Math.floor(Math.random() * NOTE_NOUNS.length)];
+  return `my-${adj}-${noun}`;
+}
+
 const EXAMPLE_NOTE_TITLE = "Getting Started";
 const EXAMPLE_NOTE_CONTENT = `# Project Notes
 
@@ -655,7 +674,7 @@ export default function ProjectNotes({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: "Untitled Note",
+          title: randomNoteName(),
           content: "",
         }),
       });
@@ -748,86 +767,97 @@ export default function ProjectNotes({
   }
 
   return (
-    <div className="h-full flex gap-4">
-      {/* Notes list sidebar */}
-      <div className="w-48 border-r flex flex-col">
-        <div className="p-3 border-b flex items-center justify-between">
-          <h3 className="font-semibold text-sm">Notes</h3>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 w-7 p-0"
-            onClick={createNote}
-            disabled={!canCreateNote || creating}
-          >
-            {creating ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Plus className="h-4 w-4" />
-            )}
-          </Button>
-        </div>
+    <div className="h-full flex">
+      {/* Notes list sidebar - collapsed, slides out on hover */}
+      <div
+        className="group/sidebar border-r flex-shrink-0 w-10 hover:w-48 overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] bg-background"
+      >
+        <div className="w-48 h-full flex flex-col">
+          <div className="px-1.5 py-3 border-b flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 w-7 p-0 flex-shrink-0"
+              onClick={createNote}
+              disabled={!canCreateNote || creating}
+            >
+              {creating ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Plus className="h-4 w-4" />
+              )}
+            </Button>
+            <h3 className="font-semibold text-sm whitespace-nowrap">Notes</h3>
+          </div>
 
-        {/* Notes list */}
-        <div className="flex-1 overflow-y-auto">
-          {notes.length === 0 ? (
-            <div className="p-3 text-center text-xs text-muted-foreground">
-              {userTier === "free" ? "Create your first note" : "No notes yet"}
-            </div>
-          ) : (
-            <div className="space-y-1 p-2">
-              {notes.map((note) => (
-                <div
-                  key={note.id}
-                  className={`group w-full flex items-center gap-1 px-2 py-2 rounded text-sm transition-colors ${
-                    selectedNote?.id === note.id
-                      ? "bg-primary text-primary-foreground"
-                      : "hover:bg-secondary text-foreground"
-                  }`}
-                >
-                  <button
-                    onClick={() => setSelectedNote(note)}
-                    className="flex-1 text-left truncate"
-                    title={note.title}
-                  >
-                    {note.title || "Untitled Note"}
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteNote(note.id);
-                    }}
-                    className={`flex-shrink-0 p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity ${
+          {/* Notes list - hidden when collapsed */}
+          <div className="flex-1 overflow-y-auto opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-300">
+            {notes.length === 0 ? (
+              <div className="p-3 text-center text-xs text-muted-foreground whitespace-nowrap">
+                {userTier === "free" ? "Create your first note" : "No notes yet"}
+              </div>
+            ) : (
+              <div className="space-y-1 p-2">
+                {notes.map((note) => (
+                  <div
+                    key={note.id}
+                    className={`group w-full flex items-center gap-1 px-2 py-2 rounded text-sm transition-colors ${
                       selectedNote?.id === note.id
-                        ? "hover:bg-primary-foreground/20 text-primary-foreground"
-                        : "hover:bg-destructive/10 text-destructive"
+                        ? "bg-primary text-primary-foreground"
+                        : "hover:bg-secondary text-foreground"
                     }`}
-                    title="Delete note"
                   >
-                    {deleting === note.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                </div>
-              ))}
+                    <button
+                      onClick={() => setSelectedNote(note)}
+                      className="flex-1 text-left truncate flex items-center gap-1.5"
+                      title={note.title}
+                    >
+                      <span className="truncate">{note.title || "Untitled Note"}</span>
+                      {!note.content?.trim() && (
+                        <span className={`text-[10px] italic flex-shrink-0 ${
+                          selectedNote?.id === note.id
+                            ? "text-primary-foreground/60"
+                            : "text-muted-foreground/60"
+                        }`}>empty</span>
+                      )}
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteNote(note.id);
+                      }}
+                      className={`flex-shrink-0 p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity ${
+                        selectedNote?.id === note.id
+                          ? "hover:bg-primary-foreground/20 text-primary-foreground"
+                          : "hover:bg-destructive/10 text-destructive"
+                      }`}
+                      title="Delete note"
+                    >
+                      {deleting === note.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Free tier indicator */}
+          {userTier === "free" && notes.length >= 1 && (
+            <div className="p-3 border-t bg-muted/50 text-xs opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-300">
+              <div className="flex items-center gap-2 text-muted-foreground mb-2">
+                <Lock className="h-3 w-3" />
+                <span className="whitespace-nowrap">1 note max</span>
+              </div>
+              <p className="text-xs text-muted-foreground whitespace-nowrap">
+                Upgrade to Pro for unlimited notes
+              </p>
             </div>
           )}
         </div>
-
-        {/* Free tier indicator */}
-        {userTier === "free" && notes.length >= 1 && (
-          <div className="p-3 border-t bg-muted/50 text-xs">
-            <div className="flex items-center gap-2 text-muted-foreground mb-2">
-              <Lock className="h-3 w-3" />
-              <span>1 note max</span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Upgrade to Pro for unlimited notes
-            </p>
-          </div>
-        )}
       </div>
 
       {/* Editor area */}
