@@ -4,6 +4,19 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Loader2, Save, FileText, Trash2, Eye, Edit3 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import MarkdownRenderer from './MarkdownRenderer';
+
+const EXAMPLE_PAPER_NOTE = `## Key Findings
+-
+
+## Methodology
+-
+
+## Relevance to My Research
+-
+
+## Questions / Follow-ups
+- `;
 
 interface PaperNotesProps {
   projectId: string;
@@ -31,6 +44,7 @@ export default function PaperNotes({
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isReadOnly, setIsReadOnly] = useState(false);
+  const [isExampleNote, setIsExampleNote] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -55,10 +69,13 @@ export default function PaperNotes({
           setNote(data.note);
           setContent(data.note.content || '');
           setLastSaved(new Date(data.note.updated_at));
+          setIsExampleNote(false);
         } else {
           setNote(null);
-          setContent('');
+          setContent(EXAMPLE_PAPER_NOTE);
           setLastSaved(null);
+          setIsExampleNote(true);
+          setIsReadOnly(true);
         }
       } catch (err) {
         console.error('Error fetching paper note:', err);
@@ -104,8 +121,16 @@ export default function PaperNotes({
 
   // Auto-save with debounce
   const handleContentChange = (newContent: string) => {
+    // When user starts editing example note, mark as no longer example
+    if (isExampleNote) {
+      setIsExampleNote(false);
+    }
+
     setContent(newContent);
     setHasUnsavedChanges(true);
+
+    // Don't auto-save empty content
+    if (!newContent.trim()) return;
 
     // Clear existing timeout
     if (saveTimeoutRef.current) {
@@ -127,9 +152,9 @@ export default function PaperNotes({
     };
   }, []);
 
-  // Save on blur if there are unsaved changes
+  // Save on blur if there are unsaved changes (skip example notes)
   const handleBlur = () => {
-    if (hasUnsavedChanges) {
+    if (hasUnsavedChanges && !isExampleNote && content.trim()) {
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current);
       }
@@ -152,9 +177,11 @@ export default function PaperNotes({
       }
 
       setNote(null);
-      setContent('');
+      setContent(EXAMPLE_PAPER_NOTE);
       setLastSaved(null);
       setHasUnsavedChanges(false);
+      setIsExampleNote(true);
+      setIsReadOnly(true);
     } catch (err) {
       console.error('Error deleting paper note:', err);
       setError('Failed to delete note');
@@ -199,7 +226,11 @@ export default function PaperNotes({
 
         <div className="flex items-center gap-1">
           {/* Save status */}
-          {isSaving ? (
+          {isExampleNote ? (
+            <span className="text-xs text-muted-foreground italic">
+              Template — edit to save
+            </span>
+          ) : isSaving ? (
             <span className="text-xs text-muted-foreground flex items-center gap-1">
               <Loader2 className="h-3 w-3 animate-spin" />
               Saving...
@@ -265,27 +296,7 @@ export default function PaperNotes({
         {isReadOnly ? (
           <div className="h-full overflow-y-auto p-3">
             {content ? (
-              <div className="prose prose-sm dark:prose-invert max-w-none">
-                {/* Simple markdown-style rendering */}
-                {content.split('\n').map((line, i) => {
-                  if (line.startsWith('# ')) {
-                    return <h1 key={i} className="text-lg font-bold mt-4 mb-2">{line.slice(2)}</h1>;
-                  }
-                  if (line.startsWith('## ')) {
-                    return <h2 key={i} className="text-base font-semibold mt-3 mb-1">{line.slice(3)}</h2>;
-                  }
-                  if (line.startsWith('### ')) {
-                    return <h3 key={i} className="text-sm font-semibold mt-2 mb-1">{line.slice(4)}</h3>;
-                  }
-                  if (line.startsWith('- ') || line.startsWith('* ')) {
-                    return <li key={i} className="ml-4">{line.slice(2)}</li>;
-                  }
-                  if (line.trim() === '') {
-                    return <br key={i} />;
-                  }
-                  return <p key={i} className="mb-1">{line}</p>;
-                })}
-              </div>
+              <MarkdownRenderer content={content} />
             ) : (
               <p className="text-sm text-muted-foreground italic">
                 No notes yet. Click the edit button to add notes.
@@ -298,7 +309,7 @@ export default function PaperNotes({
             value={content}
             onChange={(e) => handleContentChange(e.target.value)}
             onBlur={handleBlur}
-            placeholder="Add your notes about this paper...&#10;&#10;Supports basic markdown:&#10;# Heading&#10;## Subheading&#10;- List items"
+            placeholder="Add your notes about this paper...&#10;&#10;Supports full markdown: headings, bold, italic, lists, code blocks, links, and more."
             className={cn(
               'w-full h-full p-3 resize-none',
               'bg-transparent border-0 focus:outline-none focus:ring-0',

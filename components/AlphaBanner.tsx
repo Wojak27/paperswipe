@@ -1,10 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { X } from 'lucide-react';
 
 export default function AlphaBanner() {
   const [isVisible, setIsVisible] = useState(false); // Start as hidden until we check localStorage
+  const pathname = usePathname();
 
   useEffect(() => {
     // Check if user has dismissed the banner before
@@ -30,7 +32,8 @@ export default function AlphaBanner() {
     localStorage.setItem('alphaBannerDismissed', 'true');
   };
 
-  if (!isVisible) return null;
+  // Hide on admin routes
+  if (!isVisible || pathname?.startsWith('/admin')) return null;
 
   return (
     <div className="w-full bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-b border-blue-200 dark:border-blue-800 fixed top-0 left-0 right-0 z-50">

@@ -1,10 +1,12 @@
 'use client';
 
+import { useState, useRef, useEffect } from 'react';
 import { Button } from './ui/button';
-import { FolderPlus, Trash2, Bookmark, Share2, Quote } from 'lucide-react';
+import { FolderPlus, Trash2, Bookmark, Share2, Quote, Tag, Pin } from 'lucide-react';
 import { timeAgo, timeRemaining, getTimeRemainingColor } from '@/lib/time';
 import { generateBadges, getBadgeClasses } from '@/lib/badges';
 import { UserSavedDBPaper } from './HotPapersList';
+import type { Tag as TagType } from '@/hooks/useTags';
 
 interface PaperListItemProps {
   paper: UserSavedDBPaper;
@@ -19,6 +21,18 @@ interface PaperListItemProps {
   hideProjectActions?: boolean;
   /** Hide time remaining info (for both hot and project views) */
   hideTimeRemaining?: boolean;
+  /** Tags assigned to this paper */
+  paperTags?: TagType[];
+  /** All available user tags */
+  allTags?: TagType[];
+  /** Toggle tag assignment on a paper */
+  onToggleTag?: (tagId: string, workId: string, assigned: boolean) => void;
+  /** Whether this paper is pinned (has __show__ tag) */
+  isPinned?: boolean;
+  /** Toggle pin (show tag) for this paper */
+  onTogglePin?: (paperId: string) => void;
+  /** Reading progress for this paper */
+  readingProgress?: { maxPageReached: number; totalPages: number } | null;
 }
 
 export default function PaperListItem({
@@ -32,17 +46,63 @@ export default function PaperListItem({
   deletingPaper,
   hideProjectActions = false,
   hideTimeRemaining = false,
+  paperTags,
+  allTags,
+  onToggleTag,
+  isPinned,
+  onTogglePin,
+  readingProgress,
 }: PaperListItemProps) {
+  const [showTagDropdown, setShowTagDropdown] = useState(false);
+  const tagDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showTagDropdown) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (tagDropdownRef.current && !tagDropdownRef.current.contains(e.target as Node)) {
+        setShowTagDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showTagDropdown]);
   const badges = generateBadges(paper);
+
+  const progressPercent = readingProgress
+    ? Math.round((readingProgress.maxPageReached / readingProgress.totalPages) * 100)
+    : 0;
 
   return (
     <div
-      className={`border rounded-lg p-3 space-y-2 transition-colors ${
+      className={`relative overflow-hidden border rounded-lg p-3 space-y-2 transition-colors ${
         isSelected ? 'border-primary bg-primary/5' : 'border-border hover:bg-accent'
       }`}
     >
-      <div onClick={onClick} className="cursor-pointer">
-        <h3 className="font-semibold text-sm line-clamp-2">{paper.title}</h3>
+      {/* Reading progress underlay */}
+      {progressPercent > 0 && (
+        <div
+          className="absolute inset-y-0 left-0 bg-primary/[0.07] dark:bg-primary/[0.12] transition-all duration-500 rounded-l-lg"
+          style={{ width: `${progressPercent}%` }}
+        />
+      )}
+      <div onClick={onClick} className="cursor-pointer relative">
+        {onTogglePin && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onTogglePin(paper.id);
+            }}
+            className={`absolute -top-1 -right-1 p-1 rounded-full transition-colors ${
+              isPinned
+                ? 'text-primary bg-primary/10'
+                : 'text-muted-foreground/40 hover:text-muted-foreground hover:bg-muted/50'
+            }`}
+            title={isPinned ? "Unpin from notes" : "Pin to notes"}
+          >
+            <Pin className={`h-3.5 w-3.5 ${isPinned ? 'fill-current' : ''}`} />
+          </button>
+        )}
+        <h3 className="font-semibold text-sm line-clamp-2 pr-6">{paper.title}</h3>
         <p className="text-xs text-muted-foreground">
           {(paper.authorships || [])
             .map((authorship) => authorship?.author?.display_name)
@@ -89,6 +149,21 @@ export default function PaperListItem({
           );
         })()}
 
+        {/* Tag pills */}
+        {paperTags && paperTags.filter(t => t.name !== '__show__').length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-1">
+            {paperTags.filter(t => t.name !== '__show__').map(tag => (
+              <span
+                key={tag.id}
+                className="px-1.5 py-0.5 rounded text-[10px] font-medium text-white"
+                style={{ backgroundColor: tag.color }}
+              >
+                {tag.name}
+              </span>
+            ))}
+          </div>
+        )}
+
         {/* Badges */}
         {badges.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -113,7 +188,7 @@ export default function PaperListItem({
       </div>
 
       {/* Action buttons */}
-      <div className="flex flex-wrap gap-1.5 pt-1" onClick={(e) => e.stopPropagation()}>
+      <div className="relative flex flex-wrap gap-1.5 pt-1" onClick={(e) => e.stopPropagation()}>
         {!hideProjectActions && (
           <Button
             size="sm"
@@ -148,6 +223,45 @@ export default function PaperListItem({
           <Share2 className="h-3 w-3" />
           <span className="text-xs">Share</span>
         </Button>
+        {allTags && allTags.filter(t => t.name !== '__show__').length > 0 && onToggleTag && (
+          <div className="relative" ref={tagDropdownRef}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setShowTagDropdown(!showTagDropdown)}
+              className="h-7 px-2 gap-1"
+              title="Assign tags"
+            >
+              <Tag className="h-3 w-3" />
+              <span className="text-xs">Tag</span>
+            </Button>
+            {showTagDropdown && (
+              <div className="absolute bottom-full mb-1 left-0 z-50 bg-background border rounded-lg p-1.5 shadow-lg min-w-[160px]">
+                {allTags.filter(t => t.name !== '__show__').map(tag => {
+                  const assigned = paperTags?.some(t => t.id === tag.id) ?? false;
+                  return (
+                    <label
+                      key={tag.id}
+                      className="flex items-center gap-2 py-1 px-1.5 rounded hover:bg-accent cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={assigned}
+                        onChange={() => onToggleTag(tag.id, paper.id, assigned)}
+                        className="rounded border-border"
+                      />
+                      <div
+                        className="w-3 h-3 rounded-full flex-shrink-0"
+                        style={{ backgroundColor: tag.color }}
+                      />
+                      <span className="text-xs truncate">{tag.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
         <Button
           size="sm"
           variant="ghost"

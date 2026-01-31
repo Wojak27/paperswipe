@@ -42,8 +42,9 @@ const DialogContent = React.forwardRef<
 >(({ className, children, ...props }, ref) => (
   <div
     ref={ref}
+    onClick={(e) => e.stopPropagation()}
     className={cn(
-      "relative z-50 grid w-full gap-4 border bg-background p-6 shadow-lg rounded-lg overflow-hidden",
+      "relative z-50 grid w-full max-w-md mx-auto gap-4 border bg-background p-6 shadow-lg rounded-lg overflow-y-auto overflow-x-hidden max-h-[90vh]",
       className
     )}
     {...props}
@@ -94,6 +95,20 @@ const DialogDescription = React.forwardRef<
 ));
 DialogDescription.displayName = "DialogDescription";
 
+const DialogFooter = ({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) => (
+  <div
+    className={cn(
+      "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2",
+      className
+    )}
+    {...props}
+  />
+);
+DialogFooter.displayName = "DialogFooter";
+
 const DialogTrigger = React.forwardRef<
   HTMLButtonElement,
   React.ButtonHTMLAttributes<HTMLButtonElement> & { asChild?: boolean }
@@ -115,4 +130,4 @@ const DialogTrigger = React.forwardRef<
 });
 DialogTrigger.displayName = "DialogTrigger";
 
-export { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger };
+export { Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, DialogTrigger };

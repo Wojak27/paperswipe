@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import Deck from "./Deck";
 import { DBPaper } from "@/lib/papers";
@@ -13,6 +13,17 @@ interface DeckLoaderProps {
   queries: string[];
   sortBy?: "relevance" | "date" | "citations";
 }
+
+// Helper to read include-seen preference per deck
+const getIncludeSeen = (tabId: string): boolean => {
+  if (typeof window === 'undefined') return false;
+  try {
+    const data = JSON.parse(localStorage.getItem('deck-include-seen') || '{}');
+    return !!data[tabId];
+  } catch {
+    return false;
+  }
+};
 
 export default function DeckLoader({
   queries,
@@ -32,7 +43,12 @@ export default function DeckLoader({
     ? tab // Saved decks: use tab parameter only
     : `q-${queriesHash}`; // Chatbot decks: use queries fingerprint only
 
-  const { getCache, saveCache, clearOldCaches, _hasHydrated } = useDeckCache();
+  const { getCache, saveCache, clearCache, clearOldCaches, _hasHydrated } = useDeckCache();
+
+  // Check if this deck should include already-seen papers
+  const includeSeen = useMemo(() => {
+    return tab ? getIncludeSeen(tab) : false;
+  }, [tab]);
 
   // Clean up old caches on mount
   useEffect(() => {
@@ -54,14 +70,47 @@ export default function DeckLoader({
   // Ref for debouncing database saves
   const dbSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Cleanup debounce timeout on unmount
+  // Track sortBy to detect changes
+  const prevSortByRef = useRef(sortBy);
+
+  // Abort controller to cancel stale fetches
+  const fetchAbortRef = useRef<AbortController | null>(null);
+
+  // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (dbSaveTimeoutRef.current) {
         clearTimeout(dbSaveTimeoutRef.current);
       }
+      if (fetchAbortRef.current) {
+        fetchAbortRef.current.abort();
+      }
     };
   }, []);
+
+  // Detect sortBy changes and reload deck with new sorting
+  useEffect(() => {
+    if (prevSortByRef.current !== sortBy && loadedDeckId === deckId) {
+      console.log(
+        `[DeckSmartLoader] SortBy changed from ${prevSortByRef.current} to ${sortBy}, reloading deck`,
+      );
+      prevSortByRef.current = sortBy;
+
+      // Abort any in-flight fetch
+      if (fetchAbortRef.current) {
+        fetchAbortRef.current.abort();
+      }
+
+      // Clear cache and force reload
+      clearCache(deckId);
+      setPapers([]);
+      setUsedQueries(new Set());
+      setSeenPaperIds(new Set());
+      deckIndicesRef.current.set(deckId, 0);
+      setIsInitialLoading(true);
+      setLoadedDeckId(null); // Triggers the main loadDeck effect
+    }
+  }, [sortBy, deckId, loadedDeckId, clearCache]);
 
   // Fetch papers from traverse endpoint (for related/references mode with swiped-right papers)
   const fetchFromTraverse = useCallback(
@@ -113,6 +162,10 @@ export default function DeckLoader({
 
     setIsFetchingMore(true);
 
+    // Create abort controller for this fetch
+    const abortController = new AbortController();
+    fetchAbortRef.current = abortController;
+
     try {
       const supabase = createClient();
       const {
@@ -138,6 +191,9 @@ export default function DeckLoader({
           `[DeckSmartLoader] Got ${newPapers.length} papers from traverse`,
         );
       }
+
+      // Check if aborted
+      if (abortController.signal.aborted) return;
 
       // If traverse didn't return papers or not in traverse mode, use standard query
       if (newPapers.length === 0) {
@@ -183,6 +239,9 @@ export default function DeckLoader({
           }),
         });
 
+        // Check if aborted
+        if (abortController.signal.aborted) return;
+
         if (!response.ok) {
           console.error(`Failed to fetch papers for query "${randomQuery}"`);
           return;
@@ -195,13 +254,23 @@ export default function DeckLoader({
         setUsedQueries((prev) => new Set(prev).add(randomQuery));
       }
 
-      // Deduplicate: only add papers we haven't seen
+      // Check if aborted before updating state
+      if (abortController.signal.aborted) return;
+
+      // Deduplicate: only add papers we haven't seen in seenPaperIds
       const uniqueNewPapers = newPapers.filter(
         (p: DBPaper) => !seenPaperIds.has(p.id),
       );
 
       if (uniqueNewPapers.length > 0) {
-        setPapers((prev) => [...prev, ...uniqueNewPapers]);
+        // Double-check dedup against existing papers array to prevent any duplicates
+        setPapers((prev) => {
+          const existingIds = new Set(prev.map((p) => p.id));
+          const trulyNew = uniqueNewPapers.filter(
+            (p) => !existingIds.has(p.id),
+          );
+          return trulyNew.length > 0 ? [...prev, ...trulyNew] : prev;
+        });
         setSeenPaperIds((prev) => {
           const newSet = new Set(prev);
           uniqueNewPapers.forEach((p: DBPaper) => newSet.add(p.id));
@@ -243,6 +312,7 @@ export default function DeckLoader({
         `[DeckSmartLoader] Added ${uniqueNewPapers.length} new papers, total: ${papers.length + uniqueNewPapers.length}`,
       );
     } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return;
       console.error(`Error fetching papers:`, error);
     } finally {
       setIsFetchingMore(false);
@@ -314,6 +384,11 @@ export default function DeckLoader({
 
     console.log(`[DeckSmartLoader] Switching to deck ${deckId}`);
 
+    // Abort any in-flight fetch from previous deck
+    if (fetchAbortRef.current) {
+      fetchAbortRef.current.abort();
+    }
+
     // Async function to handle cache loading with filtering
     const loadDeck = async () => {
       const supabase = createClient();
@@ -350,21 +425,23 @@ export default function DeckLoader({
       const cached = getCache(deckId);
 
       if (cached) {
-        // Filter cached papers to remove ones user has swiped
+        // Filter cached papers to remove ones user has swiped (unless includeSeen is on)
         let filteredPapers = cached.papers;
 
-        if (user) {
+        if (user && !includeSeen) {
           // Get all interactions (papers user has swiped) from work_interactions table
           const { data: interactions } = await supabase
             .from("work_interactions")
             .select("work_id")
             .eq("user_id", user.id);
 
-          const swipedWorkIds = interactions?.map((i) => i.work_id) || [];
+          const swipedWorkIds = new Set(
+            interactions?.map((i) => i.work_id) || [],
+          );
 
           // Filter out swiped papers from cache
           filteredPapers = cached.papers.filter(
-            (p) => !swipedWorkIds.includes(p.id),
+            (p) => !swipedWorkIds.has(p.id),
           );
 
           console.log(
@@ -373,9 +450,13 @@ export default function DeckLoader({
         }
 
         if (filteredPapers.length > 0) {
-          // Use database index if available (cross-device), otherwise use cache index
-          const indexToUse =
-            dbCurrentIndex !== null ? dbCurrentIndex : cached.currentIndex;
+          // Use database index if available (cross-device), but clamp to paper count
+          let indexToUse = cached.currentIndex;
+          if (dbCurrentIndex !== null) {
+            // Clamp db index to valid range for filtered papers
+            indexToUse = Math.min(dbCurrentIndex, filteredPapers.length - 1);
+            indexToUse = Math.max(0, indexToUse);
+          }
 
           // Restore from cache with filtered papers
           console.log(
@@ -402,7 +483,8 @@ export default function DeckLoader({
           fetchNextBatch();
         }
       } else {
-        // Reset state and fetch fresh data
+        // No cache found - fetch fresh data and ALWAYS start at index 0
+        // (database index is meaningless for a fresh set of papers)
         console.log(
           `[DeckSmartLoader] No cache found for deck ${deckId}, fetching fresh data with queries:`,
           queries,
@@ -410,11 +492,20 @@ export default function DeckLoader({
         setPapers([]);
         setUsedQueries(new Set());
         setSeenPaperIds(new Set());
-        // Use database index if available (cross-device), otherwise start at 0
-        const indexToUse = dbCurrentIndex !== null ? dbCurrentIndex : 0;
-        deckIndicesRef.current.set(deckId, indexToUse);
+        deckIndicesRef.current.set(deckId, 0);
         setIsInitialLoading(true);
         setLoadedDeckId(deckId);
+
+        // Reset database index to 0 since we're starting fresh
+        if (tab && dbCurrentIndex !== null && dbCurrentIndex > 0) {
+          fetch(`/api/decks/${tab}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ current_index: 0 }),
+          }).catch((err) =>
+            console.error("[DeckSmartLoader] Error resetting db index:", err),
+          );
+        }
 
         // Fetch initial batch
         fetchNextBatch();
@@ -505,6 +596,7 @@ export default function DeckLoader({
   return (
     <div className="flex-1 overflow-hidden animate-slideUpFadeIn relative">
       <Deck
+        key={deckId}
         initialPapers={papers}
         initialIndex={initialIndex}
         onIndexChange={handleIndexChange}

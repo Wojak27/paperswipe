@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { FileText } from 'lucide-react';
 import PdfViewer from './PdfViewer';
 
 interface PdfFirstPageCanvasProps {
@@ -17,8 +18,9 @@ export default function PdfFirstPageCanvas({ pdfUrl }: PdfFirstPageCanvasProps) 
         <Button
           onClick={() => setShowPreview(true)}
           variant="outline"
-          className="w-full"
+          className="w-full gap-2"
         >
+          <FileText className="h-4 w-4" />
           Preview first page
         </Button>
       </div>

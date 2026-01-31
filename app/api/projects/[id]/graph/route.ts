@@ -11,6 +11,7 @@ interface GraphNode {
   inProject: boolean; // Flag to indicate if this is a project paper or external citation
   citationCount?: number; // Number of times this paper is cited
   publishedAt?: string; // Published date for time-based layout
+  interactionStatus?: 'hot' | 'skip' | 'bookmark' | null; // User's interaction with this paper
 }
 
 interface GraphLink {
@@ -71,6 +72,21 @@ export async function GET(
         nodes: [],
         links: []
       });
+    }
+
+    // Fetch user interactions for project papers
+    const workIds = projectWorks.map((pw: any) => pw.work_id).filter(Boolean);
+    const { data: interactions } = await supabase
+      .from('work_interactions')
+      .select('work_id, action')
+      .eq('user_id', user.id)
+      .in('work_id', workIds);
+
+    const interactionMap = new Map<string, string>();
+    if (interactions) {
+      for (const i of interactions) {
+        interactionMap.set(i.work_id, i.action);
+      }
     }
 
     // Extract works (handle the nested structure from Supabase join)
@@ -142,22 +158,28 @@ export async function GET(
       }
     }
 
-    // Step 2: Create nodes for project papers (blue) with logarithmic sizing
+    // Step 2: Create nodes for project papers with interaction-based colors
     papers.forEach((paper: any) => {
       const citationCount = projectPaperCitationCounts.get(paper.id) || 0;
-      // Logarithmic scaling: base size + log bonus
-      // Project papers are larger than external ones (base 8 vs base 4)
       const logSize = Math.log(citationCount + 1) / Math.log(2);
-      const nodeVal = 8 + (logSize * 3); // Ranges from 8 to ~14+ based on citation count
+      const nodeVal = 12 + (logSize * 4); // Larger base size for better visibility
+
+      const interaction = interactionMap.get(paper.id) as 'hot' | 'skip' | 'bookmark' | undefined;
+      // Color based on interaction: hot=green, skip=red, bookmark=amber, unseen=blue
+      let color = '#3b82f6'; // Default blue for unseen
+      if (interaction === 'hot') color = '#22c55e'; // Green
+      else if (interaction === 'skip') color = '#ef4444'; // Red
+      else if (interaction === 'bookmark') color = '#f59e0b'; // Amber
 
       nodes.push({
         id: paper.id,
         name: paper.title.length > 50 ? paper.title.substring(0, 50) + '...' : paper.title,
         val: nodeVal,
-        color: '#3b82f6', // Blue for project papers
+        color,
         inProject: true,
         citationCount,
-        publishedAt: paper.published_at
+        publishedAt: paper.published_at,
+        interactionStatus: interaction || null
       });
     });
 
@@ -238,6 +260,60 @@ export async function GET(
       externalCitationCounts.set(citationId, count);
     });
 
+    // Fetch titles for external citations that don't have them yet
+    const missingTitleIds = Array.from(externalCitations).filter(
+      id => !externalCitationMetadata.get(id)
+    );
+
+    if (missingTitleIds.length > 0) {
+      // Try fetching from our works table first
+      const { data: existingWorks } = await supabase
+        .from('works')
+        .select('id, title')
+        .in('id', missingTitleIds);
+
+      if (existingWorks) {
+        for (const work of existingWorks) {
+          if (work.title) {
+            externalCitationMetadata.set(work.id, work.title);
+          }
+        }
+      }
+
+      // For remaining ones without titles, try OpenAlex API in batch
+      const stillMissing = missingTitleIds.filter(id => !externalCitationMetadata.get(id));
+      if (stillMissing.length > 0) {
+        // OpenAlex supports pipe-separated IDs (max ~50 per request)
+        const batches = [];
+        for (let i = 0; i < stillMissing.length; i += 50) {
+          batches.push(stillMissing.slice(i, i + 50));
+        }
+
+        for (const batch of batches) {
+          try {
+            const filter = batch.map(id => {
+              // Strip https://openalex.org/ prefix if present
+              return id.replace('https://openalex.org/', '');
+            }).join('|');
+            const res = await fetch(
+              `https://api.openalex.org/works?filter=openalex:${filter}&select=id,title&per_page=50`,
+              { signal: AbortSignal.timeout(5000) }
+            );
+            if (res.ok) {
+              const data = await res.json();
+              for (const work of data.results || []) {
+                if (work.title) {
+                  externalCitationMetadata.set(work.id, work.title);
+                }
+              }
+            }
+          } catch {
+            // Timeout or error — skip, we'll fall back to formatted IDs
+          }
+        }
+      }
+    }
+
     externalCitations.forEach((citationId) => {
       // Use title if available, otherwise format the ID nicely
       let displayName: string;
@@ -245,7 +321,7 @@ export async function GET(
 
       if (title) {
         // Use title (truncate if too long)
-        displayName = title.length > 60 ? title.substring(0, 57) + '...' : title;
+        displayName = title.length > 80 ? title.substring(0, 77) + '...' : title;
       } else {
         // Fallback to formatted ID
         displayName = citationId;
@@ -266,10 +342,8 @@ export async function GET(
 
       // Calculate node size using logarithmic scaling
       const citationCount = externalCitationCounts.get(citationId) || 1;
-      // Logarithmic scaling: Math.log(count + 1) to handle count=0
-      // Base of ~3 to ensure meaningful size differences
       const logSize = Math.log(citationCount + 1) / Math.log(3);
-      const nodeVal = 4 + (logSize * 2); // Ranges from 4 to ~8+ based on citation count
+      const nodeVal = 6 + (logSize * 3); // Larger external nodes for better visibility
 
       nodes.push({
         id: citationId,

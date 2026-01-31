@@ -110,6 +110,7 @@ interface AnnotatedPdfViewerProps {
   onLoadSuccess?: () => void;
   initialHighlights?: ExtendedHighlight[];
   onHighlightsChange?: (highlights: ExtendedHighlight[]) => void;
+  onPageChange?: (currentPage: number, totalPages: number) => void;
 }
 
 // Generate unique ID for highlights
@@ -123,6 +124,7 @@ export function AnnotatedPdfViewer({
   onLoadSuccess,
   initialHighlights = [],
   onHighlightsChange,
+  onPageChange,
 }: AnnotatedPdfViewerProps) {
   // State
   const [highlights, setHighlights] = useState<ExtendedHighlight[]>(initialHighlights);
@@ -388,7 +390,8 @@ export function AnnotatedPdfViewer({
   const handleZoomOut = useCallback(() => {
     setPdfScaleValue((prev) => {
       const currentScale = prev === "page-fit" ? 1 : prev;
-      return Math.max(currentScale - 0.25, 0.5);
+      const newScale = currentScale - 0.25;
+      return newScale <= 0.25 ? 0.25 : newScale;
     });
   }, []);
 
@@ -551,6 +554,7 @@ export function AnnotatedPdfViewer({
 
       if (closestPage !== currentPage) {
         setCurrentPage(closestPage);
+        onPageChange?.(closestPage, totalPages);
       }
     };
 
@@ -562,7 +566,7 @@ export function AnnotatedPdfViewer({
     return () => {
       scrollContainer.removeEventListener("scroll", handleScroll);
     };
-  }, [totalPages, currentPage]);
+  }, [totalPages, currentPage, onPageChange]);
 
   // Group highlights by type for sidebar
   const groupedHighlights = useMemo(() => {
@@ -902,21 +906,21 @@ export function AnnotatedPdfViewer({
             <Button
               variant="ghost"
               size="sm"
-              onClick={handleZoomOut}
-              disabled={typeof pdfScaleValue === "number" && pdfScaleValue <= 0.5}
-              className="h-8 w-8 p-0"
-              title="Zoom out"
-            >
-              <ZoomOut className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
               onClick={handleZoomReset}
               className="h-8 px-2 text-xs min-w-[50px]"
               title="Fit to page"
             >
               {pdfScaleValue === "page-fit" ? "Fit" : `${Math.round(pdfScaleValue * 100)}%`}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleZoomOut}
+              disabled={typeof pdfScaleValue === "number" && pdfScaleValue <= 0.25}
+              className="h-8 w-8 p-0"
+              title="Zoom out"
+            >
+              <ZoomOut className="h-4 w-4" />
             </Button>
             <Button
               variant="ghost"

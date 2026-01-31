@@ -2,6 +2,7 @@
 
 import { UserSavedDBPaper } from './HotPapersList';
 import PaperListItem from './PaperListItem';
+import type { Tag } from '@/hooks/useTags';
 
 interface PaperListProps {
   papers: UserSavedDBPaper[];
@@ -17,6 +18,18 @@ interface PaperListProps {
   hideProjectActions?: boolean;
   /** Hide time remaining info (for both hot and project views) */
   hideTimeRemaining?: boolean;
+  /** Map of work_id -> assigned tags */
+  workTagMap?: Record<string, Tag[]>;
+  /** All available user tags */
+  allTags?: Tag[];
+  /** Toggle tag assignment on a paper */
+  onToggleTag?: (tagId: string, workId: string, assigned: boolean) => void;
+  /** IDs of pinned papers (with __show__ tag) */
+  pinnedPaperIds?: string[];
+  /** Toggle pin for a paper */
+  onTogglePin?: (paperId: string) => void;
+  /** Reading progress per paper */
+  readingProgressMap?: Record<string, { maxPageReached: number; totalPages: number }>;
 }
 
 export default function PaperList({
@@ -31,6 +44,12 @@ export default function PaperList({
   className = '',
   hideProjectActions = false,
   hideTimeRemaining = false,
+  workTagMap,
+  allTags,
+  onToggleTag,
+  pinnedPaperIds,
+  onTogglePin,
+  readingProgressMap,
 }: PaperListProps) {
   return (
     <div className={`h-full overflow-y-auto p-4 space-y-3 ${className}`}>
@@ -47,6 +66,12 @@ export default function PaperList({
           deletingPaper={deletingPaper}
           hideProjectActions={hideProjectActions}
           hideTimeRemaining={hideTimeRemaining}
+          paperTags={workTagMap?.[paper.id]}
+          allTags={allTags}
+          onToggleTag={onToggleTag}
+          isPinned={pinnedPaperIds?.includes(paper.id)}
+          onTogglePin={onTogglePin}
+          readingProgress={readingProgressMap?.[paper.id] || null}
         />
       ))}
     </div>

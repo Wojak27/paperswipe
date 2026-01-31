@@ -1,21 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { isAdmin } from '@/lib/admin';
 
 export async function POST(request: NextRequest) {
     const supabase = await createClient();
 
-    // 1. Verify Authentication (Admin only)
-    // This depends on how isAdmin is implemented. 
-    // For now, checks if user is authenticated and potentially has an admin role/claim.
-    // Assuming basic auth for now as per `app/admin/layout.tsx` checks.
     const { data: { user }, error } = await supabase.auth.getUser();
 
     if (error || !user) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Optional: Check strict admin role here if you have it in metadata
-    // const isAdmin = user.app_metadata?.claims?.admin;
+    const userIsAdmin = await isAdmin(user.id);
+    if (!userIsAdmin) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
     // 2. Trigger the Ingestion Job
     try {

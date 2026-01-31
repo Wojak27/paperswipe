@@ -11,7 +11,6 @@ import {
   RotateCw,
   X,
   FileText,
-  Info,
   Download,
   Notebook,
   ArrowLeft,
@@ -27,6 +26,12 @@ import {
   Upload,
   ChevronDown,
   ChevronUp,
+  Tag,
+  Filter,
+  Pencil,
+  Check,
+  Info,
+  Plus,
 } from "lucide-react";
 import PublishButton from "./PublishButton";
 import ProjectGraphView from "./ProjectGraphView";
@@ -38,6 +43,7 @@ import {
 } from "./ui/dropdown-menu";
 import PaperPdfViewer, { NoPdfInfo } from "./PaperPdfViewer";
 import PaperMetadataView from "./PaperMetadataView";
+import PaperReferencesSection from "./PaperReferencesSection";
 import { useLayoutPreference } from "@/hooks/useLayoutPreference";
 import { usePdfVisibility } from "@/hooks/usePdfVisibility";
 import { useProjectSelection } from "@/hooks/useProjectSelection";
@@ -49,16 +55,12 @@ import { useQuotaStore } from "@/lib/store";
 import SwappableResizableLayout from "./SwappableResizableLayout";
 import ProjectNotes from "./ProjectNotes";
 import ExportDropdown from "./ExportDropdown";
+import TagManagementDialog from "./TagManagementDialog";
+import { useTags } from "@/hooks/useTags";
+import { DropdownMenuSeparator } from "./ui/dropdown-menu";
 import { DBPaper } from "@/lib/papers";
 import { UserSavedDBPaper } from "./HotPapersList";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
-import MetadataDrawer from "./MetadataDrawer";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "./ui/tooltip";
 
 interface ProjectPaper extends DBPaper {
   added_at?: string;
@@ -72,6 +74,10 @@ function extractDomain(url?: string | null): string | null {
     return null;
   }
 }
+
+// Special tag for "pinned" papers shown as tabs in the notes view
+const SHOW_TAG_NAME = "__show__";
+const SHOW_TAG_COLOR = "#6366f1";
 
 // Shimmer animation styles
 const shimmerStyle = `
@@ -134,9 +140,7 @@ function PdfLoadingSkeleton({
         setUploadState("success");
       } catch (err) {
         setUploadState("error");
-        setUploadError(
-          err instanceof Error ? err.message : "Upload failed",
-        );
+        setUploadError(err instanceof Error ? err.message : "Upload failed");
       }
     }
     if (e.target) e.target.value = "";
@@ -283,7 +287,8 @@ function PdfLoadingSkeleton({
                         </>
                       ) : (
                         <>
-                          Show all ({sources.length}) <ChevronDown className="h-3 w-3" />
+                          Show all ({sources.length}){" "}
+                          <ChevronDown className="h-3 w-3" />
                         </>
                       )}
                     </button>
@@ -339,7 +344,6 @@ function PdfLoadingSkeleton({
                   )}
                 </div>
               )}
-
             </div>
           ) : (
             // Loading - show shimmer
@@ -405,7 +409,7 @@ function PdfLoadingSkeleton({
   );
 }
 
-type SortPreference = 'newest' | 'oldest' | 'most_cited' | 'least_cited';
+type SortPreference = "newest" | "oldest" | "most_cited" | "least_cited";
 
 interface ProjectDetailContentProps {
   projectId: string;
@@ -424,7 +428,7 @@ export default function ProjectDetailContent({
   isDefault,
   isPublic,
   slug,
-  initialSortPreference = 'newest',
+  initialSortPreference = "newest",
 }: ProjectDetailContentProps) {
   // Transform papers to match PaperListPaper format
   // Use added_at (when paper was added to project) as saved_at
@@ -440,38 +444,238 @@ export default function ProjectDetailContent({
   const router = useRouter();
 
   const [papers, setPapers] = useState<UserSavedDBPaper[]>(papersWithSavedAt);
-  const [sortPreference, setSortPreference] = useState<SortPreference>(initialSortPreference);
+  const [sortPreference, setSortPreference] = useState<SortPreference>(
+    initialSortPreference,
+  );
+  const [displayName, setDisplayName] = useState(projectName || "");
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [editingName, setEditingName] = useState(projectName || "");
+  const nameInputRef = useRef<HTMLInputElement>(null);
 
-  const sortPapers = useCallback((list: UserSavedDBPaper[], sort: SortPreference) => {
-    return [...list].sort((a, b) => {
-      switch (sort) {
-        case 'newest':
-          return (b.publication_date || '').localeCompare(a.publication_date || '');
-        case 'oldest':
-          return (a.publication_date || '').localeCompare(b.publication_date || '');
-        case 'most_cited':
-          return (b.cited_by_count || 0) - (a.cited_by_count || 0);
-        case 'least_cited':
-          return (a.cited_by_count || 0) - (b.cited_by_count || 0);
-        default:
-          return 0;
+  // Reading progress state
+  const [readingProgressMap, setReadingProgressMap] = useState<
+    Record<string, { maxPageReached: number; totalPages: number }>
+  >({});
+  const progressSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Fetch reading progress for all papers
+  useEffect(() => {
+    if (papers.length === 0) return;
+    const fetchProgress = async () => {
+      try {
+        const workIds = papers.map((p) => p.id).join(",");
+        const res = await fetch(
+          `/api/reading-progress?workIds=${encodeURIComponent(workIds)}`,
+        );
+        if (res.ok) {
+          const { progress } = await res.json();
+          const map: Record<
+            string,
+            { maxPageReached: number; totalPages: number }
+          > = {};
+          for (const item of progress) {
+            map[item.work_id] = {
+              maxPageReached: item.max_page_reached,
+              totalPages: item.total_pages,
+            };
+          }
+          setReadingProgressMap(map);
+        }
+      } catch (err) {
+        console.error("Failed to fetch reading progress:", err);
       }
+    };
+    fetchProgress();
+  }, [papers]);
+
+  const sortPapers = useCallback(
+    (list: UserSavedDBPaper[], sort: SortPreference) => {
+      return [...list].sort((a, b) => {
+        switch (sort) {
+          case "newest":
+            return (b.publication_date || "").localeCompare(
+              a.publication_date || "",
+            );
+          case "oldest":
+            return (a.publication_date || "").localeCompare(
+              b.publication_date || "",
+            );
+          case "most_cited":
+            return (b.cited_by_count || 0) - (a.cited_by_count || 0);
+          case "least_cited":
+            return (a.cited_by_count || 0) - (b.cited_by_count || 0);
+          default:
+            return 0;
+        }
+      });
+    },
+    [],
+  );
+
+  const sortedPapers = useMemo(
+    () => sortPapers(papers, sortPreference),
+    [papers, sortPreference, sortPapers],
+  );
+
+  const handleSortChange = useCallback(
+    async (sort: SortPreference) => {
+      setSortPreference(sort);
+      // Persist to DB
+      try {
+        await fetch(`/api/projects/${projectId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sort_preference: sort }),
+        });
+      } catch {}
+    },
+    [projectId],
+  );
+
+  const handleRename = useCallback(async () => {
+    const trimmed = editingName.trim();
+    if (!trimmed || trimmed === displayName) {
+      setIsEditingName(false);
+      setEditingName(displayName);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/projects/${projectId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      if (res.ok) {
+        setDisplayName(trimmed);
+      }
+    } catch {}
+    setIsEditingName(false);
+  }, [editingName, displayName, projectId]);
+
+  useEffect(() => {
+    if (isEditingName && nameInputRef.current) {
+      nameInputRef.current.focus();
+      nameInputRef.current.select();
+    }
+  }, [isEditingName]);
+
+  // Tags
+  const workIds = useMemo(() => papers.map((p) => p.id), [papers]);
+  const {
+    tags,
+    workTagMap,
+    createTag,
+    updateTag,
+    deleteTag,
+    reorderTags,
+    assignTag,
+    removeTag,
+  } = useTags(workIds);
+  const [showTagDialog, setShowTagDialog] = useState(false);
+  const [filterTagIds, setFilterTagIds] = useState<string[]>([]);
+
+  // "Show" tag system — pinned paper tabs in notes view
+  const showTag = useMemo(
+    () => tags.find((t) => t.name === SHOW_TAG_NAME),
+    [tags],
+  );
+  const pinnedPaperIds = useMemo(() => {
+    if (!showTag) return [] as string[];
+    return Object.entries(workTagMap)
+      .filter(([, wTags]) => wTags.some((t) => t.id === showTag.id))
+      .map(([workId]) => workId);
+  }, [showTag, workTagMap]);
+  const pinnedPapers = useMemo(
+    () => papers.filter((p) => pinnedPaperIds.includes(p.id)),
+    [papers, pinnedPaperIds],
+  );
+
+  const pinnedPapersNotes = pinnedPapers.map((p) => ({
+    id: p.id,
+    title: p.title,
+  }));
+
+  const handleTogglePin = useCallback(
+    async (workId: string) => {
+      try {
+        let tag = showTag;
+        if (!tag) {
+          tag = await createTag(SHOW_TAG_NAME, SHOW_TAG_COLOR);
+        }
+        const isPinned = (workTagMap[workId] || []).some(
+          (t) => t.id === tag!.id,
+        );
+        if (isPinned) {
+          await removeTag(tag.id, workId);
+        } else {
+          await assignTag(tag.id, workId);
+        }
+      } catch (error) {
+        console.error("[ProjectDetailContent] Error toggling pin:", error);
+      }
+    },
+    [showTag, workTagMap, createTag, assignTag, removeTag],
+  );
+  const [filterVenues, setFilterVenues] = useState<string[]>([]);
+
+  // Extract unique venues from papers
+  const uniqueVenues = useMemo(() => {
+    const venues = new Set<string>();
+    papers.forEach((p) => {
+      const loc = (p as any).primary_location || (p as any).locations?.[0];
+      const venue = loc?.source?.display_name || loc?.raw_source_name;
+      if (venue) venues.add(venue);
     });
+    return Array.from(venues).sort();
+  }, [papers]);
+
+  const filteredPapers = useMemo(() => {
+    const hasTagFilter = filterTagIds.length > 0;
+    const hasVenueFilter = filterVenues.length > 0;
+    if (!hasTagFilter && !hasVenueFilter) return sortedPapers;
+    return sortedPapers.filter((p) => {
+      const tagMatch =
+        !hasTagFilter ||
+        (workTagMap[p.id] || []).some((t) => filterTagIds.includes(t.id));
+      const loc = (p as any).primary_location || (p as any).locations?.[0];
+      const venue = loc?.source?.display_name || loc?.raw_source_name;
+      const venueMatch =
+        !hasVenueFilter || (venue && filterVenues.includes(venue));
+      return tagMatch && venueMatch;
+    });
+  }, [sortedPapers, filterTagIds, filterVenues, workTagMap]);
+
+  const hasActiveFilters = filterTagIds.length > 0 || filterVenues.length > 0;
+  const activeFilterCount = filterTagIds.length + filterVenues.length;
+
+  const toggleFilterTag = useCallback((tagId: string) => {
+    setFilterTagIds((prev) =>
+      prev.includes(tagId)
+        ? prev.filter((id) => id !== tagId)
+        : [...prev, tagId],
+    );
   }, []);
 
-  const sortedPapers = useMemo(() => sortPapers(papers, sortPreference), [papers, sortPreference, sortPapers]);
+  const toggleFilterVenue = useCallback((venue: string) => {
+    setFilterVenues((prev) =>
+      prev.includes(venue) ? prev.filter((v) => v !== venue) : [...prev, venue],
+    );
+  }, []);
 
-  const handleSortChange = useCallback(async (sort: SortPreference) => {
-    setSortPreference(sort);
-    // Persist to DB
-    try {
-      await fetch(`/api/projects/${projectId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sort_preference: sort }),
-      });
-    } catch {}
-  }, [projectId]);
+  const handleToggleTag = useCallback(
+    async (tagId: string, workId: string, assigned: boolean) => {
+      try {
+        if (assigned) {
+          await removeTag(tagId, workId);
+        } else {
+          await assignTag(tagId, workId);
+        }
+      } catch (error) {
+        console.error("Error toggling tag:", error);
+      }
+    },
+    [assignTag, removeTag],
+  );
 
   // Always initialize to first paper to match SSR (no localStorage on server).
   // Restoration from URL/localStorage happens in useEffect after hydration.
@@ -496,6 +700,56 @@ export default function ProjectDetailContent({
     [saveSelection],
   );
 
+  // Debounced page change handler for reading progress
+  const handlePageChange = useCallback(
+    (currentPage: number, totalPages: number) => {
+      if (!selectedPaper) return;
+      const paperId = selectedPaper.id;
+
+      // Optimistic UI update (only increase)
+      setReadingProgressMap((prev) => ({
+        ...prev,
+        [paperId]: {
+          maxPageReached: Math.max(
+            prev[paperId]?.maxPageReached || 0,
+            currentPage,
+          ),
+          totalPages,
+        },
+      }));
+
+      // Debounce the API save
+      if (progressSaveTimeoutRef.current) {
+        clearTimeout(progressSaveTimeoutRef.current);
+      }
+      progressSaveTimeoutRef.current = setTimeout(async () => {
+        try {
+          await fetch("/api/reading-progress", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              workId: paperId,
+              currentPage,
+              totalPages,
+            }),
+          });
+        } catch (err) {
+          console.error("Failed to save reading progress:", err);
+        }
+      }, 2000);
+    },
+    [selectedPaper],
+  );
+
+  // Cleanup debounce timer on unmount
+  useEffect(() => {
+    return () => {
+      if (progressSaveTimeoutRef.current) {
+        clearTimeout(progressSaveTimeoutRef.current);
+      }
+    };
+  }, []);
+
   // Track whether initial URL restore has completed, so URL sync effect
   // doesn't overwrite the paper param before the state update takes effect
   const urlInitializedRef = useRef(false);
@@ -509,7 +763,9 @@ export default function ProjectDetailContent({
     const params = new URLSearchParams(window.location.search);
     const paperParam = params.get("paper");
     if (paperParam) {
-      const fullId = paperParam.startsWith("http") ? paperParam : `https://openalex.org/${paperParam}`;
+      const fullId = paperParam.startsWith("http")
+        ? paperParam
+        : `https://openalex.org/${paperParam}`;
       const urlPaper = papersWithSavedAt.find((p) => p.id === fullId);
       if (urlPaper) {
         setSelectedPaperState(urlPaper);
@@ -550,7 +806,7 @@ export default function ProjectDetailContent({
     return () =>
       window.removeEventListener(
         "paper-added-to-project",
-        handleExternalPaperAdd
+        handleExternalPaperAdd,
       );
   }, [projectId]);
 
@@ -581,7 +837,20 @@ export default function ProjectDetailContent({
   const [selectedExternalCitation, setSelectedExternalCitation] = useState<
     string | null
   >(null);
-  const [activeTab, setActiveTab] = useState<"papers" | "notes">("papers");
+  const [activeTab, setActiveTab] = useState<"papers" | "notes">(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("tab") === "notes") return "notes";
+    }
+    return "papers";
+  });
+  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      return params.get("note") || null;
+    }
+    return null;
+  });
   const [userTier, setUserTier] = useState<"free" | "pro" | "lifetime">("free");
   const [loadingTier, setLoadingTier] = useState(true);
 
@@ -589,7 +858,14 @@ export default function ProjectDetailContent({
   const [showGraph, setShowGraph] = useState(
     () => searchParams.get("view") === "graph",
   );
-  const [graphFilterMode, setGraphFilterMode] = useState<1 | 2 | 3>(1);
+  const [graphFilterMode, setGraphFilterMode] = useState<1 | 2 | 3>(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("graphFilterMode");
+      if (saved === "1" || saved === "2" || saved === "3")
+        return Number(saved) as 1 | 2 | 3;
+    }
+    return 2; // Default: Connecting References
+  });
   const [extractingCitations, setExtractingCitations] = useState(false);
   const [exportingCitations, setExportingCitations] = useState<
     "bibtex" | "ris" | null
@@ -637,7 +913,8 @@ export default function ProjectDetailContent({
 
     // Sync paper param
     const currentPaperParam = params.get("paper");
-    const shortId = selectedPaper?.id?.replace(/^https:\/\/openalex\.org\//, "") || null;
+    const shortId =
+      selectedPaper?.id?.replace(/^https:\/\/openalex\.org\//, "") || null;
     if (shortId && currentPaperParam !== shortId) {
       params.set("paper", shortId);
       changed = true;
@@ -650,6 +927,40 @@ export default function ProjectDetailContent({
       router.replace(`?${params.toString()}`, { scroll: false });
     }
   }, [showGraph, selectedPaper, searchParams, router]);
+
+  // Sync activeTab and selectedNoteId to URL
+  useEffect(() => {
+    if (!urlInitializedRef.current) return;
+
+    const params = new URLSearchParams(searchParams.toString());
+    let changed = false;
+
+    const currentTab = params.get("tab");
+    if (activeTab === "notes" && currentTab !== "notes") {
+      params.set("tab", "notes");
+      changed = true;
+    } else if (activeTab === "papers" && currentTab === "notes") {
+      params.delete("tab");
+      changed = true;
+    }
+
+    const currentNote = params.get("note");
+    if (
+      activeTab === "notes" &&
+      selectedNoteId &&
+      currentNote !== selectedNoteId
+    ) {
+      params.set("note", selectedNoteId);
+      changed = true;
+    } else if ((activeTab !== "notes" || !selectedNoteId) && currentNote) {
+      params.delete("note");
+      changed = true;
+    }
+
+    if (changed) {
+      router.replace(`?${params.toString()}`, { scroll: false });
+    }
+  }, [activeTab, selectedNoteId, searchParams, router]);
 
   // Trigger citation extraction on initial load if graph view is requested
   useEffect(() => {
@@ -664,16 +975,33 @@ export default function ProjectDetailContent({
     null,
   );
   const [sidePanelView, setSidePanelView] = useState<"info" | "pdf">("info");
-  const [timeBasedLayout, setTimeBasedLayout] = useState(false);
+  const [timeBasedLayout, setTimeBasedLayout] = useState(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("graphTimeBasedLayout") === "true";
+    }
+    return false;
+  });
+  const updateGraphFilterMode = (mode: 1 | 2 | 3) => {
+    setGraphFilterMode(mode);
+    localStorage.setItem("graphFilterMode", String(mode));
+  };
+  const toggleTimeBasedLayout = () => {
+    setTimeBasedLayout((prev) => {
+      const next = !prev;
+      localStorage.setItem("graphTimeBasedLayout", String(next));
+      return next;
+    });
+  };
+
   const [selectedCitationCount, setSelectedCitationCount] = useState<
     number | undefined
   >(undefined);
-  const [metadataDrawerOpen, setMetadataDrawerOpen] = useState(false);
-  const [drawerPaper, setDrawerPaper] = useState<UserSavedDBPaper | null>(null);
   const [isPdfLoading, setIsPdfLoading] = useState(false);
   const [isSkeletonHiding, setIsSkeletonHiding] = useState(false);
   // Start with skeleton visible if we have a paper selected (for initial load)
-  const [showSkeleton, setShowSkeleton] = useState(() => papersWithSavedAt.length > 0);
+  const [showSkeleton, setShowSkeleton] = useState(
+    () => papersWithSavedAt.length > 0,
+  );
   const [noPdfInfo, setNoPdfInfo] = useState<NoPdfInfo | null>(null);
   const { layout, swapLayout } = useLayoutPreference();
   const { showPdf, togglePdf } = usePdfVisibility();
@@ -685,7 +1013,10 @@ export default function ProjectDetailContent({
   const handleUploadPdf = useCallback(
     async (file: File) => {
       if (!selectedPaper?.id) return;
-      const shortId = selectedPaper.id.replace(/^https:\/\/openalex\.org\//, "");
+      const shortId = selectedPaper.id.replace(
+        /^https:\/\/openalex\.org\//,
+        "",
+      );
       try {
         const { processPDF } = await import("@/lib/pdf-utils");
         const { createClient } = await import("@/lib/supabase/client");
@@ -733,21 +1064,14 @@ export default function ProjectDetailContent({
         setSelectedPaper(null);
         setTimeout(() => setSelectedPaper(paper), 100);
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Upload failed";
+        const message =
+          error instanceof Error ? error.message : "Upload failed";
         showToast({ message, type: "error" });
         throw error; // Re-throw so skeleton can show error state
       }
     },
     [selectedPaper, showToast, setSelectedPaper],
   );
-
-  // Handle showing paper info in drawer (uses currently selected paper)
-  const handleShowInfo = () => {
-    if (selectedPaper) {
-      setDrawerPaper(selectedPaper);
-      setMetadataDrawerOpen(true);
-    }
-  };
 
   // Handle export of project papers as citations
   const handleExport = async (format: "bibtex" | "ris") => {
@@ -1020,6 +1344,7 @@ export default function ProjectDetailContent({
             showPdf={showPdf}
             onPdfLoaded={handlePdfLoaded}
             onNoPdf={handleNoPdf}
+            onPageChange={handlePageChange}
           />
         </PDFCacheProvider>
       </div>
@@ -1038,7 +1363,29 @@ export default function ProjectDetailContent({
     noPdfInfo,
     handleNoPdf,
     handleUploadPdf,
+    handlePageChange,
   ]);
+
+  const initialNoteId = selectedNoteId;
+  const onNoteSelect = setSelectedNoteId;
+
+  const selectedPaperId = selectedPaper?.id;
+  const onSelectPaper = useCallback(
+    (id: string) => {
+      const paper = papers.find((p) => p.id === id);
+      if (paper) setSelectedPaper(paper);
+    },
+    [papers],
+  );
+  const onUnpinPaper = useCallback(
+    (id: string) => handleTogglePin(id),
+    [handleTogglePin],
+  );
+  const onPinPaper = useCallback(
+    (id: string) => handleTogglePin(id),
+    [handleTogglePin],
+  );
+  const allPapers = papers.map((p) => ({ id: p.id, title: p.title }));
 
   // Left panel with integrated controls (as JSX variable to avoid remounting)
   const leftPanelContent = (
@@ -1072,7 +1419,24 @@ export default function ProjectDetailContent({
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
           ) : (
-            <ProjectNotes projectId={projectId} userTier={userTier} />
+            <ProjectNotes
+              projectId={projectId}
+              userTier={userTier}
+              initialNoteId={selectedNoteId}
+              onNoteSelect={setSelectedNoteId}
+              pinnedPapers={pinnedPapers.map((p) => ({
+                id: p.id,
+                title: p.title,
+              }))}
+              selectedPaperId={selectedPaper?.id}
+              onSelectPaper={(id) => {
+                const paper = papers.find((p) => p.id === id);
+                if (paper) setSelectedPaper(paper);
+              }}
+              onUnpinPaper={(id) => handleTogglePin(id)}
+              onPinPaper={(id) => handleTogglePin(id)}
+              allPapers={papers.map((p) => ({ id: p.id, title: p.title }))}
+            />
           )}
         </div>
       ) : (
@@ -1093,9 +1457,11 @@ export default function ProjectDetailContent({
                     ? "Papers"
                     : "Graph"}
               </Button>
-              <span className="text-xs text-muted-foreground">
-                {papers.length} {papers.length === 1 ? "paper" : "papers"}
-              </span>
+              {hasActiveFilters && (
+                <span className="text-xs text-muted-foreground">
+                  {filteredPapers.length} of {papers.length} papers
+                </span>
+              )}
               {papers.length > 0 && (
                 <ExportDropdown
                   projectId={projectId}
@@ -1106,33 +1472,132 @@ export default function ProjectDetailContent({
               {papers.length > 1 && !showGraph && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="sm" className="h-8 text-xs gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 text-xs gap-1"
+                    >
                       <ArrowUpDown className="h-3 w-3" />
-                      {sortPreference === 'newest' ? 'Newest' : sortPreference === 'oldest' ? 'Oldest' : sortPreference === 'most_cited' ? 'Most cited' : 'Least cited'}
+                      {sortPreference === "newest"
+                        ? "Newest"
+                        : sortPreference === "oldest"
+                          ? "Oldest"
+                          : sortPreference === "most_cited"
+                            ? "Most cited"
+                            : "Least cited"}
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
-                    <DropdownMenuItem onClick={() => handleSortChange('newest')}>
-                      {sortPreference === 'newest' && '✓ '}Newest first
+                    <DropdownMenuItem
+                      onClick={() => handleSortChange("newest")}
+                    >
+                      {sortPreference === "newest" && "✓ "}Newest first
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleSortChange('oldest')}>
-                      {sortPreference === 'oldest' && '✓ '}Oldest first
+                    <DropdownMenuItem
+                      onClick={() => handleSortChange("oldest")}
+                    >
+                      {sortPreference === "oldest" && "✓ "}Oldest first
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleSortChange('most_cited')}>
-                      {sortPreference === 'most_cited' && '✓ '}Most cited
+                    <DropdownMenuItem
+                      onClick={() => handleSortChange("most_cited")}
+                    >
+                      {sortPreference === "most_cited" && "✓ "}Most cited
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleSortChange('least_cited')}>
-                      {sortPreference === 'least_cited' && '✓ '}Least cited
+                    <DropdownMenuItem
+                      onClick={() => handleSortChange("least_cited")}
+                    >
+                      {sortPreference === "least_cited" && "✓ "}Least cited
                     </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              {(tags.length > 0 || uniqueVenues.length > 0) && !showGraph && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 text-xs gap-1"
+                    >
+                      <Filter className="h-3 w-3" />
+                      {activeFilterCount > 0
+                        ? `Filter (${activeFilterCount})`
+                        : "Filter"}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="start"
+                    className="max-h-[300px] overflow-y-auto"
+                  >
+                    {hasActiveFilters && (
+                      <>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            setFilterTagIds([]);
+                            setFilterVenues([]);
+                          }}
+                        >
+                          <X className="h-3 w-3 mr-2" />
+                          Clear all filters
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                      </>
+                    )}
+                    {tags.length > 0 && (
+                      <>
+                        <div className="px-2 py-1 text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                          Tags
+                        </div>
+                        {tags.map((tag) => (
+                          <DropdownMenuItem
+                            key={tag.id}
+                            onClick={() => toggleFilterTag(tag.id)}
+                          >
+                            <div
+                              className="w-3 h-3 rounded-full mr-2 flex-shrink-0"
+                              style={{ backgroundColor: tag.color }}
+                            />
+                            {filterTagIds.includes(tag.id) && "✓ "}
+                            {tag.name}
+                          </DropdownMenuItem>
+                        ))}
+                      </>
+                    )}
+                    {uniqueVenues.length > 0 && (
+                      <>
+                        {tags.length > 0 && <DropdownMenuSeparator />}
+                        <div className="px-2 py-1 text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                          Venues
+                        </div>
+                        {uniqueVenues.map((venue) => (
+                          <DropdownMenuItem
+                            key={venue}
+                            onClick={() => toggleFilterVenue(venue)}
+                          >
+                            {filterVenues.includes(venue) && "✓ "}
+                            {venue}
+                          </DropdownMenuItem>
+                        ))}
+                      </>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
             </div>
 
             <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 text-xs gap-1"
+                onClick={() => setShowTagDialog(true)}
+              >
+                <Tag className="h-3 w-3" />
+                Tags
+              </Button>
               <PublishButton
                 projectId={projectId}
-                projectName={projectName || ""}
+                projectName={displayName || ""}
                 isPublic={isPublic || false}
                 slug={slug || null}
               />
@@ -1153,77 +1618,77 @@ export default function ProjectDetailContent({
                     <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
                       Graph Filter
                     </div>
-                  <DropdownMenuItem onClick={() => setGraphFilterMode(1)}>
-                    <input
-                      type="radio"
-                      checked={graphFilterMode === 1}
-                      onChange={() => {}}
-                      className="h-4 w-4 mr-2"
-                    />
-                    <div className="flex flex-col">
-                      <span>Project Papers Only</span>
-                      <span className="text-xs text-muted-foreground">
-                        Direct connections only
-                      </span>
+                    <DropdownMenuItem onClick={() => updateGraphFilterMode(1)}>
+                      <input
+                        type="radio"
+                        checked={graphFilterMode === 1}
+                        onChange={() => {}}
+                        className="h-4 w-4 mr-2"
+                      />
+                      <div className="flex flex-col">
+                        <span>Project Papers Only</span>
+                        <span className="text-xs text-muted-foreground">
+                          Direct connections only
+                        </span>
+                      </div>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => updateGraphFilterMode(2)}>
+                      <input
+                        type="radio"
+                        checked={graphFilterMode === 2}
+                        onChange={() => {}}
+                        className="h-4 w-4 mr-2"
+                      />
+                      <div className="flex flex-col">
+                        <span>Connecting References</span>
+                        <span className="text-xs text-muted-foreground">
+                          References cited by 2+ papers
+                        </span>
+                      </div>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => updateGraphFilterMode(3)}>
+                      <input
+                        type="radio"
+                        checked={graphFilterMode === 3}
+                        onChange={() => {}}
+                        className="h-4 w-4 mr-2"
+                      />
+                      <div className="flex flex-col">
+                        <span>All References</span>
+                        <span className="text-xs text-muted-foreground">
+                          Show all cited papers
+                        </span>
+                      </div>
+                    </DropdownMenuItem>
+                    <div className="border-t my-1"></div>
+                    <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
+                      Export Papers
                     </div>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setGraphFilterMode(2)}>
-                    <input
-                      type="radio"
-                      checked={graphFilterMode === 2}
-                      onChange={() => {}}
-                      className="h-4 w-4 mr-2"
-                    />
-                    <div className="flex flex-col">
-                      <span>Connecting References</span>
-                      <span className="text-xs text-muted-foreground">
-                        References cited by 2+ papers
-                      </span>
-                    </div>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setGraphFilterMode(3)}>
-                    <input
-                      type="radio"
-                      checked={graphFilterMode === 3}
-                      onChange={() => {}}
-                      className="h-4 w-4 mr-2"
-                    />
-                    <div className="flex flex-col">
-                      <span>All References</span>
-                      <span className="text-xs text-muted-foreground">
-                        Show all cited papers
-                      </span>
-                    </div>
-                  </DropdownMenuItem>
-                  <div className="border-t my-1"></div>
-                  <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
-                    Export Papers
-                  </div>
-                  <DropdownMenuItem
-                    onClick={() => handleExport("bibtex")}
-                    disabled={exportingCitations !== null}
-                  >
-                    {exportingCitations === "bibtex" ? (
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    ) : (
-                      <Download className="h-4 w-4 mr-2" />
-                    )}
-                    Export as BibTeX
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => handleExport("ris")}
-                    disabled={exportingCitations !== null}
-                  >
-                    {exportingCitations === "ris" ? (
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    ) : (
-                      <Download className="h-4 w-4 mr-2" />
-                    )}
-                    Export as RIS
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+                    <DropdownMenuItem
+                      onClick={() => handleExport("bibtex")}
+                      disabled={exportingCitations !== null}
+                    >
+                      {exportingCitations === "bibtex" ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Download className="h-4 w-4 mr-2" />
+                      )}
+                      Export as BibTeX
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => handleExport("ris")}
+                      disabled={exportingCitations !== null}
+                    >
+                      {exportingCitations === "ris" ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Download className="h-4 w-4 mr-2" />
+                      )}
+                      Export as RIS
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
           </div>
 
@@ -1273,7 +1738,7 @@ export default function ProjectDetailContent({
               />
             ) : (
               <PaperList
-                papers={sortedPapers}
+                papers={filteredPapers}
                 selectedPaperId={selectedPaper?.id || null}
                 onSelectPaper={setSelectedPaper}
                 onAddToProject={handleAddToProject}
@@ -1283,6 +1748,12 @@ export default function ProjectDetailContent({
                 deletingPaper={deletingPaper}
                 hideProjectActions
                 hideTimeRemaining
+                workTagMap={workTagMap}
+                allTags={tags.filter((t) => t.name !== SHOW_TAG_NAME)}
+                onToggleTag={handleToggleTag}
+                readingProgressMap={readingProgressMap}
+                pinnedPaperIds={pinnedPaperIds}
+                onTogglePin={handleTogglePin}
               />
             )}
           </div>
@@ -1295,6 +1766,24 @@ export default function ProjectDetailContent({
   const componentLayout: "list-left" | "pdf-left" =
     layout === "list-left" ? "list-left" : "pdf-left";
 
+  const [showPinDropdown, setShowPinDropdown] = useState(false);
+  const pinDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Close pin dropdown on click outside
+  useEffect(() => {
+    if (!showPinDropdown) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        pinDropdownRef.current &&
+        !pinDropdownRef.current.contains(e.target as Node)
+      ) {
+        setShowPinDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [showPinDropdown]);
+
   // Header component for reuse
   const headerContent = (
     <div className="flex-shrink-0 mb-3">
@@ -1303,7 +1792,9 @@ export default function ProjectDetailContent({
           <Link
             href="/me/projects"
             onClick={() => {
-              try { localStorage.removeItem("paperswipe-last-visited-project"); } catch {}
+              try {
+                localStorage.removeItem("paperswipe-last-visited-project");
+              } catch {}
             }}
             className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
           >
@@ -1311,64 +1802,162 @@ export default function ProjectDetailContent({
             Back
           </Link>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold">{projectName}</h1>
+            {isEditingName ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleRename();
+                }}
+                className="flex items-center gap-1.5"
+              >
+                <input
+                  ref={nameInputRef}
+                  value={editingName}
+                  onChange={(e) => setEditingName(e.target.value)}
+                  onBlur={handleRename}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      setIsEditingName(false);
+                      setEditingName(displayName);
+                    }
+                  }}
+                  className="text-xl font-bold bg-transparent border-b-2 border-primary outline-none px-0 py-0 w-48"
+                />
+                <button
+                  type="submit"
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  <Check className="h-4 w-4" />
+                </button>
+              </form>
+            ) : (
+              <button
+                onClick={() => {
+                  if (!isDefault) {
+                    setEditingName(displayName);
+                    setIsEditingName(true);
+                  }
+                }}
+                className="flex items-center gap-1.5 group"
+                title={isDefault ? undefined : "Click to rename"}
+              >
+                <h1 className="text-xl font-bold">{displayName}</h1>
+                {!isDefault && (
+                  <Pencil className="h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                )}
+              </button>
+            )}
             {isDefault && (
               <span className="text-xs text-muted-foreground">(Default)</span>
             )}
+            <span className="text-sm text-muted-foreground">
+              {papers.length} {papers.length === 1 ? "paper" : "papers"}
+            </span>
           </div>
         </div>
+        <>
+          {/* Pinned paper tabs */}
+          {pinnedPapersNotes && pinnedPapersNotes.length > 0 && (
+            <div className="border-b px-3 py-1.5 flex items-center gap-1 overflow-x-auto bg-muted/10">
+              {pinnedPapers.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => onSelectPaper?.(p.id)}
+                  className={`group relative flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-all duration-150 animate-in fade-in slide-in-from-left-2 whitespace-nowrap ${
+                    selectedPaperId === p.id
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                >
+                  <span className="max-w-[25ch] truncate">{p.title}</span>
+                  {onUnpinPaper && (
+                    <span
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onUnpinPaper(p.id);
+                      }}
+                      className={`ml-0.5 opacity-0 group-hover:opacity-100 transition-opacity p-0.5 rounded hover:bg-black/10 ${
+                        selectedPaperId === p.id ? "hover:bg-white/20" : ""
+                      }`}
+                    >
+                      <X className="h-3 w-3" />
+                    </span>
+                  )}
+                </button>
+              ))}
+              {/* Plus button to pin more papers */}
+              {onPinPaper && allPapers && (
+                <div className="relative" ref={pinDropdownRef}>
+                  <button
+                    onClick={() => setShowPinDropdown(!showPinDropdown)}
+                    className="flex items-center gap-0.5 px-1.5 py-1 rounded-md text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                    title="Pin a paper to notes"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <ChevronDown className="h-3 w-3" />
+                  </button>
+                  {showPinDropdown &&
+                    (() => {
+                      const pinnedIds = new Set(
+                        pinnedPapers.map((pp) => pp.id),
+                      );
+                      const unpinnedPapers = allPapers.filter(
+                        (ap) => !pinnedIds.has(ap.id),
+                      );
+                      return (
+                        <div className="top-full mt-1 left-0 z-50 bg-background border rounded-lg shadow-lg min-w-[240px] max-h-[200px] overflow-y-auto">
+                          {unpinnedPapers.length === 0 ? (
+                            <div className="px-3 py-2 text-xs text-muted-foreground">
+                              All papers are pinned
+                            </div>
+                          ) : (
+                            unpinnedPapers.map((ap) => (
+                              <button
+                                key={ap.id}
+                                onClick={() => {
+                                  onPinPaper(ap.id);
+                                  setShowPinDropdown(false);
+                                }}
+                                className="w-full text-left px-3 py-2 text-xs hover:bg-accent transition-colors truncate"
+                              >
+                                {ap.title}
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      );
+                    })()}
+                </div>
+              )}
+            </div>
+          )}
+        </>
+
         <div className="flex items-center gap-2">
           {/* PDF visibility toggle */}
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <label
-                  className="flex items-center gap-2 cursor-pointer select-none"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    togglePdf();
-                  }}
-                >
-                  <span className="text-xs text-muted-foreground">
-                    Always show PDF
-                  </span>
-                  <div className="relative inline-block w-9 h-5">
-                    <div
-                      className={`w-full h-full rounded-full transition-colors ${
-                        showPdf
-                          ? "bg-slate-500 dark:bg-slate-400"
-                          : "bg-slate-200 dark:bg-slate-700"
-                      }`}
-                    ></div>
-                    <div
-                      className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${
-                        showPdf ? "translate-x-4" : "translate-x-0"
-                      }`}
-                    ></div>
-                  </div>
-                </label>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="max-w-[250px]">
-                <p>
-                  When you upload your PDF, it takes priority. Otherwise, open
-                  source PDF links are used, which might not always work.
-                </p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          {/* Paper Info button - only show when PDF view is active */}
-          {selectedPaper && showPdf && (
-            <Button
-              onClick={handleShowInfo}
-              variant="ghost"
-              size="sm"
-              className="h-8 text-xs gap-1"
-              title="Paper Info"
-            >
-              <Info className="h-3.5 w-3.5" />
-              Info
-            </Button>
-          )}
+          <label
+            className="flex items-center gap-2 cursor-pointer select-none"
+            onClick={(e) => {
+              e.preventDefault();
+              togglePdf();
+            }}
+          >
+            <span className="text-xs text-muted-foreground">Show PDF</span>
+            <div className="relative inline-block w-9 h-5">
+              <div
+                className={`w-full h-full rounded-full transition-colors ${
+                  showPdf
+                    ? "bg-slate-500 dark:bg-slate-400"
+                    : "bg-slate-200 dark:bg-slate-700"
+                }`}
+              ></div>
+              <div
+                className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${
+                  showPdf ? "translate-x-4" : "translate-x-0"
+                }`}
+              ></div>
+            </div>
+          </label>
         </div>
       </div>
     </div>
@@ -1395,121 +1984,122 @@ export default function ProjectDetailContent({
                   >
                     Papers
                   </Button>
-                  <span className="text-xs text-muted-foreground">
-                    {papers.length} {papers.length === 1 ? "paper" : "papers"}
-                  </span>
                 </div>
 
                 <div className="flex items-center gap-2">
-                <PublishButton
-                  projectId={projectId}
-                  projectName={projectName || ""}
-                  isPublic={isPublic || false}
-                  slug={slug || null}
-                />
-                {/* Graph filter menu */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0"
-                      disabled={extractingCitations}
-                    >
-                      <MoreVertical className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-64">
-                    <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
-                      Graph Filter
-                    </div>
-                    <DropdownMenuItem onClick={() => setGraphFilterMode(1)}>
-                      <input
-                        type="radio"
-                        checked={graphFilterMode === 1}
-                        onChange={() => {}}
-                        className="h-4 w-4 mr-2"
-                      />
-                      <div className="flex flex-col">
-                        <span>Project Papers Only</span>
-                        <span className="text-xs text-muted-foreground">
-                          Direct connections only
-                        </span>
+                  <PublishButton
+                    projectId={projectId}
+                    projectName={displayName || ""}
+                    isPublic={isPublic || false}
+                    slug={slug || null}
+                  />
+                  {/* Graph filter menu */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0"
+                        disabled={extractingCitations}
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-64">
+                      <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
+                        Graph Filter
                       </div>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setGraphFilterMode(2)}>
-                      <input
-                        type="radio"
-                        checked={graphFilterMode === 2}
-                        onChange={() => {}}
-                        className="h-4 w-4 mr-2"
-                      />
-                      <div className="flex flex-col">
-                        <span>Connecting References</span>
-                        <span className="text-xs text-muted-foreground">
-                          References cited by 2+ papers
-                        </span>
+                      <DropdownMenuItem
+                        onClick={() => updateGraphFilterMode(1)}
+                      >
+                        <input
+                          type="radio"
+                          checked={graphFilterMode === 1}
+                          onChange={() => {}}
+                          className="h-4 w-4 mr-2"
+                        />
+                        <div className="flex flex-col">
+                          <span>Project Papers Only</span>
+                          <span className="text-xs text-muted-foreground">
+                            Direct connections only
+                          </span>
+                        </div>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => updateGraphFilterMode(2)}
+                      >
+                        <input
+                          type="radio"
+                          checked={graphFilterMode === 2}
+                          onChange={() => {}}
+                          className="h-4 w-4 mr-2"
+                        />
+                        <div className="flex flex-col">
+                          <span>Connecting References</span>
+                          <span className="text-xs text-muted-foreground">
+                            References cited by 2+ papers
+                          </span>
+                        </div>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => updateGraphFilterMode(3)}
+                      >
+                        <input
+                          type="radio"
+                          checked={graphFilterMode === 3}
+                          onChange={() => {}}
+                          className="h-4 w-4 mr-2"
+                        />
+                        <div className="flex flex-col">
+                          <span>All References</span>
+                          <span className="text-xs text-muted-foreground">
+                            Show all cited papers
+                          </span>
+                        </div>
+                      </DropdownMenuItem>
+                      <div className="border-t my-1"></div>
+                      <DropdownMenuItem onClick={() => toggleTimeBasedLayout()}>
+                        <input
+                          type="checkbox"
+                          checked={timeBasedLayout}
+                          onChange={() => {}}
+                          className="h-4 w-4 mr-2"
+                        />
+                        <div className="flex flex-col">
+                          <span>Time-based Layout</span>
+                          <span className="text-xs text-muted-foreground">
+                            Order by publication date (X-axis)
+                          </span>
+                        </div>
+                      </DropdownMenuItem>
+                      <div className="border-t my-1"></div>
+                      <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
+                        Export Papers
                       </div>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setGraphFilterMode(3)}>
-                      <input
-                        type="radio"
-                        checked={graphFilterMode === 3}
-                        onChange={() => {}}
-                        className="h-4 w-4 mr-2"
-                      />
-                      <div className="flex flex-col">
-                        <span>All References</span>
-                        <span className="text-xs text-muted-foreground">
-                          Show all cited papers
-                        </span>
-                      </div>
-                    </DropdownMenuItem>
-                    <div className="border-t my-1"></div>
-                    <DropdownMenuItem
-                      onClick={() => setTimeBasedLayout(!timeBasedLayout)}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={timeBasedLayout}
-                        onChange={() => {}}
-                        className="h-4 w-4 mr-2"
-                      />
-                      <div className="flex flex-col">
-                        <span>Time-based Layout</span>
-                        <span className="text-xs text-muted-foreground">
-                          Order by publication date (X-axis)
-                        </span>
-                      </div>
-                    </DropdownMenuItem>
-                    <div className="border-t my-1"></div>
-                    <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
-                      Export Papers
-                    </div>
-                    <DropdownMenuItem
-                      onClick={() => handleExport("bibtex")}
-                      disabled={exportingCitations !== null}
-                    >
-                      {exportingCitations === "bibtex" ? (
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      ) : (
-                        <Download className="h-4 w-4 mr-2" />
-                      )}
-                      Export as BibTeX
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => handleExport("ris")}
-                      disabled={exportingCitations !== null}
-                    >
-                      {exportingCitations === "ris" ? (
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      ) : (
-                        <Download className="h-4 w-4 mr-2" />
-                      )}
-                      Export as RIS
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                      <DropdownMenuItem
+                        onClick={() => handleExport("bibtex")}
+                        disabled={exportingCitations !== null}
+                      >
+                        {exportingCitations === "bibtex" ? (
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        ) : (
+                          <Download className="h-4 w-4 mr-2" />
+                        )}
+                        Export as BibTeX
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => handleExport("ris")}
+                        disabled={exportingCitations !== null}
+                      >
+                        {exportingCitations === "ris" ? (
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        ) : (
+                          <Download className="h-4 w-4 mr-2" />
+                        )}
+                        Export as RIS
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </div>
 
@@ -1626,14 +2216,16 @@ export default function ProjectDetailContent({
                           <h2 className="text-lg font-semibold leading-tight flex-1">
                             {selectedPaper.title}
                           </h2>
-                          <a
-                            href={`https://arxiv.org/abs/${selectedPaper.id}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex-shrink-0 px-2.5 py-1 text-xs font-medium bg-primary text-primary-foreground rounded hover:bg-primary/90 transition-colors"
-                          >
-                            View on arXiv
-                          </a>
+                          <div className="flex items-center gap-1.5 flex-shrink-0">
+                            <a
+                              href={`https://arxiv.org/abs/${selectedPaper.id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-2.5 py-1 text-xs font-medium bg-primary text-primary-foreground rounded hover:bg-primary/90 transition-colors"
+                            >
+                              View on arXiv
+                            </a>
+                          </div>
                         </div>
 
                         <div className="space-y-4 text-sm">
@@ -1715,6 +2307,22 @@ export default function ProjectDetailContent({
                               {selectedPaper.abstract}
                             </p>
                           </div>
+
+                          {/* References & Related Works */}
+                          {(selectedPaper.referenced_works?.length > 0 ||
+                            selectedPaper.related_works?.length > 0) && (
+                            <PaperReferencesSection
+                              referencedWorks={selectedPaper.referenced_works}
+                              relatedWorks={selectedPaper.related_works}
+                              projectId={projectId}
+                              onPaperClick={(id) => {
+                                const found = papers.find((p) => p.id === id);
+                                if (found) setSelectedPaper(found);
+                              }}
+                              onAddToProject={handlePaperAdded}
+                              compact
+                            />
+                          )}
                         </div>
                       </div>
                     ) : null
@@ -1736,6 +2344,7 @@ export default function ProjectDetailContent({
                           showPdf={showPdf}
                           onPdfLoaded={handlePdfLoaded}
                           onNoPdf={handleNoPdf}
+                          onPageChange={handlePageChange}
                         />
                       </PDFCacheProvider>
                     </div>
@@ -1776,7 +2385,7 @@ export default function ProjectDetailContent({
           onMobileSheetChange={setShowMobilePaperList}
           mobileSheetContent={
             <PaperList
-              papers={sortedPapers}
+              papers={filteredPapers}
               selectedPaperId={selectedPaper?.id || null}
               onSelectPaper={(paper) => {
                 setSelectedPaper(paper);
@@ -1789,6 +2398,12 @@ export default function ProjectDetailContent({
               deletingPaper={deletingPaper}
               hideProjectActions
               hideTimeRemaining
+              workTagMap={workTagMap}
+              allTags={tags.filter((t) => t.name !== SHOW_TAG_NAME)}
+              onToggleTag={handleToggleTag}
+              readingProgressMap={readingProgressMap}
+              pinnedPaperIds={pinnedPaperIds}
+              onTogglePin={handleTogglePin}
             />
           }
           mobileButtonLabel="Papers"
@@ -1812,15 +2427,14 @@ export default function ProjectDetailContent({
           confirmText="Remove"
         />
 
-        {/* Metadata Drawer */}
-        <MetadataDrawer
-          paper={drawerPaper}
-          open={metadataDrawerOpen}
-          onClose={() => {
-            setMetadataDrawerOpen(false);
-            setDrawerPaper(null);
-          }}
-          projectId={projectId}
+        <TagManagementDialog
+          open={showTagDialog}
+          onOpenChange={setShowTagDialog}
+          tags={tags.filter((t) => t.name !== SHOW_TAG_NAME)}
+          onCreateTag={createTag}
+          onUpdateTag={updateTag}
+          onDeleteTag={deleteTag}
+          onReorder={reorderTags}
         />
       </div>
     </>

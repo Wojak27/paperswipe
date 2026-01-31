@@ -101,6 +101,49 @@ function ReferencesSectionSkeleton({ count = 3 }: { count?: number }) {
   )
 }
 
+function SwipeCardSkeleton() {
+  return (
+    <div className="w-full h-full bg-card border border-border shadow-xl overflow-hidden rounded-2xl flex flex-col">
+      {/* Title */}
+      <div className="p-4 sticky top-0 bg-card z-10 space-y-2">
+        <Skeleton className="h-6 w-4/5" />
+        <Skeleton className="h-6 w-3/5" />
+      </div>
+
+      <div className="flex-1 p-4 pt-0 space-y-4">
+        {/* Category */}
+        <Skeleton className="h-4 w-1/3" />
+
+        {/* Citation count */}
+        <Skeleton className="h-4 w-24" />
+
+        {/* Source badge row */}
+        <div className="flex gap-2">
+          <Skeleton className="h-6 w-20 rounded" />
+          <Skeleton className="h-6 w-16 rounded" />
+        </div>
+
+        {/* Author tags */}
+        <div className="flex flex-wrap gap-2">
+          <Skeleton className="h-7 w-28 rounded-full" />
+          <Skeleton className="h-7 w-24 rounded-full" />
+          <Skeleton className="h-7 w-32 rounded-full" />
+        </div>
+
+        {/* Abstract lines */}
+        <div className="space-y-2 pt-2">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-4/5" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-3/4" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export {
   Skeleton,
   PaperListItemSkeleton,
@@ -109,4 +152,5 @@ export {
   MetadataSkeleton,
   ReferenceSkeleton,
   ReferencesSectionSkeleton,
+  SwipeCardSkeleton,
 }

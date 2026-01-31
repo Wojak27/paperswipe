@@ -76,6 +76,25 @@ In Today's Hot and Projects views, PDFs load in this order:
 2. Approved source (previously tested/working)
 3. Any open access PDF from paper locations (arXiv, bioRxiv, etc.)
 
+## Dialogs
+
+All dialogs use the single `Dialog` component from `components/ui/dialog.tsx`. Do NOT create new dialog components or duplicate dialog logic. The existing primitives are:
+
+- `Dialog` — portal wrapper with backdrop
+- `DialogContent` — centered card (default `max-w-md`; override via className for narrower/wider dialogs)
+- `DialogHeader`, `DialogTitle`, `DialogDescription` — standard header
+- `DialogFooter` — action buttons row
+- `DialogTrigger` — optional trigger button
+
+For alert/confirm dialogs, use `AlertDialog` from `components/ui/alert-dialog.tsx` (same pattern, adds Action/Cancel buttons).
+
+**Width convention:**
+- Default (`max-w-md`) suits most dialogs — do not add `max-w-md` or `sm:max-w-md` as it's redundant
+- Use `max-w-sm` for compact dialogs (e.g. tag management)
+- Use `sm:max-w-[600px]` or larger only for admin/complex forms
+
+**Toast API:** Use `showToast({ message, type: 'success' | 'error' | 'info' })` from `useToast()`. NOT the shadcn `toast()` pattern.
+
 ## Cache Busting
 
 Cache versioning is **automatic**. The service worker (`public/sw.js`) is regenerated at build time with the git commit SHA as the version. This happens via `scripts/generate-sw.js` which runs as a prebuild step.

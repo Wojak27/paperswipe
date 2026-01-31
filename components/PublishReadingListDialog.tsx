@@ -135,8 +135,8 @@ export default function PublishReadingListDialog({
             </>
           ) : (
             <>
-              <div className="p-3 bg-secondary rounded-lg">
-                <p className="text-sm font-medium">{projectName}</p>
+              <div className="p-3 bg-secondary rounded-lg min-w-0 overflow-hidden">
+                <p className="text-sm font-medium truncate">{projectName}</p>
               </div>
 
               {publicUrl && (

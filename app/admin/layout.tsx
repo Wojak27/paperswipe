@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { isAdmin } from '@/lib/admin';
 import Link from 'next/link';
-import { Shield } from 'lucide-react';
+import { Shield, Mail, ArrowLeft } from 'lucide-react';
 
 export default async function AdminLayout({
   children,
@@ -24,20 +24,26 @@ export default async function AdminLayout({
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background" style={{ paddingTop: 0 }}>
       <div className="border-b border-border bg-card">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+            <Link href="/admin" className="flex items-center gap-3 hover:opacity-80 transition-opacity">
               <Shield className="h-6 w-6 text-primary" />
               <h1 className="text-xl font-bold">Admin Panel</h1>
-            </div>
+            </Link>
             <nav className="flex items-center gap-6">
               <Link
                 href="/admin"
                 className="text-sm hover:text-primary transition-colors"
               >
                 Dashboard
+              </Link>
+              <Link
+                href="/admin/email"
+                className="text-sm hover:text-primary transition-colors"
+              >
+                Email
               </Link>
               <Link
                 href="/admin/promo-codes"
@@ -66,15 +72,9 @@ export default async function AdminLayout({
               <Link
                 href="/admin/logs"
                 className="text-sm hover:text-primary transition-colors"
-                style={{ color: '#ec4899' }} // Highlight just to be fancy
+                style={{ color: '#ec4899' }}
               >
                 System Logs
-              </Link>
-              <Link
-                href="/admin/papers"
-                className="text-sm hover:text-primary transition-colors"
-              >
-                Paper Stats
               </Link>
               <Link
                 href="/admin/fetch-logs"
@@ -83,15 +83,16 @@ export default async function AdminLayout({
                 Fetch Logs
               </Link>
               <Link
-                href="/admin/default-tags"
+                href="/admin/support"
                 className="text-sm hover:text-primary transition-colors"
               >
-                Default Tags
+                Support
               </Link>
               <Link
                 href="/"
-                className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
               >
+                <ArrowLeft className="h-3 w-3" />
                 Back to App
               </Link>
             </nav>

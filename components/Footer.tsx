@@ -18,8 +18,8 @@ export default function Footer() {
     return null;
   }
 
-  // Don't show footer on landing page
-  if (pathname === '/') {
+  // Don't show footer on landing page or admin routes
+  if (pathname === '/' || pathname?.startsWith('/admin')) {
     return null;
   }
 

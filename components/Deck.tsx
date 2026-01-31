@@ -17,6 +17,7 @@ import { PDFCacheProvider } from "@/lib/pdfCache";
 import { useFeedMode, FeedMode } from "@/hooks/useFeedMode";
 import { Button } from "./ui/button";
 import { Filter, X, Bookmark, FileText, Info } from "lucide-react";
+import { SwipeCardSkeleton } from "./ui/skeleton";
 import {
   Tooltip,
   TooltipContent,
@@ -733,9 +734,13 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
           <div className="w-full max-w-2xl mx-auto py-3 px-2 sm:px-4 flex flex-row lg:flex-col justify-between lg:justify-normal items-center gap-3">
             <div className="flex items-center gap-4">
               <FeedModeToggle
+                onModeChange={handleFeedModeChange}
                 onCreateNewDeck={handleCreateNewDeck}
                 currentPaperId={papers[currentIndex]?.id}
               />
+              <span className="text-xs font-medium text-muted-foreground tabular-nums whitespace-nowrap">
+                {currentIndex + 1} / {papers.length}
+              </span>
 
               {/* Auto-load PDF Toggle */}
               <TooltipProvider delayDuration={300}>
@@ -786,12 +791,21 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
         {/* Component B: Card Stack - Flexible height, scrollable */}
         <div className="flex-1 overflow-hidden flex items-center justify-center px-2 sm:px-4 relative">
           {isLoadingPapers && (
-            <div className="absolute inset-0 flex items-center justify-center bg-background/50 backdrop-blur-sm z-50">
-              <div className="text-center">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-                <p className="text-sm text-muted-foreground">
-                  Loading papers...
-                </p>
+            <div className="absolute inset-0 z-50 flex items-center justify-center px-2 sm:px-4 py-4">
+              <div className="relative w-full h-full max-w-3xl">
+                {/* Stack of shimmer skeletons mimicking card stack */}
+                {[2, 1, 0].map((offset) => (
+                  <div
+                    key={offset}
+                    className={offset === 0 ? "relative h-full" : "absolute top-0 left-0 right-0 h-full"}
+                    style={{
+                      zIndex: 30 - offset * 10,
+                      transform: offset > 0 ? `scale(${1 - offset * 0.03}) translateY(${offset * 12}px)` : undefined,
+                    }}
+                  >
+                    <SwipeCardSkeleton />
+                  </div>
+                ))}
               </div>
             </div>
           )}

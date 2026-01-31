@@ -49,6 +49,7 @@ interface PaperPdfViewerProps {
   enableAnnotations?: boolean;
   onPdfLoaded?: () => void;
   onNoPdf?: (info: NoPdfInfo) => void;
+  onPageChange?: (currentPage: number, totalPages: number) => void;
 }
 
 // Track PDF source testing status
@@ -73,7 +74,7 @@ function getProxiedPdfUrl(paperId: string, pdfUrl: string, doi?: string | null):
   return `/api/pdf-proxy?${proxyParams.toString()}`;
 }
 
-export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdfLoaded, onNoPdf }: PaperPdfViewerProps) {
+export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdfLoaded, onNoPdf, onPageChange }: PaperPdfViewerProps) {
   const [uploadedPdfUrl, setUploadedPdfUrl] = useState<string | null>(null);
 
   // Track which PDF URL is currently active in the viewer
@@ -698,6 +699,7 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
                 setIsLoading(false);
                 onPdfLoaded?.();
               }}
+              onPageChange={onPageChange}
             />
           )}
         </div>

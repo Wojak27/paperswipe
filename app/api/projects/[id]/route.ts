@@ -32,7 +32,7 @@ export async function PATCH(
 
   try {
     const body = await request.json();
-    const { is_public, reading_list_name, sort_preference } = body;
+    const { is_public, reading_list_name, sort_preference, name } = body;
 
     // Verify project belongs to user
     const { data: project, error: projectError } = await supabase
@@ -50,6 +50,10 @@ export async function PATCH(
 
     if (sort_preference && ['newest', 'oldest', 'most_cited', 'least_cited'].includes(sort_preference)) {
       updateData.sort_preference = sort_preference;
+    }
+
+    if (typeof name === 'string' && name.trim()) {
+      updateData.name = name.trim();
     }
 
     if (typeof is_public === 'boolean') {

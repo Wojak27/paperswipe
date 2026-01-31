@@ -22,6 +22,7 @@ interface GraphNode {
   inProject: boolean;
   citationCount?: number;
   publishedAt?: string;
+  interactionStatus?: 'hot' | 'skip' | 'bookmark' | null;
 }
 
 interface GraphLink {
@@ -55,11 +56,12 @@ function hexToRgb(hex: string): [number, number, number] {
   ];
 }
 
-export default function ProjectGraphView({ projectId, selectedPaperId, filterMode = 1, timeBasedLayout = false, onNodeClick }: ProjectGraphViewProps) {
+export default function ProjectGraphView({ projectId, selectedPaperId, filterMode = 2, timeBasedLayout = false, onNodeClick }: ProjectGraphViewProps) {
   const [rawGraphData, setRawGraphData] = useState<GraphData>({ nodes: [], links: [] });
   const [graphData, setGraphData] = useState<GraphData>({ nodes: [], links: [] });
   const [loading, setLoading] = useState(true);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
+  const prevFilterMode = useRef(filterMode);
   const { showToast } = useToast();
   const graphRef = useRef<any>();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -70,6 +72,16 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
     fetchGraphData();
     hasZoomedRef.current = false; // Reset zoom flag when project changes
   }, [projectId]);
+
+  // Configure D3 forces: uniform spacing, links don't pull nodes closer
+  useEffect(() => {
+    if (graphRef.current) {
+      // Moderate repulsion for uniform spacing
+      graphRef.current.d3Force('charge')?.strength(-120).distanceMax(300);
+      // All links same distance so connection count doesn't affect spacing
+      graphRef.current.d3Force('link')?.distance(80).strength(0.1);
+    }
+  }, [graphData]);
 
   // Filter graph data based on filterMode
   useEffect(() => {
@@ -119,8 +131,20 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
       // Mode 3: Show all references
       setGraphData(rawGraphData);
     }
-    // Note: Don't reset hasZoomedRef here - we only want to zoom-to-fit on initial project load
-    // not on every filter change, as that's disorienting
+    // Reheat simulation for smooth transition when filter mode changes
+    if (prevFilterMode.current !== filterMode) {
+      prevFilterMode.current = filterMode;
+      // Brief delay to let React update the graph data, then reheat
+      setTimeout(() => {
+        if (graphRef.current) {
+          graphRef.current.d3ReheatSimulation?.();
+          // Zoom to fit after the new layout settles
+          setTimeout(() => {
+            graphRef.current?.zoomToFit(400, 50);
+          }, 800);
+        }
+      }, 50);
+    }
   }, [filterMode, rawGraphData]);
 
   // Handle responsive sizing
@@ -247,7 +271,7 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
           // Fallback for any other case
           return 'Unknown';
         }}
-        nodeRelSize={8}
+        nodeRelSize={12}
         nodeColor={(node: any) => node.color}
         linkWidth={(link: any) => Math.max(link.value, 1)}
         linkDirectionalArrowLength={6}
@@ -304,32 +328,32 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
           ctx.arc(node.x, node.y, nodeRadius, 0, 2 * Math.PI, false);
           ctx.fill();
 
-          // Zoom-aware label display: show project papers always, external only when zoomed in
-          const shouldShowLabel = isProjectPaper || globalScale < 0.5;
+          // Label rendering: project papers in black above nodes, external in grey behind
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
 
-          if (shouldShowLabel) {
+          if (isProjectPaper) {
+            // Project papers: always show label in black, positioned above node
             const textWidth = ctx.measureText(label).width;
-            const bckgDimensions = [textWidth, fontSize].map(n => n + fontSize * 0.2);
-            const labelOffset = nodeRadius + 4; // Position label below the node
+            const bckgDimensions = [textWidth + fontSize * 0.4, fontSize + fontSize * 0.2];
+            const labelOffset = -(nodeRadius + 6);
 
-            // Draw label background
+            // White background for readability
             ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
             ctx.fillRect(
               node.x - bckgDimensions[0] / 2,
-              node.y + labelOffset,
+              node.y + labelOffset - bckgDimensions[1] / 2,
               bckgDimensions[0],
               bckgDimensions[1]
             );
 
-            // Draw label text
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
             ctx.fillStyle = '#000';
-            ctx.fillText(
-              label,
-              node.x,
-              node.y + labelOffset + bckgDimensions[1] / 2
-            );
+            ctx.fillText(label, node.x, node.y + labelOffset);
+          } else if (globalScale > 1.5 || isHovered) {
+            // External: show grey text below node only when zoomed in or hovered
+            const labelOffset = nodeRadius + 4;
+            ctx.fillStyle = 'rgba(156, 163, 175, 0.7)';
+            ctx.fillText(label, node.x, node.y + labelOffset + fontSize / 2);
           }
         }}
         onNodeClick={(node: any) => {
@@ -362,11 +386,36 @@ export default function ProjectGraphView({ projectId, selectedPaperId, filterMod
         enableZoomInteraction={true}
         enablePanInteraction={true}
       />
-      <div className="absolute bottom-4 left-4 bg-background/90 backdrop-blur-sm border border-border rounded-lg p-3 text-xs">
-        <p className="font-semibold mb-1">Citation Graph</p>
-        <p className="text-muted-foreground">Arrows show citation relationships</p>
-        <p className="text-muted-foreground">Click nodes to view paper details</p>
-        <p className="text-muted-foreground">Drag nodes to rearrange</p>
+      <div className="absolute bottom-4 left-4 bg-background/90 backdrop-blur-sm border border-border rounded-lg p-3 text-xs space-y-1.5">
+        <p className="font-semibold mb-2">Legend</p>
+        <div className="flex items-center gap-2">
+          <span className="inline-block w-3 h-3 rounded-full bg-[#22c55e]" />
+          <span className="text-muted-foreground">Liked</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="inline-block w-3 h-3 rounded-full bg-[#ef4444]" />
+          <span className="text-muted-foreground">Disliked</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="inline-block w-3 h-3 rounded-full bg-[#3b82f6]" />
+          <span className="text-muted-foreground">Unseen</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="inline-block w-3 h-3 rounded-full bg-[#f59e0b]" />
+          <span className="text-muted-foreground">Bookmarked</span>
+        </div>
+        {filterMode >= 2 && (
+          <div className="flex items-center gap-2">
+            <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#9ca3af] opacity-60" />
+            <span className="text-muted-foreground">
+              {filterMode === 2 ? 'Connecting ref.' : 'External ref.'}
+            </span>
+          </div>
+        )}
+        <div className="flex items-center gap-2">
+          <span className="inline-block w-4 border-t border-muted-foreground" />
+          <span className="text-muted-foreground">Citation link</span>
+        </div>
       </div>
     </div>
   );

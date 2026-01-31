@@ -179,7 +179,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold">We're Glad You Want to Join!</DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">

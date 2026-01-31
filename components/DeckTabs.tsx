@@ -72,6 +72,40 @@ const setTabMode = (tabId: string, mode: string): void => {
   }
 };
 
+// Mode emoji mapping for tab titles
+const getModeEmoji = (mode: string): string => {
+  switch (mode) {
+    case 'new': return '\u{1F552}'; // clock
+    case 'relevant': return '\u{2728}'; // sparkles
+    case 'citations': return '\u{1F4CA}'; // chart
+    case 'related': return '\u{1F517}'; // link
+    case 'references': return '\u{1F4D6}'; // book
+    default: return '';
+  }
+};
+
+// Helper to get/set include-seen preference per deck
+const getIncludeSeen = (tabId: string): boolean => {
+  if (typeof window === 'undefined') return false;
+  try {
+    const data = JSON.parse(localStorage.getItem('deck-include-seen') || '{}');
+    return !!data[tabId];
+  } catch {
+    return false;
+  }
+};
+
+const setIncludeSeen = (tabId: string, include: boolean): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    const data = JSON.parse(localStorage.getItem('deck-include-seen') || '{}');
+    data[tabId] = include;
+    localStorage.setItem('deck-include-seen', JSON.stringify(data));
+  } catch (error) {
+    console.error('Error saving include-seen preference:', error);
+  }
+};
+
 // SortableTab component for drag-drop reordering
 interface SortableTabProps {
   deck: DeckTab;
@@ -168,7 +202,9 @@ function SortableTab({
           ) : (
             <>
               <span className="flex items-center gap-1">
-                <span className="truncate max-w-[150px]">{deck.name}</span>
+                <span className="truncate max-w-[150px]">
+                  {getModeEmoji(getTabMode(deck.id))} {deck.name}
+                </span>
                 {getEntityCount(deck) && (
                   <span className="text-xs opacity-60 font-normal">
                     ({formatCount(getEntityCount(deck)!)})
@@ -232,6 +268,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   // State for new deck creation with sorting preference
   const [pendingTag, setPendingTag] = useState<SearchTag | null>(null);
   const [pendingMode, setPendingMode] = useState<FeedMode>('new');
+  const [includeSeenPapers, setIncludeSeenPapers] = useState(false);
 
   // State for preview results
   const [previewResults, setPreviewResults] = useState<any[]>([]);
@@ -492,7 +529,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   };
 
   // Create deck with pending tag and mode
-  const createDeckWithPendingTag = () => {
+  const createDeckWithPendingTag = async () => {
     if (!pendingTag || !activeDeck?.id) return;
 
     // Convert tag to query string
@@ -509,10 +546,20 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
     const queries = [query];
     const deckName = pendingTag.label;
 
-    // Create deck with the selected mode
-    createDeckFromQueriesWithMode(activeDeck.id)(queries, deckName, pendingMode);
+    // Create deck with the selected mode, and save include-seen preference after deck is created
+    const createFn = createDeckFromQueriesWithMode(activeDeck.id);
+    await createFn(queries, deckName, pendingMode);
+
+    // Save include-seen preference for the newly created deck (find it by name since we just created it)
+    if (includeSeenPapers) {
+      const createdDeck = decks.find(d => d.name === deckName && d.id !== 'new-deck');
+      if (createdDeck) {
+        setIncludeSeen(createdDeck.id, true);
+      }
+    }
 
     // Clear pending state
+    setIncludeSeenPapers(false);
     clearPendingTag();
   };
 
@@ -1079,11 +1126,22 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                          </DropdownMenu>
                        </div>
 
+                       {/* Include seen papers checkbox */}
+                       <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none ml-auto">
+                         <input
+                           type="checkbox"
+                           checked={includeSeenPapers}
+                           onChange={(e) => setIncludeSeenPapers(e.target.checked)}
+                           className="rounded border-gray-300 dark:border-gray-600 w-3.5 h-3.5"
+                         />
+                         Include seen
+                       </label>
+
                        {/* Create deck button */}
                        <Button
                          onClick={createDeckWithPendingTag}
                          size="sm"
-                         className="h-8 gap-2 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white ml-auto"
+                         className="h-8 gap-2 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white"
                        >
                          <Layers className="w-4 h-4" />
                          Create Deck
@@ -1093,11 +1151,22 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                      {/* Preview results - expands to fill remaining space */}
                      <div className="border border-gray-200 dark:border-gray-700 rounded-b-lg bg-white dark:bg-gray-800 flex-1 overflow-y-auto min-h-0">
                        {isLoadingPreview ? (
-                         <div className="flex items-center justify-center py-12">
-                           <div className="flex flex-col items-center gap-3">
-                             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-pink-500"></div>
-                             <span className="text-sm text-gray-500">Loading preview...</span>
-                           </div>
+                         <div className="divide-y divide-gray-100 dark:divide-gray-700">
+                           {[...Array(5)].map((_, i) => (
+                             <div key={i} className="p-3 animate-pulse">
+                               <div className="flex items-start gap-2">
+                                 <div className="h-4 w-4 rounded bg-gray-200 dark:bg-gray-700 flex-shrink-0 mt-0.5" />
+                                 <div className="flex-1 space-y-2">
+                                   <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-[90%]" />
+                                   <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-[60%]" />
+                                   <div className="flex gap-2">
+                                     <div className="h-5 w-16 bg-gray-200 dark:bg-gray-700 rounded-full" />
+                                     <div className="h-5 w-12 bg-gray-200 dark:bg-gray-700 rounded-full" />
+                                   </div>
+                                 </div>
+                               </div>
+                             </div>
+                           ))}
                          </div>
                        ) : previewResults.length > 0 ? (
                          <div className="divide-y divide-gray-100 dark:divide-gray-700">
