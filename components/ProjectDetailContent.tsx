@@ -1397,25 +1397,29 @@ export default function ProjectDetailContent({
   // Left panel with integrated controls (as JSX variable to avoid remounting)
   const leftPanelContent = (
     <div className="h-full flex flex-col">
-      {/* Tab bar */}
-      <div className="flex items-center border-b mb-2">
-        <Button
-          variant={activeTab === "papers" ? "secondary" : "ghost"}
-          size="sm"
-          className="h-8 text-xs gap-1.5 rounded-none border-b-2"
+      {/* Tab bar - Zotero-style tabs */}
+      <div className="flex items-end pl-1 pt-1 border-b">
+        <button
           onClick={() => setActiveTab("papers")}
+          className={`relative px-3 py-1.5 text-xs font-medium border border-b-0 rounded-t transition-colors ${
+            activeTab === "papers"
+              ? "bg-background text-foreground border-border -mb-px z-10"
+              : "bg-muted/40 text-muted-foreground border-transparent hover:bg-muted/60 hover:text-foreground"
+          }`}
         >
           Papers ({papers.length})
-        </Button>
-        <Button
-          variant={activeTab === "notes" ? "secondary" : "ghost"}
-          size="sm"
-          className="h-8 text-xs gap-1.5 rounded-none border-b-2"
+        </button>
+        <button
           onClick={() => setActiveTab("notes")}
+          className={`relative flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-b-0 rounded-t transition-colors ${
+            activeTab === "notes"
+              ? "bg-background text-foreground border-border -mb-px z-10"
+              : "bg-muted/40 text-muted-foreground border-transparent hover:bg-muted/60 hover:text-foreground"
+          }`}
         >
-          <Notebook className="h-3.5 w-3.5" />
+          <Notebook className="h-3 w-3" />
           Notes
-        </Button>
+        </button>
       </div>
 
       {/* Render content based on active tab */}
@@ -1848,15 +1852,15 @@ export default function ProjectDetailContent({
         <>
           {/* Pinned paper tabs */}
           {pinnedPapersNotes && pinnedPapersNotes.length > 0 && (
-            <div className="border-b px-3 py-1.5 flex items-center gap-1 overflow-x-auto bg-muted/10">
+            <div className="border-b pl-1 pt-1 flex items-end gap-0 overflow-hidden">
               {pinnedPapers.map((p) => (
                 <button
                   key={p.id}
                   onClick={() => onSelectPaper?.(p.id)}
-                  className={`group relative flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-all duration-150 animate-in fade-in slide-in-from-left-2 whitespace-nowrap ${
+                  className={`group relative flex items-center gap-1 px-2.5 py-1.5 border border-b-0 rounded-t text-xs font-medium transition-colors whitespace-nowrap ${
                     selectedPaperId === p.id
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      ? "bg-background text-foreground border-border -mb-px z-10"
+                      : "bg-muted/40 text-muted-foreground border-transparent hover:bg-muted/60 hover:text-foreground"
                   }`}
                 >
                   <span className="max-w-[25ch] truncate">{p.title}</span>
@@ -1867,7 +1871,7 @@ export default function ProjectDetailContent({
                         onUnpinPaper(p.id);
                       }}
                       className={`ml-0.5 opacity-0 group-hover:opacity-100 transition-opacity p-0.5 rounded hover:bg-black/10 ${
-                        selectedPaperId === p.id ? "hover:bg-white/20" : ""
+                        selectedPaperId === p.id ? "hover:bg-black/5 dark:hover:bg-white/10" : ""
                       }`}
                     >
                       <X className="h-3 w-3" />
@@ -1880,7 +1884,7 @@ export default function ProjectDetailContent({
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
-                      className="flex items-center gap-1.5 px-2 py-1.5 rounded-md text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-all duration-200 outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      className="flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors outline-none"
                       title="Pin a paper to notes"
                     >
                       <Plus className="h-4 w-4" />

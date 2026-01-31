@@ -4,11 +4,21 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "./ui/button";
 import { useToast } from "./ui/toast";
 import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogAction,
+  AlertDialogCancel,
+} from "./ui/alert-dialog";
+import {
   Loader2,
   Plus,
   Trash2,
   Lock,
-  Eye,
+  BookOpen,
   Pencil,
   Bold,
   Italic,
@@ -27,6 +37,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import MarkdownRenderer from "./MarkdownRenderer";
+import StyledMarkdownEditor from "./StyledMarkdownEditor";
 
 const NOTE_ADJECTIVES = [
   "fabulous", "brilliant", "legendary", "magnificent", "glorious",
@@ -136,35 +147,15 @@ export default function ProjectNotes({
   const [editContent, setEditContent] = useState("");
   const [showPreview, setShowPreview] = useState(false);
   const [isExampleNote, setIsExampleNote] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   const { showToast } = useToast();
-  const [editorIndentMode, setEditorIndentMode] = useState<
-    "none" | "list" | "quote"
-  >("none");
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Detect indent mode based on cursor position
-  const detectIndentMode = useCallback((el: HTMLTextAreaElement) => {
-    const { selectionStart, value } = el;
-    const lineStart = value.lastIndexOf("\n", selectionStart - 1) + 1;
-    const line = value.slice(
-      lineStart,
-      value.indexOf("\n", selectionStart) === -1
-        ? undefined
-        : value.indexOf("\n", selectionStart),
-    );
-    if (/^(>\s*)+/.test(line)) {
-      setEditorIndentMode("quote");
-    } else if (
-      /^\s*[-*]\s/.test(line) ||
-      /^\s*\d+\.\s/.test(line) ||
-      /^\s*- \[[ x]\]\s/.test(line)
-    ) {
-      setEditorIndentMode("list");
-    } else {
-      setEditorIndentMode("none");
-    }
+  // Detect indent mode based on cursor position (used by keyboard handler)
+  const detectIndentMode = useCallback((_el: HTMLTextAreaElement) => {
+    // Styling is now handled by StyledMarkdownEditor
   }, []);
 
   // Obsidian-style key bindings for the markdown editor
@@ -714,11 +705,7 @@ export default function ProjectNotes({
     }
   };
 
-  const deleteNote = async (noteId: string) => {
-    if (!confirm("Delete this note? This cannot be undone.")) {
-      return;
-    }
-
+  const confirmDeleteNote = async (noteId: string) => {
     try {
       setDeleting(noteId);
       const response = await fetch(
@@ -824,7 +811,11 @@ export default function ProjectNotes({
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        deleteNote(note.id);
+                        if (note.content?.trim()) {
+                          setPendingDeleteId(note.id);
+                        } else {
+                          confirmDeleteNote(note.id);
+                        }
                       }}
                       className={`flex-shrink-0 p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity ${
                         selectedNote?.id === note.id
@@ -887,17 +878,17 @@ export default function ProjectNotes({
                 )}
                 <Button
                   size="sm"
-                  variant={showPreview ? "secondary" : "ghost"}
+                  variant={showPreview ? "secondary" : "outline"}
                   onClick={() => setShowPreview(!showPreview)}
-                  className="h-8 text-xs gap-1"
+                  className="h-9 text-sm gap-1.5 px-3"
                 >
                   {showPreview ? (
                     <>
-                      <Pencil className="h-3 w-3" /> Edit
+                      <Pencil className="h-4 w-4" /> Edit
                     </>
                   ) : (
                     <>
-                      <Eye className="h-3 w-3" /> Preview
+                      <BookOpen className="h-4 w-4" /> Preview
                     </>
                   )}
                 </Button>
@@ -1019,7 +1010,7 @@ export default function ProjectNotes({
                   <MarkdownRenderer content={editContent} />
                 </div>
               ) : (
-                <textarea
+                <StyledMarkdownEditor
                   ref={textareaRef}
                   value={editContent}
                   onChange={(e) => {
@@ -1030,13 +1021,6 @@ export default function ProjectNotes({
                   onSelect={(e) => detectIndentMode(e.currentTarget)}
                   onClick={(e) => detectIndentMode(e.currentTarget)}
                   placeholder="Write your notes here... Supports full markdown formatting."
-                  className={`w-full h-full py-4 bg-background border-none resize-none outline-none text-sm transition-all duration-150 ${
-                    editorIndentMode === "list"
-                      ? "pl-8 border-l-2 border-l-primary/30 pr-4"
-                      : editorIndentMode === "quote"
-                        ? "pl-8 border-l-2 border-l-amber-400/40 pr-4"
-                        : "px-4"
-                  }`}
                 />
               )}
             </div>
@@ -1073,6 +1057,37 @@ export default function ProjectNotes({
           </div>
         )}
       </div>
+
+      {/* Delete confirmation dialog */}
+      <AlertDialog
+        open={!!pendingDeleteId}
+        onOpenChange={(open) => { if (!open) setPendingDeleteId(null); }}
+      >
+        <AlertDialogContent className="max-w-sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete note?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete this note. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setPendingDeleteId(null)}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (pendingDeleteId) {
+                  confirmDeleteNote(pendingDeleteId);
+                }
+                setPendingDeleteId(null);
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

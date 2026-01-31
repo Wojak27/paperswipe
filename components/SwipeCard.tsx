@@ -20,6 +20,7 @@ interface SwipeCardProps {
   fontScale?: number;
   loadPdf?: boolean; // If false, skip PDF loading (for background cards)
   onScrollLockChange?: (locked: boolean) => void; // Callback when scroll lock state changes
+  abstractLabel?: string; // Override "Abstract" header text
 }
 
 export default function SwipeCard({
@@ -28,6 +29,7 @@ export default function SwipeCard({
   loadPdf = true,
   fontScale = 1,
   onScrollLockChange,
+  abstractLabel,
 }: SwipeCardProps) {
   // Helper functions for scaling
   const fs = (remSize: number) => `${remSize * fontScale}rem`;
@@ -542,7 +544,7 @@ export default function SwipeCard({
                 <h3
                   className="font-semibold text-muted-foreground flex items-center gap-1 text-sm sm:text-base"
                 >
-                  Abstract
+                  {abstractLabel || "Abstract"}
                 </h3>
                 <label
                   className="flex items-center gap-2 cursor-pointer select-none"
@@ -1301,7 +1303,7 @@ export default function SwipeCard({
                 <h3
                   className="font-semibold text-muted-foreground flex items-center gap-1 text-base"
                 >
-                  Abstract
+                  {abstractLabel || "Abstract"}
                 </h3>
                 <label
                   className="flex items-center gap-2 cursor-pointer select-none"

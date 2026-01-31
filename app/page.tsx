@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState, useRef } from "react";
+import { useState, useRef, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import {
   Flame,
   Bookmark,
@@ -14,6 +15,15 @@ import {
   ChevronDown,
   User,
   Hash,
+  BookOpen,
+  Building,
+  FileText,
+  Search,
+  Quote,
+  Clock,
+  Sparkles,
+  Share2,
+  Layers,
 } from "lucide-react";
 import SwipeCard from "@/components/SwipeCard";
 import SimpleSwipeCard, {
@@ -23,6 +33,58 @@ import AnimatedText from "@/components/AnimatedText";
 import SmartSearchInput, { SmartSearchInputHandle, SearchTag } from "@/components/SmartSearchInput";
 import { DBPaper } from "@/lib/papers";
 import { PDFCacheProvider } from "@/lib/pdfCache";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+type FeedMode = 'new' | 'relevant' | 'citations' | 'references' | 'related';
+
+const getTagIcon = (type: string) => {
+  switch (type) {
+    case 'author': return User;
+    case 'topic': return Hash;
+    case 'source': return BookOpen;
+    case 'institution': return Building;
+    case 'work': return FileText;
+    default: return Search;
+  }
+};
+
+const getTagColor = (type: string) => {
+  switch (type) {
+    case 'author': return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 border-blue-200 dark:border-blue-800';
+    case 'topic': return 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300 border-purple-200 dark:border-purple-800';
+    case 'source': return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
+    case 'institution': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border-amber-200 dark:border-amber-800';
+    case 'work': return 'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300 border-pink-200 dark:border-pink-800';
+    default: return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300 border-gray-200 dark:border-gray-700';
+  }
+};
+
+const getSortingModes = (tagType: string) => {
+  if (tagType === 'work') {
+    return [
+      { value: 'references' as FeedMode, label: 'References', icon: BookOpen, description: 'Papers referenced by this one' },
+      { value: 'citations' as FeedMode, label: 'Citations', icon: Quote, description: 'Papers that cite this one' },
+      { value: 'related' as FeedMode, label: 'Related', icon: Share2, description: 'Similar papers' },
+    ];
+  }
+  if (tagType === 'keyword') {
+    return [
+      { value: 'relevant' as FeedMode, label: 'Relevance', icon: Sparkles, description: 'Most relevant papers' },
+      { value: 'new' as FeedMode, label: 'Newest', icon: Clock, description: 'Latest papers' },
+      { value: 'citations' as FeedMode, label: 'Citations', icon: Quote, description: 'Most cited papers' },
+    ];
+  }
+  return [
+    { value: 'new' as FeedMode, label: 'Newest', icon: Clock, description: 'Latest papers' },
+    { value: 'citations' as FeedMode, label: 'Citations', icon: Quote, description: 'Most cited papers' },
+  ];
+};
 
 const EXAMPLE_TAGS: SearchTag[] = [
   { id: 'C119857082', label: 'Machine Learning', type: 'topic' },
@@ -198,10 +260,132 @@ const DEMO_PAPERS: DBPaper[] = [
 ];
 
 export default function LandingPage() {
+  const router = useRouter();
   const [currentCard, setCurrentCard] = useState(0);
   const [showFinalCTA, setShowFinalCTA] = useState(false);
   const cardRef = useRef<SimpleSwipeCardRef>(null);
   const searchRef = useRef<SmartSearchInputHandle>(null);
+
+  // Deck creation preview state
+  const [pendingTag, setPendingTag] = useState<SearchTag | null>(null);
+  const [pendingMode, setPendingMode] = useState<FeedMode>('new');
+  const [previewResults, setPreviewResults] = useState<any[]>([]);
+  const [isLoadingPreview, setIsLoadingPreview] = useState(false);
+  const [previewTotalCount, setPreviewTotalCount] = useState<number | null>(null);
+
+  const fetchPreviewResults = useCallback(async (tag: SearchTag, mode: FeedMode) => {
+    setIsLoadingPreview(true);
+    setPreviewResults([]);
+    setPreviewTotalCount(null);
+
+    try {
+      let papers: any[] = [];
+      let totalCount: number | null = null;
+      const sortBy = mode === 'new' ? 'date' : mode === 'citations' ? 'citations' : 'relevance';
+
+      if (tag.type === 'work') {
+        let query = `related_to:${tag.id}`;
+        if (mode === 'references') query = `cited_by:${tag.id}`;
+        const response = await fetch('/api/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query, maxResults: 20, sortBy: 'relevance' }),
+        });
+        if (response.ok) {
+          const data = await response.json();
+          papers = data.papers || [];
+          totalCount = data.totalCount || data.count || papers.length;
+        }
+      } else if (tag.type === 'keyword') {
+        const response = await fetch('/api/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: tag.label, maxResults: 20, sortBy }),
+        });
+        if (response.ok) {
+          const data = await response.json();
+          papers = data.papers || [];
+          totalCount = data.totalCount || data.count || papers.length;
+        }
+      } else {
+        if (mode === 'new') {
+          const prefixMap: Record<string, string> = { author: 'author', topic: 'topic', source: 'source', institution: 'institution' };
+          const prefix = prefixMap[tag.type];
+          if (prefix) {
+            const response = await fetch('/api/search', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ query: `${prefix}:${tag.id}`, maxResults: 20, sortBy: 'date' }),
+            });
+            if (response.ok) {
+              const data = await response.json();
+              papers = data.papers || [];
+              totalCount = data.totalCount || data.count || papers.length;
+            }
+          }
+        } else {
+          const response = await fetch(`/api/entities/${tag.type}/${tag.id}/works?per_page=20`);
+          if (response.ok) {
+            const data = await response.json();
+            papers = data.works || [];
+            totalCount = data.meta?.count || papers.length;
+          }
+        }
+      }
+
+      if (totalCount === null || totalCount === papers.length) {
+        totalCount = tag.worksCount || papers.length;
+      }
+
+      setPreviewResults(papers);
+      setPreviewTotalCount(totalCount);
+    } catch (error) {
+      console.error('Error fetching preview:', error);
+      setPreviewResults([]);
+      setPreviewTotalCount(null);
+    } finally {
+      setIsLoadingPreview(false);
+    }
+  }, []);
+
+  const handleTagSelect = useCallback((tags: SearchTag[]) => {
+    if (tags.length > 0) {
+      const tag = tags[0];
+      setPendingTag(tag);
+      const defaultMode = tag.type === 'work' ? 'related' : tag.type === 'keyword' ? 'relevant' : 'citations';
+      setPendingMode(defaultMode);
+      fetchPreviewResults(tag, defaultMode);
+    }
+  }, [fetchPreviewResults]);
+
+  const handleModeChange = useCallback((newMode: FeedMode) => {
+    setPendingMode(newMode);
+    if (pendingTag) {
+      fetchPreviewResults(pendingTag, newMode);
+    }
+  }, [pendingTag, fetchPreviewResults]);
+
+  const clearPendingTag = useCallback(() => {
+    setPendingTag(null);
+    setPendingMode('new');
+    setPreviewResults([]);
+    setIsLoadingPreview(false);
+    setPreviewTotalCount(null);
+  }, []);
+
+  const handleCreateDeck = useCallback(() => {
+    if (!pendingTag) return;
+    let query: string;
+    switch (pendingTag.type) {
+      case 'author': query = `author:${pendingTag.id}`; break;
+      case 'topic': query = `topic:${pendingTag.id}`; break;
+      case 'source': query = `source:${pendingTag.id}`; break;
+      case 'institution': query = `institution:${pendingTag.id}`; break;
+      case 'work': query = `related_to:${pendingTag.id}`; break;
+      default: query = pendingTag.label;
+    }
+    router.push(`/deck?q=${encodeURIComponent(query)}&name=${encodeURIComponent(pendingTag.label)}&mode=${pendingMode}`);
+  }, [pendingTag, pendingMode, router]);
 
   const handleSkip = () => {
     cardRef.current?.swipeLeft();
@@ -232,19 +416,14 @@ export default function LandingPage() {
         </div>
 
         <div className="mx-auto px-4 py-12 max-w-screen-xl">
-          <div className="grid gap-12 items-center">
+          <div className="grid gap-10 items-center">
             {/* Left: Text content */}
-            <div className="text-center lg:text-left space-y-6">
-              {/* <div className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-100 to-fuchsia-100 rounded-full text-sm font-medium text-slate-800">
-                <Sparkles className="h-4 w-4" />
-                AI-Powered Research Discovery
-              </div> */}
-
+            <div className="text-center lg:text-left space-y-5">
               <h1 className="text-4xl sm:text-6xl font-bold tracking-tight leading-tight text-center">
-                Discover research papers
+                Make your research
                 <br />
                 <AnimatedText
-                  words={["10x faster", "effortlessly", "intelligently"]}
+                  words={["10x faster", "effortless", "smarter"]}
                   className="bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-rose-500 bg-clip-text text-transparent"
                   typingSpeed={80}
                   deletingSpeed={40}
@@ -252,37 +431,225 @@ export default function LandingPage() {
                 />
               </h1>
 
-              <p className="text-lg text-muted-foreground max-w-xl m-auto">
-                Swipe through research papers like you swipe through social
-                media. Save what interests you, skip what doesn't. AI-powered
-                recommendations help you find breakthrough research in your
-                field.
+              <p className="text-lg text-muted-foreground max-w-xl m-auto text-justify">
+                Swipe through new papers in seconds. Curate your daily reading
+                with Today&apos;s Hot. Organize deep dives into projects with
+                annotations, notes, and PDF uploads — all in one place.
               </p>
 
-              <div className="pt-4 max-w-xl mx-auto">
-                <SmartSearchInput ref={searchRef} variant="hero" />
-                
-                {/* Example Tags */}
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm text-muted-foreground">
-                    <span className="text-xs font-semibold uppercase tracking-wide opacity-70">Try:</span>
-                    {EXAMPLE_TAGS.map(tag => (
+              <div className="pt-3 max-w-2xl mx-auto">
+                {/* Search or Preview */}
+                {!pendingTag ? (
+                  <>
+                    <SmartSearchInput ref={searchRef} variant="hero" singleSelectMode={true} onSearch={handleTagSelect} />
+
+                    {/* Example Tags */}
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm text-muted-foreground">
+                        <span className="text-xs font-semibold uppercase tracking-wide opacity-70">Try:</span>
+                        {EXAMPLE_TAGS.map(tag => (
+                            <button
+                                key={tag.id}
+                                onClick={() => searchRef.current?.setInput(tag.label)}
+                                className={`
+                                    flex items-center gap-1 px-2.5 py-1 rounded-full border transition-all duration-200
+                                    hover:-translate-y-0.5 hover:shadow-sm
+                                    ${tag.type === 'author'
+                                        ? 'bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900'
+                                        : 'bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400 border-purple-100 dark:border-purple-800 hover:bg-purple-100 dark:hover:bg-purple-900'
+                                    }
+                                `}
+                            >
+                                {tag.type === 'author' ? <User className="w-3 h-3" /> : <Hash className="w-3 h-3" />}
+                                {tag.label}
+                            </button>
+                        ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+                    {/* Header with tag, sorting, and create button */}
+                    <div className="flex flex-wrap items-center gap-3 p-3 bg-gray-50 dark:bg-gray-900/50 border-b border-gray-200 dark:border-gray-700">
+                      {/* Tag badge */}
+                      <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border ${getTagColor(pendingTag.type)}`}>
+                        {(() => {
+                          const TagIcon = getTagIcon(pendingTag.type);
+                          return <TagIcon className="w-4 h-4" />;
+                        })()}
+                        <span className="truncate max-w-[200px]">{pendingTag.label}</span>
                         <button
-                            key={tag.id}
-                            onClick={() => searchRef.current?.addTag(tag)}
-                            className={`
-                                flex items-center gap-1 px-2.5 py-1 rounded-full border transition-all duration-200
-                                hover:-translate-y-0.5 hover:shadow-sm
-                                ${tag.type === 'author'
-                                    ? 'bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900'
-                                    : 'bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400 border-purple-100 dark:border-purple-800 hover:bg-purple-100 dark:hover:bg-purple-900'
-                                }
-                            `}
+                          onClick={clearPendingTag}
+                          className="hover:bg-black/10 dark:hover:bg-white/10 rounded-full p-0.5 transition-colors"
                         >
-                            {tag.type === 'author' ? <User className="w-3 h-3" /> : <Hash className="w-3 h-3" />}
-                            {tag.label}
+                          <X className="w-3 h-3" />
                         </button>
-                    ))}
-                </div>
+                      </div>
+
+                      {/* Total count */}
+                      {previewTotalCount !== null && (
+                        <span className="text-xs text-gray-500 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded-full">
+                          {previewTotalCount >= 1000000
+                            ? `${(previewTotalCount / 1000000).toFixed(1)}M papers`
+                            : previewTotalCount >= 1000
+                            ? `${(previewTotalCount / 1000).toFixed(1)}K papers`
+                            : `${previewTotalCount} papers`}
+                        </span>
+                      )}
+
+                      {/* Sort dropdown */}
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-gray-500">Sort by:</span>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-8 gap-2 bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"
+                            >
+                              {(() => {
+                                const modes = getSortingModes(pendingTag.type);
+                                const currentModeConfig = modes.find(m => m.value === pendingMode) || modes[0];
+                                const ModeIcon = currentModeConfig.icon;
+                                return (
+                                  <>
+                                    <ModeIcon className="h-3.5 w-3.5 text-primary" />
+                                    <span className="font-medium text-xs">{currentModeConfig.label}</span>
+                                  </>
+                                );
+                              })()}
+                              <ChevronDown className="h-3 w-3 opacity-50" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="w-[200px]">
+                            {getSortingModes(pendingTag.type).map((modeConfig) => {
+                              const Icon = modeConfig.icon;
+                              return (
+                                <DropdownMenuItem
+                                  key={modeConfig.value}
+                                  onClick={() => handleModeChange(modeConfig.value)}
+                                  className="flex items-center gap-2 py-2 cursor-pointer"
+                                >
+                                  <Icon className={`h-4 w-4 ${pendingMode === modeConfig.value ? "text-primary" : "text-muted-foreground"}`} />
+                                  <div className="flex flex-col">
+                                    <span className={`text-sm ${pendingMode === modeConfig.value ? "font-semibold" : ""}`}>
+                                      {modeConfig.label}
+                                    </span>
+                                    <span className="text-[10px] text-muted-foreground">
+                                      {modeConfig.description}
+                                    </span>
+                                  </div>
+                                  {pendingMode === modeConfig.value && (
+                                    <span className="h-1.5 w-1.5 rounded-full bg-primary ml-auto" />
+                                  )}
+                                </DropdownMenuItem>
+                              );
+                            })}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+
+                      {/* Create Deck button */}
+                      <Button
+                        onClick={handleCreateDeck}
+                        size="sm"
+                        className="h-8 gap-2 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white ml-auto"
+                      >
+                        <Layers className="w-4 h-4" />
+                        Create Deck
+                      </Button>
+                    </div>
+
+                    {/* Preview results */}
+                    <div className="max-h-[300px] overflow-y-auto">
+                      {isLoadingPreview ? (
+                        <div className="divide-y divide-gray-100 dark:divide-gray-700">
+                          {[...Array(5)].map((_, i) => (
+                            <div key={i} className="p-3 animate-pulse">
+                              <div className="flex items-start gap-2">
+                                <div className="h-4 w-4 rounded bg-gray-200 dark:bg-gray-700 flex-shrink-0 mt-0.5" />
+                                <div className="flex-1 space-y-2">
+                                  <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-[90%]" />
+                                  <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-[60%]" />
+                                  <div className="flex gap-2">
+                                    <div className="h-5 w-16 bg-gray-200 dark:bg-gray-700 rounded-full" />
+                                    <div className="h-5 w-12 bg-gray-200 dark:bg-gray-700 rounded-full" />
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : previewResults.length > 0 ? (
+                        <div className="divide-y divide-gray-100 dark:divide-gray-700">
+                          {previewResults.map((paper, index) => {
+                            const sourceName = paper.primary_location?.source?.display_name
+                              || paper.primary_location?.raw_source_name
+                              || paper.locations?.find((loc: any) => loc.source?.display_name || loc.raw_source_name)?.source?.display_name
+                              || paper.locations?.find((loc: any) => loc.raw_source_name)?.raw_source_name;
+                            let sourceColor = 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300';
+                            if (sourceName) {
+                              const lower = sourceName.toLowerCase();
+                              if (lower.includes('arxiv')) sourceColor = 'bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300';
+                              else if (lower.includes('biorxiv')) sourceColor = 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300';
+                              else if (lower.includes('medrxiv')) sourceColor = 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300';
+                              else if (lower.includes('nature')) sourceColor = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300';
+                              else if (lower.includes('science')) sourceColor = 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300';
+                              else if (lower.includes('ieee') || lower.includes('cvpr') || lower.includes('iccv') || lower.includes('eccv') || lower.includes('icml') || lower.includes('neurips') || lower.includes('nips') || lower.includes('iclr') || lower.includes('aaai') || lower.includes('acl')) sourceColor = 'bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300';
+                              else if (lower.includes('plos')) sourceColor = 'bg-teal-100 text-teal-700 dark:bg-teal-900/50 dark:text-teal-300';
+                              else if (lower.includes('cell')) sourceColor = 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/50 dark:text-cyan-300';
+                              else if (lower.includes('lancet') || lower.includes('bmj') || lower.includes('jama')) sourceColor = 'bg-pink-100 text-pink-700 dark:bg-pink-900/50 dark:text-pink-300';
+                            }
+                            const citationCount = paper.citedByCount || paper.cited_by_count;
+                            return (
+                              <div
+                                key={paper.id || index}
+                                className="p-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                              >
+                                <h4 className="text-sm font-medium text-gray-900 dark:text-gray-100 line-clamp-2 mb-1">
+                                  {paper.title}
+                                </h4>
+                                {sourceName && (
+                                  <div className={`inline-block px-2.5 py-0.5 mb-1.5 rounded-full text-[11px] font-medium truncate max-w-full ${sourceColor}`} title={sourceName}>
+                                    {sourceName}
+                                  </div>
+                                )}
+                                <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+                                  {paper.authorships?.length > 0 ? (
+                                    <span className="truncate max-w-[200px]">
+                                      {paper.authorships.slice(0, 2).map((a: any) => a.author?.display_name || a.display_name).join(', ')}
+                                      {paper.authorships.length > 2 && ` +${paper.authorships.length - 2}`}
+                                    </span>
+                                  ) : paper.authors?.length > 0 && (
+                                    <span className="truncate max-w-[200px]">
+                                      {paper.authors.slice(0, 2).map((a: any) => a.name || a.display_name).join(', ')}
+                                      {paper.authors.length > 2 && ` +${paper.authors.length - 2}`}
+                                    </span>
+                                  )}
+                                  {(paper.publicationYear || paper.publication_year) && (
+                                    <span className="flex-shrink-0">
+                                      {paper.publicationYear || paper.publication_year}
+                                    </span>
+                                  )}
+                                  {citationCount > 0 && (
+                                    <span className="flex-shrink-0 flex items-center gap-1">
+                                      <Quote className="w-3 h-3" />
+                                      {citationCount >= 1000
+                                        ? `${(citationCount / 1000).toFixed(1).replace(/\.0$/, '')}k`
+                                        : citationCount}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-center py-12">
+                          <span className="text-sm text-gray-500">No papers found</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* See How It Works CTA */}
@@ -348,6 +715,7 @@ export default function LandingPage() {
                             paper={DEMO_PAPERS[index]}
                             onDetail={() => {}}
                             fontScale={0.85}
+                            abstractLabel={index === 0 ? "Abstract*" : undefined}
                           />
                         </SimpleSwipeCard>
                       </div>
@@ -372,7 +740,9 @@ export default function LandingPage() {
                 </div>
               </PDFCacheProvider>
 
-              <div className="relative mt-4">
+              <div className="relative mt-4 mb-8">
+                {/* Abstract disclaimer */}
+                <p className="text-xs text-muted-foreground text-center mb-2 italic">*Not real abstract</p>
                 {/* Manual swipe controls - matching /deck style */}
                 <div className="sticky bottom-2 right-0 z-30 px-4 max-w-2xl m-auto">
                   <div className="bg-background/95 backdrop-blur-sm border-2 border-border rounded-2xl">
@@ -420,7 +790,7 @@ export default function LandingPage() {
       </section>
 
       {/* Features */}
-      <section className="py-20 bg-background">
+      <section className="pt-56 pb-20 bg-background">
         <div className="container mx-auto px-4">
           <div className="text-center mb-12">
             <h2 className="text-3xl sm:text-4xl font-bold mb-4">
@@ -582,7 +952,11 @@ export default function LandingPage() {
             the latest research in their fields.
           </p>
           <div className="max-w-3xl mx-auto">
-            <SmartSearchInput variant="hero" />
+            <SmartSearchInput variant="hero" singleSelectMode={true} onSearch={(tags) => {
+              handleTagSelect(tags);
+              // Scroll to top to show the preview
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }} />
           </div>
           <p className="mt-6 text-sm text-white/80">
             No credit card required • Free forever tier
@@ -689,7 +1063,7 @@ function StepCard({
           <img
             src={`/how${number}.png`}
             alt={`Step ${number}`}
-            className="w-full h-full object-contain"
+            className="w-full h-full object-contain dark:brightness-0 dark:invert"
           />
         </div>
         <h3 className="text-xl font-bold mb-2">{title}</h3>

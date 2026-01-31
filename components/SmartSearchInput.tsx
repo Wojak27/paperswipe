@@ -24,6 +24,7 @@ type Suggestion = {
 export interface SmartSearchInputHandle {
     addTag: (tag: SearchTag) => void;
     focus: () => void;
+    setInput: (value: string) => void;
 }
 
 interface SmartSearchInputProps {
@@ -63,7 +64,12 @@ const SmartSearchInput = forwardRef<SmartSearchInputHandle, SmartSearchInputProp
     },
     focus: () => {
         inputRef.current?.focus();
-    }
+    },
+    setInput: (value: string) => {
+        setInputValue(value);
+        setShowSuggestions(true);
+        inputRef.current?.focus();
+    },
   }));
 
   // Debounce input for API calls
