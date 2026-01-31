@@ -1385,7 +1385,11 @@ export default function ProjectDetailContent({
     (id: string) => handleTogglePin(id),
     [handleTogglePin],
   );
-  const allPapers = papers.map((p) => ({ id: p.id, title: p.title }));
+  const allPapers = papers.map((p) => ({
+    id: p.id,
+    title: p.title,
+    authorships: p.authorships,
+  }));
 
   // Left panel with integrated controls (as JSX variable to avoid remounting)
   const leftPanelContent = (
