@@ -77,6 +77,14 @@ body {
   overflow-x: hidden;
 }
 
+/* Smooth theme transition — applied via class to avoid conflicting with Tailwind transitions */
+html.theme-transition,
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition: background-color 0.3s ease-in, border-color 0.3s ease-in, color 0.15s ease-in, fill 0.3s ease-in, stroke 0.3s ease-in !important;
+}
+
 @supports (padding: env(safe-area-inset-bottom)) {
   .safe-area-inset-bottom {
     padding-bottom: env(safe-area-inset-bottom);
@@ -235,6 +243,12 @@ input::placeholder {
     --gradient-angle: 360deg;
   }
 }
+
+/* PDF dark mode: invert SwipeCard/PdfViewer canvases so white pages become dark */
+.dark canvas.pdf-canvas {
+  filter: invert(0.88) hue-rotate(180deg);
+}
+/* Note: AnnotatedPdfViewer dark mode is handled by react-pdf-highlighter-plus theme prop */
 
 /* Hide footer on project detail pages */
 body:has(.project-detail-page) footer {

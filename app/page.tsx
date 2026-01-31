@@ -222,7 +222,7 @@ export default function LandingPage() {
   };
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
+    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-background dark:to-background">
       {/* Hero with Interactive Demo */}
       <section className="relative overflow-visible min-h-[90vh] flex items-center">
         {/* Background decoration */}
@@ -252,7 +252,7 @@ export default function LandingPage() {
                 />
               </h1>
 
-              <p className="text-lg text-slate-600 max-w-xl m-auto">
+              <p className="text-lg text-muted-foreground max-w-xl m-auto">
                 Swipe through research papers like you swipe through social
                 media. Save what interests you, skip what doesn't. AI-powered
                 recommendations help you find breakthrough research in your
@@ -263,7 +263,7 @@ export default function LandingPage() {
                 <SmartSearchInput ref={searchRef} variant="hero" />
                 
                 {/* Example Tags */}
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm text-slate-500">
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm text-muted-foreground">
                     <span className="text-xs font-semibold uppercase tracking-wide opacity-70">Try:</span>
                     {EXAMPLE_TAGS.map(tag => (
                         <button
@@ -272,9 +272,9 @@ export default function LandingPage() {
                             className={`
                                 flex items-center gap-1 px-2.5 py-1 rounded-full border transition-all duration-200
                                 hover:-translate-y-0.5 hover:shadow-sm
-                                ${tag.type === 'author' 
-                                    ? 'bg-blue-50 text-blue-600 border-blue-100 hover:bg-blue-100' 
-                                    : 'bg-purple-50 text-purple-600 border-purple-100 hover:bg-purple-100'
+                                ${tag.type === 'author'
+                                    ? 'bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900'
+                                    : 'bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400 border-purple-100 dark:border-purple-800 hover:bg-purple-100 dark:hover:bg-purple-900'
                                 }
                             `}
                         >
@@ -295,7 +295,7 @@ export default function LandingPage() {
                       block: "center",
                     });
                   }}
-                  className="group inline-flex items-center gap-2 px-6 py-3 bg-white border-2 border-slate-200 rounded-xl text-slate-700 font-semibold hover:border-indigo-400 hover:text-indigo-600 hover:shadow-lg transition-all"
+                  className="group inline-flex items-center gap-2 px-6 py-3 bg-background border-2 border-border rounded-xl text-foreground font-semibold hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:shadow-lg transition-all"
                 >
                   See how it works
                   <ChevronDown className="h-5 w-5 group-hover:translate-y-1 transition-transform animate-bounce" />
@@ -361,7 +361,7 @@ export default function LandingPage() {
                       </span>
                       <Link
                         href="/try"
-                        className="group inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-6 py-3 text-white font-semibold shadow-lg hover:shadow-xl hover:scale-105 transition-all pointer-events-auto"
+                        className="group inline-flex items-center gap-2 rounded-2xl bg-slate-900 dark:bg-white px-6 py-3 text-white dark:text-slate-900 font-semibold shadow-lg hover:shadow-xl hover:scale-105 transition-all pointer-events-auto"
                       >
                         <Flame className="h-5 w-5" />
                         Show me the NEWEST papers!
@@ -375,12 +375,12 @@ export default function LandingPage() {
               <div className="relative mt-4">
                 {/* Manual swipe controls - matching /deck style */}
                 <div className="sticky bottom-2 right-0 z-30 px-4 max-w-2xl m-auto">
-                  <div className="bg-white/95 backdrop-blur-sm border-2 border-slate-200 rounded-2xl">
+                  <div className="bg-background/95 backdrop-blur-sm border-2 border-border rounded-2xl">
                     <div className="flex items-stretch justify-center gap-3">
                       {/* Skip Button */}
                       <button
                         onClick={handleSkip}
-                        className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] border-2 border-slate-300 hover:bg-red-50 hover:border-red-500 hover:text-red-500 transition-all rounded-xl bg-white"
+                        className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] border-2 border-border hover:bg-red-50 dark:hover:bg-red-950 hover:border-red-500 hover:text-red-500 transition-all rounded-xl bg-background"
                         aria-label="Skip paper"
                       >
                         <X className="h-8 w-8 transition-transform group-hover:rotate-90 group-hover:scale-110 group-active:scale-90 group-active:rotate-180" />
@@ -394,7 +394,7 @@ export default function LandingPage() {
                       {/* Interested Button */}
                       <button
                         onClick={handleHot}
-                        className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
+                        className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 dark:from-pink-600 dark:to-rose-600 dark:hover:from-pink-700 dark:hover:to-rose-700 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
                         aria-label="Interested in paper"
                       >
                         <Image
@@ -420,13 +420,13 @@ export default function LandingPage() {
       </section>
 
       {/* Features */}
-      <section className="py-20 bg-white">
+      <section className="py-20 bg-background">
         <div className="container mx-auto px-4">
           <div className="text-center mb-12">
             <h2 className="text-3xl sm:text-4xl font-bold mb-4">
               Stay ahead in your research field
             </h2>
-            <p className="text-lg text-slate-600 max-w-2xl mx-auto">
+            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
               Fast, intelligent, and designed for how researchers actually work
             </p>
           </div>
@@ -465,13 +465,13 @@ export default function LandingPage() {
       </section>
 
       {/* How it works */}
-      <section className="py-20 bg-gradient-to-b from-white to-slate-50">
+      <section className="py-20 bg-gradient-to-b from-background to-slate-50 dark:to-secondary">
         <div className="container mx-auto px-4">
           <div className="text-center mb-12">
             <h2 className="text-3xl sm:text-4xl font-bold mb-4">
               How It Works
             </h2>
-            <p className="text-lg text-slate-600 max-w-2xl mx-auto">
+            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
               Inspired by &quot;How to Read a Paper&quot; — a proven 3-pass
               approach to efficient research
             </p>
@@ -498,29 +498,29 @@ export default function LandingPage() {
       </section>
 
       {/* Pricing Section */}
-      <section id="pricing" className="py-20 bg-white">
+      <section id="pricing" className="py-20 bg-background">
         <div className="container mx-auto px-4">
           <div className="text-center mb-12">
-            <div className="inline-block px-4 py-2 bg-gradient-to-r from-purple-100 to-pink-100 rounded-full text-purple-700 text-sm font-semibold mb-4">
+            <div className="inline-block px-4 py-2 bg-gradient-to-r from-purple-100 to-pink-100 dark:from-purple-900 dark:to-pink-900 rounded-full text-purple-700 dark:text-purple-300 text-sm font-semibold mb-4">
               🎉 Alpha Launch Special
             </div>
             <h2 className="text-3xl sm:text-4xl font-bold mb-4">
               Get Lifetime Access for €29
             </h2>
-            <p className="text-lg text-slate-600 max-w-2xl mx-auto">
+            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
               Start free forever. Upgrade to Alpha Lifetime for unlimited saves
               and AI features.
             </p>
           </div>
 
           <div className="max-w-4xl mx-auto">
-            <div className="rounded-3xl border-2 border-slate-200 bg-gradient-to-br from-slate-50 to-white p-8 md:p-12 shadow-xl">
+            <div className="rounded-3xl border-2 border-border bg-gradient-to-br from-slate-50 to-white dark:from-secondary dark:to-background p-8 md:p-12 shadow-xl">
               <div className="grid md:grid-cols-2 gap-8 items-center">
                 <div>
                   <h3 className="text-3xl font-bold mb-4">
                     Start free, upgrade when ready
                   </h3>
-                  <ul className="space-y-3 text-slate-700">
+                  <ul className="space-y-3 text-muted-foreground">
                     <li className="flex items-start gap-3">
                       <CheckCircle className="h-5 w-5 text-green-500 flex-shrink-0 mt-0.5" />
                       <span>
@@ -559,7 +559,7 @@ export default function LandingPage() {
                     </p>
                     <Link
                       href="/pricing"
-                      className="inline-block w-full px-6 py-3 bg-white text-purple-600 font-semibold rounded-xl hover:bg-purple-50 transition-colors"
+                      className="inline-block w-full px-6 py-3 bg-white text-purple-600 font-semibold rounded-xl hover:bg-purple-50 dark:hover:bg-purple-100 transition-colors"
                     >
                       Grab Lifetime Access
                     </Link>
@@ -591,45 +591,45 @@ export default function LandingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-white">
+      <footer className="border-t border-border bg-background">
         <div className="container mx-auto px-4 py-8">
           <div className="flex flex-col items-center gap-6">
             {/* Links */}
             <div className="flex flex-wrap items-center justify-center gap-6 text-sm">
               <Link
                 href="/faq"
-                className="text-slate-600 hover:text-slate-900 transition-colors"
+                className="text-muted-foreground hover:text-foreground transition-colors"
               >
                 FAQ
               </Link>
               <Link
                 href="/privacy"
-                className="text-slate-600 hover:text-slate-900 transition-colors"
+                className="text-muted-foreground hover:text-foreground transition-colors"
               >
                 Privacy Policy
               </Link>
               <Link
                 href="/terms"
-                className="text-slate-600 hover:text-slate-900 transition-colors"
+                className="text-muted-foreground hover:text-foreground transition-colors"
               >
                 Terms of Service
               </Link>
               <Link
                 href="/sitemap.xml"
-                className="text-slate-600 hover:text-slate-900 transition-colors"
+                className="text-muted-foreground hover:text-foreground transition-colors"
               >
                 Sitemap
               </Link>
               <a
                 href="mailto:support@paperswipe.com"
-                className="text-slate-600 hover:text-slate-900 transition-colors"
+                className="text-muted-foreground hover:text-foreground transition-colors"
               >
                 Contact
               </a>
             </div>
 
             {/* Copyright and disclaimer */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 text-sm text-slate-600 text-center">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 text-sm text-muted-foreground text-center">
               <p>
                 © {new Date().getFullYear()} PaperSwipe • Fast research triage
               </p>
@@ -658,7 +658,7 @@ function FeatureCard({
   gradient: string;
 }) {
   return (
-    <div className="group relative rounded-2xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-xl transition-all">
+    <div className="group relative rounded-2xl border border-border bg-card p-6 shadow-sm hover:shadow-xl transition-all">
       <div
         className={`absolute inset-0 rounded-2xl bg-gradient-to-br ${gradient} opacity-0 group-hover:opacity-5 transition-opacity`}
       />
@@ -668,7 +668,7 @@ function FeatureCard({
         {icon}
       </div>
       <h3 className="text-lg font-bold mb-2">{title}</h3>
-      <p className="text-sm text-slate-600">{children}</p>
+      <p className="text-sm text-muted-foreground">{children}</p>
     </div>
   );
 }
@@ -693,7 +693,7 @@ function StepCard({
           />
         </div>
         <h3 className="text-xl font-bold mb-2">{title}</h3>
-        <p className="text-slate-600">{description}</p>
+        <p className="text-muted-foreground">{description}</p>
       </div>
     </div>
   );

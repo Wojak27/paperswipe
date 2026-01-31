@@ -11,6 +11,7 @@ import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { OrganizationJsonLd, WebApplicationJsonLd, FAQPageJsonLd } from "@/components/JsonLd";
 import MicrosoftClarity from "@/components/MicrosoftClarity";
+import { ThemeProvider } from "@/components/ThemeProvider";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -109,13 +110,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <OrganizationJsonLd />
         <WebApplicationJsonLd />
         <FAQPageJsonLd />
       </head>
       <body className={inter.className}>
+        <ThemeProvider>
         <AuthProvider>
           <ToastProvider>
             <Header />
@@ -127,6 +129,7 @@ export default function RootLayout({
             <CookieConsent />
           </ToastProvider>
         </AuthProvider>
+        </ThemeProvider>
         <Analytics />
         <SpeedInsights />
         <MicrosoftClarity />

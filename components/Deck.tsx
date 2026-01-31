@@ -761,7 +761,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
                         }`}
                       ></div>
                       <div
-                        className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${
+                        className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white dark:bg-slate-200 rounded-full shadow-sm transition-transform ${
                           autoLoadPdf ? 'translate-x-4' : 'translate-x-0'
                         }`}
                       ></div>
@@ -930,7 +930,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
                 {/* Interested Button */}
                 <Button
                   variant="default"
-                  className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
+                  className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 dark:from-pink-600 dark:to-rose-600 dark:hover:from-pink-700 dark:hover:to-rose-700 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
                   onClick={handleHot}
                   disabled={!canInteract}
                 >

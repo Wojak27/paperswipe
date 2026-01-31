@@ -775,7 +775,7 @@ export default function SwipeCard({
                 )}
                 <canvas
                   ref={mobileCanvasRef}
-                  className={`${pdfLoading ? "hidden" : "block animate-fadeIn"}`}
+                  className={`pdf-canvas ${pdfLoading ? "hidden" : "block animate-fadeIn"}`}
                   style={{
                     width: "100%",
                     height: "100%",
@@ -786,9 +786,9 @@ export default function SwipeCard({
                 {/* Expand Button - Top Right */}
                 <button
                   onClick={handleExpandPDF}
-                  className="absolute top-2 right-2 flex items-center justify-center w-9 h-9 rounded-full bg-white/90 hover:bg-white backdrop-blur-sm transition-all shadow-lg"
+                  className="absolute top-2 right-2 flex items-center justify-center w-9 h-9 rounded-full bg-white/90 dark:bg-black/70 hover:bg-white dark:hover:bg-black/90 backdrop-blur-sm transition-all shadow-lg"
                 >
-                  <Maximize2 className="h-4 w-4 text-gray-900" />
+                  <Maximize2 className="h-4 w-4 text-gray-900 dark:text-gray-100" />
                 </button>
 
                 {/* Pagination Controls - Mobile */}
@@ -798,9 +798,9 @@ export default function SwipeCard({
                     {currentPage > 1 && (
                       <button
                         onClick={handlePrevPage}
-                        className="absolute left-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-7 h-7 rounded-full bg-white/90 hover:bg-white backdrop-blur-sm transition-all shadow-lg"
+                        className="absolute left-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-7 h-7 rounded-full bg-white/90 dark:bg-black/70 hover:bg-white dark:hover:bg-black/90 backdrop-blur-sm transition-all shadow-lg"
                       >
-                        <ChevronLeft className="h-4 w-4 text-gray-900" />
+                        <ChevronLeft className="h-4 w-4 text-gray-900 dark:text-gray-100" />
                       </button>
                     )}
 
@@ -808,16 +808,16 @@ export default function SwipeCard({
                     {currentPage < totalPages && (
                       <button
                         onClick={handleNextPage}
-                        className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-7 h-7 rounded-full bg-white/90 hover:bg-white backdrop-blur-sm transition-all shadow-lg"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-7 h-7 rounded-full bg-white/90 dark:bg-black/70 hover:bg-white dark:hover:bg-black/90 backdrop-blur-sm transition-all shadow-lg"
                       >
-                        <ChevronRight className="h-4 w-4 text-gray-900" />
+                        <ChevronRight className="h-4 w-4 text-gray-900 dark:text-gray-100" />
                       </button>
                     )}
 
                     {/* Page Counter */}
                     <div className="absolute bottom-1 left-1/2 -translate-x-1/2">
                       <div className="bg-white/90 backdrop-blur-sm rounded-full px-2 py-0.5 shadow-lg">
-                        <span className="text-xs font-medium text-gray-900">
+                        <span className="text-xs font-medium text-gray-900 dark:text-gray-100">
                           {currentPage} / {totalPages}
                         </span>
                       </div>
@@ -1101,7 +1101,7 @@ export default function SwipeCard({
                 )}
                 <canvas
                   ref={canvasRef}
-                  className={`${pdfLoading ? "hidden" : "block animate-fadeIn"}`}
+                  className={`pdf-canvas ${pdfLoading ? "hidden" : "block animate-fadeIn"}`}
                   style={{
                     width: "100%",
                     height: "100%",
@@ -1112,9 +1112,9 @@ export default function SwipeCard({
                 {/* Expand Button - Top Right */}
                 <button
                   onClick={handleExpandPDF}
-                  className="absolute top-2 right-2 flex items-center justify-center w-8 h-8 rounded-full bg-white/90 hover:bg-white backdrop-blur-sm transition-all shadow-lg"
+                  className="absolute top-2 right-2 flex items-center justify-center w-8 h-8 rounded-full bg-white/90 dark:bg-black/70 hover:bg-white dark:hover:bg-black/90 backdrop-blur-sm transition-all shadow-lg"
                 >
-                  <Maximize2 className="h-4 w-4 text-gray-900" />
+                  <Maximize2 className="h-4 w-4 text-gray-900 dark:text-gray-100" />
                 </button>
 
                 {/* Pagination Controls - Desktop */}
@@ -1124,9 +1124,9 @@ export default function SwipeCard({
                     {currentPage > 1 && (
                       <button
                         onClick={handlePrevPage}
-                        className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center justify-center w-8 h-8 rounded-full bg-white/90 hover:bg-white backdrop-blur-sm transition-all shadow-lg"
+                        className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center justify-center w-8 h-8 rounded-full bg-white/90 dark:bg-black/70 hover:bg-white dark:hover:bg-black/90 backdrop-blur-sm transition-all shadow-lg"
                       >
-                        <ChevronLeft className="h-4 w-4 text-gray-900" />
+                        <ChevronLeft className="h-4 w-4 text-gray-900 dark:text-gray-100" />
                       </button>
                     )}
 
@@ -1134,16 +1134,16 @@ export default function SwipeCard({
                     {currentPage < totalPages && (
                       <button
                         onClick={handleNextPage}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center justify-center w-8 h-8 rounded-full bg-white/90 hover:bg-white backdrop-blur-sm transition-all shadow-lg"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center justify-center w-8 h-8 rounded-full bg-white/90 dark:bg-black/70 hover:bg-white dark:hover:bg-black/90 backdrop-blur-sm transition-all shadow-lg"
                       >
-                        <ChevronRight className="h-4 w-4 text-gray-900" />
+                        <ChevronRight className="h-4 w-4 text-gray-900 dark:text-gray-100" />
                       </button>
                     )}
 
                     {/* Page Counter */}
                     <div className="absolute bottom-2 left-1/2 -translate-x-1/2">
                       <div className="bg-white/90 backdrop-blur-sm rounded-full px-2 py-1 shadow-lg">
-                        <span className="text-xs font-medium text-gray-900">
+                        <span className="text-xs font-medium text-gray-900 dark:text-gray-100">
                           {currentPage} / {totalPages}
                         </span>
                       </div>

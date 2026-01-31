@@ -1956,7 +1956,7 @@ export default function ProjectDetailContent({
                 }`}
               ></div>
               <div
-                className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${
+                className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white dark:bg-slate-200 rounded-full shadow-sm transition-transform ${
                   showPdf ? "translate-x-4" : "translate-x-0"
                 }`}
               ></div>

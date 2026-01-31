@@ -277,11 +277,11 @@ export default function FAQPage() {
             return (
               <div
                 key={globalIndex}
-                className="bg-white border border-slate-200 rounded-lg overflow-hidden hover:border-slate-300 transition-colors"
+                className="bg-card border border-border rounded-lg overflow-hidden hover:border-muted-foreground/30 transition-colors"
               >
                 <button
                   onClick={() => toggleItem(globalIndex)}
-                  className="w-full px-6 py-4 text-left flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors"
+                  className="w-full px-6 py-4 text-left flex items-center justify-between gap-4 hover:bg-accent transition-colors"
                 >
                   <div className="flex-1">
                     <span className="text-xs font-medium text-blue-600 uppercase tracking-wide mb-1 block">

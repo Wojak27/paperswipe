@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import StreakDisplay from "./StreakDisplay";
 import SearchBar from "./SearchBar";
+import ThemeToggle from "./ThemeToggle";
 
 export default function Header() {
   const { isAuthenticated, user, setUser } = useAuthStore();
@@ -153,7 +154,7 @@ export default function Header() {
           <div className="hidden md:flex items-center gap-4 flex-1">
             <Link href="/" className="flex items-center gap-2">
               <div className="h-7 w-7">
-                <img src="/icon-192.png" alt="PaperSwipe" />
+                <img src="/icon-192.png" alt="PaperSwipe" className="dark:invert dark:brightness-200" />
               </div>
               <span className="font-semibold tracking-tight">PaperSwipe</span>
             </Link>
@@ -163,7 +164,7 @@ export default function Header() {
                 <Button
                   asChild
                   size="sm"
-                  className={`bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-md hover:shadow-lg transition-all ${
+                  className={`bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 dark:from-pink-600 dark:to-rose-600 dark:hover:from-pink-700 dark:hover:to-rose-700 text-white shadow-md hover:shadow-lg transition-all ${
                     pathname === "/deck"
                       ? "ring-2 ring-white ring-offset-2"
                       : ""
@@ -191,7 +192,7 @@ export default function Header() {
             }}
           >
             <div className="h-7 w-7">
-              <img src="/icon-192.png" alt="PaperSwipe" />
+              <img src="/icon-192.png" alt="PaperSwipe" className="dark:invert dark:brightness-200" />
             </div>
           </Link>
 
@@ -231,6 +232,7 @@ export default function Header() {
                   <FolderOpen className="h-4 w-4" />
                   Projects
                 </Link>
+                <ThemeToggle />
                 <div className="relative" ref={userMenuRef}>
                   <button
                     onClick={() => setShowUserMenu(!showUserMenu)}
@@ -319,6 +321,7 @@ export default function Header() {
                 >
                   Terms
                 </Link>
+                <ThemeToggle />
                 <Button
                   variant="default"
                   size="sm"
@@ -374,7 +377,7 @@ export default function Header() {
                   <Button
                     asChild
                     size="sm"
-                    className="bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-md hover:shadow-lg transition-all w-full"
+                    className="bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 dark:from-pink-600 dark:to-rose-600 dark:hover:from-pink-700 dark:hover:to-rose-700 text-white shadow-md hover:shadow-lg transition-all w-full"
                     onClick={closeMobileMenu}
                   >
                     <Link href="/deck" className="flex items-center gap-1.5">
@@ -423,6 +426,10 @@ export default function Header() {
                       <Settings className="h-4 w-4 inline mr-2" />
                       Settings
                     </Link>
+                    <div className="flex items-center justify-between px-4 py-2 text-sm">
+                      <span className="text-muted-foreground">Theme</span>
+                      <ThemeToggle />
+                    </div>
                     <Button
                       variant="outline"
                       size="sm"
@@ -500,6 +507,10 @@ export default function Header() {
                     >
                       Terms of Service
                     </Link>
+                  </div>
+                  <div className="flex items-center justify-between px-4 py-2 text-sm">
+                    <span className="text-muted-foreground">Theme</span>
+                    <ThemeToggle />
                   </div>
                   <Button
                     variant="default"

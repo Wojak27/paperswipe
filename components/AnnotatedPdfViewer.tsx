@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useCallback, useMemo, useEffect } from "react";
+import { useTheme } from "next-themes";
 import * as pdfjsLib from "pdfjs-dist";
 import {
   PdfLoader,
@@ -126,6 +127,12 @@ export function AnnotatedPdfViewer({
   onHighlightsChange,
   onPageChange,
 }: AnnotatedPdfViewerProps) {
+  // Theme
+  const { resolvedTheme } = useTheme();
+  const pdfTheme = useMemo(() => ({
+    mode: (resolvedTheme === "dark" ? "dark" : "light") as "light" | "dark",
+  }), [resolvedTheme]);
+
   // State
   const [highlights, setHighlights] = useState<ExtendedHighlight[]>(initialHighlights);
   const [isLoadingAnnotations, setIsLoadingAnnotations] = useState(false);
@@ -992,6 +999,7 @@ export function AnnotatedPdfViewer({
                   pdfDocument={pdfDocument}
                   highlights={highlights}
                   pdfScaleValue={pdfScaleValue}
+                  theme={pdfTheme}
                   enableAreaSelection={enableAreaSelection}
                   enableFreetextCreation={enableFreetextCreation}
                   onFreetextClick={handleFreetextClick}

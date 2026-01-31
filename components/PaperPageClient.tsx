@@ -315,7 +315,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
               h-[80px] px-8
               ${interactionStatus !== 'none'
                 ? 'bg-green-500 hover:bg-green-600 text-white border-0'
-                : 'bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white shadow-lg hover:shadow-xl border-0'
+                : 'bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 dark:from-pink-600 dark:to-rose-600 dark:hover:from-pink-700 dark:hover:to-rose-700 text-white shadow-lg hover:shadow-xl border-0'
               }
               transition-all rounded-xl
             `}

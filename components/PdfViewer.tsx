@@ -343,7 +343,7 @@ export default function PdfViewer({
         >
           <canvas
             ref={canvasRef}
-            className={`w-full h-auto ${loading ? 'opacity-0' : 'opacity-100'} transition-opacity`}
+            className={`pdf-canvas w-full h-auto ${loading ? 'opacity-0' : 'opacity-100'} transition-opacity`}
             style={{
               maxWidth: '100%',
               height: 'auto',
