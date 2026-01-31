@@ -1761,28 +1761,11 @@ export default function ProjectDetailContent({
       )}
     </div>
   );
-
   // Map layout preference to component layout
   const componentLayout: "list-left" | "pdf-left" =
     layout === "list-left" ? "list-left" : "pdf-left";
 
-  const [showPinDropdown, setShowPinDropdown] = useState(false);
-  const pinDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Close pin dropdown on click outside
-  useEffect(() => {
-    if (!showPinDropdown) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        pinDropdownRef.current &&
-        !pinDropdownRef.current.contains(e.target as Node)
-      ) {
-        setShowPinDropdown(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [showPinDropdown]);
 
   // Header component for reuse
   const headerContent = (
@@ -1887,47 +1870,64 @@ export default function ProjectDetailContent({
               ))}
               {/* Plus button to pin more papers */}
               {onPinPaper && allPapers && (
-                <div className="relative" ref={pinDropdownRef}>
-                  <button
-                    onClick={() => setShowPinDropdown(!showPinDropdown)}
-                    className="flex items-center gap-0.5 px-1.5 py-1 rounded-md text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                    title="Pin a paper to notes"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <ChevronDown className="h-3 w-3" />
-                  </button>
-                  {showPinDropdown &&
-                    (() => {
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      className="flex items-center gap-1.5 px-2 py-1.5 rounded-md text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-all duration-200 outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      title="Pin a paper to notes"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span className="sr-only">Pin Paper</span>
+                      <ChevronDown className="h-3.5 w-3.5 opacity-50" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-[320px] p-2" sideOffset={8}>
+                    {(() => {
                       const pinnedIds = new Set(
                         pinnedPapers.map((pp) => pp.id),
                       );
                       const unpinnedPapers = allPapers.filter(
                         (ap) => !pinnedIds.has(ap.id),
                       );
+                      
+                      if (unpinnedPapers.length === 0) {
+                        return (
+                          <div className="px-3 py-4 text-sm text-center text-muted-foreground bg-muted/30 rounded-md border border-dashed">
+                            All available papers are pinned to notes
+                          </div>
+                        );
+                      }
+                      
                       return (
-                        <div className="top-full mt-1 left-0 z-50 bg-background border rounded-lg shadow-lg min-w-[240px] max-h-[200px] overflow-y-auto">
-                          {unpinnedPapers.length === 0 ? (
-                            <div className="px-3 py-2 text-xs text-muted-foreground">
-                              All papers are pinned
-                            </div>
-                          ) : (
-                            unpinnedPapers.map((ap) => (
-                              <button
+                        <>
+                          <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-2">
+                             <Notebook className="h-3 w-3" />
+                             Pin to Notes
+                          </div>
+                          <div className="max-h-[300px] overflow-y-auto space-y-1 custom-scrollbar pr-1">
+                            {unpinnedPapers.map((ap) => (
+                              <DropdownMenuItem
                                 key={ap.id}
-                                onClick={() => {
-                                  onPinPaper(ap.id);
-                                  setShowPinDropdown(false);
-                                }}
-                                className="w-full text-left px-3 py-2 text-xs hover:bg-accent transition-colors truncate"
+                                onClick={() => onPinPaper(ap.id)}
+                                className="text-sm py-2.5 px-3 cursor-pointer rounded-md focus:bg-accent focus:text-accent-foreground data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
                               >
-                                {ap.title}
-                              </button>
-                            ))
-                          )}
-                        </div>
+                                <div className="flex flex-col gap-0.5 min-w-0">
+                                  <span className="font-medium truncate leading-none">{ap.title}</span>
+                                  {ap.authorships && ap.authorships.length > 0 && (
+                                    <span className="text-xs text-muted-foreground truncate">
+                                      {ap.authorships[0].author.display_name}
+                                      {ap.authorships.length > 1 && ` +${ap.authorships.length - 1}`}
+                                    </span>
+                                  )}
+                                </div>
+                              </DropdownMenuItem>
+                            ))}
+                          </div>
+                        </>
                       );
                     })()}
-                </div>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
             </div>
           )}
