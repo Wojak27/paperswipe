@@ -366,7 +366,7 @@ export default function SwipeCard({
       >
         {/* Title First */}
         <h2
-          className={`font-bold leading-tight sticky top-0 bg-card z-10 p-2 lg:hidden ${loadPdf ? 'text-base sm:text-lg' : 'text-xl sm:text-2xl'}`}
+          className={`font-bold leading-tight sticky top-0 bg-card z-10 p-2 md:px-6 md:py-3 lg:hidden ${loadPdf ? 'text-lg sm:text-xl md:text-2xl' : 'text-xl sm:text-2xl md:text-3xl'}`}
           style={{ marginBottom: sp(12) }}
         >
           {paper.title}
@@ -379,7 +379,7 @@ export default function SwipeCard({
           }}
         >
           {/* Content section with padding */}
-          <div style={{ padding: loadPdf ? sp(16) : sp(24), position: "relative" }}>
+          <div className={loadPdf ? "p-4 md:px-6 md:py-5" : "p-6 md:px-8 md:py-7"} style={{ position: "relative" }}>
             {/* Top Category - on its own line */}
             {paper.primary_topic?.display_name && (
               <Link

@@ -815,7 +815,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
           {!showPaywall && currentIndex < papers.length ? (
             <div
               key={`deck-${feedMode}`}
-              className={`relative w-full h-full py-4 transition-all duration-300 ${autoLoadPdf ? 'max-w-7xl' : 'max-w-3xl'}`}
+              className={`relative w-full h-full py-4 transition-all duration-300 ${autoLoadPdf ? 'max-w-7xl' : 'max-w-sm md:max-w-xl lg:max-w-3xl'}`}
             >
               {/* Render stack of 3 cards (current + 2 behind) */}
               {[2, 1, 0].map((offset) => {
