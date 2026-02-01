@@ -102,7 +102,10 @@ const createDemoPaper = (
   published_at: string,
   pdf_url: string,
   abs_url: string,
-  categories: string[]
+  categories: string[],
+  cited_by_count: number = 100,
+  sourceName: string = "arXiv",
+  sourceType: "metadata" | "other" | "repository" | "journal" | "conference" | "ebook platform" | "book series" = "repository"
 ): DBPaper => {
   return {
     id,
@@ -144,8 +147,8 @@ const createDemoPaper = (
         pdf_url: pdf_url,
         source: {
             id: "src-1",
-            display_name: "Demo Source",
-            type: "repository",
+            display_name: sourceName,
+            type: sourceType,
             issn_l: null,
             issn: null,
             host_organization: null
@@ -193,7 +196,7 @@ const createDemoPaper = (
     concepts: [],
     mesh: [],
     sustainable_development_goals: [],
-    cited_by_count: 100, // Dummy
+    cited_by_count,
     counts_by_year: [],
     citation_normalized_percentile: null,
     fwci: null,
@@ -220,13 +223,16 @@ const createDemoPaper = (
 const DEMO_PAPERS: DBPaper[] = [
   createDemoPaper(
     "demo-how-to-read",
-    "How to Read Research Papers",
+    "How to Read a Paper",
     "Researchers spend a great deal of time reading research papers, but this skill is rarely taught. This article outlines a practical three-pass method for reading research papers.\n\n**THE THREE-PASS APPROACH**\n\n**The First Pass** gives you a general idea about the paper. Scan the title, abstract, and section headings to decide if it's worth reading further (5-10 minutes).\n\n*PaperSwipe's **Deck** makes the first pass instant—swipe through papers in seconds.*\n\n**The Second Pass** lets you grasp the paper's content. Read with care, examine figures and diagrams (up to 1 hour).\n\n*Use **Today's Hot** to review papers you liked with more attention.*\n\n**The Third Pass** helps you understand the paper in depth. Virtually re-implement it and challenge every assumption (4-5 hours).\n\n*Organize deep-dive papers in **Projects** to manage your research.*",
     ["S. Keshav"],
-    "2013-07-03T05:33:36Z",
+    "2007-07-01T00:00:00Z",
     "/HowtoReadPaper.pdf",
-    "https://web.stanford.edu/class/ee384m/Handouts/HowtoReadPaper.pdf",
-    ["cs.DL"]
+    "https://dl.acm.org/doi/10.1145/1273445.1273458",
+    ["cs.DL"],
+    242,
+    "ACM SIGCOMM Computer Communication Review",
+    "journal"
   ),
   createDemoPaper(
     "demo-attention",
@@ -245,7 +251,10 @@ const DEMO_PAPERS: DBPaper[] = [
     "2017-06-12T17:57:34Z",
     "/NIPS-2017-attention-is-all-you-need-Paper.pdf",
     "https://arxiv.org/abs/1706.03762",
-    ["cs.CL", "cs.LG"]
+    ["cs.CL", "cs.LG"],
+    160981,
+    "Advances in Neural Information Processing Systems",
+    "journal"
   ),
   createDemoPaper(
     "demo-unet",
@@ -255,7 +264,10 @@ const DEMO_PAPERS: DBPaper[] = [
     "2015-05-18T20:32:03Z",
     "/1505.04597v1.pdf",
     "https://arxiv.org/abs/1505.04597",
-    ["cs.CV"]
+    ["cs.CV"],
+    88770,
+    "Medical Image Computing and Computer-Assisted Intervention – MICCAI 2015",
+    "journal"
   )
 ];
 
@@ -652,8 +664,16 @@ export default function LandingPage() {
                 )}
               </div>
 
-              {/* See How It Works CTA */}
-              <div className="pt-8 flex justify-center">
+              {/* CTAs */}
+              <div className="pt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+                <Link
+                  href="/deck"
+                  className="group inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-semibold shadow-lg hover:shadow-xl hover:scale-105 transition-all"
+                >
+                  <Flame className="h-5 w-5" />
+                  Try it — start swiping
+                  <ChevronRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                </Link>
                 <button
                   onClick={() => {
                     const demoSection = document.getElementById("demo-section");
@@ -728,7 +748,7 @@ export default function LandingPage() {
                         Start swiping with PaperSwipe for free!
                       </span>
                       <Link
-                        href="/"
+                        href="/deck"
                         className="group inline-flex items-center gap-2 rounded-2xl bg-slate-900 dark:bg-white px-6 py-3 text-white dark:text-slate-900 font-semibold shadow-lg hover:shadow-xl hover:scale-105 transition-all pointer-events-auto"
                       >
                         <Flame className="h-5 w-5" />
@@ -995,10 +1015,12 @@ export default function LandingPage() {
                 Sitemap
               </Link>
               <a
-                href="mailto:support@paperswipe.com"
+                href="https://www.reddit.com/r/PaperSwipe/"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="text-muted-foreground hover:text-foreground transition-colors"
               >
-                Contact
+                Community
               </a>
             </div>
 

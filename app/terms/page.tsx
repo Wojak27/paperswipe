@@ -223,11 +223,10 @@ export default function TermsPage() {
           <section className="mt-8">
             <h2 className="text-2xl font-semibold mb-4">14. Contact Information</h2>
             <p className="text-muted-foreground mb-4">
-              For questions about these Terms, please contact us at:
+              For questions about these Terms, write us a DM on our subreddit:
             </p>
             <p className="text-muted-foreground mb-4">
-              Email: legal@paperswipe.com<br />
-              For privacy-related inquiries: privacy@paperswipe.com
+              <a href="https://www.reddit.com/r/PaperSwipe/" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">r/PaperSwipe</a>
             </p>
           </section>
 

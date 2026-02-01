@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Mail, MessageCircle } from 'lucide-react';
+import { ChevronDown, MessageCircle } from 'lucide-react';
 
 interface FAQItem {
   question: string;
@@ -87,7 +87,7 @@ const faqs: FAQItem[] = [
     question: 'How do I delete my account?',
     answer: (
       <>
-        We\'re sorry to see you go! To delete your account, please contact us at <a href="mailto:help@paperswipe.co" className="text-blue-600 hover:underline">help@paperswipe.co</a> with your email address. We\'ll process your request within 48 hours. Note that this action is permanent and will delete all your saved papers, projects, and preferences.
+        We\'re sorry to see you go! To delete your account, please post a request on <a href="https://www.reddit.com/r/PaperSwipe/" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">r/PaperSwipe</a> or DM us there with your email address. We\'ll process your request within 48 hours. Note that this action is permanent and will delete all your saved papers, projects, and preferences.
       </>
     )
   },
@@ -123,7 +123,7 @@ const faqs: FAQItem[] = [
     question: 'Do you offer student discounts?',
     answer: (
       <>
-        Yes! We offer special pricing for students. Please contact us at <a href="mailto:support@paperswipe.com" className="text-blue-600 hover:underline">support@paperswipe.com</a> with proof of your student status (e.g., .edu email or student ID) for a discount code.
+        Yes! We offer special pricing for students. Reach out to us on <a href="https://www.reddit.com/r/PaperSwipe/" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">r/PaperSwipe</a> with proof of your student status (e.g., .edu email or student ID) for a discount code.
       </>
     )
   },
@@ -155,7 +155,7 @@ const faqs: FAQItem[] = [
           <li>Clear your browser cache and cookies</li>
           <li>Try a different browser or incognito mode</li>
           <li>Check your internet connection</li>
-          <li>If issues persist, contact <a href="mailto:support@paperswipe.com" className="text-blue-600 hover:underline">support@paperswipe.com</a></li>
+          <li>If issues persist, post about it on <a href="https://www.reddit.com/r/PaperSwipe/" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">r/PaperSwipe</a> and we'll help</li>
         </ol>
       </>
     )
@@ -214,7 +214,7 @@ export default function FAQPage() {
                   Can't find what you're looking for?
                 </h3>
                 <p className="text-sm text-slate-600 mb-3">
-                  Join our community or contact support - we're here to help!
+                  Post your question on our subreddit — we read every post and reply quickly!
                 </p>
                 <div className="flex flex-wrap gap-3">
                   <a
@@ -224,14 +224,7 @@ export default function FAQPage() {
                     className="inline-flex items-center gap-2 text-sm font-medium text-orange-600 hover:text-orange-700"
                   >
                     <MessageCircle className="h-4 w-4" />
-                    Join r/PaperSwipe
-                  </a>
-                  <a
-                    href="mailto:help@paperswipe.co"
-                    className="inline-flex items-center gap-2 text-sm font-medium text-blue-600 hover:text-blue-700"
-                  >
-                    <Mail className="h-4 w-4" />
-                    help@paperswipe.co
+                    Ask on r/PaperSwipe
                   </a>
                 </div>
               </div>

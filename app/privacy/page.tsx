@@ -128,7 +128,7 @@ export default function PrivacyPage() {
               <li><strong>Right to Lodge a Complaint:</strong> File a complaint with the Swedish Authority for Privacy Protection (Integritetsskyddsmyndigheten, IMY) or your local supervisory authority</li>
             </ul>
             <p className="text-muted-foreground mb-4">
-              To exercise any of these rights, please contact us at privacy@paperswipe.com. We will respond to your request within 30 days as required by GDPR.
+              To exercise any of these rights, please reach out to us on <a href="https://www.reddit.com/r/PaperSwipe/" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">r/PaperSwipe</a>. We will respond to your request within 30 days as required by GDPR.
             </p>
             <p className="text-muted-foreground mb-4">
               <strong>Swedish Supervisory Authority:</strong><br />
@@ -175,10 +175,10 @@ export default function PrivacyPage() {
           <section className="mt-8">
             <h2 className="text-2xl font-semibold mb-4">Contact Us</h2>
             <p className="text-muted-foreground mb-4">
-              If you have any questions about this Privacy Policy or our data practices, please contact us at:
+              If you have any questions about this Privacy Policy or our data practices, reach out to us on our subreddit:
             </p>
             <p className="text-muted-foreground mb-4">
-              Email: privacy@paperswipe.com
+              <a href="https://www.reddit.com/r/PaperSwipe/" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">r/PaperSwipe</a>
             </p>
           </section>
 
