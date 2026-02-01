@@ -549,6 +549,21 @@ export function AnnotatedPdfViewer({
     }
   }, []);
 
+  // Suppress native context menu on touch so our annotation tip shows instead
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const container = containerRef.current;
+
+    const preventContextMenu = (e: Event) => {
+      // Only block on touch-originated events (not right-click on desktop)
+      if (e instanceof MouseEvent && e.button === 2) return;
+      e.preventDefault();
+    };
+
+    container.addEventListener("contextmenu", preventContextMenu);
+    return () => container.removeEventListener("contextmenu", preventContextMenu);
+  }, []);
+
   // Track current page based on scroll position
   useEffect(() => {
     if (!containerRef.current || totalPages === 0) return;

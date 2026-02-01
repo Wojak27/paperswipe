@@ -104,23 +104,25 @@ export default function SwappableResizableLayout({
   // Mobile view
   if (isMobile && mobileSheetContent) {
     return (
-      <>
-        {/* Full-screen content */}
-        <div className="relative h-full">
-          {rightContent}
-
-          {/* Floating button */}
-          {mobileButtonLabel && (
+      <div className="flex flex-col h-full">
+        {/* Mobile toolbar */}
+        {mobileButtonLabel && (
+          <div className="flex items-center px-3 py-2 border-b bg-background shrink-0">
             <Button
               onClick={() => onMobileSheetChange?.(true)}
-              className="fixed top-20 left-4 z-40 shadow-lg"
+              variant="outline"
               size="sm"
             >
               <Menu className="h-4 w-4 mr-2" />
               {mobileButtonLabel}
               {mobileButtonCount !== undefined && ` (${mobileButtonCount})`}
             </Button>
-          )}
+          </div>
+        )}
+
+        {/* Full-screen content */}
+        <div className="relative min-h-0 flex-1">
+          {rightContent}
         </div>
 
         {/* Sheet with list */}
@@ -131,7 +133,7 @@ export default function SwappableResizableLayout({
             </div>
           </SheetContent>
         </Sheet>
-      </>
+      </div>
     );
   }
 

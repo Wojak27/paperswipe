@@ -250,6 +250,18 @@ input::placeholder {
 }
 /* Note: AnnotatedPdfViewer dark mode is handled by react-pdf-highlighter-plus theme prop */
 
+/* On touch devices, suppress the native selection callout (copy/paste/share)
+   inside the PDF viewer so text selection triggers our annotation tip instead. */
+.PdfHighlighter .textLayer {
+  -webkit-touch-callout: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.PdfHighlighter .textLayer ::selection {
+  background: rgba(0, 100, 255, 0.2);
+}
+
 /* Hide footer on project detail pages */
 body:has(.project-detail-page) footer {
   display: none;
