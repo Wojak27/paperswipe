@@ -150,7 +150,7 @@ export default function Header() {
         className="fixed left-0 right-0 z-40 bg-background border-b border-border transition-[top] duration-300"
         style={{ top: "var(--header-top, 0px)" }}
       >
-        <div className="max-w-screen-xl mx-auto px-4 h-14 flex items-center justify-between relative">
+        <div className="max-w-screen-xl mx-auto px-4 h-14 flex items-center justify-between">
           {/* Left section - Logo and some nav items */}
           <div className="hidden md:flex items-center gap-4 flex-1">
             <Link href="/" className="flex items-center gap-2">
@@ -173,7 +173,7 @@ export default function Header() {
                 >
                   <Link href="/deck" className="flex items-center gap-1.5">
                     <Layers className="h-4 w-4" />
-                    Decks
+                    <span className={`${pathname === "/deck" ? "" : "hidden lg:inline"}`}>Decks</span>
                   </Link>
                 </Button>
               </>
@@ -193,7 +193,7 @@ export default function Header() {
 
           {/* Center section - Search bar (desktop, authenticated only) */}
           {isAuthenticated && (
-            <div className="hidden md:flex absolute left-1/2 -translate-x-1/2">
+            <div className="hidden md:flex justify-center flex-1 mx-2">
               <SearchBar />
             </div>
           )}
@@ -207,9 +207,10 @@ export default function Header() {
                   className={`text-sm hover:underline flex items-center gap-1.5 ${
                     pathname === "/me/saved" ? "underline font-semibold" : ""
                   }`}
+                  title="Hot"
                 >
                   <Flame className="h-4 w-4" />
-                  Today's Hot
+                  <span className={`${pathname === "/me/saved" ? "" : "hidden lg:inline"}`}>Hot</span>
                   {hotCount > 0 && (
                     <span className="bg-red-500 text-white text-xs font-medium px-1.5 py-0.5 rounded-full">
                       {hotCount}
@@ -223,9 +224,10 @@ export default function Header() {
                       ? "underline font-semibold"
                       : ""
                   }`}
+                  title="Projects"
                 >
                   <FolderOpen className="h-4 w-4" />
-                  Projects
+                  <span className={`${pathname?.startsWith("/me/projects") ? "" : "hidden lg:inline"}`}>Projects</span>
                 </Link>
                 <ThemeToggle />
                 <div className="relative" ref={userMenuRef}>
@@ -400,7 +402,7 @@ export default function Header() {
                       onClick={closeMobileMenu}
                     >
                       <Flame className="h-4 w-4" />
-                      Today's Hot
+                      Hot
                       {hotCount > 0 && (
                         <span className="bg-red-500 text-white text-xs font-medium px-1.5 py-0.5 rounded-full ml-auto">
                           {hotCount}

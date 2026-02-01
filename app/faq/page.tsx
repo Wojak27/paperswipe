@@ -28,7 +28,7 @@ const faqs: FAQItem[] = [
           <li>Go to the <Link href="/deck" className="text-blue-600 hover:underline">Deck</Link> to start swiping through papers</li>
           <li>Swipe right (Hot) on papers you like, left (Skip) on others</li>
           <li>Our AI learns your preferences and personalizes your feed</li>
-          <li>Check <Link href="/me/saved" className="text-blue-600 hover:underline">Today's Hot</Link> to review your saved papers</li>
+          <li>Check <Link href="/me/saved" className="text-blue-600 hover:underline">Hot</Link> to review your saved papers</li>
         </ol>
       </>
     )

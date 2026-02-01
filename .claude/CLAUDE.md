@@ -71,7 +71,7 @@ CRON_SECRET
 - PDFs are loaded through `/api/pdf-proxy` to avoid CORS issues
 
 ### PDF Loading Priority
-In Today's Hot and Projects views, PDFs load in this order:
+In Hot and Projects views, PDFs load in this order:
 1. User-uploaded PDF (highest priority)
 2. Approved source (previously tested/working)
 3. Any open access PDF from paper locations (arXiv, bioRxiv, etc.)

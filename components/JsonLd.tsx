@@ -88,10 +88,10 @@ export function FAQPageJsonLd() {
       },
       {
         "@type": "Question",
-        "name": "What is Today's Hot?",
+        "name": "What is Hot?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Today's Hot is your collection of papers you swiped right on. Papers stay in Hot for 24 hours, giving you time to review them more carefully before deciding to save to a project or let them expire."
+          "text": "Hot is your collection of papers you swiped right on. Papers stay in Hot for 24 hours, giving you time to review them more carefully before deciding to save to a project or let them expire."
         }
       },
       {

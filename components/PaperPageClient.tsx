@@ -347,7 +347,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
 
         {interactionStatus === 'hot' && (
           <p className="text-sm text-muted-foreground mt-2">
-            This paper has been added to your Today's Hot list. Visit{' '}
+            This paper has been added to your Hot list. Visit{' '}
             <a href="/me/saved" className="underline hover:text-foreground">
               your saved papers
             </a>{' '}

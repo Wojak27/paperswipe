@@ -505,20 +505,84 @@ export function AnnotatedPdfViewer({
     }
   }, [mode]);
 
-  // Listen for fullscreen changes — reset scale so the PDF (and its
-  // highlight overlay positions) adapt to the new container size.
+  // Listen for fullscreen changes — force PDF re-layout and highlight
+  // repositioning for the new container size.
   useEffect(() => {
     const handleFullscreenChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
-      // Force PDF to re-layout for the new viewport size.  Setting
-      // "page-fit" causes pdf.js to recalculate page dimensions which
-      // in turn re-renders text layers and repositions highlights.
+      // Reset to page-fit so the PDF fills the new viewport.
       setPdfScaleValue("page-fit");
+
+      // The library's highlight layer only re-renders when the
+      // `highlights` prop reference changes or `textlayerrendered`
+      // fires.  After fullscreen the container resizes but neither
+      // trigger is guaranteed, so we force a new array reference
+      // once pdf.js has finished re-laying out pages.
+      setTimeout(() => {
+        setHighlights((prev) => [...prev]);
+      }, 400);
     };
 
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     return () => {
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
+    };
+  }, []);
+
+  // Pinch-to-zoom and Ctrl+wheel zoom on the PDF container
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    let lastPinchDist = 0;
+
+    const getDistance = (t1: Touch, t2: Touch) =>
+      Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+    const clampScale = (v: number) => Math.min(3, Math.max(0.25, Math.round(v * 100) / 100));
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        lastPinchDist = getDistance(e.touches[0], e.touches[1]);
+      }
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || lastPinchDist === 0) return;
+      e.preventDefault(); // prevent native browser zoom
+      const dist = getDistance(e.touches[0], e.touches[1]);
+      const ratio = dist / lastPinchDist;
+      lastPinchDist = dist;
+      setPdfScaleValue((prev) => {
+        const current = prev === "page-fit" ? 1 : prev;
+        return clampScale(current * ratio);
+      });
+    };
+
+    const handleWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault(); // prevent native browser zoom
+      const delta = -e.deltaY * 0.01;
+      setPdfScaleValue((prev) => {
+        const current = prev === "page-fit" ? 1 : prev;
+        return clampScale(current + delta);
+      });
+    };
+
+    const handleTouchEnd = () => {
+      lastPinchDist = 0;
+    };
+
+    container.addEventListener("touchstart", handleTouchStart, { passive: true });
+    container.addEventListener("touchmove", handleTouchMove, { passive: false });
+    container.addEventListener("touchend", handleTouchEnd, { passive: true });
+    container.addEventListener("wheel", handleWheel, { passive: false });
+
+    return () => {
+      container.removeEventListener("touchstart", handleTouchStart);
+      container.removeEventListener("touchmove", handleTouchMove);
+      container.removeEventListener("touchend", handleTouchEnd);
+      container.removeEventListener("wheel", handleWheel);
     };
   }, []);
 
@@ -976,7 +1040,11 @@ export function AnnotatedPdfViewer({
               onClick={() => setMode("area")}
             />
             {/* Draw dropdown */}
-            <DropdownMenu>
+            <DropdownMenu onOpenChange={(open) => {
+              if (open && mode !== "ink" && mode !== "eraser") {
+                setMode("ink");
+              }
+            }}>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant={mode === "ink" || mode === "eraser" ? "secondary" : "ghost"}

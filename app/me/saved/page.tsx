@@ -193,7 +193,7 @@ export default function SavedPage() {
               value="hot"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
             >
-              Today's Hot
+              Hot
               {hot.length > 0 && (
                 <span className="ml-2 text-xs text-muted-foreground">
                   ({hot.length})

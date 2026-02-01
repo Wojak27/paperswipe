@@ -224,7 +224,7 @@ const DEMO_PAPERS: DBPaper[] = [
   createDemoPaper(
     "demo-how-to-read",
     "How to Read a Paper",
-    "Researchers spend a great deal of time reading research papers, but this skill is rarely taught. This article outlines a practical three-pass method for reading research papers.\n\n**THE THREE-PASS APPROACH**\n\n**The First Pass** gives you a general idea about the paper. Scan the title, abstract, and section headings to decide if it's worth reading further (5-10 minutes).\n\n*PaperSwipe's **Deck** makes the first pass instant—swipe through papers in seconds.*\n\n**The Second Pass** lets you grasp the paper's content. Read with care, examine figures and diagrams (up to 1 hour).\n\n*Use **Today's Hot** to review papers you liked with more attention.*\n\n**The Third Pass** helps you understand the paper in depth. Virtually re-implement it and challenge every assumption (4-5 hours).\n\n*Organize deep-dive papers in **Projects** to manage your research.*",
+    "Researchers spend a great deal of time reading research papers, but this skill is rarely taught. This article outlines a practical three-pass method for reading research papers.\n\n**THE THREE-PASS APPROACH**\n\n**The First Pass** gives you a general idea about the paper. Scan the title, abstract, and section headings to decide if it's worth reading further (5-10 minutes).\n\n*PaperSwipe's **Deck** makes the first pass instant—swipe through papers in seconds.*\n\n**The Second Pass** lets you grasp the paper's content. Read with care, examine figures and diagrams (up to 1 hour).\n\n*Use **Hot** to review papers you liked with more attention.*\n\n**The Third Pass** helps you understand the paper in depth. Virtually re-implement it and challenge every assumption (4-5 hours).\n\n*Organize deep-dive papers in **Projects** to manage your research.*",
     ["S. Keshav"],
     "2007-07-01T00:00:00Z",
     "/HowtoReadPaper.pdf",
@@ -445,7 +445,7 @@ export default function LandingPage() {
 
               <p className="text-lg text-muted-foreground max-w-xl m-auto text-justify">
                 Swipe through new papers in seconds. Curate your daily reading
-                with Today&apos;s Hot. Organize deep dives into projects with
+                with Hot. Organize deep dives into projects with
                 annotations, notes, and PDF uploads — all in one place.
               </p>
 
@@ -875,8 +875,8 @@ export default function LandingPage() {
             />
             <StepCard
               number={2}
-              title="Second Pass: Today's Hot"
-              description="Sift through your curated 'Today's Hot' collection. Preview PDFs, read introductions, assess relevance. Papers stay in Hot for 24 hours only."
+              title="Second Pass: Hot"
+              description="Sift through your curated Hot collection. Preview PDFs, read introductions, assess relevance. Papers stay in Hot for 24 hours only."
             />
             <StepCard
               number={3}
