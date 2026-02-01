@@ -481,6 +481,12 @@ export function AnnotatedPdfViewer({
   const toggleFullscreen = useCallback(async () => {
     if (!fullscreenContainerRef.current) return;
 
+    // If drawing mode is active, temporarily exit so the library's canvas
+    // is destroyed before the viewport resizes, then re-enter after so it
+    // recreates with the correct dimensions.
+    const wasDrawing = mode === "ink";
+    if (wasDrawing) setMode("select");
+
     try {
       if (!document.fullscreenElement) {
         await fullscreenContainerRef.current.requestFullscreen();
@@ -490,12 +496,24 @@ export function AnnotatedPdfViewer({
     } catch (error) {
       console.error("Fullscreen error:", error);
     }
-  }, []);
 
-  // Listen for fullscreen changes
+    if (wasDrawing) {
+      // Wait for the resize to settle before re-enabling drawing
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => setMode("ink"));
+      });
+    }
+  }, [mode]);
+
+  // Listen for fullscreen changes — reset scale so the PDF (and its
+  // highlight overlay positions) adapt to the new container size.
   useEffect(() => {
     const handleFullscreenChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
+      // Force PDF to re-layout for the new viewport size.  Setting
+      // "page-fit" causes pdf.js to recalculate page dimensions which
+      // in turn re-renders text layers and repositions highlights.
+      setPdfScaleValue("page-fit");
     };
 
     document.addEventListener("fullscreenchange", handleFullscreenChange);
@@ -1193,6 +1211,7 @@ export function AnnotatedPdfViewer({
                     scrolledToId={scrolledToHighlightId}
                     highlights={highlights}
                     eraserMode={mode === "eraser"}
+                    drawingMode={mode === "ink" || mode === "eraser"}
                   />
                 </PdfHighlighter>
               );
@@ -1543,31 +1562,27 @@ function HighlightContainer({
   scrolledToId,
   highlights,
   eraserMode = false,
+  drawingMode = false,
 }: {
   onUpdate: (id: string, updates: Partial<ExtendedHighlight>) => void;
   onDelete: (id: string) => void;
   scrolledToId: string | null;
   highlights: ExtendedHighlight[];
   eraserMode?: boolean;
+  drawingMode?: boolean;
 }) {
-  const { highlight: baseHighlight, isScrolledTo } = useHighlightContainerContext();
+  const { highlight: baseHighlight, viewportToScaled, isScrolledTo } = useHighlightContainerContext();
   // Find the original highlight from our state to get custom properties (style, comment)
   // The library's context strips out custom properties, so we need to look it up
   const highlight = highlights.find(h => h.id === baseHighlight.id) || (baseHighlight as unknown as ExtendedHighlight);
 
   const isActive = isScrolledTo || highlight.id === scrolledToId;
 
-  // Handler for AreaHighlight onChange - converts LTWHP to ScaledPosition
+  // Handler for AreaHighlight / DrawingHighlight onChange — use the library's
+  // viewportToScaled so the page viewport dimensions are used as the reference
+  // frame instead of the rect's own width/height.
   const handleAreaChange = (rect: { left: number; top: number; width: number; height: number; pageNumber: number }) => {
-    const newBoundingRect = {
-      x1: rect.left,
-      y1: rect.top,
-      x2: rect.left + rect.width,
-      y2: rect.top + rect.height,
-      width: rect.width,
-      height: rect.height,
-      pageNumber: rect.pageNumber,
-    };
+    const newBoundingRect = viewportToScaled(rect);
     onUpdate(highlight.id, {
       position: {
         ...highlight.position,
@@ -1635,12 +1650,15 @@ function HighlightContainer({
 
     case "drawing":
       return (
-        <MonitoredHighlightContainer highlightTip={eraserMode ? undefined : highlightTip}>
+        <MonitoredHighlightContainer highlightTip={drawingMode ? undefined : highlightTip}>
           <DrawingHighlight
             {...commonProps}
-            onChange={handleAreaChange}
-            onDelete={() => onDelete(highlight.id)}
-            style={eraserMode ? { cursor: "pointer", outline: "2px dashed rgba(239,68,68,0.5)" } : undefined}
+            onChange={drawingMode ? handleAreaChange : undefined}
+            onDelete={drawingMode ? () => onDelete(highlight.id) : undefined}
+            style={{
+              ...(eraserMode ? { cursor: "pointer", outline: "2px dashed rgba(239,68,68,0.5)" } : {}),
+              ...(!drawingMode ? { pointerEvents: "none" as const } : {}),
+            }}
             onEditStart={eraserMode ? () => onDelete(highlight.id) : undefined}
           />
         </MonitoredHighlightContainer>
