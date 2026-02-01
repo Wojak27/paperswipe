@@ -18,10 +18,12 @@ import {
   Trophy,
   Crown,
   FolderOpen,
+  User,
 } from "lucide-react";
 import StreakDisplay from "./StreakDisplay";
 import SearchBar from "./SearchBar";
 import ThemeToggle from "./ThemeToggle";
+import { Sheet, SheetContent } from "./ui/sheet";
 
 export default function Header() {
   const { isAuthenticated, user, setUser } = useAuthStore();
@@ -30,7 +32,6 @@ export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hotCount, setHotCount] = useState(0);
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const [mobileSearchExpanded, setMobileSearchExpanded] = useState(false);
   const hasFetchedHotCountRef = useRef(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -182,18 +183,12 @@ export default function Header() {
           {/* Mobile Logo */}
           <Link
             href="/"
-            className={`md:hidden flex items-center gap-2 transition-all duration-300 ${
-              mobileSearchExpanded ? "-translate-x-12" : "translate-x-0"
-            }`}
-            style={{
-              transitionTimingFunction: mobileSearchExpanded
-                ? "cubic-bezier(0.68, -0.55, 0.265, 1.55)"
-                : "ease-out",
-            }}
+            className="md:hidden flex items-center gap-2"
           >
             <div className="h-7 w-7">
               <img src="/icon-192.png" alt="PaperSwipe" className="dark:invert dark:brightness-200" />
             </div>
+            <span className="font-semibold tracking-tight text-sm">PaperSwipe</span>
           </Link>
 
           {/* Center section - Search bar (desktop, authenticated only) */}
@@ -236,14 +231,18 @@ export default function Header() {
                 <div className="relative" ref={userMenuRef}>
                   <button
                     onClick={() => setShowUserMenu(!showUserMenu)}
-                    className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+                    className="flex items-center gap-1 p-1.5 rounded-full hover:bg-accent transition-colors"
+                    aria-label="User menu"
                   >
-                    {user?.email}
-                    <ChevronDown className="h-3 w-3" />
+                    <User className="h-5 w-5 text-muted-foreground" />
+                    <ChevronDown className="h-3 w-3 text-muted-foreground" />
                   </button>
 
                   {showUserMenu && (
-                    <div className="absolute top-full right-0 mt-2 w-48 bg-popover border rounded-lg shadow-lg py-1 z-50">
+                    <div className="absolute top-full right-0 mt-2 w-52 bg-popover border rounded-lg shadow-lg py-1 z-50">
+                      <div className="px-4 py-2 border-b border-border">
+                        <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
+                      </div>
                       {subscriptionTier === "free" && (
                         <Link
                           href="/pricing"
@@ -337,101 +336,141 @@ export default function Header() {
 
           {/* Mobile Menu Button */}
           <div className="md:hidden flex items-center gap-2">
-            {isAuthenticated && (
-              <>
-                <div
-                  className={`${
-                    mobileSearchExpanded
-                      ? "absolute left-1/2 -translate-x-1/2"
-                      : ""
-                  }`}
-                >
-                  <SearchBar
-                    isExpanded={mobileSearchExpanded}
-                    onExpandChange={setMobileSearchExpanded}
-                  />
-                </div>
-                {!mobileSearchExpanded && <StreakDisplay />}
-              </>
-            )}
-            {!mobileSearchExpanded && (
-              <button
-                className="p-2"
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                aria-label="Toggle menu"
-              >
-                {mobileMenuOpen ? (
-                  <X className="h-5 w-5" />
-                ) : (
-                  <Menu className="h-5 w-5" />
-                )}
-              </button>
-            )}
+            {isAuthenticated && <StreakDisplay />}
+            <button
+              className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
           </div>
         </div>
 
-        {/* Mobile Navigation */}
-        {mobileMenuOpen && (
-          <div className="md:hidden border-t border-border bg-background">
-            <nav className="container mx-auto px-4 py-4 flex flex-col gap-3">
+        {/* Mobile Side Drawer */}
+        <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+          <SheetContent side="right" className="w-[280px] p-0">
+            <nav className="flex flex-col h-full">
+              {/* Drawer Header */}
+              <div className="flex items-center justify-between p-4 border-b border-border">
+                <Link href="/" className="flex items-center gap-2" onClick={closeMobileMenu}>
+                  <div className="h-7 w-7">
+                    <img src="/icon-192.png" alt="PaperSwipe" className="dark:invert dark:brightness-200" />
+                  </div>
+                  <span className="font-semibold tracking-tight">PaperSwipe</span>
+                </Link>
+                <button
+                  className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md hover:bg-accent transition-colors"
+                  onClick={closeMobileMenu}
+                  aria-label="Close menu"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
               {isAuthenticated ? (
                 <>
-                  <Button
-                    asChild
-                    size="sm"
-                    className="bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 dark:from-pink-600 dark:to-rose-600 dark:hover:from-pink-700 dark:hover:to-rose-700 text-white shadow-md hover:shadow-lg transition-all w-full"
-                    onClick={closeMobileMenu}
-                  >
-                    <Link href="/deck" className="flex items-center gap-1.5">
-                      <Layers className="h-4 w-4" />
-                      Decks
-                    </Link>
-                  </Button>
-                  <Link
-                    href="/me/saved"
-                    className={`text-sm py-2 hover:text-primary flex items-center gap-1.5 ${
-                      pathname === "/me/saved"
-                        ? "font-semibold text-primary"
-                        : ""
-                    }`}
-                    onClick={closeMobileMenu}
-                  >
-                    <Flame className="h-4 w-4" />
-                    Today's Hot
-                    {hotCount > 0 && (
-                      <span className="bg-red-500 text-white text-xs font-medium px-1.5 py-0.5 rounded-full">
-                        {hotCount}
-                      </span>
-                    )}
-                  </Link>
-                  <Link
-                    href="/me/projects"
-                    className={`text-sm py-2 hover:text-primary flex items-center gap-1.5 ${
-                      pathname?.startsWith("/me/projects")
-                        ? "font-semibold text-primary"
-                        : ""
-                    }`}
-                    onClick={closeMobileMenu}
-                  >
-                    <FolderOpen className="h-4 w-4" />
-                    Projects
-                  </Link>
-                  <div className="border-t border-border pt-3 mt-2">
-                    <p className="text-xs text-muted-foreground mb-3">
-                      {user?.email}
-                    </p>
-                    <Link
-                      href="/me/settings"
-                      className="block px-4 py-2 text-sm hover:bg-accent transition-colors rounded"
+                  {/* Search */}
+                  <div className="p-3 border-b border-border">
+                    <SearchBar />
+                  </div>
+
+                  {/* Primary Nav */}
+                  <div className="flex flex-col p-2">
+                    <Button
+                      asChild
+                      size="sm"
+                      className="bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 dark:from-pink-600 dark:to-rose-600 dark:hover:from-pink-700 dark:hover:to-rose-700 text-white shadow-md hover:shadow-lg transition-all w-full h-11"
                       onClick={closeMobileMenu}
                     >
-                      <Settings className="h-4 w-4 inline mr-2" />
+                      <Link href="/deck" className="flex items-center gap-2">
+                        <Layers className="h-4 w-4" />
+                        Decks
+                      </Link>
+                    </Button>
+                  </div>
+                  <div className="flex flex-col">
+                    <Link
+                      href="/me/saved"
+                      className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
+                        pathname === "/me/saved"
+                          ? "font-semibold text-primary bg-primary/5"
+                          : ""
+                      }`}
+                      onClick={closeMobileMenu}
+                    >
+                      <Flame className="h-4 w-4" />
+                      Today's Hot
+                      {hotCount > 0 && (
+                        <span className="bg-red-500 text-white text-xs font-medium px-1.5 py-0.5 rounded-full ml-auto">
+                          {hotCount}
+                        </span>
+                      )}
+                    </Link>
+                    <Link
+                      href="/me/projects"
+                      className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
+                        pathname?.startsWith("/me/projects")
+                          ? "font-semibold text-primary bg-primary/5"
+                          : ""
+                      }`}
+                      onClick={closeMobileMenu}
+                    >
+                      <FolderOpen className="h-4 w-4" />
+                      Projects
+                    </Link>
+                  </div>
+
+                  {/* Divider */}
+                  <div className="border-t border-border my-1" />
+
+                  {/* Secondary Nav */}
+                  <div className="flex flex-col">
+                    <Link
+                      href="/me/settings"
+                      className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
+                        pathname === "/me/settings"
+                          ? "font-semibold text-primary bg-primary/5"
+                          : ""
+                      }`}
+                      onClick={closeMobileMenu}
+                    >
+                      <Settings className="h-4 w-4" />
                       Settings
                     </Link>
-                    <div className="flex items-center justify-between px-4 py-2 text-sm">
+                    <Link
+                      href="/leaderboard"
+                      className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
+                        pathname === "/leaderboard"
+                          ? "font-semibold text-primary bg-primary/5"
+                          : ""
+                      }`}
+                      onClick={closeMobileMenu}
+                    >
+                      <Trophy className="h-4 w-4" />
+                      Leaderboard
+                    </Link>
+                    {subscriptionTier === "free" && (
+                      <Link
+                        href="/pricing"
+                        className="flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors text-purple-600 dark:text-purple-400"
+                        onClick={closeMobileMenu}
+                      >
+                        <Crown className="h-4 w-4" />
+                        Get Pro
+                      </Link>
+                    )}
+                    <div className="flex items-center justify-between py-3 px-4 text-sm">
                       <span className="text-muted-foreground">Theme</span>
                       <ThemeToggle />
                     </div>
+                  </div>
+
+                  {/* Footer */}
+                  <div className="mt-auto border-t border-border p-4">
+                    <p className="text-xs text-muted-foreground mb-3 truncate">
+                      {user?.email}
+                    </p>
                     <Button
                       variant="outline"
                       size="sm"
@@ -439,7 +478,7 @@ export default function Header() {
                         handleLogout();
                         closeMobileMenu();
                       }}
-                      className="w-full mt-2 text-red-600"
+                      className="w-full text-red-600"
                     >
                       <LogOut className="h-4 w-4 mr-1" />
                       Logout
@@ -448,52 +487,62 @@ export default function Header() {
                 </>
               ) : (
                 <>
-                  {pathname !== "/" && (
+                  {/* Unauthenticated Nav */}
+                  <div className="flex flex-col">
+                    {pathname !== "/" && (
+                      <Link
+                        href="/"
+                        className="flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors"
+                        onClick={closeMobileMenu}
+                      >
+                        Try now
+                      </Link>
+                    )}
                     <Link
-                      href="/"
-                      className="text-sm py-2 hover:text-primary"
+                      href="/leaderboard"
+                      className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
+                        pathname === "/leaderboard"
+                          ? "font-semibold text-primary bg-primary/5"
+                          : ""
+                      }`}
                       onClick={closeMobileMenu}
                     >
-                      Try now
+                      <Trophy className="h-4 w-4" />
+                      Leaderboard
                     </Link>
-                  )}
-                  <Link
-                    href="/leaderboard"
-                    className={`text-sm py-2 hover:text-primary ${
-                      pathname === "/leaderboard"
-                        ? "font-semibold text-primary"
-                        : ""
-                    }`}
-                    onClick={closeMobileMenu}
-                  >
-                    Leaderboard
-                  </Link>
-                  <Link
-                    href="/pricing"
-                    className={`text-sm py-2 hover:text-primary ${
-                      pathname === "/pricing"
-                        ? "font-semibold text-primary"
-                        : ""
-                    }`}
-                    onClick={closeMobileMenu}
-                  >
-                    Pricing
-                  </Link>
-                  <Link
-                    href="/about"
-                    className={`text-sm py-2 hover:text-primary ${
-                      pathname === "/about" ? "font-semibold text-primary" : ""
-                    }`}
-                    onClick={closeMobileMenu}
-                  >
-                    About
-                  </Link>
-                  <div className="border-t border-border pt-3 mt-2">
+                    <Link
+                      href="/pricing"
+                      className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
+                        pathname === "/pricing"
+                          ? "font-semibold text-primary bg-primary/5"
+                          : ""
+                      }`}
+                      onClick={closeMobileMenu}
+                    >
+                      Pricing
+                    </Link>
+                    <Link
+                      href="/about"
+                      className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
+                        pathname === "/about"
+                          ? "font-semibold text-primary bg-primary/5"
+                          : ""
+                      }`}
+                      onClick={closeMobileMenu}
+                    >
+                      About
+                    </Link>
+                  </div>
+
+                  {/* Divider */}
+                  <div className="border-t border-border my-1" />
+
+                  <div className="flex flex-col">
                     <Link
                       href="/privacy"
-                      className={`text-sm py-2 hover:text-primary block ${
+                      className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
                         pathname === "/privacy"
-                          ? "font-semibold text-primary"
+                          ? "font-semibold text-primary bg-primary/5"
                           : ""
                       }`}
                       onClick={closeMobileMenu}
@@ -502,36 +551,40 @@ export default function Header() {
                     </Link>
                     <Link
                       href="/terms"
-                      className={`text-sm py-2 hover:text-primary block ${
+                      className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
                         pathname === "/terms"
-                          ? "font-semibold text-primary"
+                          ? "font-semibold text-primary bg-primary/5"
                           : ""
                       }`}
                       onClick={closeMobileMenu}
                     >
                       Terms of Service
                     </Link>
+                    <div className="flex items-center justify-between py-3 px-4 text-sm">
+                      <span className="text-muted-foreground">Theme</span>
+                      <ThemeToggle />
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between px-4 py-2 text-sm">
-                    <span className="text-muted-foreground">Theme</span>
-                    <ThemeToggle />
+
+                  {/* Footer */}
+                  <div className="mt-auto border-t border-border p-4">
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={() => {
+                        setShowAuthModal(true);
+                        closeMobileMenu();
+                      }}
+                      className="w-full"
+                    >
+                      Sign in
+                    </Button>
                   </div>
-                  <Button
-                    variant="default"
-                    size="sm"
-                    onClick={() => {
-                      setShowAuthModal(true);
-                      closeMobileMenu();
-                    }}
-                    className="w-full mt-2"
-                  >
-                    Sign in
-                  </Button>
                 </>
               )}
             </nav>
-          </div>
-        )}
+          </SheetContent>
+        </Sheet>
       </header>
 
       <AuthGateModal

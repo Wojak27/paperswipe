@@ -1,5 +1,6 @@
 "use client";
 
+import "@/lib/polyfills";
 import { useRef, useState, useCallback, useMemo, useEffect } from "react";
 import { useTheme } from "next-themes";
 import * as pdfjsLib from "pdfjs-dist";
@@ -45,9 +46,10 @@ interface PdfOutlineNode {
 import "pdfjs-dist/web/pdf_viewer.css";
 import "react-pdf-highlighter-plus/style/style.css";
 
-// Configure PDF.js worker - must match pdfjs-dist version (4.4.168)
+// Configure PDF.js worker - local wrapper that polyfills Promise.withResolvers
+// before loading the actual worker (Web Workers don't share the main thread polyfill)
 if (typeof window !== "undefined") {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
+  pdfjsLib.GlobalWorkerOptions.workerSrc = `/pdf.worker.mjs`;
 }
 import {
   MousePointer2,
@@ -69,11 +71,26 @@ import {
   PanelLeftOpen,
   Maximize2,
   Minimize2,
+  Pen,
+  Eraser,
+  Undo2,
 } from "lucide-react";
 import { Button } from "./ui/button";
+import DrawingCanvas from "./DrawingCanvas";
+import { type Stroke, type InkAnnotationData } from "@/lib/drawing";
 
 // Annotation modes
-type AnnotationMode = "select" | "text" | "area" | "freetext";
+type AnnotationMode = "select" | "text" | "area" | "freetext" | "ink";
+
+// Ink drawing sub-tools
+type InkTool = "pen" | "highlighter" | "eraser";
+
+// Stroke width presets
+const STROKE_WIDTHS = [
+  { label: "Fine", value: 2 },
+  { label: "Medium", value: 4 },
+  { label: "Thick", value: 8 },
+];
 
 // Highlight colors
 const HIGHLIGHT_COLORS = [
@@ -158,6 +175,15 @@ export function AnnotatedPdfViewer({
   const [loadingThumbnails, setLoadingThumbnails] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  // Ink drawing state
+  const [inkTool, setInkTool] = useState<InkTool>("pen");
+  const [inkColor, setInkColor] = useState("#000000");
+  const [inkStrokeWidth, setInkStrokeWidth] = useState(STROKE_WIDTHS[1].value);
+  const [inkStrokes, setInkStrokes] = useState<Stroke[]>([]);
+  const [hasLoadedInkFromDb, setHasLoadedInkFromDb] = useState(false);
+  const inkSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const lastSavedInkRef = useRef<string>("");
+
   // Refs
   const highlighterUtilsRef = useRef<PdfHighlighterUtils | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -181,12 +207,26 @@ export function AnnotatedPdfViewer({
         if (response.ok) {
           const data = await response.json();
           if (data.annotations && data.annotations.length > 0) {
-            // Convert API format back to ExtendedHighlight format
-            const loadedHighlights: ExtendedHighlight[] = data.annotations.map(
-              (ann: { annotation_data: ExtendedHighlight }) => ann.annotation_data
-            );
-            setHighlights(loadedHighlights);
-            lastSavedHighlightsRef.current = JSON.stringify(loadedHighlights);
+            // Separate ink annotations from highlight annotations
+            const inkAnns: Stroke[] = [];
+            const highlightAnns: ExtendedHighlight[] = [];
+
+            for (const ann of data.annotations) {
+              if (ann.annotation_type === "ink" && ann.annotation_data?.strokes) {
+                inkAnns.push(...ann.annotation_data.strokes);
+              } else {
+                highlightAnns.push(ann.annotation_data);
+              }
+            }
+
+            setHighlights(highlightAnns);
+            lastSavedHighlightsRef.current = JSON.stringify(highlightAnns);
+
+            if (inkAnns.length > 0) {
+              setInkStrokes(inkAnns);
+              lastSavedInkRef.current = JSON.stringify(inkAnns);
+            }
+            setHasLoadedInkFromDb(true);
           }
         }
       } catch (error) {
@@ -252,6 +292,84 @@ export function AnnotatedPdfViewer({
       }
     };
   }, [workId, projectId, highlights, hasLoadedFromDb]);
+
+  // Auto-save ink strokes with debounce
+  useEffect(() => {
+    if (!workId || !hasLoadedInkFromDb) return;
+
+    const currentInkJson = JSON.stringify(inkStrokes);
+    if (currentInkJson === lastSavedInkRef.current) return;
+
+    if (inkSaveTimeoutRef.current) {
+      clearTimeout(inkSaveTimeoutRef.current);
+    }
+
+    inkSaveTimeoutRef.current = setTimeout(async () => {
+      setIsSaving(true);
+      try {
+        // Group strokes by page for storage
+        const pageGroups = new Map<number, Stroke[]>();
+        for (const stroke of inkStrokes) {
+          const existing = pageGroups.get(stroke.pageNumber) || [];
+          existing.push(stroke);
+          pageGroups.set(stroke.pageNumber, existing);
+        }
+
+        const inkAnnotations = Array.from(pageGroups.entries()).map(
+          ([pageNum, strokes]) => ({
+            annotation_data: {
+              type: "ink" as const,
+              id: `ink-page-${pageNum}`,
+              strokes,
+              pageWidth: 0,
+              pageHeight: 0,
+            } satisfies InkAnnotationData,
+            page_number: pageNum,
+            annotation_type: "ink",
+          }),
+        );
+
+        // Save ink alongside existing highlights
+        const highlightAnnotations = highlights.map((h) => ({
+          annotation_data: h,
+          page_number: h.position?.boundingRect?.pageNumber ?? null,
+          annotation_type: h.type || "text",
+        }));
+
+        const allAnnotations = [...highlightAnnotations, ...inkAnnotations];
+
+        const response = await fetch(`/api/works/${workId}/annotations`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            annotations: allAnnotations,
+            project_id: projectId || null,
+          }),
+        });
+
+        if (response.ok) {
+          lastSavedInkRef.current = currentInkJson;
+          lastSavedHighlightsRef.current = JSON.stringify(highlights);
+        }
+      } catch (error) {
+        console.error("Failed to save ink annotations:", error);
+      } finally {
+        setIsSaving(false);
+      }
+    }, 1000);
+
+    return () => {
+      if (inkSaveTimeoutRef.current) {
+        clearTimeout(inkSaveTimeoutRef.current);
+      }
+    };
+  }, [workId, projectId, inkStrokes, hasLoadedInkFromDb, highlights]);
+
+  // Undo last ink stroke
+  const undoLastStroke = useCallback(() => {
+    if (inkStrokes.length === 0) return;
+    setInkStrokes(inkStrokes.slice(0, -1));
+  }, [inkStrokes]);
 
   // Update highlights and notify parent
   const updateHighlights = useCallback(
@@ -906,7 +1024,99 @@ export function AnnotatedPdfViewer({
               active={mode === "area"}
               onClick={() => setMode("area")}
             />
+            <ToolbarButton
+              icon={Pen}
+              label="Draw"
+              active={mode === "ink"}
+              onClick={() => setMode(mode === "ink" ? "select" : "ink")}
+            />
           </div>
+
+          {/* Ink sub-toolbar (shown when in ink mode) */}
+          {mode === "ink" && (
+            <>
+              <div className="w-px h-6 bg-border" />
+              <div className="flex items-center gap-1">
+                <Button
+                  variant={inkTool === "pen" ? "secondary" : "ghost"}
+                  size="sm"
+                  onClick={() => setInkTool("pen")}
+                  className={`h-8 px-2 ${inkTool === "pen" ? "bg-primary/10 text-primary" : ""}`}
+                  title="Pen"
+                >
+                  <Pen className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant={inkTool === "highlighter" ? "secondary" : "ghost"}
+                  size="sm"
+                  onClick={() => setInkTool("highlighter")}
+                  className={`h-8 px-2 ${inkTool === "highlighter" ? "bg-primary/10 text-primary" : ""}`}
+                  title="Highlighter"
+                >
+                  <Highlighter className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant={inkTool === "eraser" ? "secondary" : "ghost"}
+                  size="sm"
+                  onClick={() => setInkTool("eraser")}
+                  className={`h-8 px-2 ${inkTool === "eraser" ? "bg-primary/10 text-primary" : ""}`}
+                  title="Eraser"
+                >
+                  <Eraser className="h-4 w-4" />
+                </Button>
+              </div>
+
+              {/* Ink color picker */}
+              {inkTool !== "eraser" && (
+                <div className="flex items-center gap-1">
+                  {["#000000", "#ef4444", "#3b82f6", "#22c55e", "#f59e0b"].map(
+                    (c) => (
+                      <button
+                        key={c}
+                        onClick={() => setInkColor(c)}
+                        className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 ${
+                          inkColor === c ? "border-primary scale-110" : "border-transparent"
+                        }`}
+                        style={{ backgroundColor: c }}
+                        title={c}
+                      />
+                    ),
+                  )}
+                </div>
+              )}
+
+              {/* Stroke width */}
+              <div className="flex items-center gap-0.5">
+                {STROKE_WIDTHS.map((sw) => (
+                  <Button
+                    key={sw.label}
+                    variant={inkStrokeWidth === sw.value ? "secondary" : "ghost"}
+                    size="sm"
+                    onClick={() => setInkStrokeWidth(sw.value)}
+                    className="h-8 px-2"
+                    title={sw.label}
+                  >
+                    <div
+                      className="rounded-full bg-current"
+                      style={{ width: sw.value + 2, height: sw.value + 2 }}
+                    />
+                  </Button>
+                ))}
+              </div>
+
+              {/* Undo */}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={undoLastStroke}
+                disabled={inkStrokes.length === 0}
+                className="h-8 px-2"
+                title="Undo last stroke"
+              >
+                <Undo2 className="h-4 w-4" />
+              </Button>
+            </>
+          )}
 
           {/* Spacer to push pagination to center */}
           <div className="flex-1" />
@@ -999,6 +1209,25 @@ export function AnnotatedPdfViewer({
           className="flex-1 overflow-hidden relative min-h-0 h-full"
           ref={containerRef}
         >
+          {/* Ink Drawing Overlay */}
+          {mode === "ink" && containerRef.current && (
+            <div
+              className="absolute inset-0 z-20"
+              style={{ pointerEvents: "auto" }}
+            >
+              <DrawingCanvas
+                width={containerRef.current.clientWidth}
+                height={containerRef.current.clientHeight}
+                strokes={inkStrokes}
+                onStrokesChange={setInkStrokes}
+                tool={inkTool}
+                color={inkColor}
+                strokeWidth={inkStrokeWidth}
+                pageNumber={currentPage}
+                className="absolute inset-0"
+              />
+            </div>
+          )}
           {pdfError && (
             <div className="absolute inset-0 flex items-center justify-center bg-background z-10">
               <div className="text-center p-4">

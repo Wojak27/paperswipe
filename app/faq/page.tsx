@@ -195,7 +195,7 @@ export default function FAQPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
-      <div className="container mx-auto px-4 py-12 max-w-4xl">
+      <div className="container mx-auto px-4 py-8 md:py-12 max-w-4xl">
         {/* Header */}
         <div className="text-center mb-12">
           <h1 className="text-4xl font-bold text-slate-900 mb-4">
@@ -237,7 +237,7 @@ export default function FAQPage() {
           <div className="flex flex-wrap gap-2 justify-center">
             <button
               onClick={() => setSelectedCategory('all')}
-              className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
+              className={`px-4 py-2.5 rounded-full text-sm font-medium transition-colors min-h-[44px] ${
                 selectedCategory === 'all'
                   ? 'bg-blue-600 text-white'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -249,7 +249,7 @@ export default function FAQPage() {
               <button
                 key={key}
                 onClick={() => setSelectedCategory(key)}
-                className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
+                className={`px-4 py-2.5 rounded-full text-sm font-medium transition-colors min-h-[44px] ${
                   selectedCategory === key
                     ? 'bg-blue-600 text-white'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -274,7 +274,7 @@ export default function FAQPage() {
               >
                 <button
                   onClick={() => toggleItem(globalIndex)}
-                  className="w-full px-6 py-4 text-left flex items-center justify-between gap-4 hover:bg-accent transition-colors"
+                  className="w-full px-4 sm:px-6 py-4 text-left flex items-center justify-between gap-4 hover:bg-accent transition-colors min-h-[56px]"
                 >
                   <div className="flex-1">
                     <span className="text-xs font-medium text-blue-600 uppercase tracking-wide mb-1 block">

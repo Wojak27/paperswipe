@@ -1,5 +1,6 @@
 'use client';
 
+import '@/lib/polyfills';
 import { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { Button } from './ui/button';
@@ -7,9 +8,9 @@ import * as pdfjsLib from 'pdfjs-dist';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 
-// Set up PDF.js worker - use https and .mjs for ES module
+// Configure PDF.js worker - local wrapper that polyfills Promise.withResolvers
 if (typeof window !== 'undefined') {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
+  pdfjsLib.GlobalWorkerOptions.workerSrc = `/pdf.worker.mjs`;
 }
 
 interface PdfViewerProps {

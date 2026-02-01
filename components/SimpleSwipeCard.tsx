@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, forwardRef, useImperativeHandle } from 'react';
+import { hapticFeedback } from '@/lib/haptics';
 
 interface SimpleSwipeCardProps {
   children: React.ReactNode;
@@ -31,6 +32,7 @@ const SimpleSwipeCard = forwardRef<SimpleSwipeCardRef, SimpleSwipeCardProps>(({
   // Expose programmatic swipe methods for button triggers
   useImperativeHandle(ref, () => ({
     swipeLeft: () => {
+      hapticFeedback('light');
       setCurrentX(-1000);
       setTimeout(() => {
         onSwipeLeft?.();
@@ -38,6 +40,7 @@ const SimpleSwipeCard = forwardRef<SimpleSwipeCardRef, SimpleSwipeCardProps>(({
       }, 300);
     },
     swipeRight: () => {
+      hapticFeedback('light');
       setCurrentX(1000);
       setTimeout(() => {
         onSwipeRight?.();

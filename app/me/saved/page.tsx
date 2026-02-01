@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import SavedPapersView from '@/components/SavedPapersView';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -9,6 +9,7 @@ import { UserSavedDBPaper } from '@/components/HotPapersList';
 import { transformWorkToDBPaper } from '@/lib/papers';
 import { usePdfVisibility } from '@/hooks/usePdfVisibility';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import PullToRefresh from '@/components/PullToRefresh';
 
 export default function SavedPage() {
   const router = useRouter();
@@ -35,101 +36,101 @@ export default function SavedPage() {
     router.replace(`?${params.toString()}`, { scroll: false });
   };
 
-  useEffect(() => {
-    async function fetchPapers() {
-      try {
-        const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
+  const fetchPapers = useCallback(async () => {
+    try {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
 
-        if (!user) {
-          router.push('/try');
-          return;
-        }
-
-        // Calculate 24 hours ago for Hot papers expiry
-        const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-
-        // Get user's interactions from work_interactions table
-        const { data: interactions } = await supabase
-          .from('work_interactions')
-          .select('work_id, action, created_at')
-          .eq('user_id', user.id)
-          .in('action', ['hot', 'bookmark'])
-          .order('created_at', { ascending: false });
-
-        if (!interactions || interactions.length === 0) {
-          setHot([]);
-          setBookmarked([]);
-          setLoading(false);
-          return;
-        }
-
-        const workIds = interactions.map((i) => i.work_id);
-
-        // Get work details from works table
-        const { data: works } = await supabase
-          .from('works')
-          .select('*')
-          .in('id', workIds);
-
-        // Transform works to DBPaper format (flattens openalex_data)
-        const worksMap = new Map(
-          works?.map((w) => [w.id, transformWorkToDBPaper(w)]) || []
-        );
-
-        // Helper to refetch paper if authorships are missing
-        const enrichPaperIfNeeded = async (paper: any, savedAt: string) => {
-          if (!paper) return null;
-
-          // If authorships is empty, refetch from API
-          if (!paper.authorships || paper.authorships.length === 0) {
-            try {
-              const response = await fetch(`/api/paper/${paper.id}`);
-              if (response.ok) {
-                const freshPaper = await response.json();
-                if (freshPaper.authorships?.length > 0) {
-                  return { ...freshPaper, saved_at: savedAt };
-                }
-              }
-            } catch (error) {
-              console.error(`Failed to refetch paper ${paper.id}:`, error);
-            }
-          }
-          return { ...paper, saved_at: savedAt };
-        };
-
-        // Filter hot papers to last 24 hours only and sort by expiry time (least time remaining first)
-        const hotInteractions = interactions
-          .filter((i) => i.action === 'hot' && i.created_at >= twentyFourHoursAgo);
-
-        const hotPapersPromises = hotInteractions.map((i) =>
-          enrichPaperIfNeeded(worksMap.get(i.work_id), i.created_at)
-        );
-        const hotPapers = (await Promise.all(hotPapersPromises))
-          .filter((p) => p?.id)
-          .sort((a, b) => {
-            // Sort by saved_at ascending (oldest first = least time remaining)
-            return new Date(a.saved_at).getTime() - new Date(b.saved_at).getTime();
-          });
-
-        const bookmarkInteractions = interactions.filter((i) => i.action === 'bookmark');
-        const bookmarkedPapersPromises = bookmarkInteractions.map((i) =>
-          enrichPaperIfNeeded(worksMap.get(i.work_id), i.created_at)
-        );
-        const bookmarkedPapers = (await Promise.all(bookmarkedPapersPromises))
-          .filter((p) => p?.id);
-
-        setHot(hotPapers as UserSavedDBPaper[]);
-        setBookmarked(bookmarkedPapers as UserSavedDBPaper[]);
-      } catch (error) {
-        console.error('Error fetching papers:', error);
-      } finally {
-        setLoading(false);
+      if (!user) {
+        router.push('/try');
+        return;
       }
-    }
 
-    fetchPapers();
+      // Calculate 24 hours ago for Hot papers expiry
+      const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+      // Get user's interactions from work_interactions table
+      const { data: interactions } = await supabase
+        .from('work_interactions')
+        .select('work_id, action, created_at')
+        .eq('user_id', user.id)
+        .in('action', ['hot', 'bookmark'])
+        .order('created_at', { ascending: false });
+
+      if (!interactions || interactions.length === 0) {
+        setHot([]);
+        setBookmarked([]);
+        setLoading(false);
+        return;
+      }
+
+      const workIds = interactions.map((i) => i.work_id);
+
+      // Get work details from works table
+      const { data: works } = await supabase
+        .from('works')
+        .select('*')
+        .in('id', workIds);
+
+      // Transform works to DBPaper format (flattens openalex_data)
+      const worksMap = new Map(
+        works?.map((w) => [w.id, transformWorkToDBPaper(w)]) || []
+      );
+
+      // Helper to refetch paper if authorships are missing
+      const enrichPaperIfNeeded = async (paper: any, savedAt: string) => {
+        if (!paper) return null;
+
+        // If authorships is empty, refetch from API
+        if (!paper.authorships || paper.authorships.length === 0) {
+          try {
+            const response = await fetch(`/api/paper/${paper.id}`);
+            if (response.ok) {
+              const freshPaper = await response.json();
+              if (freshPaper.authorships?.length > 0) {
+                return { ...freshPaper, saved_at: savedAt };
+              }
+            }
+          } catch (error) {
+            console.error(`Failed to refetch paper ${paper.id}:`, error);
+          }
+        }
+        return { ...paper, saved_at: savedAt };
+      };
+
+      // Filter hot papers to last 24 hours only and sort by expiry time (least time remaining first)
+      const hotInteractions = interactions
+        .filter((i) => i.action === 'hot' && i.created_at >= twentyFourHoursAgo);
+
+      const hotPapersPromises = hotInteractions.map((i) =>
+        enrichPaperIfNeeded(worksMap.get(i.work_id), i.created_at)
+      );
+      const hotPapers = (await Promise.all(hotPapersPromises))
+        .filter((p) => p?.id)
+        .sort((a, b) => {
+          // Sort by saved_at ascending (oldest first = least time remaining)
+          return new Date(a.saved_at).getTime() - new Date(b.saved_at).getTime();
+        });
+
+      const bookmarkInteractions = interactions.filter((i) => i.action === 'bookmark');
+      const bookmarkedPapersPromises = bookmarkInteractions.map((i) =>
+        enrichPaperIfNeeded(worksMap.get(i.work_id), i.created_at)
+      );
+      const bookmarkedPapers = (await Promise.all(bookmarkedPapersPromises))
+        .filter((p) => p?.id);
+
+      setHot(hotPapers as UserSavedDBPaper[]);
+      setBookmarked(bookmarkedPapers as UserSavedDBPaper[]);
+    } catch (error) {
+      console.error('Error fetching papers:', error);
+    } finally {
+      setLoading(false);
+    }
   }, [router]);
+
+  useEffect(() => {
+    fetchPapers();
+  }, [fetchPapers]);
 
   if (loading) {
     return (
@@ -250,11 +251,15 @@ export default function SavedPage() {
         </TabsList>
 
         <TabsContent value="hot" className="mt-0 flex-1 min-h-0 flex flex-col">
-          <SavedPapersView papers={hot} type="hot" showPdf={showPdf} />
+          <PullToRefresh onRefresh={fetchPapers}>
+            <SavedPapersView papers={hot} type="hot" showPdf={showPdf} />
+          </PullToRefresh>
         </TabsContent>
 
         <TabsContent value="bookmarks" className="mt-0 flex-1 min-h-0 flex flex-col">
-          <SavedPapersView papers={bookmarked} type="bookmark" showPdf={showPdf} />
+          <PullToRefresh onRefresh={fetchPapers}>
+            <SavedPapersView papers={bookmarked} type="bookmark" showPdf={showPdf} />
+          </PullToRefresh>
         </TabsContent>
       </Tabs>
     </div>

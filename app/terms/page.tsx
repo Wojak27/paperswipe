@@ -8,7 +8,7 @@ export const metadata = {
 export default function TermsPage() {
   return (
     <div className="min-h-screen bg-background">
-      <div className="max-w-4xl mx-auto px-4 py-16">
+      <div className="max-w-4xl mx-auto px-4 py-8 md:py-16">
         <Link href="/" className="text-sm text-muted-foreground hover:text-foreground mb-8 inline-block">
           ← Back to home
         </Link>

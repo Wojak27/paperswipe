@@ -75,6 +75,7 @@ html,
 body {
   height: 100%;
   overflow-x: hidden;
+  overscroll-behavior-y: contain;
 }
 
 /* Smooth theme transition — applied via class to avoid conflicting with Tailwind transitions */

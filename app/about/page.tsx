@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default function AboutPage() {
   return (
     <main className="min-h-screen bg-background">
-      <article className="max-w-2xl mx-auto px-4 py-16 sm:px-6">
+      <article className="max-w-2xl mx-auto px-4 py-8 md:py-16 sm:px-6">
         <h1 className="text-3xl sm:text-4xl font-bold text-foreground mb-10">
           Why PaperSwipe exists
         </h1>

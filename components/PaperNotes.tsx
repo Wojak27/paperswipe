@@ -1,10 +1,12 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Loader2, Save, FileText, Trash2, Eye, Edit3 } from 'lucide-react';
+import { Loader2, Save, FileText, Trash2, Eye, Edit3, PenLine } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import MarkdownRenderer from './MarkdownRenderer';
+import SketchPad from './SketchPad';
+import { type Stroke } from '@/lib/drawing';
 
 const EXAMPLE_PAPER_NOTE = `## Key Findings
 -
@@ -48,6 +50,11 @@ export default function PaperNotes({
   const [error, setError] = useState<string | null>(null);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [activeTab, setActiveTab] = useState<'text' | 'sketch'>('text');
+  const [sketchStrokes, setSketchStrokes] = useState<Stroke[]>([]);
+  const [hasLoadedSketch, setHasLoadedSketch] = useState(false);
+  const sketchSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const lastSavedSketchRef = useRef<string>("");
 
   // Fetch note on mount
   useEffect(() => {
@@ -149,8 +156,67 @@ export default function PaperNotes({
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current);
       }
+      if (sketchSaveTimeoutRef.current) {
+        clearTimeout(sketchSaveTimeoutRef.current);
+      }
     };
   }, []);
+
+  // Load sketch data from annotations API
+  useEffect(() => {
+    const loadSketch = async () => {
+      try {
+        const url = `/api/works/${paperId}/annotations?projectId=${projectId}`;
+        const response = await fetch(url);
+        if (response.ok) {
+          const data = await response.json();
+          if (data.annotations) {
+            for (const ann of data.annotations) {
+              if (ann.annotation_type === 'sketch' && ann.annotation_data?.strokes) {
+                setSketchStrokes(ann.annotation_data.strokes);
+                lastSavedSketchRef.current = JSON.stringify(ann.annotation_data.strokes);
+                break;
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load sketch:', err);
+      } finally {
+        setHasLoadedSketch(true);
+      }
+    };
+    loadSketch();
+  }, [paperId, projectId]);
+
+  // Auto-save sketch strokes with debounce
+  useEffect(() => {
+    if (!hasLoadedSketch) return;
+    const currentJson = JSON.stringify(sketchStrokes);
+    if (currentJson === lastSavedSketchRef.current) return;
+
+    if (sketchSaveTimeoutRef.current) {
+      clearTimeout(sketchSaveTimeoutRef.current);
+    }
+
+    sketchSaveTimeoutRef.current = setTimeout(async () => {
+      try {
+        await fetch(`/api/works/${paperId}/annotations`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            annotation_data: { type: 'sketch', id: `sketch-${projectId}`, strokes: sketchStrokes },
+            page_number: null,
+            annotation_type: 'sketch',
+            project_id: projectId,
+          }),
+        });
+        lastSavedSketchRef.current = currentJson;
+      } catch (err) {
+        console.error('Failed to save sketch:', err);
+      }
+    }, 1500);
+  }, [sketchStrokes, hasLoadedSketch, paperId, projectId]);
 
   // Save on blur if there are unsaved changes (skip example notes)
   const handleBlur = () => {
@@ -215,64 +281,84 @@ export default function PaperNotes({
 
   return (
     <div className={cn('flex flex-col h-full', className)}>
-      {/* Header */}
-      <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/30">
-        <div className="flex items-center gap-2 min-w-0">
-          <FileText className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-          <span className="text-sm font-medium truncate">
-            Paper Notes
-          </span>
-        </div>
+      {/* Tab Bar */}
+      <div className="flex items-center border-b bg-muted/30">
+        <button
+          onClick={() => setActiveTab('text')}
+          className={cn(
+            'flex items-center gap-1.5 px-3 py-2 text-sm font-medium border-b-2 transition-colors',
+            activeTab === 'text'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          )}
+        >
+          <FileText className="h-3.5 w-3.5" />
+          Text
+        </button>
+        <button
+          onClick={() => setActiveTab('sketch')}
+          className={cn(
+            'flex items-center gap-1.5 px-3 py-2 text-sm font-medium border-b-2 transition-colors',
+            activeTab === 'sketch'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          )}
+        >
+          <PenLine className="h-3.5 w-3.5" />
+          Sketch
+        </button>
 
-        <div className="flex items-center gap-1">
-          {/* Save status */}
-          {isExampleNote ? (
-            <span className="text-xs text-muted-foreground italic">
-              Template — edit to save
-            </span>
-          ) : isSaving ? (
-            <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <Loader2 className="h-3 w-3 animate-spin" />
-              Saving...
-            </span>
-          ) : hasUnsavedChanges ? (
-            <span className="text-xs text-yellow-600 dark:text-yellow-400">
-              Unsaved
-            </span>
-          ) : lastSaved ? (
-            <span className="text-xs text-muted-foreground">
-              Saved {formatLastSaved(lastSaved)}
-            </span>
-          ) : null}
+        <div className="flex-1" />
 
-          {/* Toggle read-only */}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 w-7 p-0"
-            onClick={() => setIsReadOnly(!isReadOnly)}
-            title={isReadOnly ? 'Edit' : 'Preview'}
-          >
-            {isReadOnly ? (
-              <Edit3 className="h-3.5 w-3.5" />
-            ) : (
-              <Eye className="h-3.5 w-3.5" />
-            )}
-          </Button>
+        {/* Text tab actions */}
+        {activeTab === 'text' && (
+          <div className="flex items-center gap-1 pr-2">
+            {isExampleNote ? (
+              <span className="text-xs text-muted-foreground italic">
+                Template — edit to save
+              </span>
+            ) : isSaving ? (
+              <span className="text-xs text-muted-foreground flex items-center gap-1">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                Saving...
+              </span>
+            ) : hasUnsavedChanges ? (
+              <span className="text-xs text-yellow-600 dark:text-yellow-400">
+                Unsaved
+              </span>
+            ) : lastSaved ? (
+              <span className="text-xs text-muted-foreground">
+                Saved {formatLastSaved(lastSaved)}
+              </span>
+            ) : null}
 
-          {/* Delete button */}
-          {note && (
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
-              onClick={handleDelete}
-              title="Delete note"
+              className="h-7 w-7 p-0"
+              onClick={() => setIsReadOnly(!isReadOnly)}
+              title={isReadOnly ? 'Edit' : 'Preview'}
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              {isReadOnly ? (
+                <Edit3 className="h-3.5 w-3.5" />
+              ) : (
+                <Eye className="h-3.5 w-3.5" />
+              )}
             </Button>
-          )}
-        </div>
+
+            {note && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
+                onClick={handleDelete}
+                title="Delete note"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Error display */}
@@ -293,30 +379,39 @@ export default function PaperNotes({
 
       {/* Content area */}
       <div className="flex-1 overflow-hidden">
-        {isReadOnly ? (
-          <div className="h-full overflow-y-auto p-3">
-            {content ? (
-              <MarkdownRenderer content={content} />
-            ) : (
-              <p className="text-sm text-muted-foreground italic">
-                No notes yet. Click the edit button to add notes.
-              </p>
-            )}
-          </div>
+        {activeTab === 'text' ? (
+          isReadOnly ? (
+            <div className="h-full overflow-y-auto p-3">
+              {content ? (
+                <MarkdownRenderer content={content} />
+              ) : (
+                <p className="text-sm text-muted-foreground italic">
+                  No notes yet. Click the edit button to add notes.
+                </p>
+              )}
+            </div>
+          ) : (
+            <textarea
+              ref={textareaRef}
+              value={content}
+              onChange={(e) => handleContentChange(e.target.value)}
+              onBlur={handleBlur}
+              placeholder="Add your notes about this paper...&#10;&#10;Supports full markdown: headings, bold, italic, lists, code blocks, links, and more."
+              className={cn(
+                'w-full h-full p-3 resize-none',
+                'bg-transparent border-0 focus:outline-none focus:ring-0',
+                'text-sm font-mono',
+                'placeholder:text-muted-foreground/50'
+              )}
+            />
+          )
         ) : (
-          <textarea
-            ref={textareaRef}
-            value={content}
-            onChange={(e) => handleContentChange(e.target.value)}
-            onBlur={handleBlur}
-            placeholder="Add your notes about this paper...&#10;&#10;Supports full markdown: headings, bold, italic, lists, code blocks, links, and more."
-            className={cn(
-              'w-full h-full p-3 resize-none',
-              'bg-transparent border-0 focus:outline-none focus:ring-0',
-              'text-sm font-mono',
-              'placeholder:text-muted-foreground/50'
-            )}
-          />
+          <div className="h-full overflow-y-auto p-3">
+            <SketchPad
+              strokes={sketchStrokes}
+              onStrokesChange={setSketchStrokes}
+            />
+          </div>
         )}
       </div>
     </div>

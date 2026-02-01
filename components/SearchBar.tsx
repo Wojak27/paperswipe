@@ -292,7 +292,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
           <div
             className={`relative flex items-center gap-2 rounded-full transition-all duration-200 bg-background ${
               isExpanded
-                ? `w-[300px] px-3 py-1.5 ${loading ? '' : 'border border-border'}`
+                ? `w-[240px] sm:w-[300px] px-3 py-1.5 ${loading ? '' : 'border border-border'}`
                 : 'w-9 border border-border'
             }`}
           >
@@ -390,7 +390,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
 
           return (
             <div
-              className="fixed top-14 left-1/2 -translate-x-1/2 w-[90vw] sm:w-[560px] md:w-[620px] max-h-[70vh] bg-background/95 backdrop-blur-xl border border-border/50 rounded-2xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200"
+              className="fixed top-14 left-1/2 -translate-x-1/2 w-[90vw] sm:w-[480px] md:w-[560px] lg:w-[620px] max-h-[70vh] bg-background/95 backdrop-blur-xl border border-border/50 rounded-2xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200"
               style={{
                 animationTimingFunction: 'cubic-bezier(0.32, 0.72, 0, 1)',
               }}

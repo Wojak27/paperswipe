@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+// NOTE: Do NOT use useSearchParams or router.replace here.
+// Next.js 14.2+ patches history.replaceState and syncs URL changes with the router,
+// which re-fetches the server component and causes infinite loops.
+// We use History.prototype.replaceState to bypass this.
 import Link from "next/link";
 import { Button } from "./ui/button";
 import {
@@ -440,8 +443,6 @@ export default function ProjectDetailContent({
   // Project selection persistence
   const { saveSelection, getSavedPaperId } = useProjectSelection(projectId);
 
-  const searchParams = useSearchParams();
-  const router = useRouter();
 
   const [papers, setPapers] = useState<UserSavedDBPaper[]>(papersWithSavedAt);
   const [sortPreference, setSortPreference] = useState<SortPreference>(
@@ -752,9 +753,6 @@ export default function ProjectDetailContent({
     };
   }, []);
 
-  // Track whether initial URL restore has completed, so URL sync effect
-  // doesn't overwrite the paper param before the state update takes effect
-  const urlInitializedRef = useRef(false);
 
   // Restore selected paper from URL param (priority) or localStorage after hydration.
   // Uses window.location directly because useSearchParams may be empty during SSR hydration.
@@ -789,8 +787,6 @@ export default function ProjectDetailContent({
     try {
       localStorage.setItem("paperswipe-last-visited-project", projectId);
     } catch {}
-    // Mark initialization complete so URL sync effect can start running
-    urlInitializedRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Only run on mount
 
@@ -858,7 +854,13 @@ export default function ProjectDetailContent({
 
   // Initialize showGraph from URL query parameter
   const [showGraph, setShowGraph] = useState(
-    () => searchParams.get("view") === "graph",
+    () => {
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        return params.get("view") === "graph";
+      }
+      return false;
+    },
   );
   const [graphFilterMode, setGraphFilterMode] = useState<1 | 2 | 3>(() => {
     if (typeof window !== "undefined") {
@@ -895,80 +897,8 @@ export default function ProjectDetailContent({
     fetchUserTier();
   }, []);
 
-  // Sync URL when showGraph or selectedPaper changes
-  // Skip until initial URL restore is complete to avoid overwriting the paper param
-  useEffect(() => {
-    if (!urlInitializedRef.current) return;
 
-    const params = new URLSearchParams(searchParams.toString());
-    let changed = false;
-
-    // Sync view param
-    const currentView = params.get("view");
-    if (showGraph && currentView !== "graph") {
-      params.set("view", "graph");
-      changed = true;
-    } else if (!showGraph && currentView === "graph") {
-      params.delete("view");
-      changed = true;
-    }
-
-    // Sync paper param
-    const currentPaperParam = params.get("paper");
-    const shortId =
-      selectedPaper?.id?.replace(/^https:\/\/openalex\.org\//, "") || null;
-    if (shortId && currentPaperParam !== shortId) {
-      params.set("paper", shortId);
-      changed = true;
-    } else if (!shortId && currentPaperParam) {
-      params.delete("paper");
-      changed = true;
-    }
-
-    if (changed) {
-      router.replace(`?${params.toString()}`, { scroll: false });
-    }
-  }, [showGraph, selectedPaper, searchParams, router]);
-
-  // Sync activeTab and selectedNoteId to URL
-  useEffect(() => {
-    if (!urlInitializedRef.current) return;
-
-    const params = new URLSearchParams(searchParams.toString());
-    let changed = false;
-
-    const currentTab = params.get("tab");
-    if (activeTab === "notes" && currentTab !== "notes") {
-      params.set("tab", "notes");
-      changed = true;
-    } else if (activeTab === "papers" && currentTab === "notes") {
-      params.delete("tab");
-      changed = true;
-    }
-
-    const currentNote = params.get("note");
-    if (
-      activeTab === "notes" &&
-      selectedNoteId &&
-      currentNote !== selectedNoteId
-    ) {
-      params.set("note", selectedNoteId);
-      changed = true;
-    } else if ((activeTab !== "notes" || !selectedNoteId) && currentNote) {
-      params.delete("note");
-      changed = true;
-    }
-
-    if (changed) {
-      router.replace(`?${params.toString()}`, { scroll: false });
-    }
-  }, [activeTab, selectedNoteId, searchParams, router]);
-
-  // Trigger citation extraction on initial load if graph view is requested
-  useEffect(() => {
-    const initialView = searchParams.get("view");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Only run on mount
+  // (Citation extraction trigger removed — was a no-op)
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);

@@ -1,5 +1,6 @@
 "use client";
 
+import "@/lib/polyfills";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import {

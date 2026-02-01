@@ -3,6 +3,7 @@
 import { X, Bookmark } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
+import { hapticFeedback } from '@/lib/haptics';
 
 interface BottomBarProps {
   onSkip: () => void;
@@ -20,7 +21,7 @@ export default function BottomBar({ onSkip, onHot, onBookmark, disabled }: Botto
           <Button
             variant="outline"
             className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] border-2 hover:bg-red-50 hover:border-red-500 hover:text-red-500 dark:hover:bg-red-950/30 transition-all rounded-xl"
-            onClick={onSkip}
+            onClick={() => { hapticFeedback('medium'); onSkip(); }}
             disabled={disabled}
           >
             <X className="h-8 w-8 transition-transform group-hover:rotate-90 group-hover:scale-110 group-active:scale-90 group-active:rotate-180" />
@@ -34,7 +35,7 @@ export default function BottomBar({ onSkip, onHot, onBookmark, disabled }: Botto
           <Button
             variant="outline"
             className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] border-2 hover:bg-blue-50 hover:border-blue-500 hover:text-blue-600 dark:hover:bg-blue-950/30 transition-all rounded-xl"
-            onClick={onBookmark}
+            onClick={() => { hapticFeedback('medium'); onBookmark(); }}
             disabled={disabled}
           >
             <Bookmark className="h-8 w-8" />
@@ -48,7 +49,7 @@ export default function BottomBar({ onSkip, onHot, onBookmark, disabled }: Botto
           <Button
             variant="default"
             className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 dark:from-pink-600 dark:to-rose-600 dark:hover:from-pink-700 dark:hover:to-rose-700 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
-            onClick={onHot}
+            onClick={() => { hapticFeedback('medium'); onHot(); }}
             disabled={disabled}
           >
             <Image

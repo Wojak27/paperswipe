@@ -33,6 +33,7 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [projectName, setProjectName] = useState('');
   const [creating, setCreating] = useState(false);
+  const [loadingProjectId, setLoadingProjectId] = useState<string | null>(null);
   const { showToast } = useToast();
 
   // Redirect to last visited project if one exists
@@ -121,8 +122,21 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
             <Link
               key={project.id}
               href={`/me/projects/${project.id}`}
-              className="block p-6 bg-card border border-border rounded-lg hover:border-primary transition-colors"
+              onClick={() => setLoadingProjectId(project.id)}
+              className="block p-6 bg-card border border-border rounded-lg hover:border-primary transition-colors relative overflow-hidden"
             >
+              {loadingProjectId === project.id && (
+                <div className="absolute inset-0 z-10 bg-card/60 backdrop-blur-[1px]">
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background: 'linear-gradient(90deg, transparent 25%, hsl(var(--muted-foreground) / 0.08) 50%, transparent 75%)',
+                      backgroundSize: '200% 100%',
+                      animation: 'shimmer 1.5s ease-in-out infinite',
+                    }}
+                  />
+                </div>
+              )}
               <div className="flex items-start gap-4">
                 <Folder className="w-6 h-6 text-primary flex-shrink-0 mt-1" />
                 <div className="flex-1 min-w-0">
