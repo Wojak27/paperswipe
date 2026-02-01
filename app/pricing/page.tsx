@@ -31,7 +31,7 @@ export default function PricingPage() {
                 <h2 className="text-2xl font-bold">Free</h2>
               </div>
               <div className="flex items-baseline gap-1 mb-2">
-                <span className="text-4xl font-bold">$0</span>
+                <span className="text-4xl font-bold">€0</span>
                 <span className="text-muted-foreground">/month</span>
               </div>
               <p className="text-sm text-muted-foreground">
@@ -66,7 +66,7 @@ export default function PricingPage() {
               </li>
             </ul>
 
-            <Link href="/try" className="w-full">
+            <Link href="/" className="w-full">
               <Button variant="outline" className="w-full">
                 Get Started
                 <ArrowRight className="ml-2 h-4 w-4" />
@@ -133,10 +133,6 @@ export default function PricingPage() {
                   <strong>Vector Search:</strong> Find similar papers in your collection
                 </span>
               </li>
-              <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
-                <span className="text-sm">Priority support</span>
-              </li>
             </ul>
 
             <Link href="/pro" className="w-full">
@@ -197,15 +193,8 @@ export default function PricingPage() {
                 <Check className="w-5 h-5 text-purple-500 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">Custom integrations</span>
               </li>
-              <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-purple-500 flex-shrink-0 mt-0.5" />
-                <span className="text-sm">Premium support</span>
-              </li>
             </ul>
 
-            <Button variant="outline" className="w-full" disabled>
-              Notify Me
-            </Button>
           </div>
         </div>
 
@@ -258,7 +247,7 @@ export default function PricingPage() {
             Join researchers who are discovering papers faster with PaperSwipe
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/try">
+            <Link href="/">
               <Button size="lg" variant="outline">
                 Try Free
               </Button>

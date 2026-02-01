@@ -278,9 +278,11 @@ export default function Header() {
               </>
             ) : (
               <>
-                <Link href="/try" className="text-sm hover:underline">
-                  Try now
-                </Link>
+                {pathname !== "/" && (
+                  <Link href="/" className="text-sm hover:underline">
+                    Try now
+                  </Link>
+                )}
                 <Link
                   href="/leaderboard"
                   className={`text-sm hover:underline ${
@@ -446,13 +448,15 @@ export default function Header() {
                 </>
               ) : (
                 <>
-                  <Link
-                    href="/try"
-                    className="text-sm py-2 hover:text-primary"
-                    onClick={closeMobileMenu}
-                  >
-                    Try now
-                  </Link>
+                  {pathname !== "/" && (
+                    <Link
+                      href="/"
+                      className="text-sm py-2 hover:text-primary"
+                      onClick={closeMobileMenu}
+                    >
+                      Try now
+                    </Link>
+                  )}
                   <Link
                     href="/leaderboard"
                     className={`text-sm py-2 hover:text-primary ${

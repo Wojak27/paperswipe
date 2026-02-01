@@ -728,7 +728,7 @@ export default function LandingPage() {
                         Start swiping with PaperSwipe for free!
                       </span>
                       <Link
-                        href="/try"
+                        href="/"
                         className="group inline-flex items-center gap-2 rounded-2xl bg-slate-900 dark:bg-white px-6 py-3 text-white dark:text-slate-900 font-semibold shadow-lg hover:shadow-xl hover:scale-105 transition-all pointer-events-auto"
                       >
                         <Flame className="h-5 w-5" />
