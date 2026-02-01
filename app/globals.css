@@ -263,6 +263,60 @@ input::placeholder {
   background: rgba(0, 100, 255, 0.2);
 }
 
+/* Drawing canvas controls — restyle the library's Clear/Cancel/Done buttons */
+.DrawingCanvas__controls {
+  position: fixed !important;
+  bottom: 16px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  z-index: 50 !important;
+  display: flex !important;
+  gap: 8px !important;
+  padding: 6px 10px !important;
+  background: hsl(var(--popover)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+}
+
+.DrawingCanvas__controls button {
+  padding: 6px 16px !important;
+  border: none !important;
+  border-radius: 6px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  transition: background-color 0.15s, opacity 0.15s !important;
+  /* Fix double-click: prevent text selection and pointer-event issues */
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  touch-action: manipulation !important;
+}
+
+.DrawingCanvas__clearButton {
+  background: hsl(var(--muted)) !important;
+  color: hsl(var(--muted-foreground)) !important;
+}
+.DrawingCanvas__clearButton:hover {
+  background: hsl(var(--accent)) !important;
+}
+
+.DrawingCanvas__cancelButton {
+  background: hsl(var(--destructive)) !important;
+  color: hsl(var(--destructive-foreground)) !important;
+}
+.DrawingCanvas__cancelButton:hover {
+  opacity: 0.9 !important;
+}
+
+.DrawingCanvas__doneButton {
+  background: hsl(var(--primary)) !important;
+  color: hsl(var(--primary-foreground)) !important;
+}
+.DrawingCanvas__doneButton:hover {
+  opacity: 0.9 !important;
+}
+
 /* Hide footer on project detail pages */
 body:has(.project-detail-page) footer {
   display: none;

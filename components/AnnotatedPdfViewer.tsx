@@ -10,6 +10,7 @@ import {
   TextHighlight,
   AreaHighlight,
   FreetextHighlight,
+  DrawingHighlight,
   MonitoredHighlightContainer,
   useHighlightContainerContext,
   usePdfHighlighterContext,
@@ -19,6 +20,7 @@ import {
   type ScaledPosition,
   type Content,
   type Tip,
+  type DrawingStroke,
 } from "react-pdf-highlighter-plus";
 
 // Extended Highlight type with style and comment properties used in this app
@@ -73,19 +75,21 @@ import {
   Minimize2,
   Pen,
   Eraser,
-  Undo2,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "./ui/button";
-import DrawingCanvas from "./DrawingCanvas";
-import { type Stroke, type InkAnnotationData } from "@/lib/drawing";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "./ui/dropdown-menu";
 
 // Annotation modes
-type AnnotationMode = "select" | "text" | "area" | "freetext" | "ink";
+type AnnotationMode = "select" | "text" | "area" | "freetext" | "ink" | "eraser";
 
-// Ink drawing sub-tools
-type InkTool = "pen" | "highlighter" | "eraser";
-
-// Stroke width presets
+// Drawing stroke width presets
 const STROKE_WIDTHS = [
   { label: "Fine", value: 2 },
   { label: "Medium", value: 4 },
@@ -175,14 +179,9 @@ export function AnnotatedPdfViewer({
   const [loadingThumbnails, setLoadingThumbnails] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // Ink drawing state
-  const [inkTool, setInkTool] = useState<InkTool>("pen");
-  const [inkColor, setInkColor] = useState("#000000");
-  const [inkStrokeWidth, setInkStrokeWidth] = useState(STROKE_WIDTHS[1].value);
-  const [inkStrokes, setInkStrokes] = useState<Stroke[]>([]);
-  const [hasLoadedInkFromDb, setHasLoadedInkFromDb] = useState(false);
-  const inkSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const lastSavedInkRef = useRef<string>("");
+  // Drawing state (uses library's built-in drawing mode)
+  const [drawingColor, setDrawingColor] = useState("#000000");
+  const [drawingStrokeWidth, setDrawingStrokeWidth] = useState(STROKE_WIDTHS[1].value);
 
   // Refs
   const highlighterUtilsRef = useRef<PdfHighlighterUtils | null>(null);
@@ -207,26 +206,16 @@ export function AnnotatedPdfViewer({
         if (response.ok) {
           const data = await response.json();
           if (data.annotations && data.annotations.length > 0) {
-            // Separate ink annotations from highlight annotations
-            const inkAnns: Stroke[] = [];
             const highlightAnns: ExtendedHighlight[] = [];
 
             for (const ann of data.annotations) {
-              if (ann.annotation_type === "ink" && ann.annotation_data?.strokes) {
-                inkAnns.push(...ann.annotation_data.strokes);
-              } else {
-                highlightAnns.push(ann.annotation_data);
-              }
+              // Skip legacy ink annotations (replaced by library drawing highlights)
+              if (ann.annotation_type === "ink") continue;
+              highlightAnns.push(ann.annotation_data);
             }
 
             setHighlights(highlightAnns);
             lastSavedHighlightsRef.current = JSON.stringify(highlightAnns);
-
-            if (inkAnns.length > 0) {
-              setInkStrokes(inkAnns);
-              lastSavedInkRef.current = JSON.stringify(inkAnns);
-            }
-            setHasLoadedInkFromDb(true);
           }
         }
       } catch (error) {
@@ -293,83 +282,27 @@ export function AnnotatedPdfViewer({
     };
   }, [workId, projectId, highlights, hasLoadedFromDb]);
 
-  // Auto-save ink strokes with debounce
-  useEffect(() => {
-    if (!workId || !hasLoadedInkFromDb) return;
+  // Handle drawing completion from library's built-in drawing mode
+  const handleDrawingComplete = useCallback(
+    (dataUrl: string, position: ScaledPosition, strokes: DrawingStroke[]) => {
+      const newHighlight: ExtendedHighlight = {
+        id: generateId(),
+        type: "drawing",
+        position,
+        content: { image: dataUrl, strokes },
+      };
+      setHighlights((prev) => {
+        const next = [...prev, newHighlight];
+        onHighlightsChange?.(next);
+        return next;
+      });
+    },
+    [onHighlightsChange],
+  );
 
-    const currentInkJson = JSON.stringify(inkStrokes);
-    if (currentInkJson === lastSavedInkRef.current) return;
-
-    if (inkSaveTimeoutRef.current) {
-      clearTimeout(inkSaveTimeoutRef.current);
-    }
-
-    inkSaveTimeoutRef.current = setTimeout(async () => {
-      setIsSaving(true);
-      try {
-        // Group strokes by page for storage
-        const pageGroups = new Map<number, Stroke[]>();
-        for (const stroke of inkStrokes) {
-          const existing = pageGroups.get(stroke.pageNumber) || [];
-          existing.push(stroke);
-          pageGroups.set(stroke.pageNumber, existing);
-        }
-
-        const inkAnnotations = Array.from(pageGroups.entries()).map(
-          ([pageNum, strokes]) => ({
-            annotation_data: {
-              type: "ink" as const,
-              id: `ink-page-${pageNum}`,
-              strokes,
-              pageWidth: 0,
-              pageHeight: 0,
-            } satisfies InkAnnotationData,
-            page_number: pageNum,
-            annotation_type: "ink",
-          }),
-        );
-
-        // Save ink alongside existing highlights
-        const highlightAnnotations = highlights.map((h) => ({
-          annotation_data: h,
-          page_number: h.position?.boundingRect?.pageNumber ?? null,
-          annotation_type: h.type || "text",
-        }));
-
-        const allAnnotations = [...highlightAnnotations, ...inkAnnotations];
-
-        const response = await fetch(`/api/works/${workId}/annotations`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            annotations: allAnnotations,
-            project_id: projectId || null,
-          }),
-        });
-
-        if (response.ok) {
-          lastSavedInkRef.current = currentInkJson;
-          lastSavedHighlightsRef.current = JSON.stringify(highlights);
-        }
-      } catch (error) {
-        console.error("Failed to save ink annotations:", error);
-      } finally {
-        setIsSaving(false);
-      }
-    }, 1000);
-
-    return () => {
-      if (inkSaveTimeoutRef.current) {
-        clearTimeout(inkSaveTimeoutRef.current);
-      }
-    };
-  }, [workId, projectId, inkStrokes, hasLoadedInkFromDb, highlights]);
-
-  // Undo last ink stroke
-  const undoLastStroke = useCallback(() => {
-    if (inkStrokes.length === 0) return;
-    setInkStrokes(inkStrokes.slice(0, -1));
-  }, [inkStrokes]);
+  const handleDrawingCancel = useCallback(() => {
+    setMode("select");
+  }, []);
 
   // Update highlights and notify parent
   const updateHighlights = useCallback(
@@ -1024,99 +957,85 @@ export function AnnotatedPdfViewer({
               active={mode === "area"}
               onClick={() => setMode("area")}
             />
-            <ToolbarButton
-              icon={Pen}
-              label="Draw"
-              active={mode === "ink"}
-              onClick={() => setMode(mode === "ink" ? "select" : "ink")}
-            />
-          </div>
-
-          {/* Ink sub-toolbar (shown when in ink mode) */}
-          {mode === "ink" && (
-            <>
-              <div className="w-px h-6 bg-border" />
-              <div className="flex items-center gap-1">
+            {/* Draw dropdown */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
                 <Button
-                  variant={inkTool === "pen" ? "secondary" : "ghost"}
+                  variant={mode === "ink" || mode === "eraser" ? "secondary" : "ghost"}
                   size="sm"
-                  onClick={() => setInkTool("pen")}
-                  className={`h-8 px-2 ${inkTool === "pen" ? "bg-primary/10 text-primary" : ""}`}
-                  title="Pen"
+                  className={`h-8 gap-1 ${mode === "ink" || mode === "eraser" ? "bg-primary/10 text-primary" : ""}`}
+                  title="Draw"
                 >
                   <Pen className="h-4 w-4" />
+                  <ChevronDown className="h-3 w-3" />
                 </Button>
-                <Button
-                  variant={inkTool === "highlighter" ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => setInkTool("highlighter")}
-                  className={`h-8 px-2 ${inkTool === "highlighter" ? "bg-primary/10 text-primary" : ""}`}
-                  title="Highlighter"
-                >
-                  <Highlighter className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant={inkTool === "eraser" ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => setInkTool("eraser")}
-                  className={`h-8 px-2 ${inkTool === "eraser" ? "bg-primary/10 text-primary" : ""}`}
-                  title="Eraser"
-                >
-                  <Eraser className="h-4 w-4" />
-                </Button>
-              </div>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-48 p-2">
+                {/* Pen / Eraser toggle */}
+                <div className="flex gap-1 mb-2">
+                  <Button
+                    variant={mode === "ink" ? "secondary" : "ghost"}
+                    size="sm"
+                    onClick={() => setMode(mode === "ink" ? "select" : "ink")}
+                    className={`flex-1 h-8 gap-1.5 ${mode === "ink" ? "bg-primary/10 text-primary" : ""}`}
+                  >
+                    <Pen className="h-3.5 w-3.5" />
+                    <span className="text-xs">Pen</span>
+                  </Button>
+                  <Button
+                    variant={mode === "eraser" ? "secondary" : "ghost"}
+                    size="sm"
+                    onClick={() => setMode(mode === "eraser" ? "select" : "eraser")}
+                    className={`flex-1 h-8 gap-1.5 ${mode === "eraser" ? "bg-primary/10 text-primary" : ""}`}
+                  >
+                    <Eraser className="h-3.5 w-3.5" />
+                    <span className="text-xs">Eraser</span>
+                  </Button>
+                </div>
 
-              {/* Ink color picker */}
-              {inkTool !== "eraser" && (
-                <div className="flex items-center gap-1">
+                <DropdownMenuSeparator />
+
+                {/* Color picker */}
+                <DropdownMenuLabel className="text-xs text-muted-foreground py-1">Color</DropdownMenuLabel>
+                <div className="flex items-center gap-1.5 px-1 pb-2">
                   {["#000000", "#ef4444", "#3b82f6", "#22c55e", "#f59e0b"].map(
                     (c) => (
                       <button
                         key={c}
-                        onClick={() => setInkColor(c)}
-                        className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 ${
-                          inkColor === c ? "border-primary scale-110" : "border-transparent"
+                        onClick={() => setDrawingColor(c)}
+                        className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
+                          drawingColor === c ? "border-primary scale-110" : "border-muted"
                         }`}
                         style={{ backgroundColor: c }}
-                        title={c}
                       />
                     ),
                   )}
                 </div>
-              )}
 
-              {/* Stroke width */}
-              <div className="flex items-center gap-0.5">
-                {STROKE_WIDTHS.map((sw) => (
-                  <Button
-                    key={sw.label}
-                    variant={inkStrokeWidth === sw.value ? "secondary" : "ghost"}
-                    size="sm"
-                    onClick={() => setInkStrokeWidth(sw.value)}
-                    className="h-8 px-2"
-                    title={sw.label}
-                  >
-                    <div
-                      className="rounded-full bg-current"
-                      style={{ width: sw.value + 2, height: sw.value + 2 }}
-                    />
-                  </Button>
-                ))}
-              </div>
+                <DropdownMenuSeparator />
 
-              {/* Undo */}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={undoLastStroke}
-                disabled={inkStrokes.length === 0}
-                className="h-8 px-2"
-                title="Undo last stroke"
-              >
-                <Undo2 className="h-4 w-4" />
-              </Button>
-            </>
-          )}
+                {/* Stroke width */}
+                <DropdownMenuLabel className="text-xs text-muted-foreground py-1">Brush size</DropdownMenuLabel>
+                <div className="flex items-center gap-1 px-1 pb-1">
+                  {STROKE_WIDTHS.map((sw) => (
+                    <Button
+                      key={sw.label}
+                      variant={drawingStrokeWidth === sw.value ? "secondary" : "ghost"}
+                      size="sm"
+                      onClick={() => setDrawingStrokeWidth(sw.value)}
+                      className="h-8 flex-1"
+                      title={sw.label}
+                    >
+                      <div
+                        className="rounded-full bg-current"
+                        style={{ width: sw.value + 2, height: sw.value + 2 }}
+                      />
+                    </Button>
+                  ))}
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
 
           {/* Spacer to push pagination to center */}
           <div className="flex-1" />
@@ -1153,14 +1072,15 @@ export function AnnotatedPdfViewer({
           {/* Spacer to push zoom to right */}
           <div className="flex-1" />
 
-          {/* Zoom Controls - Right aligned */}
+          {/* Zoom Controls - Right aligned (frozen during drawing) */}
           <div className="flex items-center gap-1">
             <Button
               variant="ghost"
               size="sm"
               onClick={handleZoomReset}
+              disabled={mode === "ink"}
               className="h-8 px-2 text-xs min-w-[50px]"
-              title="Fit to page"
+              title={mode === "ink" ? "Zoom disabled while drawing" : "Fit to page"}
             >
               {pdfScaleValue === "page-fit" ? "Fit" : `${Math.round(pdfScaleValue * 100)}%`}
             </Button>
@@ -1168,9 +1088,9 @@ export function AnnotatedPdfViewer({
               variant="ghost"
               size="sm"
               onClick={handleZoomOut}
-              disabled={typeof pdfScaleValue === "number" && pdfScaleValue <= 0.25}
+              disabled={mode === "ink" || (typeof pdfScaleValue === "number" && pdfScaleValue <= 0.25)}
               className="h-8 w-8 p-0"
-              title="Zoom out"
+              title={mode === "ink" ? "Zoom disabled while drawing" : "Zoom out"}
             >
               <ZoomOut className="h-4 w-4" />
             </Button>
@@ -1178,9 +1098,9 @@ export function AnnotatedPdfViewer({
               variant="ghost"
               size="sm"
               onClick={handleZoomIn}
-              disabled={typeof pdfScaleValue === "number" && pdfScaleValue >= 3}
+              disabled={mode === "ink" || (typeof pdfScaleValue === "number" && pdfScaleValue >= 3)}
               className="h-8 w-8 p-0"
-              title="Zoom in"
+              title={mode === "ink" ? "Zoom disabled while drawing" : "Zoom in"}
             >
               <ZoomIn className="h-4 w-4" />
             </Button>
@@ -1209,25 +1129,6 @@ export function AnnotatedPdfViewer({
           className="flex-1 overflow-hidden relative min-h-0 h-full"
           ref={containerRef}
         >
-          {/* Ink Drawing Overlay */}
-          {mode === "ink" && containerRef.current && (
-            <div
-              className="absolute inset-0 z-20"
-              style={{ pointerEvents: "auto" }}
-            >
-              <DrawingCanvas
-                width={containerRef.current.clientWidth}
-                height={containerRef.current.clientHeight}
-                strokes={inkStrokes}
-                onStrokesChange={setInkStrokes}
-                tool={inkTool}
-                color={inkColor}
-                strokeWidth={inkStrokeWidth}
-                pageNumber={currentPage}
-                className="absolute inset-0"
-              />
-            </div>
-          )}
           {pdfError && (
             <div className="absolute inset-0 flex items-center justify-center bg-background z-10">
               <div className="text-center p-4">
@@ -1267,6 +1168,11 @@ export function AnnotatedPdfViewer({
                   enableAreaSelection={enableAreaSelection}
                   enableFreetextCreation={enableFreetextCreation}
                   onFreetextClick={handleFreetextClick}
+                  enableDrawingMode={mode === "ink"}
+                  onDrawingComplete={handleDrawingComplete}
+                  onDrawingCancel={handleDrawingCancel}
+                  drawingStrokeColor={drawingColor}
+                  drawingStrokeWidth={drawingStrokeWidth}
                   selectionTip={
                     <SelectionTip
                       addHighlight={addHighlight}
@@ -1286,6 +1192,7 @@ export function AnnotatedPdfViewer({
                     onDelete={deleteHighlight}
                     scrolledToId={scrolledToHighlightId}
                     highlights={highlights}
+                    eraserMode={mode === "eraser"}
                   />
                 </PdfHighlighter>
               );
@@ -1635,11 +1542,13 @@ function HighlightContainer({
   onDelete,
   scrolledToId,
   highlights,
+  eraserMode = false,
 }: {
   onUpdate: (id: string, updates: Partial<ExtendedHighlight>) => void;
   onDelete: (id: string) => void;
   scrolledToId: string | null;
   highlights: ExtendedHighlight[];
+  eraserMode?: boolean;
 }) {
   const { highlight: baseHighlight, isScrolledTo } = useHighlightContainerContext();
   // Find the original highlight from our state to get custom properties (style, comment)
@@ -1722,6 +1631,19 @@ function HighlightContainer({
           backgroundColor={highlight.style?.background || "#ffffc8"}
           fontSize={highlight.style?.fontSize || "14px"}
         />
+      );
+
+    case "drawing":
+      return (
+        <MonitoredHighlightContainer highlightTip={eraserMode ? undefined : highlightTip}>
+          <DrawingHighlight
+            {...commonProps}
+            onChange={handleAreaChange}
+            onDelete={() => onDelete(highlight.id)}
+            style={eraserMode ? { cursor: "pointer", outline: "2px dashed rgba(239,68,68,0.5)" } : undefined}
+            onEditStart={eraserMode ? () => onDelete(highlight.id) : undefined}
+          />
+        </MonitoredHighlightContainer>
       );
 
     default:
