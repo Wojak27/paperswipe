@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Button } from './ui/button';
-import { Share2, Copy, Check, BookmarkPlus, Loader2 } from 'lucide-react';
+import { BookmarkPlus, Loader2 } from 'lucide-react';
 import { useToast } from './ui/toast';
 import { DBPaper } from '@/lib/papers';
 import ReadingListPaperCard from './ReadingListPaperCard';
@@ -33,9 +33,9 @@ export default function ReadingListClient({ data, isAuthenticated }: ReadingList
   const { readingList, paperIds } = data;
   const [papers, setPapers] = useState<DBPaper[]>([]);
   const [loading, setLoading] = useState(true);
-  const [copied, setCopied] = useState(false);
   const [forking, setForking] = useState(false);
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
+  const [paperLibraryMap, setPaperLibraryMap] = useState<Record<string, { projectNames: string[] }>>({});
   const { showToast } = useToast();
 
   // Fetch full paper data on mount
@@ -61,7 +61,26 @@ export default function ReadingListClient({ data, isAuthenticated }: ReadingList
         );
 
         // Filter out any failed fetches
-        setPapers(fetchedPapers.filter(Boolean) as DBPaper[]);
+        const validPapers = fetchedPapers.filter(Boolean) as DBPaper[];
+        setPapers(validPapers);
+
+        // Fetch library status for authenticated users
+        if (isAuthenticated && validPapers.length > 0) {
+          try {
+            const workIds = validPapers.map((p) => p.id.replace('https://openalex.org/', ''));
+            const statusRes = await fetch('/api/projects/paper-status', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ workIds }),
+            });
+            if (statusRes.ok) {
+              const { paperMap } = await statusRes.json();
+              setPaperLibraryMap(paperMap || {});
+            }
+          } catch (err) {
+            console.error('Error fetching paper library status:', err);
+          }
+        }
       } catch (error) {
         console.error('Error fetching papers:', error);
         showToast({ message: 'Failed to load some papers', type: 'error' });
@@ -71,28 +90,7 @@ export default function ReadingListClient({ data, isAuthenticated }: ReadingList
     };
 
     fetchPapers();
-  }, [paperIds, showToast]);
-
-  const handleShare = async () => {
-    const url = window.location.href;
-
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: readingList.name,
-          text: `Check out this reading list: ${readingList.name}`,
-          url,
-        });
-      } catch {
-        // User cancelled or share failed
-      }
-    } else {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-      showToast({ message: 'Link copied to clipboard', type: 'success' });
-    }
-  };
+  }, [paperIds, showToast, isAuthenticated]);
 
   const handleFork = async () => {
     if (!isAuthenticated) {
@@ -142,10 +140,6 @@ export default function ReadingListClient({ data, isAuthenticated }: ReadingList
         </p>
 
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={handleShare}>
-            {copied ? <Check className="w-4 h-4 mr-2" /> : <Share2 className="w-4 h-4 mr-2" />}
-            {copied ? 'Copied!' : 'Share'}
-          </Button>
           <Button onClick={handleFork} disabled={forking}>
             <BookmarkPlus className="w-4 h-4 mr-2" />
             {forking ? 'Saving...' : 'Save to My Projects'}
@@ -170,7 +164,11 @@ export default function ReadingListClient({ data, isAuthenticated }: ReadingList
       ) : (
         <div className="space-y-4">
           {papers.map((paper) => (
-            <ReadingListPaperCard key={paper.id} paper={paper} />
+            <ReadingListPaperCard
+              key={paper.id}
+              paper={paper}
+              libraryProjects={paperLibraryMap[paper.id.replace('https://openalex.org/', '')]?.projectNames}
+            />
           ))}
         </div>
       )}

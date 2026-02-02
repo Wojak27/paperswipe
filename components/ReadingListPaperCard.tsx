@@ -1,11 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, ExternalLink, FileText, Quote } from 'lucide-react';
+import { ChevronDown, ChevronUp, ExternalLink, FileText, Quote, CheckCircle } from 'lucide-react';
 import { DBPaper } from '@/lib/papers';
 
 interface ReadingListPaperCardProps {
   paper: DBPaper;
+  libraryProjects?: string[];
 }
 
 function formatDate(dateString: string): string {
@@ -21,7 +22,7 @@ function formatDate(dateString: string): string {
   }
 }
 
-export default function ReadingListPaperCard({ paper }: ReadingListPaperCardProps) {
+export default function ReadingListPaperCard({ paper, libraryProjects }: ReadingListPaperCardProps) {
   const [expanded, setExpanded] = useState(false);
 
   // Handle multiple authorship formats:
@@ -57,9 +58,22 @@ export default function ReadingListPaperCard({ paper }: ReadingListPaperCardProp
     || paper.doi ? `https://doi.org/${paper.doi}` : null;
 
   return (
-    <div className="border border-border rounded-lg p-4 bg-card hover:border-primary/50 transition-colors">
+    <div className="relative border border-border rounded-lg p-4 bg-card hover:border-primary/50 transition-colors">
+      {/* Library tag */}
+      {libraryProjects && libraryProjects.length > 0 && (
+        <div className="absolute top-3 right-3 flex flex-col items-end gap-0.5">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-green-500/15 text-green-600 dark:text-green-400 text-xs font-medium rounded-full">
+            <CheckCircle className="w-3 h-3" />
+            In Library
+          </span>
+          <span className="text-[10px] text-muted-foreground max-w-[140px] truncate text-right">
+            {libraryProjects.join(', ')}
+          </span>
+        </div>
+      )}
+
       {/* Title */}
-      <h3 className="font-semibold text-lg mb-2 leading-tight">
+      <h3 className={`font-semibold text-lg mb-2 leading-tight ${libraryProjects && libraryProjects.length > 0 ? 'pr-28' : ''}`}>
         {paper.title}
       </h3>
 
