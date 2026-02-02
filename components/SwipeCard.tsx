@@ -1032,7 +1032,7 @@ export default function SwipeCard({
           {/* Left Side - PDF Preview with Pagination (hidden when loadPdf is off) */}
           {loadPdf && (
             <div
-              className="flex-shrink-0 flex flex-col lg:h-full lg:aspect-[3/4] hover:bg-muted/50 transition-colors rounded-lg"
+              className="flex-shrink-0 w-1/2 flex flex-col lg:h-full hover:bg-muted/50 transition-colors rounded-lg"
               style={{ marginRight: sp(24) }}
             >
               {!hasPdfAvailable ? (
@@ -1243,7 +1243,7 @@ export default function SwipeCard({
 
           {/* Right Side - Metadata Content */}
           <div
-            className={`flex-1 overflow-y-auto flex flex-col hover:bg-muted/30 transition-colors rounded-lg ${loadPdf ? "p-2" : "p-6"}`}
+            className={`overflow-y-auto flex flex-col hover:bg-muted/30 transition-colors rounded-lg ${loadPdf ? "w-1/2 p-4 xl:p-6" : "flex-1 p-6"}`}
           >
             {/* Title First */}
             <h2
