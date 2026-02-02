@@ -317,6 +317,66 @@ input::placeholder {
   opacity: 0.9 !important;
 }
 
+/* Landing page glow card effects — light mode */
+.glow-card {
+  background: #ffffff;
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  border-radius: 1.25rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 0 20px rgba(139, 92, 246, 0.08);
+  transition: box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+.glow-card:hover {
+  border-color: rgba(139, 92, 246, 0.35);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08), 0 0 30px rgba(139, 92, 246, 0.12);
+}
+
+.glow-card-intense {
+  background: #ffffff;
+  border: 1.5px solid rgba(139, 92, 246, 0.35);
+  border-radius: 1.25rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08), 0 0 30px rgba(139, 92, 246, 0.15), 0 0 60px rgba(217, 70, 239, 0.06);
+  transition: box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+.glow-card-intense:hover {
+  border-color: rgba(139, 92, 246, 0.5);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1), 0 0 40px rgba(139, 92, 246, 0.2), 0 0 80px rgba(217, 70, 239, 0.1);
+}
+
+/* Landing page glow card effects — dark mode */
+.dark .glow-card {
+  background: #111827;
+  border-color: rgba(139, 92, 246, 0.25);
+  box-shadow: 0 0 20px rgba(139, 92, 246, 0.12), 0 0 40px rgba(139, 92, 246, 0.06);
+}
+
+.dark .glow-card:hover {
+  border-color: rgba(139, 92, 246, 0.4);
+  box-shadow: 0 0 30px rgba(139, 92, 246, 0.2), 0 0 60px rgba(139, 92, 246, 0.08);
+}
+
+.dark .glow-card-intense {
+  background: #111827;
+  border-color: rgba(139, 92, 246, 0.5);
+  box-shadow: 0 0 30px rgba(139, 92, 246, 0.3), 0 0 60px rgba(139, 92, 246, 0.15), 0 0 100px rgba(217, 70, 239, 0.1);
+}
+
+.dark .glow-card-intense:hover {
+  border-color: rgba(139, 92, 246, 0.7);
+  box-shadow: 0 0 40px rgba(139, 92, 246, 0.4), 0 0 80px rgba(139, 92, 246, 0.2), 0 0 120px rgba(217, 70, 239, 0.15);
+}
+
+/* Subtle dot-grid pattern for landing footer */
+.dot-grid-pattern {
+  background-image: radial-gradient(circle, rgba(139, 92, 246, 0.06) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.dark .dot-grid-pattern {
+  background-image: radial-gradient(circle, rgba(139, 92, 246, 0.08) 1px, transparent 1px);
+}
+
 /* Hide footer on project detail pages */
 body:has(.project-detail-page) footer {
   display: none;

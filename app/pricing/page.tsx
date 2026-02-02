@@ -87,7 +87,6 @@ export default function PricingPage() {
               </div>
               <div className="flex items-baseline gap-1 mb-2">
                 <span className="text-4xl font-bold">€29</span>
-                <span className="text-muted-foreground line-through ml-2 text-xl">€99</span>
               </div>
               <p className="text-sm font-semibold text-primary mb-1">
                 One-time payment • Lifetime access
@@ -119,19 +118,15 @@ export default function PricingPage() {
               </li>
               <li className="flex items-start gap-3">
                 <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
-                <span className="text-sm">5GB storage for PDFs and previews</span>
+                <span className="text-sm">PDF paper upload</span>
               </li>
               <li className="flex items-start gap-3">
                 <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
-                <span className="text-sm">
-                  <strong>Smart Feed:</strong> AI-powered personalized recommendations
-                </span>
+                <span className="text-sm">Zotero imports/exports</span>
               </li>
               <li className="flex items-start gap-3">
                 <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
-                <span className="text-sm">
-                  <strong>Vector Search:</strong> Find similar papers in your collection
-                </span>
+                <span className="text-sm">Graph view</span>
               </li>
             </ul>
 

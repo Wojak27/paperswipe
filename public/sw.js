@@ -1,8 +1,8 @@
 // Auto-generated service worker - do not edit directly
-// Generated at: 2026-02-02T14:21:49.702Z
-// Version: 8f5cb38
+// Generated at: 2026-02-02T14:41:11.277Z
+// Version: 577fcbf
 
-const CACHE_NAME = 'arxiv-swipe-8f5cb38';
+const CACHE_NAME = 'arxiv-swipe-577fcbf';
 const urlsToCache = [
   '/',
   '/try',

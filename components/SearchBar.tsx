@@ -15,9 +15,10 @@ import { MovingBorder } from './ui/moving-border';
 interface SearchBarProps {
   isExpanded?: boolean;
   onExpandChange?: (expanded: boolean) => void;
+  fullWidth?: boolean;
 }
 
-export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChange }: SearchBarProps = {}) {
+export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChange, fullWidth }: SearchBarProps = {}) {
   // Detect desktop for auto-expand
   const [isDesktop, setIsDesktop] = useState(false);
   const [internalIsExpanded, setInternalIsExpanded] = useState(false);
@@ -292,7 +293,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
           <div
             className={`relative flex items-center gap-2 rounded-full transition-all duration-200 bg-background ${
               isExpanded
-                ? `w-[240px] sm:w-[300px] px-3 py-1.5 ${loading ? '' : 'border border-border'}`
+                ? `${fullWidth ? 'w-full' : 'w-[240px] sm:w-[300px]'} px-3 py-1.5 ${loading ? '' : 'border border-border'}`
                 : 'w-9 border border-border'
             }`}
           >

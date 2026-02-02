@@ -56,7 +56,6 @@ export default function ProPage() {
           <div className="space-y-2 pt-2">
             <div className="flex items-baseline justify-center gap-2">
               <h2 className="text-4xl font-bold">€29</h2>
-              <span className="text-xl text-muted-foreground line-through">€99</span>
             </div>
             <p className="text-sm font-semibold text-primary">
               One-time payment • Lifetime access
@@ -85,15 +84,7 @@ export default function ProPage() {
             </li>
             <li className="flex items-start gap-3">
               <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
-              <span>5GB total storage for PDFs and previews</span>
-            </li>
-            <li className="flex items-start gap-3">
-              <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
-              <span><strong>Smart Feed:</strong> AI-powered personalized paper recommendations</span>
-            </li>
-            <li className="flex items-start gap-3">
-              <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
-              <span><strong>Vector Search:</strong> Find similar papers in your collection</span>
+              <span>PDF paper upload</span>
             </li>
             <li className="flex items-start gap-3">
               <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />

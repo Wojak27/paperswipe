@@ -98,7 +98,6 @@ export default function UpgradeToProSection({ currentTier }: UpgradeToProSection
       <div className="mb-4 p-4 bg-gradient-to-r from-purple-500/10 to-pink-500/10 border border-purple-500/20 rounded-md">
         <div className="flex items-baseline gap-2 mb-1">
           <span className="text-3xl font-bold">€29</span>
-          <span className="text-muted-foreground text-sm line-through ml-2">€99</span>
         </div>
         <p className="text-sm font-medium text-purple-600 dark:text-purple-400">One-time • Lifetime access</p>
         <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">After Alpha: €19/month subscription</p>

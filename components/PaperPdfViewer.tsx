@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { DBPaper } from "@/lib/papers";
 import { PdfUploadPrompt } from "./PdfUploadPrompt";
+import PaperReferencesSection from "./PaperReferencesSection";
 import { useWorkPdfUpload } from "@/hooks/useWorkPdfUpload";
 import { useApprovedSources } from "@/hooks/useApprovedSources";
 
@@ -686,6 +687,15 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
                       );
                     })()
                   : null}
+
+                {/* References & Related Works */}
+                {(paper.referenced_works?.length > 0 || paper.related_works?.length > 0) && (
+                  <PaperReferencesSection
+                    referencedWorks={paper.referenced_works}
+                    relatedWorks={paper.related_works}
+                    projectId={projectId}
+                  />
+                )}
               </div>
           </div>
           )}

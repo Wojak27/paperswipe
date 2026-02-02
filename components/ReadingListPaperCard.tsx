@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, ExternalLink, FileText, Quote, CheckCircle } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronDown, ChevronUp, ExternalLink, FileText, Quote, CheckCircle, BookOpen } from 'lucide-react';
 import { DBPaper } from '@/lib/papers';
 
 interface ReadingListPaperCardProps {
@@ -24,6 +25,7 @@ function formatDate(dateString: string): string {
 
 export default function ReadingListPaperCard({ paper, libraryProjects }: ReadingListPaperCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const [venueExpanded, setVenueExpanded] = useState(false);
 
   // Handle multiple authorship formats:
   // 1. OpenAlex format: [{author: {display_name: "..."}, raw_author_name: "..."}]
@@ -41,10 +43,25 @@ export default function ReadingListPaperCard({ paper, libraryProjects }: Reading
   const hasMoreAuthors = !expanded && authorNames.length > 3;
 
   // Get venue/source from various locations
-  const venue = paper.primary_location?.source?.display_name
-    || paper.best_oa_location?.source?.display_name
-    || paper.locations?.find(l => l.source?.display_name)?.source?.display_name
+  const primarySource = paper.primary_location?.source
+    || paper.best_oa_location?.source
+    || paper.locations?.find(l => l.source?.display_name)?.source
     || null;
+
+  const venue = primarySource?.display_name
+    || paper.primary_location?.raw_source_name
+    || null;
+
+  const venueType = primarySource?.type || null;
+  const publisher = primarySource?.host_organization_name
+    || primarySource?.host_organization
+    || null;
+
+  // Extract short name from parentheses if present, e.g. "Proceedings of the ... (NeurIPS)" -> "NeurIPS"
+  const parenthesisMatch = venue?.match(/\(([^)]+)\)\s*$/);
+  const venueShortName = parenthesisMatch ? parenthesisMatch[1] : null;
+  const venueFullName = venue || null;
+  const venueLabel = venueType === 'conference' ? 'Conference' : venueType === 'journal' ? 'Journal' : 'Published in';
 
   // Get PDF URL from various locations
   const pdfUrl = paper.primary_location?.pdf_url
@@ -74,7 +91,12 @@ export default function ReadingListPaperCard({ paper, libraryProjects }: Reading
 
       {/* Title */}
       <h3 className={`font-semibold text-lg mb-2 leading-tight ${libraryProjects && libraryProjects.length > 0 ? 'pr-28' : ''}`}>
-        {paper.title}
+        <Link
+          href={`/paper/${paper.id.replace('https://openalex.org/', '')}`}
+          className="hover:text-primary transition-colors"
+        >
+          {paper.title}
+        </Link>
       </h3>
 
       {/* Authors with date and venue */}
@@ -104,17 +126,45 @@ export default function ReadingListPaperCard({ paper, libraryProjects }: Reading
             </button>
           )}
         </span>
-        {(paper.publication_date || venue) && (
+        {paper.publication_date && (
           <span className="ml-1">
             {' '}&bull;{' '}
-            {paper.publication_date && formatDate(paper.publication_date)}
-            {paper.publication_date && venue && ', '}
-            {venue && (
-              <span className="italic">{venue}</span>
-            )}
+            {formatDate(paper.publication_date)}
           </span>
         )}
       </div>
+
+      {/* Venue tag */}
+      {venueFullName && (
+        <div className="mb-3">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setVenueExpanded(!venueExpanded);
+            }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-secondary/80 text-secondary-foreground text-xs rounded-full hover:bg-secondary transition-colors max-w-full"
+          >
+            <BookOpen className="w-3 h-3 shrink-0" />
+            <span className={venueExpanded ? '' : 'truncate'}>
+              {venueExpanded ? venueFullName : (venueShortName || venueFullName)}
+            </span>
+            {publisher && publisher !== venue && venueExpanded && (
+              <span className="text-muted-foreground shrink-0">&bull; {publisher}</span>
+            )}
+            {venueShortName && !venueExpanded && (
+              <ChevronDown className="w-3 h-3 shrink-0 opacity-50" />
+            )}
+            {venueShortName && venueExpanded && (
+              <ChevronUp className="w-3 h-3 shrink-0 opacity-50" />
+            )}
+          </button>
+          {venueType && venueType !== 'repository' && venueType !== 'other' && (
+            <span className="ml-1.5 text-[10px] text-muted-foreground uppercase tracking-wider">
+              {venueLabel}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Metadata row */}
       <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground mb-3">

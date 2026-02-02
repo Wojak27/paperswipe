@@ -28,6 +28,7 @@ import { Sheet, SheetContent } from "./ui/sheet";
 export default function Header() {
   const { isAuthenticated, user, setUser } = useAuthStore();
   const { subscriptionTier, setQuota } = useQuotaStore();
+  const [headerHovered, setHeaderHovered] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hotCount, setHotCount] = useState(0);
@@ -147,10 +148,20 @@ export default function Header() {
   return (
     <>
       <header
-        className="fixed left-0 right-0 z-40 bg-background border-b border-border transition-[top] duration-300"
+        className={`fixed left-0 right-0 z-40 transition-all duration-300 ${
+          pathname === "/" && !isAuthenticated
+            ? headerHovered
+              ? "bg-background/95 backdrop-blur-md border-b border-border"
+              : "bg-transparent border-b border-transparent"
+            : "bg-background border-b border-border"
+        }`}
         style={{ top: "var(--header-top, 0px)" }}
+        onMouseEnter={() => setHeaderHovered(true)}
+        onMouseLeave={() => setHeaderHovered(false)}
       >
-        <div className="max-w-screen-xl mx-auto px-4 h-14 flex items-center justify-between">
+        <div className={`max-w-screen-xl mx-auto px-4 h-14 flex items-center justify-between transition-opacity duration-300 ${
+          pathname === "/" && !isAuthenticated && !headerHovered ? "opacity-40" : "opacity-100"
+        }`}>
           {/* Left section - Logo and some nav items */}
           <div className="hidden md:flex items-center gap-4 flex-1">
             <Link href="/" className="flex items-center gap-2">
@@ -374,7 +385,7 @@ export default function Header() {
                 <>
                   {/* Search */}
                   <div className="p-3 border-b border-border">
-                    <SearchBar />
+                    <SearchBar isExpanded={true} fullWidth />
                   </div>
 
                   {/* Primary Nav */}
