@@ -1,6 +1,5 @@
 "use client";
 
-import "@/lib/polyfills";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { timeAgo } from "@/lib/time";
 import { DBPaper } from "@/lib/papers";
@@ -10,9 +9,9 @@ import { Maximize2, ChevronLeft, ChevronRight, ExternalLink, Zap, Quote, BookOpe
 import { marked } from "marked";
 import Link from "next/link";
 
-// Configure PDF.js worker - local wrapper that polyfills Promise.withResolvers
+// Set up PDF.js worker - use https and .mjs for ES module
 if (typeof window !== "undefined") {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = `/pdf.worker.mjs`;
+  pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
 }
 
 interface SwipeCardProps {
