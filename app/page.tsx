@@ -227,7 +227,7 @@ export default function LandingPage() {
               {["/step1.png", "/step2.png", "/step3.png"].map((src, i) => (
                 <div
                   key={src}
-                  className={`transition-opacity duration-500 ${
+                  className={`transition-opacity duration-500 sm:!absolute sm:!inset-0 ${
                     i === showcaseTab
                       ? "opacity-100 relative"
                       : "opacity-0 pointer-events-none absolute inset-0"
