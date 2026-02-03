@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuthStore } from '@/lib/store';
-import { Trophy, Settings, FileText, Shield } from 'lucide-react';
+import { Trophy, Settings, FileText, Shield, BookOpen } from 'lucide-react';
 
 /**
  * Footer component that shows navigation links for authenticated users.
@@ -25,6 +25,7 @@ export default function Footer() {
 
   const links = [
     { href: '/leaderboard', label: 'Leaderboard', icon: Trophy },
+    { href: '/blog', label: 'Research Toolkit', icon: BookOpen },
     { href: '/me/settings', label: 'Settings', icon: Settings },
     { href: '/privacy', label: 'Privacy', icon: Shield },
     { href: '/terms', label: 'Terms', icon: FileText },

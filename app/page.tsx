@@ -490,6 +490,9 @@ export default function LandingPage() {
               <Link href="/sitemap.xml" className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors">
                 Sitemap
               </Link>
+              <Link href="/blog" className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors">
+                Research Toolkit
+              </Link>
               <a
                 href="https://www.reddit.com/r/PaperSwipe/"
                 target="_blank"
