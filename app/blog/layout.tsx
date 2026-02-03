@@ -1,15 +1,15 @@
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: "The Researcher's Toolkit - Blog",
+  title: "Blog — Research Guides & Writing Tips",
   description:
-    "Essential guides for researchers: how to read papers, write effectively, structure arguments, give talks, and pursue important problems.",
+    "Guides for researchers: how to read papers, write effectively, and publish in AI, physics, computer science, and more. Field-specific 2026 writing guides included.",
   keywords: [
+    'how to write research paper',
+    'academic writing guide 2026',
+    'research paper tips',
     'how to read research papers',
-    'academic writing guide',
-    'research talk tips',
-    'researcher toolkit',
-    'academic skills',
+    'conference paper writing',
     'research methodology',
   ],
   alternates: {

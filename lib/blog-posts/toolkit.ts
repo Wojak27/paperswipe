@@ -1,17 +1,6 @@
-export interface BlogPost {
-  slug: string;
-  title: string;
-  subtitle: string;
-  author: string;
-  readTime: string;
-  publishedAt: string;
-  tags: string[];
-  excerpt: string;
-  sourceUrl: string;
-  content: string;
-}
+import type { BlogPost } from './index';
 
-export const blogPosts: BlogPost[] = [
+export const toolkitPosts: BlogPost[] = [
   {
     slug: 'how-to-read-a-paper',
     title: 'How to Read a Research Paper',
@@ -20,6 +9,8 @@ export const blogPosts: BlogPost[] = [
     readTime: '8 min read',
     publishedAt: '2025-01-15',
     tags: ['reading', 'fundamentals'],
+    group: 'toolkit',
+    image: '/how-to-read-a-paper.png',
     excerpt:
       'Most researchers waste hours reading papers linearly. The three-pass method teaches you to extract what you need in minutes — and go deep only when it matters.',
     sourceUrl: 'https://web.stanford.edu/class/ee384m/Handouts/HowtoReadPaper.pdf',
@@ -118,6 +109,8 @@ Most papers need only Pass 1. Important papers get Pass 2. Only the papers centr
     readTime: '9 min read',
     publishedAt: '2025-01-22',
     tags: ['writing', 'process'],
+    group: 'toolkit',
+    image: '/how-to-write-a-paper.png',
     excerpt:
       'A paper is not a report of research that has already been done — it is the final stage of the research itself. Whitesides\' outline-first method changes how you think about writing.',
     sourceUrl: 'https://doi.org/10.1002/adma.200400767',
@@ -203,6 +196,8 @@ The key insight: **steps 1–5 happen before any "real writing."** By the time y
     readTime: '10 min read',
     publishedAt: '2025-01-29',
     tags: ['writing', 'structure'],
+    group: 'toolkit',
+    image: '/structuring-research-papers.png',
     excerpt:
       'Most papers fail not because the science is bad, but because the structure is. The C-C-C framework — Context, Content, Conclusion — applied at every scale from paragraph to paper, is the fix.',
     sourceUrl:
@@ -311,6 +306,8 @@ The C-C-C framework applied at three scales:
     readTime: '9 min read',
     publishedAt: '2025-02-05',
     tags: ['presenting', 'communication'],
+    group: 'toolkit',
+    image: '/giving-a-research-talk.png',
     excerpt:
       "The biggest mistake in research talks? Saving the punchline for the end. Peyton Jones' method flips the script: give away your main result immediately and spend the rest making the audience understand why it's exciting.",
     sourceUrl:
@@ -414,6 +411,8 @@ A framework for structuring your next research talk:
     readTime: '11 min read',
     publishedAt: '2025-02-12',
     tags: ['career', 'mindset'],
+    group: 'toolkit',
+    image: '/you-and-your-research.png',
     excerpt:
       'After decades at Bell Labs alongside Shannon, Feynman, and Fermi, Hamming asked a dangerous question: why do some scientists do Nobel-Prize-level work while others — equally talented — are forgotten?',
     sourceUrl: 'https://www.cs.virginia.edu/~robins/YouAndYourResearch.html',
@@ -516,11 +515,3 @@ Hamming's framework for pursuing important work:
 *Based on [*"You and Your Research"*](https://www.cs.virginia.edu/~robins/YouAndYourResearch.html), a talk by Richard Hamming delivered at Bellcore, 1986.*`,
   },
 ];
-
-export function getBlogPost(slug: string): BlogPost | undefined {
-  return blogPosts.find((p) => p.slug === slug);
-}
-
-export function getAllSlugs(): string[] {
-  return blogPosts.map((p) => p.slug);
-}

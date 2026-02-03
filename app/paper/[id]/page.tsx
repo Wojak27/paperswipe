@@ -110,7 +110,6 @@ export async function generateMetadata({
       card: 'summary_large_image',
       title: paper.title,
       description,
-      creator: '@paperswipe',
     },
     alternates: {
       canonical: `https://paperswipe.co/paper/${id}`,

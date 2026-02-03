@@ -1,90 +1,71 @@
 import Link from 'next/link';
-import { Clock, ArrowRight, BookOpen } from 'lucide-react';
-import { blogPosts } from '@/lib/blog-posts';
+import { ArrowRight, BookOpen } from 'lucide-react';
+import { blogGroups, getPostsByGroup } from '@/lib/blog-posts';
 
 export default function BlogPage() {
   return (
     <div className="min-h-screen bg-background">
       {/* Hero */}
       <section className="relative overflow-hidden border-b border-border">
-        {/* Subtle glow blobs */}
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-foreground/[0.03] rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-foreground/[0.03] rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative max-w-4xl mx-auto px-4 py-16 sm:py-24 text-center">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-border bg-muted/50 text-sm text-muted-foreground font-medium mb-6">
             <BookOpen className="w-4 h-4" />
-            5-Part Series
+            25 Guides Across 5 Series
           </div>
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight mb-4 text-foreground">
-            The Researcher&apos;s Toolkit
+            The PaperSwipe Blog
           </h1>
           <p className="text-lg sm:text-xl text-muted-foreground max-w-2xl mx-auto">
-            Five foundational papers that teach you how to read, write,
-            structure, present, and think about research. Master the craft
-            behind the science.
+            From foundational skills to field-specific writing guides — everything
+            you need to publish research that gets read.
           </p>
         </div>
       </section>
 
-      {/* Post Grid */}
-      <section className="max-w-4xl mx-auto px-4 py-12 sm:py-16">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {blogPosts.map((post, index) => (
-            <Link
-              key={post.slug}
-              href={`/blog/${post.slug}`}
-              className={`group relative flex flex-col rounded-xl border border-border bg-card overflow-hidden transition-all duration-300 hover:shadow-lg hover:shadow-foreground/5 hover:border-foreground/20 ${
-                index === blogPosts.length - 1 ? 'md:col-span-2 md:max-w-lg md:mx-auto md:w-full' : ''
-              }`}
-            >
-              {/* Accent bar */}
-              <div className="h-1 bg-gradient-to-r from-foreground/20 to-foreground/5" />
+      {/* Group Cards */}
+      <div className="max-w-4xl mx-auto px-4 py-12 sm:py-16">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          {blogGroups.map((group) => {
+            const posts = getPostsByGroup(group.id);
+            if (posts.length === 0) return null;
 
-              <div className="flex flex-col flex-1 p-6">
-                {/* Number badge */}
-                <div className="flex items-center gap-3 mb-4">
-                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-foreground/[0.07] text-foreground/70 text-sm font-bold">
-                    {index + 1}
-                  </span>
-                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <Clock className="w-3 h-3" />
-                    {post.readTime}
-                  </span>
-                </div>
+            return (
+              <Link
+                key={group.id}
+                href={`/blog/${group.id}`}
+                className="group relative flex flex-col rounded-xl border border-border bg-card overflow-hidden transition-all duration-300 hover:shadow-lg hover:shadow-foreground/5 hover:border-foreground/20"
+              >
+                <div className="h-0.5 bg-gradient-to-r from-foreground/20 to-foreground/5" />
 
-                {/* Title & subtitle */}
-                <h2 className="text-xl font-bold text-foreground mb-1 group-hover:text-foreground/80 transition-colors">
-                  {post.title}
-                </h2>
-                <p className="text-sm text-muted-foreground mb-3">
-                  {post.subtitle}
-                </p>
-
-                {/* Excerpt */}
-                <p className="text-sm text-muted-foreground/80 flex-1 mb-4 leading-relaxed">
-                  {post.excerpt}
-                </p>
-
-                {/* Tags + arrow */}
-                <div className="flex items-center justify-between">
-                  <div className="flex gap-2">
-                    {post.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="px-2.5 py-1 text-xs rounded-full bg-foreground/[0.07] text-muted-foreground font-medium"
-                      >
-                        {tag}
+                <div className="flex flex-col flex-1 p-6">
+                  <div className="flex items-center gap-2 mb-2">
+                    <h2 className="text-xl font-bold text-foreground group-hover:text-foreground/80 transition-colors">
+                      {group.label}
+                    </h2>
+                    {group.id === 'toolkit' && (
+                      <span className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-full bg-foreground text-background">
+                        Start here
                       </span>
-                    ))}
+                    )}
                   </div>
-                  <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-1 transition-all" />
+                  <p className="text-sm text-muted-foreground mb-4 flex-1">
+                    {group.description}
+                  </p>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground font-medium">
+                      {posts.length} {posts.length === 1 ? 'guide' : 'guides'}
+                    </span>
+                    <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-1 transition-all" />
+                  </div>
                 </div>
-              </div>
-            </Link>
-          ))}
+              </Link>
+            );
+          })}
         </div>
-      </section>
+      </div>
 
       {/* CTA */}
       <section className="border-t border-border bg-muted/30">

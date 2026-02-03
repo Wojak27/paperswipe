@@ -1,6 +1,6 @@
 import { MetadataRoute } from 'next';
 import { createClient } from '@/lib/supabase/server';
-import { blogPosts } from '@/lib/blog-posts';
+import { blogPosts, blogGroups } from '@/lib/blog-posts';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://paperswipe.co';
@@ -74,6 +74,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly',
       priority: 0.7,
     },
+    ...blogGroups.map((group) => ({
+      url: `${baseUrl}/blog/${group.id}`,
+      lastModified: currentDate,
+      changeFrequency: 'weekly' as const,
+      priority: 0.7,
+    })),
     ...blogPosts.map((post) => ({
       url: `${baseUrl}/blog/${post.slug}`,
       lastModified: new Date(post.publishedAt),
@@ -82,9 +88,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
   ];
 
-  // Fetch top works from database for dynamic sitemap
+  // Fetch dynamic pages from database for sitemap
   let paperPages: MetadataRoute.Sitemap = [];
   let readingListPages: MetadataRoute.Sitemap = [];
+  let sourcePages: MetadataRoute.Sitemap = [];
+  let authorPages: MetadataRoute.Sitemap = [];
+  let topicPages: MetadataRoute.Sitemap = [];
+
   try {
     const supabase = await createClient();
 
@@ -102,8 +112,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         changeFrequency: 'monthly' as const,
         priority: 0.6,
       }));
-
-      console.log(`[Sitemap] Added ${paperPages.length} paper pages to sitemap`);
+      console.log(`[Sitemap] Added ${paperPages.length} paper pages`);
     }
 
     // Get public reading lists
@@ -121,13 +130,61 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         changeFrequency: 'weekly' as const,
         priority: 0.7,
       }));
+      console.log(`[Sitemap] Added ${readingListPages.length} reading list pages`);
+    }
 
-      console.log(`[Sitemap] Added ${readingListPages.length} reading list pages to sitemap`);
+    // Get sources (journals, conferences, venues)
+    const { data: sources } = await supabase
+      .from('sources')
+      .select('id')
+      .limit(1000);
+
+    if (sources && sources.length > 0) {
+      sourcePages = sources.map(source => ({
+        url: `${baseUrl}/source/${source.id}`,
+        lastModified: currentDate,
+        changeFrequency: 'monthly' as const,
+        priority: 0.5,
+      }));
+      console.log(`[Sitemap] Added ${sourcePages.length} source pages`);
+    }
+
+    // Get top authors by citation count
+    const { data: authors } = await supabase
+      .from('authors')
+      .select('id')
+      .order('cited_by_count', { ascending: false })
+      .limit(2000);
+
+    if (authors && authors.length > 0) {
+      authorPages = authors.map(author => ({
+        url: `${baseUrl}/author/${author.id}`,
+        lastModified: currentDate,
+        changeFrequency: 'monthly' as const,
+        priority: 0.5,
+      }));
+      console.log(`[Sitemap] Added ${authorPages.length} author pages`);
+    }
+
+    // Get topics
+    const { data: topics } = await supabase
+      .from('topics')
+      .select('id')
+      .limit(500);
+
+    if (topics && topics.length > 0) {
+      topicPages = topics.map(topic => ({
+        url: `${baseUrl}/topic/${topic.id}`,
+        lastModified: currentDate,
+        changeFrequency: 'monthly' as const,
+        priority: 0.5,
+      }));
+      console.log(`[Sitemap] Added ${topicPages.length} topic pages`);
     }
   } catch (error) {
     console.error('[Sitemap] Error fetching data for sitemap:', error);
     // Continue with static pages even if fetch fails
   }
 
-  return [...staticPages, ...paperPages, ...readingListPages];
+  return [...staticPages, ...paperPages, ...readingListPages, ...sourcePages, ...authorPages, ...topicPages];
 }
