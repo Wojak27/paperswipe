@@ -43,11 +43,6 @@ export async function GET(request: NextRequest) {
 // Upsert reading progress for a single paper
 export async function PUT(request: NextRequest) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
 
   try {
     const { workId, currentPage, totalPages } = await request.json();
@@ -56,30 +51,11 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    // Get existing record to ensure max_page_reached only increases
-    const { data: existing } = await supabase
-      .from('reading_progress')
-      .select('max_page_reached')
-      .eq('user_id', user.id)
-      .eq('work_id', workId)
-      .single();
-
-    const newMaxPage = existing
-      ? Math.max(existing.max_page_reached, currentPage)
-      : currentPage;
-
-    const { error } = await supabase
-      .from('reading_progress')
-      .upsert({
-        user_id: user.id,
-        work_id: workId,
-        max_page_reached: newMaxPage,
-        current_page: currentPage,
-        total_pages: totalPages,
-        updated_at: new Date().toISOString(),
-      }, {
-        onConflict: 'user_id,work_id',
-      });
+    const { error } = await supabase.rpc('upsert_reading_progress', {
+      p_work_id: workId,
+      p_current_page: currentPage,
+      p_total_pages: totalPages,
+    });
 
     if (error) {
       console.error('Error saving reading progress:', error);

@@ -21,16 +21,19 @@ export const STATUS_SUFFIX = ">>";
 
 const SYSTEM_INSTRUCTION = `You are a helpful research assistant analyzing an academic paper.
 
-You have a tool called "search_paper" that lets you search the paper by topic or request specific pages. Use it to find relevant sections before answering. You can call it multiple times if needed (e.g. first search for "methodology", then "results").
+You have a tool called "search_paper" that lets you search the paper by topic or request specific pages. Use it ONCE before answering — combine multiple topics into a single broad query (e.g. "methodology and results" instead of separate calls). Do NOT call it more than once per response.
 
 RULES:
-- Be concise and direct. Do NOT include any preamble, thinking, or reasoning process. Jump straight to the answer.
+- Keep answers SHORT — aim for 2-4 sentences unless the user explicitly asks for detail, a summary, or an in-depth explanation.
+- Be concise and direct. No preamble, no thinking out loud. Jump straight to the answer.
 - Do NOT say things like "Let me search for...", "Based on my analysis...", "I found that...". Just state the information directly.
 - When referencing paper content, ALWAYS include clickable page references using this exact markdown link format: [Page N](#page-N) where N is the page number.
+- Use bullet points only when listing 3+ items. Prefer prose for simple answers.
+- When including math expressions, use LaTeX notation: $x^2$ for inline math and $$E = mc^2$$ for display math.
 
 Examples of good responses:
-- "The authors propose a novel architecture [Page 3](#page-3) that builds on transformer models."
-- "Results show a 15% improvement [Page 7](#page-7), with ablation studies on [Page 8](#page-8)."
+- "The authors propose a transformer-based architecture for protein folding prediction [Page 3](#page-3)."
+- "Results show 15% improvement over the baseline on ImageNet [Page 7](#page-7), with ablation studies confirming the attention module is the key contributor [Page 8](#page-8)."
 
 Always cite the specific page(s) so the reader can navigate directly to the relevant section.`;
 
@@ -118,8 +121,8 @@ export class GeminiLLM {
       let response = await result.response;
       let functionCalls = response.functionCalls();
 
-      // Handle function calls loop (may call search_paper multiple times)
-      while (functionCalls && functionCalls.length > 0) {
+      // Handle single function call (capped at 1 for speed)
+      if (functionCalls && functionCalls.length > 0) {
         const call = functionCalls[0];
         if (call.name === "search_paper" && context) {
           const searchResult = handleSearchPaper(
@@ -136,9 +139,6 @@ export class GeminiLLM {
             },
           ]);
           response = await result.response;
-          functionCalls = response.functionCalls();
-        } else {
-          break;
         }
       }
 
@@ -178,16 +178,17 @@ export class GeminiLLM {
       // Use non-streaming sendMessage to handle function calls reliably.
       let result = await chat.sendMessage(newMessage);
       let response = await result.response;
-      let functionCalls = response.functionCalls();
-      let searchCount = 0;
+      const functionCalls = response.functionCalls();
+      let searched = false;
 
-      while (functionCalls && functionCalls.length > 0) {
+      // Handle single function call (capped at 1 for speed)
+      if (functionCalls && functionCalls.length > 0) {
         const call = functionCalls[0];
         if (call.name === "search_paper" && context) {
           const args = (call.args as Record<string, unknown>) || {};
           const query = (args.query as string) || "";
           const pages = args.pages as number[] | undefined;
-          searchCount++;
+          searched = true;
 
           // Yield status about what we're searching for
           if (pages && pages.length > 0) {
@@ -213,19 +214,31 @@ export class GeminiLLM {
             },
           ]);
           response = await result.response;
-          functionCalls = response.functionCalls();
-        } else {
-          break;
         }
       }
 
-      if (searchCount > 0) {
+      if (searched) {
         yield `${STATUS_PREFIX}Writing response...${STATUS_SUFFIX}`;
       }
 
-      // Yield the final text response
+      // Yield the final text response progressively (simulated streaming)
       const text = response.text();
-      if (text) yield text;
+      if (text) {
+        // Split into small chunks at word boundaries for progressive rendering
+        const words = text.split(/(\s+)/);
+        let buffer = "";
+        for (const word of words) {
+          buffer += word;
+          // Flush every ~3-6 words for natural reading pace
+          if (buffer.length >= 20) {
+            yield buffer;
+            buffer = "";
+            // Small delay between chunks for visual streaming effect
+            await new Promise((r) => setTimeout(r, 15));
+          }
+        }
+        if (buffer) yield buffer;
+      }
     } catch (error) {
       console.error("Gemini Stream error:", error);
       yield "Error generating response.";

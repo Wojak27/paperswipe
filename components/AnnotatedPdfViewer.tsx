@@ -86,7 +86,10 @@ import Link from "next/link";
 import { Button } from "./ui/button";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { useQuotaStore } from "@/lib/store";
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+import 'katex/dist/katex.min.css';
+import { useQuotaStore, useAuthStore } from "@/lib/store";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -191,15 +194,52 @@ export function AnnotatedPdfViewer({
   // Subscription
   const subscriptionTier = useQuotaStore((s) => s.subscriptionTier);
   const isPro = subscriptionTier === 'pro' || subscriptionTier === 'lifetime';
+  const user = useAuthStore((s) => s.user);
 
   // Chat state
-  const [chatMessages, setChatMessages] = useState<Array<{ role: 'user' | 'assistant'; content: string }>>([
-    { role: 'assistant', content: "Hello! I'm your research assistant. I can read this paper and answer your questions. What would you like to know?" }
-  ]);
+  const DEFAULT_WELCOME = { role: 'assistant' as const, content: "Hello! I'm your research assistant. I can read this paper and answer your questions. What would you like to know?" };
+  const [chatMessages, setChatMessages] = useState<Array<{ role: 'user' | 'assistant'; content: string }>>([DEFAULT_WELCOME]);
   const [chatInput, setChatInput] = useState("");
   const [isChatLoading, setIsChatLoading] = useState(false);
   const [chatStatus, setChatStatus] = useState<string | null>(null);
+  const chatSessionLoaded = useRef(false);
   const [pdfText, setPdfText] = useState<string | null>(null);
+
+  // Load saved chat session on mount
+  useEffect(() => {
+    if (chatSessionLoaded.current || !workId || !user || !isPro) return;
+    chatSessionLoaded.current = true;
+    (async () => {
+      try {
+        const params = new URLSearchParams({ workId });
+        if (projectId) params.set('projectId', projectId);
+        const res = await fetch(`/api/chat-sessions?${params}`);
+        if (!res.ok) return;
+        const { messages } = await res.json();
+        if (Array.isArray(messages) && messages.length > 0) {
+          setChatMessages(messages);
+        }
+      } catch (e) {
+        console.warn('Failed to load chat session:', e);
+      }
+    })();
+  }, [workId, projectId, user, isPro]);
+
+  // Save chat session after assistant reply completes
+  const saveChatSession = useCallback(async (messages: Array<{ role: string; content: string }>) => {
+    if (!workId || !user || !isPro) return;
+    // Don't save if only the welcome message exists
+    if (messages.length <= 1 && messages[0]?.role === 'assistant') return;
+    try {
+      await fetch('/api/chat-sessions', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workId, projectId: projectId || null, messages }),
+      });
+    } catch (e) {
+      console.warn('Failed to save chat session:', e);
+    }
+  }, [workId, projectId, user, isPro]);
 
   // Annotation section collapse state
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
@@ -914,7 +954,13 @@ export function AnnotatedPdfViewer({
         }
       }
       setChatStatus(null);
-      
+
+      // Auto-save chat session after stream completes
+      setChatMessages(prev => {
+        saveChatSession(prev);
+        return prev;
+      });
+
     } catch (error) {
       console.error("Chat error:", error);
       const errorMessage = error instanceof Error ? error.message : "Unknown error";
@@ -923,7 +969,7 @@ export function AnnotatedPdfViewer({
       setIsChatLoading(false);
       setChatStatus(null);
     }
-  }, [chatInput, chatMessages, isChatLoading, pdfText]);
+  }, [chatInput, chatMessages, isChatLoading, pdfText, saveChatSession]);
 
   // Suppress native context menu on touch so our annotation tip shows instead
   useEffect(() => {
@@ -1193,7 +1239,8 @@ export function AnnotatedPdfViewer({
                          ) : (
                            <div className="prose prose-xs dark:prose-invert max-w-none break-words">
                              <ReactMarkdown 
-                               remarkPlugins={[remarkGfm]}
+                               remarkPlugins={[remarkGfm, remarkMath]}
+                               rehypePlugins={[rehypeKatex]}
                                components={{
                                  p: ({children}) => <p className="mb-2 last:mb-0">{children}</p>,
                                  ul: ({children}) => <ul className="list-disc pl-4 mb-2">{children}</ul>,
