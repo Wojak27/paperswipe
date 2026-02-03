@@ -27,7 +27,7 @@ export default function BlogPostContent({ post }: { post: BlogPost }) {
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-8"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Research Toolkit
+          Back to Blog
         </Link>
 
         {/* Header */}
@@ -54,7 +54,7 @@ export default function BlogPostContent({ post }: { post: BlogPost }) {
             {post.tags.map((tag) => (
               <span
                 key={tag}
-                className="px-2.5 py-1 text-xs rounded-full bg-violet-500/10 text-violet-400 font-medium"
+                className="px-2.5 py-1 text-xs rounded-full bg-foreground/[0.07] text-muted-foreground font-medium"
               >
                 {tag}
               </span>
@@ -65,7 +65,7 @@ export default function BlogPostContent({ post }: { post: BlogPost }) {
         {/* Content */}
         <MarkdownRenderer
           content={post.content}
-          className="prose-base sm:prose-lg prose-headings:text-foreground prose-p:text-muted-foreground prose-li:text-muted-foreground prose-strong:text-foreground prose-a:text-violet-400 hover:prose-a:text-violet-300 prose-blockquote:border-violet-500/50 prose-blockquote:text-muted-foreground prose-td:text-muted-foreground prose-th:text-foreground"
+          className="prose-base sm:prose-lg prose-headings:text-foreground prose-p:text-muted-foreground prose-li:text-muted-foreground prose-strong:text-foreground prose-a:text-foreground prose-a:underline prose-a:underline-offset-2 hover:prose-a:text-foreground/70 prose-blockquote:border-foreground/20 prose-blockquote:text-muted-foreground prose-td:text-muted-foreground prose-th:text-foreground"
         />
 
         {/* Source */}
@@ -76,7 +76,7 @@ export default function BlogPostContent({ post }: { post: BlogPost }) {
               href={post.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-violet-400 hover:text-violet-300 inline-flex items-center gap-1"
+              className="text-foreground underline underline-offset-2 hover:text-foreground/70 inline-flex items-center gap-1"
             >
               Read the original work
               <ExternalLink className="w-3 h-3" />
@@ -89,13 +89,13 @@ export default function BlogPostContent({ post }: { post: BlogPost }) {
           {prevPost ? (
             <Link
               href={`/blog/${prevPost.slug}`}
-              className="group flex flex-col p-4 rounded-lg border border-border hover:border-violet-500/30 transition-colors"
+              className="group flex flex-col p-4 rounded-lg border border-border hover:border-foreground/20 transition-colors"
             >
               <span className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
                 <ArrowLeft className="w-3 h-3" />
                 Previous
               </span>
-              <span className="text-sm font-medium text-foreground group-hover:text-violet-400 transition-colors">
+              <span className="text-sm font-medium text-foreground group-hover:text-foreground/70 transition-colors">
                 {prevPost.title}
               </span>
             </Link>
@@ -105,13 +105,13 @@ export default function BlogPostContent({ post }: { post: BlogPost }) {
           {nextPost ? (
             <Link
               href={`/blog/${nextPost.slug}`}
-              className="group flex flex-col p-4 rounded-lg border border-border hover:border-violet-500/30 transition-colors text-right sm:items-end"
+              className="group flex flex-col p-4 rounded-lg border border-border hover:border-foreground/20 transition-colors text-right sm:items-end"
             >
               <span className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
                 Next
                 <ArrowRight className="w-3 h-3" />
               </span>
-              <span className="text-sm font-medium text-foreground group-hover:text-violet-400 transition-colors">
+              <span className="text-sm font-medium text-foreground group-hover:text-foreground/70 transition-colors">
                 {nextPost.title}
               </span>
             </Link>

@@ -23,10 +23,34 @@ export default function LandingPage() {
   const touchStartX = useRef<number | null>(null);
 
   const SLIDES = [
-    { title: "Save Anywhere, Work Everywhere", description: "Save papers on your phone, pick up where you left off on desktop. Your library syncs across all your devices.", image: "/paperswipeflow.png", alt: "PaperSwipe cross-device workflow showing paper saved on phone and accessed on desktop" },
-    { title: "Mobile-First Discovery", description: "Swipe through papers on your phone during your commute, in the lab, or between meetings. Research fits your life.", image: "/mobilefocus.png", alt: "Mobile-first research paper discovery with swipe interface on smartphone" },
-    { title: "Your Research Library", description: "Sync your papers across devices and view PDFs instantly — no downloads, no file transfers.", image: "/librarymac.png", alt: "PaperSwipe research library with synced papers and instant PDF viewing on Mac" },
-    { title: "Reading Lists", description: "Create and share curated reading lists of papers effortlessly with your team or the world.", image: "/readinglist.png", alt: "Curated reading lists for sharing research papers with collaborators" },
+    {
+      title: "Save Anywhere, Work Everywhere",
+      description:
+        "Save papers on your phone, pick up where you left off on desktop. Your library syncs across all your devices.",
+      image: "/paperswipeflow.png",
+      alt: "PaperSwipe cross-device workflow showing paper saved on phone and accessed on desktop",
+    },
+    {
+      title: "Mobile-First Discovery",
+      description:
+        "Swipe through papers on your phone during your commute, in the lab, or between meetings. Research fits your life.",
+      image: "/mobilefocus.png",
+      alt: "Mobile-first research paper discovery with swipe interface on smartphone",
+    },
+    {
+      title: "Your Research Library",
+      description:
+        "Sync your papers across devices and view PDFs instantly — no downloads, no file transfers.",
+      image: "/librarymac.png",
+      alt: "PaperSwipe research library with synced papers and instant PDF viewing on Mac",
+    },
+    {
+      title: "Reading Lists",
+      description:
+        "Create and share curated reading lists of papers effortlessly with your team or the world.",
+      image: "/readinglist.png",
+      alt: "Curated reading lists for sharing research papers with collaborators",
+    },
   ];
 
   const startTimer = useCallback(() => {
@@ -84,13 +108,13 @@ export default function LandingPage() {
           </div>
 
           {/* Feature Slideshow */}
-          <div
-            className="max-w-5xl mx-auto"
-          >
+          <div className="max-w-5xl mx-auto">
             {/* Image area */}
             <div
               className="relative h-[240px] sm:h-[480px] overflow-hidden group"
-              onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
+              onTouchStart={(e) => {
+                touchStartX.current = e.touches[0].clientX;
+              }}
               onTouchEnd={(e) => {
                 if (touchStartX.current === null) return;
                 const diff = touchStartX.current - e.changedTouches[0].clientX;
@@ -105,7 +129,9 @@ export default function LandingPage() {
                 <div
                   key={slide.title}
                   className={`absolute inset-0 transition-opacity duration-500 ${
-                    i === activeSlide ? "opacity-100" : "opacity-0 pointer-events-none"
+                    i === activeSlide
+                      ? "opacity-100"
+                      : "opacity-0 pointer-events-none"
                   }`}
                 >
                   <Image
@@ -136,7 +162,9 @@ export default function LandingPage() {
             {/* Caption + controls */}
             <div className="p-6">
               <div className="text-center mb-4 min-h-[72px] flex flex-col items-center justify-center">
-                <h3 className="text-lg font-semibold mb-1">{SLIDES[activeSlide].title}</h3>
+                <h3 className="text-lg font-semibold mb-1">
+                  {SLIDES[activeSlide].title}
+                </h3>
                 <p className="text-sm text-muted-foreground max-w-md">
                   {SLIDES[activeSlide].description}
                 </p>
@@ -188,36 +216,38 @@ export default function LandingPage() {
       </section>
 
       {/* ── Feature Showcase ── */}
-      <section id="demo-section" className="relative py-16 bg-gray-50 dark:bg-[#0d1117]">
+      <section
+        id="demo-section"
+        className="relative py-16 bg-gray-50 dark:bg-[#0d1117]"
+      >
         <div className="mx-auto max-w-5xl px-4">
           <div className="text-center mb-8">
             <h2 className="text-3xl sm:text-4xl font-bold mb-4">
               See it in action
             </h2>
             <p className="text-muted-foreground max-w-xl mx-auto">
-              From discovery to deep analysis — PaperSwipe covers your entire research workflow.
+              From discovery to deep analysis — PaperSwipe covers your entire
+              research workflow.
             </p>
           </div>
 
           {/* Tab buttons */}
           <div className="flex items-center justify-center gap-2 sm:gap-3 mb-8">
-            {[
-              "Discover Papers",
-              "Review Interesting",
-              "Focus on Analysis",
-            ].map((label, i) => (
-              <button
-                key={label}
-                onClick={() => setShowcaseTab(i)}
-                className={`px-5 sm:px-7 py-2.5 rounded-lg text-sm font-semibold transition-all ${
-                  showcaseTab === i
-                    ? "bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                    : "bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+            {["Discover Papers", "Review Interesting", "Focus on Analysis"].map(
+              (label, i) => (
+                <button
+                  key={label}
+                  onClick={() => setShowcaseTab(i)}
+                  className={`px-5 sm:px-7 py-2.5 rounded-lg text-sm font-semibold transition-all ${
+                    showcaseTab === i
+                      ? "bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                      : "bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700"
+                  }`}
+                >
+                  {label}
+                </button>
+              ),
+            )}
           </div>
 
           {/* Image container */}
@@ -235,7 +265,13 @@ export default function LandingPage() {
                 >
                   <Image
                     src={src}
-                    alt={["PaperSwipe swipe interface for discovering research papers from arXiv and bioRxiv", "Review saved papers in Hot queue with PDF preview", "Deep dive into papers with PDF annotations and project organization"][i]}
+                    alt={
+                      [
+                        "PaperSwipe swipe interface for discovering research papers from arXiv and bioRxiv",
+                        "Review saved papers in Hot queue with PDF preview",
+                        "Deep dive into papers with PDF annotations and project organization",
+                      ][i]
+                    }
                     width={1200}
                     height={800}
                     className="w-full h-auto sm:absolute sm:inset-0 sm:w-full sm:h-full sm:object-contain sm:object-top"
@@ -259,19 +295,47 @@ export default function LandingPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
             {/* Left: Messy stack */}
-            <div className="relative glow-card p-8 border-red-500/20 hover:border-red-500/30" style={{ boxShadow: '0 0 20px rgba(239,68,68,0.1)' }}>
-              <h3 className="text-lg font-semibold text-gray-600 dark:text-gray-300 mb-6 text-center">Your current workflow</h3>
+            <div
+              className="relative glow-card p-8 border-red-500/20 hover:border-red-500/30"
+              style={{ boxShadow: "0 0 20px rgba(239,68,68,0.1)" }}
+            >
+              <h3 className="text-lg font-semibold text-gray-600 dark:text-gray-300 mb-6 text-center">
+                Your current workflow
+              </h3>
               <div className="space-y-4">
                 {[
-                  { icon: Search, label: "Google Scholar", color: "text-blue-500" },
-                  { icon: Globe, label: "Browser tabs", color: "text-blue-400" },
+                  {
+                    icon: Search,
+                    label: "Google Scholar",
+                    color: "text-blue-500",
+                  },
+                  {
+                    icon: Globe,
+                    label: "Browser tabs",
+                    color: "text-blue-400",
+                  },
                   { icon: BookOpen, label: "Zotero", color: "text-red-400" },
-                  { icon: X, label: "Easy library sync", color: "text-red-400" },
-                  { icon: X, label: "Adapted for mobile", color: "text-red-400" },
+                  {
+                    icon: X,
+                    label: "Easy library sync",
+                    color: "text-red-400",
+                  },
+                  {
+                    icon: X,
+                    label: "Adapted for mobile",
+                    color: "text-red-400",
+                  },
                 ].map((item) => (
-                  <div key={item.label} className="flex items-center gap-3 px-4 py-3 rounded-xl bg-red-500/5 border border-red-500/20">
-                    <item.icon className={`w-5 h-5 ${item.color} flex-shrink-0`} />
-                    <span className="text-gray-700 dark:text-gray-200 font-medium">{item.label}</span>
+                  <div
+                    key={item.label}
+                    className="flex items-center gap-3 px-4 py-3 rounded-xl bg-red-500/5 border border-red-500/20"
+                  >
+                    <item.icon
+                      className={`w-5 h-5 ${item.color} flex-shrink-0`}
+                    />
+                    <span className="text-gray-700 dark:text-gray-200 font-medium">
+                      {item.label}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -280,7 +344,13 @@ export default function LandingPage() {
             {/* Right: PaperSwipe */}
             <div className="glow-card p-8">
               <h3 className="text-lg font-semibold text-gray-600 dark:text-gray-300 mb-6 text-center flex items-center justify-center gap-2">
-                <Image src="/icon-96.png" alt="PaperSwipe" width={32} height={32} className="rounded dark:invert" />
+                <Image
+                  src="/icon-96.png"
+                  alt="PaperSwipe"
+                  width={32}
+                  height={32}
+                  className="rounded dark:invert"
+                />
                 With PaperSwipe
               </h3>
               <div className="space-y-4">
@@ -292,9 +362,14 @@ export default function LandingPage() {
                   "Notes in Markdown",
                   "iPad Annotations",
                 ].map((feature) => (
-                  <div key={feature} className="flex items-center gap-3 px-4 py-3 rounded-xl bg-green-500/5 border border-green-500/20">
+                  <div
+                    key={feature}
+                    className="flex items-center gap-3 px-4 py-3 rounded-xl bg-green-500/5 border border-green-500/20"
+                  >
                     <CheckCircle className="w-5 h-5 text-green-400 flex-shrink-0" />
-                    <span className="text-gray-700 dark:text-gray-200 font-medium">{feature}</span>
+                    <span className="text-gray-700 dark:text-gray-200 font-medium">
+                      {feature}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -310,7 +385,8 @@ export default function LandingPage() {
             How It Works
           </h2>
           <p className="text-muted-foreground text-center mb-16 max-w-2xl mx-auto">
-            Inspired by &quot;How to Read a Paper&quot; — a proven 3-pass approach to efficient research
+            Inspired by &quot;How to Read a Paper&quot; — a proven 3-pass
+            approach to efficient research
           </p>
 
           {/* Timeline */}
@@ -327,10 +403,15 @@ export default function LandingPage() {
                 <h3 className="text-lg font-semibold">Explore Papers</h3>
               </div>
               <p className="text-sm text-muted-foreground mb-3">
-                Search by topic, author, or journal to build a custom deck — or browse our library of over <strong>474 million</strong> papers. Read abstracts and swipe right to add interesting papers to your Hot list, or left to skip.
+                Search by topic, author, or journal to build a custom deck — or
+                browse our library of over <strong>474 million</strong> papers.
+                Read abstracts and swipe right to add interesting papers to your
+                Hot list, or left to skip.
               </p>
               <p className="text-sm text-muted-foreground">
-                Hot is your 24-hour reading queue — a shortlist of papers worth a closer look. Quick triage means you spend less time searching and more time reading.
+                Hot is your 24-hour reading queue — a shortlist of papers worth
+                a closer look. Quick triage means you spend less time searching
+                and more time reading.
               </p>
             </div>
 
@@ -343,10 +424,14 @@ export default function LandingPage() {
                 <h3 className="text-lg font-semibold">Review in Hot</h3>
               </div>
               <p className="text-sm text-muted-foreground mb-3">
-                Open the full PDF, skim the introduction, and decide if a paper is worth saving. Preview without downloading — everything loads instantly in the app.
+                Open the full PDF, skim the introduction, and decide if a paper
+                is worth saving. Preview without downloading — everything loads
+                instantly in the app.
               </p>
               <p className="text-sm text-muted-foreground">
-                Papers expire from Hot after 24 hours. This gentle urgency keeps your queue fresh and prevents the endless &quot;I&apos;ll read it later&quot; backlog.
+                Papers expire from Hot after 24 hours. This gentle urgency keeps
+                your queue fresh and prevents the endless &quot;I&apos;ll read
+                it later&quot; backlog.
               </p>
             </div>
 
@@ -359,10 +444,14 @@ export default function LandingPage() {
                 <h3 className="text-lg font-semibold">Deep Dive</h3>
               </div>
               <p className="text-sm text-muted-foreground mb-3">
-                Save papers to projects for in-depth study. Organize by topic, highlight PDFs, draw on figures, and take notes — all synced across your devices.
+                Save papers to projects for in-depth study. Organize by topic,
+                highlight PDFs, draw on figures, and take notes — all synced
+                across your devices.
               </p>
               <p className="text-sm text-muted-foreground">
-                Share your curated reading lists with collaborators or make them public. Everything you need to go from discovery to deep understanding in one place.
+                Share your curated reading lists with collaborators or make them
+                public. Everything you need to go from discovery to deep
+                understanding in one place.
               </p>
             </div>
           </div>
@@ -376,17 +465,28 @@ export default function LandingPage() {
             Simple, transparent pricing
           </h2>
           <p className="text-muted-foreground text-center mb-12 max-w-xl mx-auto">
-            Start free forever. Upgrade to Alpha Lifetime for unlimited saves and AI features.
+            Start free forever. Upgrade to Alpha Lifetime for unlimited saves
+            and AI features.
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Free Card */}
-            <div className="glow-card p-8 flex flex-col" style={{ borderColor: 'rgba(107,114,128,0.3)', boxShadow: 'none' }}>
+            <div
+              className="glow-card p-8 flex flex-col"
+              style={{
+                borderColor: "rgba(107,114,128,0.3)",
+                boxShadow: "none",
+              }}
+            >
               <h3 className="text-2xl font-bold mb-2">Free Forever</h3>
-              <p className="text-muted-foreground text-sm mb-6">Perfect to get started</p>
+              <p className="text-muted-foreground text-sm mb-6">
+                Perfect to get started
+              </p>
               <div className="text-4xl font-bold mb-6">
                 &euro;0
-                <span className="text-base font-normal text-gray-500 ml-2">/ month</span>
+                <span className="text-base font-normal text-gray-500 ml-2">
+                  / month
+                </span>
               </div>
               <ul className="space-y-3 flex-1 mb-8">
                 {[
@@ -395,7 +495,10 @@ export default function LandingPage() {
                   "2 projects",
                   "New & Relevant feeds",
                 ].map((feature) => (
-                  <li key={feature} className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-300">
+                  <li
+                    key={feature}
+                    className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-300"
+                  >
                     <Check className="w-4 h-4 text-gray-400 dark:text-gray-500 flex-shrink-0" />
                     {feature}
                   </li>
@@ -417,12 +520,16 @@ export default function LandingPage() {
               </div>
 
               <h3 className="text-2xl font-bold mb-2">Alpha Lifetime</h3>
-              <p className="text-muted-foreground text-sm mb-6">Everything, forever</p>
+              <p className="text-muted-foreground text-sm mb-6">
+                Everything, forever
+              </p>
               <div className="mb-6">
                 <span className="text-4xl font-bold bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">
                   &euro;29
                 </span>
-                <span className="text-base font-normal text-gray-500 ml-2">one-time</span>
+                <span className="text-base font-normal text-gray-500 ml-2">
+                  one-time
+                </span>
               </div>
               <ul className="space-y-3 flex-1 mb-8">
                 {[
@@ -433,7 +540,10 @@ export default function LandingPage() {
                   "Graph exploration",
                   "Web access on all devices",
                 ].map((feature) => (
-                  <li key={feature} className="flex items-center gap-3 text-sm text-gray-700 dark:text-gray-200">
+                  <li
+                    key={feature}
+                    className="flex items-center gap-3 text-sm text-gray-700 dark:text-gray-200"
+                  >
                     <CheckCircle className="w-4 h-4 text-violet-400 flex-shrink-0" />
                     {feature}
                   </li>
@@ -462,7 +572,8 @@ export default function LandingPage() {
               Start discovering smarter today
             </h2>
             <p className="text-muted-foreground mb-8 max-w-lg mx-auto">
-              Join researchers worldwide who use PaperSwipe to stay current with the latest research.
+              Join researchers worldwide who use PaperSwipe to stay current with
+              the latest research.
             </p>
             <Link
               href="/pricing"
@@ -478,20 +589,35 @@ export default function LandingPage() {
           {/* Links */}
           <div className="border-t border-gray-200 dark:border-gray-800 pt-8">
             <div className="flex flex-wrap items-center justify-center gap-6 text-sm mb-6">
-              <Link href="/faq" className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors">
+              <Link
+                href="/faq"
+                className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
+              >
                 FAQ
               </Link>
-              <Link href="/privacy" className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors">
+              <Link
+                href="/privacy"
+                className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
+              >
                 Privacy Policy
               </Link>
-              <Link href="/terms" className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors">
+              <Link
+                href="/terms"
+                className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
+              >
                 Terms of Service
               </Link>
-              <Link href="/sitemap.xml" className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors">
+              <Link
+                href="/sitemap.xml"
+                className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
+              >
                 Sitemap
               </Link>
-              <Link href="/blog" className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors">
-                Research Toolkit
+              <Link
+                href="/blog"
+                className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
+              >
+                Blog
               </Link>
               <a
                 href="https://www.reddit.com/r/PaperSwipe/"
@@ -506,7 +632,8 @@ export default function LandingPage() {
               <p>&copy; {new Date().getFullYear()} PaperSwipe</p>
               <span className="hidden sm:inline">&middot;</span>
               <p className="max-w-md text-xs">
-                This product uses the arXiv API but is not endorsed by arXiv. All rights to papers remain with their authors and publishers.
+                This product uses the arXiv API but is not endorsed by arXiv.
+                All rights to papers remain with their authors and publishers.
               </p>
             </div>
           </div>
