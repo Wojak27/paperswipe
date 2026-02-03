@@ -467,6 +467,80 @@ export function AnnotatedPdfViewer({
     [totalPages],
   );
 
+  // Temporarily highlight text on a page (used by chatbot page links)
+  // If contextText is provided, highlights matching text spans; otherwise highlights the whole page.
+  const flashPageHighlight = useCallback(
+    (pageNumber: number, contextText?: string) => {
+      if (!containerRef.current) return;
+      // Small delay so scroll completes first
+      setTimeout(() => {
+        const pageElement = containerRef.current?.querySelector(
+          `[data-page-number="${pageNumber}"], .page[data-page-number="${pageNumber}"]`,
+        ) as HTMLElement;
+        if (!pageElement) return;
+
+        const textLayer = pageElement.querySelector('.textLayer') as HTMLElement;
+
+        // Try to highlight specific text spans if we have context
+        if (textLayer && contextText) {
+          // Extract meaningful keywords from the context (skip short/common words)
+          const keywords = contextText
+            .toLowerCase()
+            .replace(/page\s*\d+/g, '')
+            .replace(/[^a-z0-9\s-]/g, ' ')
+            .split(/\s+/)
+            .filter((w) => w.length > 3);
+
+          if (keywords.length > 0) {
+            const spans = textLayer.querySelectorAll('span');
+            const matchedSpans: HTMLElement[] = [];
+
+            spans.forEach((span) => {
+              const spanText = (span.textContent || '').toLowerCase();
+              if (spanText.length < 2) return;
+              // Check if any keyword appears in this span
+              const hits = keywords.filter((kw) => spanText.includes(kw));
+              if (hits.length >= 1) {
+                matchedSpans.push(span as HTMLElement);
+              }
+            });
+
+            if (matchedSpans.length > 0) {
+              // Highlight matched spans
+              matchedSpans.forEach((span) => {
+                const prev = span.style.cssText;
+                span.style.cssText += ';background:rgba(59,130,246,0.25);border-radius:2px;transition:background 0.6s ease-out;';
+                setTimeout(() => {
+                  span.style.cssText = prev;
+                }, 1800);
+              });
+
+              // Scroll to the first matched span
+              matchedSpans[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+              return;
+            }
+          }
+        }
+
+        // Fallback: highlight the whole page
+        const overlay = document.createElement('div');
+        overlay.style.cssText =
+          'position:absolute;inset:0;background:rgba(59,130,246,0.15);border:2px solid rgba(59,130,246,0.5);border-radius:4px;pointer-events:none;z-index:10;transition:opacity 0.6s ease-out;';
+        const pos = getComputedStyle(pageElement).position;
+        if (pos === 'static') pageElement.style.position = 'relative';
+        pageElement.appendChild(overlay);
+        setTimeout(() => {
+          overlay.style.opacity = '0';
+          setTimeout(() => {
+            overlay.remove();
+            if (pos === 'static') pageElement.style.position = '';
+          }, 600);
+        }, 1200);
+      }, 400);
+    },
+    [],
+  );
+
   // Scroll to initial page after PDF loads
   useEffect(() => {
     if (
@@ -1136,6 +1210,10 @@ export function AnnotatedPdfViewer({
                                           onClick={(e) => {
                                             e.preventDefault();
                                             goToPage(pageNum);
+                                            // Extract surrounding sentence text for targeted highlighting
+                                            const paragraph = (e.currentTarget as HTMLElement).closest('p, li, div.prose');
+                                            const contextText = paragraph?.textContent || '';
+                                            flashPageHighlight(pageNum, contextText);
                                           }}
                                           className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/80 text-muted-foreground text-[10px] font-medium transition-colors cursor-pointer border-none"
                                           title={`Go to page ${pageNum}`}
