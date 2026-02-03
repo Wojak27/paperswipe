@@ -76,6 +76,9 @@ import {
   Pen,
   Eraser,
   ChevronDown,
+  Bot,
+  Loader2,
+
 } from "lucide-react";
 import { Button } from "./ui/button";
 import {
@@ -173,11 +176,19 @@ export function AnnotatedPdfViewer({
   const hasScrolledToInitialPage = useRef(false);
   const [totalPages, setTotalPages] = useState(0);
   const [pdfScaleValue, setPdfScaleValue] = useState<number | "page-fit">("page-fit");
-  const [sidebarTab, setSidebarTab] = useState<"pages" | "outline" | "annotations">("pages");
+  const [sidebarTab, setSidebarTab] = useState<"pages" | "outline" | "annotations" | "chat">("chat");
   const [thumbnails, setThumbnails] = useState<string[]>([]);
   const [outline, setOutline] = useState<Array<{ title: string; pageNumber: number; level: number }>>([]);
   const [loadingThumbnails, setLoadingThumbnails] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Chat state
+  const [chatMessages, setChatMessages] = useState<Array<{ role: 'user' | 'assistant'; content: string }>>([
+    { role: 'assistant', content: "Hello! I'm your research assistant. I can read this paper and answer your questions. What would you like to know?" }
+  ]);
+  const [chatInput, setChatInput] = useState("");
+  const [isChatLoading, setIsChatLoading] = useState(false);
+  const [pdfText, setPdfText] = useState<string | null>(null);
 
   // Drawing state (uses library's built-in drawing mode)
   const [drawingColor, setDrawingColor] = useState("#000000");
@@ -682,6 +693,100 @@ export function AnnotatedPdfViewer({
     }
   }, []);
 
+  // Extract full text from PDF for Chat context
+  const extractFullText = useCallback(async (pdfDoc: pdfjsLib.PDFDocumentProxy) => {
+    if (pdfText) return; // Already extracted
+
+    const cacheKey = workId ? `pdf_text_cache_${workId}` : null;
+
+    // Check cache first
+    if (cacheKey) {
+      try {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          setPdfText(cached);
+          console.log("Loaded PDF text from cache", cacheKey);
+          return;
+        }
+      } catch (e) {
+        console.error("Error reading PDF text from cache", e);
+      }
+    }
+
+    try {
+      let fullText = "";
+      // Limit to first 50 pages (increased from 20)
+      const maxPages = Math.min(pdfDoc.numPages, 50);
+      
+      for (let i = 1; i <= maxPages; i++) {
+        const page = await pdfDoc.getPage(i);
+        const textContent = await page.getTextContent();
+        const pageText = textContent.items
+          .map((item: any) => item.str)
+          .join(" ");
+        fullText += `[Page ${i}]\n${pageText}\n\n`;
+      }
+      
+      setPdfText(fullText);
+
+      // Save to cache
+      if (cacheKey && fullText) {
+        try {
+          localStorage.setItem(cacheKey, fullText);
+        } catch (e) {
+          console.error("Error saving PDF text to cache (likely quota exceeded)", e);
+        }
+      }
+    } catch (error) {
+      console.error("Error extracting text for chat:", error);
+    }
+  }, [pdfText, workId]);
+
+  // Handle chat submission
+  const handleChatSubmit = useCallback(async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!chatInput.trim() || isChatLoading) return;
+
+    const userMessage = chatInput.trim();
+    setChatInput("");
+    setChatMessages(prev => [...prev, { role: 'user', content: userMessage }]);
+    setIsChatLoading(true);
+
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [...chatMessages, { role: 'user', content: userMessage }],
+          pdfText: pdfText // Send context
+        })
+      });
+
+      if (!response.ok) {
+        let errorMessage = 'Failed to get response';
+        try {
+           const errorData = await response.json();
+           errorMessage = errorData.error || errorMessage;
+        } catch (e) {
+           errorMessage = `Server Error (${response.status})`;
+        }
+        throw new Error(errorMessage);
+      }
+
+      const data = await response.json();
+      setChatMessages(prev => [...prev, { role: 'assistant', content: data.text }]);
+      
+      // If there are citations/quotes, we could handle them here (future improvement)
+      
+    } catch (error) {
+      console.error("Chat error:", error);
+      const errorMessage = error instanceof Error ? error.message : "Unknown error";
+      setChatMessages(prev => [...prev, { role: 'assistant', content: `Error: ${errorMessage}. Please check your configuration.` }]);
+    } finally {
+      setIsChatLoading(false);
+    }
+  }, [chatInput, chatMessages, isChatLoading, pdfText]);
+
   // Suppress native context menu on touch so our annotation tip shows instead
   useEffect(() => {
     if (!containerRef.current) return;
@@ -793,6 +898,18 @@ export function AnnotatedPdfViewer({
                   Outline
                 </button>
                 <button
+                  onClick={() => setSidebarTab("chat")}
+                  className={`flex items-center gap-1 px-2 py-1.5 rounded text-xs font-medium transition-colors ${
+                    sidebarTab === "chat"
+                      ? "bg-primary text-primary-foreground"
+                      : "hover:bg-muted text-muted-foreground"
+                  }`}
+                  title="AI Chat"
+                >
+                  <Bot className="h-3.5 w-3.5" />
+                  Chat
+                </button>
+                <button
                   onClick={() => setSidebarTab("annotations")}
                   className={`flex items-center gap-1 px-2 py-1.5 rounded text-xs font-medium transition-colors ${
                     sidebarTab === "annotations"
@@ -889,6 +1006,63 @@ export function AnnotatedPdfViewer({
                     ))}
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* Chat Tab */}
+            {sidebarTab === "chat" && (
+              <div className="flex flex-col h-full">
+                <div className="flex-1 overflow-y-auto p-3 space-y-4">
+                  {chatMessages.map((msg, i) => (
+                    <div
+                      key={i}
+                      className={`flex flex-col gap-1 ${
+                        msg.role === "user" ? "items-end" : "items-start"
+                      }`}
+                    >
+                      <div
+                        className={`rounded-lg p-2 text-xs max-w-[90%] whitespace-pre-wrap ${
+                          msg.role === "user"
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-foreground"
+                        }`}
+                      >
+                        {msg.content}
+                      </div>
+                    </div>
+                  ))}
+                  {isChatLoading && (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground p-2">
+                       <Loader2 className="h-3 w-3 animate-spin" />
+                       Thinking...
+                    </div>
+                  )}
+                  {/* Invisible element to scroll to bottom */}
+                  <div ref={el => el?.scrollIntoView()} />
+                </div>
+
+                <form
+                  onSubmit={handleChatSubmit}
+                  className="p-2 border-t border-border bg-background"
+                >
+                  <div className="flex gap-2">
+                    <input
+                      className="flex-1 min-w-0 h-8 rounded-md border border-input bg-background px-3 py-1 text-xs ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      placeholder={pdfText ? "Ask a question..." : "Reading PDF..."}
+                      value={chatInput}
+                      onChange={(e) => setChatInput(e.target.value)}
+                      disabled={isChatLoading || !pdfText}
+                    />
+                    <Button 
+                      type="submit" 
+                      size="sm" 
+                      className="h-8 px-3"
+                      disabled={isChatLoading || !pdfText || !chatInput.trim()}
+                    >
+                      <Bot className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </form>
               </div>
             )}
 
@@ -1243,6 +1417,7 @@ export function AnnotatedPdfViewer({
                   setTotalPages(pdfDocument.numPages);
                   generateThumbnails(pdfDocument);
                   extractOutline(pdfDocument);
+                  extractFullText(pdfDocument);
                 });
               }
               return (
