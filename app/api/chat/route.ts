@@ -28,9 +28,31 @@ export async function POST(req: NextRequest) {
     const prompt = lastMessage.content;
 
     const llm = getGeminiLLM();
-    const response = await llm.chat(history, prompt, pdfText);
+    // Return a streaming response
+    const stream = new ReadableStream({
+      async start(controller) {
+        const encoder = new TextEncoder();
+        try {
+          const generator = llm.chatStream(history, prompt, pdfText);
+          for await (const chunk of generator) {
+            controller.enqueue(encoder.encode(chunk));
+          }
+          controller.close();
+        } catch (error) {
+          console.error('Streaming error:', error);
+          controller.enqueue(encoder.encode('Error generating response'));
+          controller.close();
+        }
+      },
+    });
 
-    return NextResponse.json(response);
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Transfer-Encoding': 'chunked',
+      },
+    });
+
   } catch (error) {
     console.error('Chat API Error:', error);
     return NextResponse.json(

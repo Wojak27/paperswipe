@@ -76,11 +76,14 @@ import {
   Pen,
   Eraser,
   ChevronDown,
-  Bot,
+  ChevronUp,
+  Sparkles,
   Loader2,
 
 } from "lucide-react";
 import { Button } from "./ui/button";
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -189,6 +192,11 @@ export function AnnotatedPdfViewer({
   const [chatInput, setChatInput] = useState("");
   const [isChatLoading, setIsChatLoading] = useState(false);
   const [pdfText, setPdfText] = useState<string | null>(null);
+
+  // Annotation section collapse state
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const toggleSection = (key: string) =>
+    setCollapsedSections((prev) => ({ ...prev, [key]: !prev[key] }));
 
   // Drawing state (uses library's built-in drawing mode)
   const [drawingColor, setDrawingColor] = useState("#000000");
@@ -773,10 +781,32 @@ export function AnnotatedPdfViewer({
         throw new Error(errorMessage);
       }
 
-      const data = await response.json();
-      setChatMessages(prev => [...prev, { role: 'assistant', content: data.text }]);
-      
-      // If there are citations/quotes, we could handle them here (future improvement)
+      if (!response.body) throw new Error('No response body');
+
+      // Create a placeholder message for the assistant
+      setChatMessages(prev => [...prev, { role: 'assistant', content: '' }]);
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let done = false;
+      let streamedResponse = "";
+
+      while (!done) {
+        const { value, done: doneReading } = await reader.read();
+        done = doneReading;
+        const chunkValue = decoder.decode(value, { stream: true });
+        streamedResponse += chunkValue;
+
+        // Update the last message with the cumulative text
+        setChatMessages(prev => {
+          const newHistory = [...prev];
+          newHistory[newHistory.length - 1] = { 
+            role: 'assistant', 
+            content: streamedResponse 
+          };
+          return newHistory;
+        });
+      }
       
     } catch (error) {
       console.error("Chat error:", error);
@@ -898,7 +928,10 @@ export function AnnotatedPdfViewer({
                   Outline
                 </button>
                 <button
-                  onClick={() => setSidebarTab("chat")}
+                  onClick={() => {
+                    setSidebarTab("chat");
+                    setCollapsedSections({ text: true, area: true, freetext: true });
+                  }}
                   className={`flex items-center gap-1 px-2 py-1.5 rounded text-xs font-medium transition-colors ${
                     sidebarTab === "chat"
                       ? "bg-primary text-primary-foreground"
@@ -906,7 +939,7 @@ export function AnnotatedPdfViewer({
                   }`}
                   title="AI Chat"
                 >
-                  <Bot className="h-3.5 w-3.5" />
+                  <Sparkles className="h-3.5 w-3.5" />
                   Chat
                 </button>
                 <button
@@ -1021,20 +1054,69 @@ export function AnnotatedPdfViewer({
                       }`}
                     >
                       <div
-                        className={`rounded-lg p-2 text-xs max-w-[90%] whitespace-pre-wrap ${
+                        className={`rounded-lg p-2 text-xs max-w-[90%] overflow-hidden ${
                           msg.role === "user"
-                            ? "bg-primary text-primary-foreground"
+                            ? "bg-primary text-primary-foreground whitespace-pre-wrap"
                             : "bg-muted text-foreground"
                         }`}
                       >
-                        {msg.content}
+                         {msg.role === "user" ? (
+                           msg.content
+                         ) : (
+                           <div className="prose prose-xs dark:prose-invert max-w-none break-words">
+                             <ReactMarkdown 
+                               remarkPlugins={[remarkGfm]}
+                               components={{
+                                 p: ({children}) => <p className="mb-2 last:mb-0">{children}</p>,
+                                 ul: ({children}) => <ul className="list-disc pl-4 mb-2">{children}</ul>,
+                                 ol: ({children}) => <ol className="list-decimal pl-4 mb-2">{children}</ol>,
+                                 li: ({children}) => <li className="mb-0.5">{children}</li>,
+                                 code: ({className, children, ...props}: any) => {
+                                    return (
+                                      <code className={`${className} bg-black/10 dark:bg-white/10 rounded px-1 py-0.5`} {...props}>
+                                        {children}
+                                      </code>
+                                    )
+                                 },
+                                 a: ({href, children, ...props}: any) => {
+                                    const pageMatch = href?.match(/^#page-(\d+)$/);
+                                    if (pageMatch) {
+                                      const pageNum = parseInt(pageMatch[1], 10);
+                                      return (
+                                        <button
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            goToPage(pageNum);
+                                          }}
+                                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-primary/10 text-primary hover:bg-primary/20 text-[10px] font-medium transition-colors cursor-pointer border-none"
+                                          title={`Go to page ${pageNum}`}
+                                        >
+                                          <FileText className="h-2.5 w-2.5" />
+                                          {children}
+                                        </button>
+                                      );
+                                    }
+                                    return (
+                                      <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary underline" {...props}>
+                                        {children}
+                                      </a>
+                                    );
+                                 }
+                               }}
+                             >
+                               {msg.content}
+                             </ReactMarkdown>
+                           </div>
+                         )}
                       </div>
                     </div>
                   ))}
-                  {isChatLoading && (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground p-2">
-                       <Loader2 className="h-3 w-3 animate-spin" />
-                       Thinking...
+                  {isChatLoading && (!chatMessages.length || chatMessages[chatMessages.length - 1].role !== 'assistant' || !chatMessages[chatMessages.length - 1].content) && (
+                    <div className="flex items-start gap-2 text-xs text-muted-foreground p-2">
+                       <div className="flex items-center gap-1.5">
+                         <Sparkles className="h-3 w-3 animate-pulse text-primary" />
+                         <span>Reading paper and thinking...</span>
+                       </div>
                     </div>
                   )}
                   {/* Invisible element to scroll to bottom */}
@@ -1059,7 +1141,7 @@ export function AnnotatedPdfViewer({
                       className="h-8 px-3"
                       disabled={isChatLoading || !pdfText || !chatInput.trim()}
                     >
-                      <Bot className="h-4 w-4" />
+                      <Sparkles className="h-4 w-4" />
                     </Button>
                   </div>
                 </form>
@@ -1098,63 +1180,81 @@ export function AnnotatedPdfViewer({
                     {/* Text Highlights */}
                     {groupedHighlights.text.length > 0 && (
                       <div>
-                        <h4 className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
+                        <button
+                          onClick={() => toggleSection("text")}
+                          className="w-full text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1 hover:text-foreground transition-colors"
+                        >
+                          {collapsedSections.text ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                           <Highlighter className="h-3 w-3" />
                           Text Highlights ({groupedHighlights.text.length})
-                        </h4>
-                        <div className="space-y-1">
-                          {groupedHighlights.text.map((h) => (
-                            <HighlightItem
-                              key={h.id}
-                              highlight={h}
-                              isActive={scrolledToHighlightId === h.id}
-                              onClick={() => scrollToHighlight(h.id)}
-                              onDelete={() => deleteHighlight(h.id)}
-                            />
-                          ))}
-                        </div>
+                        </button>
+                        {!collapsedSections.text && (
+                          <div className="space-y-1">
+                            {groupedHighlights.text.map((h) => (
+                              <HighlightItem
+                                key={h.id}
+                                highlight={h}
+                                isActive={scrolledToHighlightId === h.id}
+                                onClick={() => scrollToHighlight(h.id)}
+                                onDelete={() => deleteHighlight(h.id)}
+                              />
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
 
                     {/* Area Highlights */}
                     {groupedHighlights.area.length > 0 && (
                       <div>
-                        <h4 className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
+                        <button
+                          onClick={() => toggleSection("area")}
+                          className="w-full text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1 hover:text-foreground transition-colors"
+                        >
+                          {collapsedSections.area ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                           <Square className="h-3 w-3" />
                           Area Highlights ({groupedHighlights.area.length})
-                        </h4>
-                        <div className="space-y-1">
-                          {groupedHighlights.area.map((h) => (
-                            <HighlightItem
-                              key={h.id}
-                              highlight={h}
-                              isActive={scrolledToHighlightId === h.id}
-                              onClick={() => scrollToHighlight(h.id)}
-                              onDelete={() => deleteHighlight(h.id)}
-                            />
-                          ))}
-                        </div>
+                        </button>
+                        {!collapsedSections.area && (
+                          <div className="space-y-1">
+                            {groupedHighlights.area.map((h) => (
+                              <HighlightItem
+                                key={h.id}
+                                highlight={h}
+                                isActive={scrolledToHighlightId === h.id}
+                                onClick={() => scrollToHighlight(h.id)}
+                                onDelete={() => deleteHighlight(h.id)}
+                              />
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
 
                     {/* Freetext Notes */}
                     {groupedHighlights.freetext.length > 0 && (
                       <div>
-                        <h4 className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
+                        <button
+                          onClick={() => toggleSection("freetext")}
+                          className="w-full text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1 hover:text-foreground transition-colors"
+                        >
+                          {collapsedSections.freetext ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                           <StickyNote className="h-3 w-3" />
                           Notes ({groupedHighlights.freetext.length})
-                        </h4>
-                        <div className="space-y-1">
-                          {groupedHighlights.freetext.map((h) => (
-                            <HighlightItem
-                              key={h.id}
-                              highlight={h}
-                              isActive={scrolledToHighlightId === h.id}
-                              onClick={() => scrollToHighlight(h.id)}
-                              onDelete={() => deleteHighlight(h.id)}
-                            />
-                          ))}
-                        </div>
+                        </button>
+                        {!collapsedSections.freetext && (
+                          <div className="space-y-1">
+                            {groupedHighlights.freetext.map((h) => (
+                              <HighlightItem
+                                key={h.id}
+                                highlight={h}
+                                isActive={scrolledToHighlightId === h.id}
+                                onClick={() => scrollToHighlight(h.id)}
+                                onDelete={() => deleteHighlight(h.id)}
+                              />
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
                   </>
@@ -1163,18 +1263,20 @@ export function AnnotatedPdfViewer({
             )}
           </div>
 
-          {/* Export Button */}
-          <div className="p-3 border-t border-border">
-            <Button
-              onClick={handleExport}
-              disabled={isExporting || highlights.length === 0}
-              className="w-full gap-2"
-              size="sm"
-            >
-              <Download className="h-4 w-4" />
-              {isExporting ? "Exporting..." : "Export PDF"}
-            </Button>
-          </div>
+          {/* Export Button - hidden on Chat tab */}
+          {sidebarTab !== "chat" && (
+            <div className="p-3 border-t border-border">
+              <Button
+                onClick={handleExport}
+                disabled={isExporting || highlights.length === 0}
+                className="w-full gap-2"
+                size="sm"
+              >
+                <Download className="h-4 w-4" />
+                {isExporting ? "Exporting..." : "Export PDF"}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 
