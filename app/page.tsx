@@ -23,10 +23,10 @@ export default function LandingPage() {
   const touchStartX = useRef<number | null>(null);
 
   const SLIDES = [
-    { title: "Save Anywhere, Work Everywhere", description: "Save papers on your phone, pick up where you left off on desktop. Your library syncs across all your devices.", image: "/paperswipeflow.png" },
-    { title: "Mobile-First Discovery", description: "Swipe through papers on your phone during your commute, in the lab, or between meetings. Research fits your life.", image: "/mobilefocus.png" },
-    { title: "Your Research Library", description: "Sync your papers across devices and view PDFs instantly — no downloads, no file transfers.", image: "/librarymac.png" },
-    { title: "Reading Lists", description: "Create and share curated reading lists of papers effortlessly with your team or the world.", image: "/readinglist.png" },
+    { title: "Save Anywhere, Work Everywhere", description: "Save papers on your phone, pick up where you left off on desktop. Your library syncs across all your devices.", image: "/paperswipeflow.png", alt: "PaperSwipe cross-device workflow showing paper saved on phone and accessed on desktop" },
+    { title: "Mobile-First Discovery", description: "Swipe through papers on your phone during your commute, in the lab, or between meetings. Research fits your life.", image: "/mobilefocus.png", alt: "Mobile-first research paper discovery with swipe interface on smartphone" },
+    { title: "Your Research Library", description: "Sync your papers across devices and view PDFs instantly — no downloads, no file transfers.", image: "/librarymac.png", alt: "PaperSwipe research library with synced papers and instant PDF viewing on Mac" },
+    { title: "Reading Lists", description: "Create and share curated reading lists of papers effortlessly with your team or the world.", image: "/readinglist.png", alt: "Curated reading lists for sharing research papers with collaborators" },
   ];
 
   const startTimer = useCallback(() => {
@@ -59,7 +59,7 @@ export default function LandingPage() {
   };
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-[#0a0a0a] dark:to-[#0a0a0a] text-foreground">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-[#0a0a0a] dark:to-[#0a0a0a] text-foreground">
       {/* ── Section 1: Hero & Bento Grid ── */}
       <section className="relative overflow-hidden pt-10 pb-16">
         {/* Background glow blobs */}
@@ -110,7 +110,7 @@ export default function LandingPage() {
                 >
                   <Image
                     src={slide.image}
-                    alt={slide.title}
+                    alt={slide.alt}
                     fill
                     className="object-contain"
                   />
@@ -235,7 +235,7 @@ export default function LandingPage() {
                 >
                   <Image
                     src={src}
-                    alt={["Discover Papers", "Review Interesting", "Focus on Analysis"][i]}
+                    alt={["PaperSwipe swipe interface for discovering research papers from arXiv and bioRxiv", "Review saved papers in Hot queue with PDF preview", "Deep dive into papers with PDF annotations and project organization"][i]}
                     width={1200}
                     height={800}
                     className="w-full h-auto sm:absolute sm:inset-0 sm:w-full sm:h-full sm:object-contain sm:object-top"
@@ -454,7 +454,7 @@ export default function LandingPage() {
       </section>
 
       {/* ── Footer & Trust ── */}
-      <footer className="relative py-20 bg-gray-50 dark:bg-[#0a0a0a] dot-grid-pattern">
+      <section className="relative py-20 bg-gray-50 dark:bg-[#0a0a0a] dot-grid-pattern">
         <div className="mx-auto max-w-5xl px-4">
           {/* Final CTA */}
           <div className="text-center mb-16">
@@ -508,7 +508,7 @@ export default function LandingPage() {
             </div>
           </div>
         </div>
-      </footer>
-    </main>
+      </section>
+    </div>
   );
 }

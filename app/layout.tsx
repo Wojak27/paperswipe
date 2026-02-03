@@ -9,7 +9,7 @@ import AuthProvider from "@/components/AuthProvider";
 import CookieConsent from "@/components/CookieConsent";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { OrganizationJsonLd, WebApplicationJsonLd, FAQPageJsonLd } from "@/components/JsonLd";
+import { BreadcrumbJsonLd, OrganizationJsonLd, WebApplicationJsonLd, FAQPageJsonLd } from "@/components/JsonLd";
 import MicrosoftClarity from "@/components/MicrosoftClarity";
 import { ThemeProvider } from "@/components/ThemeProvider";
 
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     default: "PaperSwipe - AI-Powered Research Paper Discovery",
     template: "%s | PaperSwipe",
   },
-  description: "Swipe through today's research papers with AI-powered recommendations. Find the good stuff fast with personalized feeds, smart exploration, and organized projects.",
+  description: "Discover research papers by swiping — like Tinder for academic papers. AI-powered recommendations from arXiv, bioRxiv & medRxiv. Save, annotate PDFs, and organize into projects. Free to use.",
   keywords: [
     "research papers",
     "academic papers",
@@ -37,6 +37,16 @@ export const metadata: Metadata = {
     "research paper app",
     "discover papers",
     "paper reader",
+    "arxiv reader",
+    "arxiv app",
+    "biorxiv papers",
+    "medrxiv papers",
+    "academic paper organizer",
+    "research paper manager",
+    "pdf annotator for research",
+    "literature review tool",
+    "paper recommendation engine",
+    "zotero alternative",
   ],
   authors: [{ name: "PaperSwipe" }],
   creator: "PaperSwipe",
@@ -61,22 +71,21 @@ export const metadata: Metadata = {
     url: "https://paperswipe.co",
     siteName: "PaperSwipe",
     title: "PaperSwipe - AI-Powered Research Paper Discovery",
-    description: "Swipe through today's research papers with AI-powered recommendations. Find the good stuff fast.",
+    description: "Discover research papers by swiping — like Tinder for academic papers. AI recommendations from arXiv, bioRxiv & medRxiv. Free to use.",
     images: [
       {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "PaperSwipe - Discover Research Papers",
+        alt: "PaperSwipe - Swipe to discover research papers with AI-powered recommendations",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
     title: "PaperSwipe - AI-Powered Research Paper Discovery",
-    description: "Swipe through today's research papers with AI-powered recommendations. Find the good stuff fast.",
+    description: "Discover research papers by swiping — like Tinder for academic papers. AI recommendations from arXiv, bioRxiv & medRxiv. Free to use.",
     images: ["/og-image.png"],
-    creator: "@paperswipe",
   },
   robots: {
     index: true,
@@ -112,6 +121,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <BreadcrumbJsonLd />
         <OrganizationJsonLd />
         <WebApplicationJsonLd />
         <FAQPageJsonLd />

@@ -71,15 +71,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Fetch top works from database for dynamic sitemap
   let paperPages: MetadataRoute.Sitemap = [];
+  let readingListPages: MetadataRoute.Sitemap = [];
   try {
     const supabase = await createClient();
 
-    // Get most recently added works (up to 1000 for sitemap)
+    // Get most recently added works (up to 5000 for sitemap)
     const { data: works } = await supabase
       .from('works')
       .select('id, publication_date')
       .order('created_at', { ascending: false })
-      .limit(1000);
+      .limit(5000);
 
     if (works && works.length > 0) {
       paperPages = works.map(work => ({
@@ -91,10 +92,29 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
       console.log(`[Sitemap] Added ${paperPages.length} paper pages to sitemap`);
     }
+
+    // Get public reading lists
+    const { data: readingLists } = await supabase
+      .from('reading_lists')
+      .select('slug, updated_at')
+      .eq('is_public', true)
+      .order('updated_at', { ascending: false })
+      .limit(500);
+
+    if (readingLists && readingLists.length > 0) {
+      readingListPages = readingLists.map(list => ({
+        url: `${baseUrl}/reading-list/${list.slug}`,
+        lastModified: list.updated_at ? new Date(list.updated_at) : currentDate,
+        changeFrequency: 'weekly' as const,
+        priority: 0.7,
+      }));
+
+      console.log(`[Sitemap] Added ${readingListPages.length} reading list pages to sitemap`);
+    }
   } catch (error) {
-    console.error('[Sitemap] Error fetching works:', error);
-    // Continue with static pages even if work fetch fails
+    console.error('[Sitemap] Error fetching data for sitemap:', error);
+    // Continue with static pages even if fetch fails
   }
 
-  return [...staticPages, ...paperPages];
+  return [...staticPages, ...paperPages, ...readingListPages];
 }

@@ -1,8 +1,11 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Privacy Policy - PaperSwipe',
-  description: 'Privacy Policy and Cookie Policy for PaperSwipe',
+  title: 'Privacy Policy',
+  description: 'PaperSwipe Privacy Policy and Cookie Policy. Learn how we collect, use, and protect your data when using our research paper discovery platform.',
+  alternates: {
+    canonical: '/privacy',
+  },
 };
 
 export default function PrivacyPage() {

@@ -16,8 +16,17 @@ import RisingBadge from '@/components/RisingBadge';
 import { createClient } from '@supabase/supabase-js';
 
 export const metadata: Metadata = {
-  title: 'Leaderboard',
-  description: 'Discover the most popular research papers in the PaperSwipe community',
+  title: 'Leaderboard — Trending Research Papers',
+  description: 'Discover the most popular and trending research papers in the PaperSwipe community. See which papers researchers are saving, bookmarking, and reading right now.',
+  alternates: {
+    canonical: '/leaderboard',
+  },
+  openGraph: {
+    title: 'Leaderboard — Trending Research Papers | PaperSwipe',
+    description: 'See which research papers are trending in the PaperSwipe community right now.',
+    url: 'https://paperswipe.co/leaderboard',
+    type: 'website',
+  },
 };
 
 // Revalidate every hour (3600 seconds)

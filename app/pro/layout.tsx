@@ -1,8 +1,8 @@
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Upgrade to Pro | PaperSwipe',
-  description: 'Unlock unlimited features with PaperSwipe Pro. Get AI-powered smart mode, unlimited decks, advanced search, and priority support for your research workflow.',
+  title: 'Upgrade to Pro',
+  description: 'Unlock unlimited features with PaperSwipe Pro. Unlimited saves, PDF uploads, Zotero imports/exports, graph exploration, and web access on all devices.',
   keywords: [
     'paperswipe pro',
     'research tool subscription',
@@ -10,9 +10,12 @@ export const metadata: Metadata = {
     'premium research app',
     'AI research tool',
   ],
+  alternates: {
+    canonical: '/pro',
+  },
   openGraph: {
     title: 'Upgrade to Pro | PaperSwipe',
-    description: 'Unlock unlimited features: AI-powered smart mode, unlimited decks, advanced search, and more.',
+    description: 'Unlock unlimited features: unlimited saves, PDF uploads, Zotero imports, graph exploration, and more.',
     url: 'https://paperswipe.co/pro',
     type: 'website',
   },

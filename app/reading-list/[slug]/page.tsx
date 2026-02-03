@@ -26,19 +26,29 @@ export async function generateMetadata({ params }: ReadingListPageProps): Promis
   }
 
   const authorName = data.readingList.author.displayName || data.readingList.author.username;
+  const listName = data.readingList.name;
+  const paperCount = data.readingList.paperCount;
+  const description = data.readingList.description
+    ? `${data.readingList.description.slice(0, 140)}${data.readingList.description.length > 140 ? '...' : ''}`
+    : `A curated reading list of ${paperCount} research papers by ${authorName} on PaperSwipe.`;
+  const fullTitle = `${listName} — Reading List by ${authorName}`;
 
   return {
-    title: `${data.readingList.name} - Reading List by ${authorName}`,
-    description: `A curated collection of ${data.readingList.paperCount} academic papers`,
+    title: fullTitle,
+    description,
+    alternates: {
+      canonical: `/reading-list/${params.slug}`,
+    },
     openGraph: {
-      title: data.readingList.name,
-      description: `${data.readingList.paperCount} papers curated by ${authorName}`,
+      title: fullTitle,
+      description,
       type: 'article',
+      url: `https://paperswipe.co/reading-list/${params.slug}`,
     },
     twitter: {
-      card: 'summary',
-      title: data.readingList.name,
-      description: `${data.readingList.paperCount} papers curated by ${authorName}`,
+      card: 'summary_large_image',
+      title: fullTitle,
+      description,
     },
   };
 }

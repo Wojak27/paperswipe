@@ -1,3 +1,49 @@
+export function BreadcrumbJsonLd() {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Home",
+        "item": "https://paperswipe.co"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Discover Papers",
+        "item": "https://paperswipe.co/deck"
+      },
+      {
+        "@type": "ListItem",
+        "position": 3,
+        "name": "Pricing",
+        "item": "https://paperswipe.co/pricing"
+      },
+      {
+        "@type": "ListItem",
+        "position": 4,
+        "name": "FAQ",
+        "item": "https://paperswipe.co/faq"
+      },
+      {
+        "@type": "ListItem",
+        "position": 5,
+        "name": "About",
+        "item": "https://paperswipe.co/about"
+      }
+    ]
+  };
+
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+    />
+  );
+}
+
 export function OrganizationJsonLd() {
   const jsonLd = {
     "@context": "https://schema.org",
@@ -6,7 +52,7 @@ export function OrganizationJsonLd() {
     "url": "https://paperswipe.co",
     "logo": "https://paperswipe.co/icon-512.png",
     "sameAs": [
-      "https://twitter.com/paperswipe"
+      "https://www.reddit.com/r/PaperSwipe/"
     ],
     "contactPoint": {
       "@type": "ContactPoint",
@@ -35,7 +81,7 @@ export function WebApplicationJsonLd() {
     "offers": {
       "@type": "AggregateOffer",
       "lowPrice": "0",
-      "highPrice": "19",
+      "highPrice": "29",
       "priceCurrency": "EUR",
       "offerCount": "2"
     },

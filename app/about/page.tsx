@@ -6,6 +6,9 @@ import ProfilePhoto from "@/components/ProfilePhoto";
 export const metadata: Metadata = {
   title: "About Us - Our Story",
   description: "Learn about PaperSwipe and how it helps researchers discover papers faster using AI-powered recommendations. Built by a PhD researcher, for researchers.",
+  alternates: {
+    canonical: "/about",
+  },
   openGraph: {
     title: "About PaperSwipe - Our Story",
     description: "Built by a PhD researcher to solve the paper discovery problem. Learn how PaperSwipe makes research discovery fast and efficient.",

@@ -1,8 +1,11 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Terms of Service - PaperSwipe',
-  description: 'Terms of Service for PaperSwipe',
+  title: 'Terms of Service',
+  description: 'PaperSwipe Terms of Service. Read our terms and conditions for using the research paper discovery and organization platform.',
+  alternates: {
+    canonical: '/terms',
+  },
 };
 
 export default function TermsPage() {
