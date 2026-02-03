@@ -18,6 +18,7 @@ import {
   Notebook,
   ArrowLeft,
   PanelLeftOpen,
+  PanelLeftClose,
   MousePointer2,
   Square,
   ChevronLeft,
@@ -55,7 +56,7 @@ import PaperList from "./PaperList";
 import BookmarkDialog from "./BookmarkDialog";
 import { useToast } from "./ui/toast";
 import { useQuotaStore } from "@/lib/store";
-import SwappableResizableLayout from "./SwappableResizableLayout";
+import SwappableResizableLayout, { type SwappableResizableLayoutHandle } from "./SwappableResizableLayout";
 import ProjectNotes from "./ProjectNotes";
 import ExportDropdown from "./ExportDropdown";
 import TagManagementDialog from "./TagManagementDialog";
@@ -835,6 +836,7 @@ export default function ProjectDetailContent({
   const [selectedExternalCitation, setSelectedExternalCitation] = useState<
     string | null
   >(null);
+  const layoutRef = useRef<SwappableResizableLayoutHandle>(null);
   const [activeTab, setActiveTab] = useState<"papers" | "notes">(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
@@ -1349,6 +1351,13 @@ export default function ProjectDetailContent({
         >
           <Notebook className="h-3 w-3" />
           Notes
+        </button>
+        <button
+          onClick={() => layoutRef.current?.toggleList()}
+          className="relative flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-t transition-colors text-muted-foreground hover:bg-muted/60 hover:text-foreground ml-auto mr-1"
+          title="Toggle panel"
+        >
+          <PanelLeftClose className="h-3.5 w-3.5" />
         </button>
       </div>
 
@@ -2315,6 +2324,7 @@ export default function ProjectDetailContent({
       <div className="w-full flex-1 min-h-0">
         {/* Unified view using reusable layout component */}
         <SwappableResizableLayout
+          ref={layoutRef}
           variant="sticky"
           stickyTop="80px"
           minHeight="100%"

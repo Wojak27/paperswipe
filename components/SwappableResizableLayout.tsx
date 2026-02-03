@@ -1,10 +1,19 @@
 'use client';
 
-import { FlipHorizontal, Menu } from 'lucide-react';
+import { useRef, useCallback, useState, forwardRef, useImperativeHandle } from 'react';
+import { FlipHorizontal, Menu, PanelLeftOpen } from 'lucide-react';
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable';
 import { Button } from './ui/button';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { Sheet, SheetContent } from './ui/sheet';
+import type { ImperativePanelHandle } from 'react-resizable-panels';
+
+export interface SwappableResizableLayoutHandle {
+  collapseList: () => void;
+  expandList: () => void;
+  toggleList: () => void;
+  isListCollapsed: boolean;
+}
 
 interface SwappableResizableLayoutProps {
   // Content
@@ -44,7 +53,7 @@ interface SwappableResizableLayoutProps {
   className?: string;
 }
 
-export default function SwappableResizableLayout({
+const SwappableResizableLayout = forwardRef<SwappableResizableLayoutHandle, SwappableResizableLayoutProps>(function SwappableResizableLayout({
   leftContent,
   rightContent,
   layout,
@@ -65,8 +74,27 @@ export default function SwappableResizableLayout({
   mobileButtonCount,
   onMobileSheetChange,
   className = '',
-}: SwappableResizableLayoutProps) {
+}, ref) {
   const isMobile = useMediaQuery('(max-width: 768px)');
+  const listPanelRef = useRef<ImperativePanelHandle>(null);
+  const [isListCollapsed, setIsListCollapsed] = useState(false);
+
+  const toggleListPanel = useCallback(() => {
+    const panel = listPanelRef.current;
+    if (!panel) return;
+    if (isListCollapsed) {
+      panel.expand();
+    } else {
+      panel.collapse();
+    }
+  }, [isListCollapsed]);
+
+  useImperativeHandle(ref, () => ({
+    collapseList: () => listPanelRef.current?.collapse(),
+    expandList: () => listPanelRef.current?.expand(),
+    toggleList: () => toggleListPanel(),
+    get isListCollapsed() { return isListCollapsed; },
+  }), [isListCollapsed, toggleListPanel]);
 
   // Build className based on variant
   const containerClassName = variant === 'sticky'
@@ -84,10 +112,10 @@ export default function SwappableResizableLayout({
         height: height,
       };
 
-  // Swap button component
-  const SwapButton = () => (
+  // Handle with swap button and collapse toggle
+  const HandleWithButtons = () => (
     <ResizableHandle className="relative w-1 bg-border hover:bg-primary/50 transition-colors group">
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col gap-1">
         <Button
           onClick={onLayoutSwap}
           size="icon"
@@ -146,20 +174,39 @@ export default function SwappableResizableLayout({
     >
       {layout === 'list-left' ? (
         <>
-          {/* Left content */}
+          {/* Left content (paper list) - collapsible */}
           <ResizablePanel
+            ref={listPanelRef}
             defaultSize={leftPanelSize}
             minSize={minLeftSize}
             maxSize={maxLeftSize}
+            collapsible
+            collapsedSize={3}
+            onCollapse={() => setIsListCollapsed(true)}
+            onExpand={() => setIsListCollapsed(false)}
           >
-            <div className="h-full pr-3 overflow-hidden transition-all duration-200 ease-out">
-              <div className="h-full overflow-y-auto">
-                {leftContent}
+            {isListCollapsed ? (
+              <div className="h-full flex items-start justify-center pt-2">
+                <Button
+                  onClick={toggleListPanel}
+                  size="icon"
+                  variant="ghost"
+                  className="h-8 w-8"
+                  title="Show paper list"
+                >
+                  <PanelLeftOpen className="h-4 w-4" />
+                </Button>
               </div>
-            </div>
+            ) : (
+              <div className="h-full pr-3 overflow-hidden transition-all duration-200 ease-out">
+                <div className="h-full overflow-y-auto">
+                  {leftContent}
+                </div>
+              </div>
+            )}
           </ResizablePanel>
 
-          <SwapButton />
+          <HandleWithButtons />
 
           {/* Right content */}
           <ResizablePanel
@@ -187,22 +234,43 @@ export default function SwappableResizableLayout({
             </div>
           </ResizablePanel>
 
-          <SwapButton />
+          <HandleWithButtons />
 
-          {/* Left content on right */}
+          {/* Left content on right - collapsible */}
           <ResizablePanel
+            ref={listPanelRef}
             defaultSize={leftPanelSize}
             minSize={minLeftSize}
             maxSize={maxLeftSize}
+            collapsible
+            collapsedSize={3}
+            onCollapse={() => setIsListCollapsed(true)}
+            onExpand={() => setIsListCollapsed(false)}
           >
-            <div className="h-full pl-3 overflow-hidden transition-all duration-200 ease-out">
-              <div className="h-full overflow-y-auto">
-                {leftContent}
+            {isListCollapsed ? (
+              <div className="h-full flex items-start justify-center pt-2">
+                <Button
+                  onClick={toggleListPanel}
+                  size="icon"
+                  variant="ghost"
+                  className="h-8 w-8"
+                  title="Show paper list"
+                >
+                  <PanelLeftOpen className="h-4 w-4" />
+                </Button>
               </div>
-            </div>
+            ) : (
+              <div className="h-full pl-3 overflow-hidden transition-all duration-200 ease-out">
+                <div className="h-full overflow-y-auto">
+                  {leftContent}
+                </div>
+              </div>
+            )}
           </ResizablePanel>
         </>
       )}
     </ResizablePanelGroup>
   );
-}
+});
+
+export default SwappableResizableLayout;

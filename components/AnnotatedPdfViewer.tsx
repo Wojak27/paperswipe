@@ -191,6 +191,7 @@ export function AnnotatedPdfViewer({
   ]);
   const [chatInput, setChatInput] = useState("");
   const [isChatLoading, setIsChatLoading] = useState(false);
+  const [chatStatus, setChatStatus] = useState<string | null>(null);
   const [pdfText, setPdfText] = useState<string | null>(null);
 
   // Annotation section collapse state
@@ -759,6 +760,7 @@ export function AnnotatedPdfViewer({
     setChatInput("");
     setChatMessages(prev => [...prev, { role: 'user', content: userMessage }]);
     setIsChatLoading(true);
+    setChatStatus(null);
 
     try {
       const response = await fetch('/api/chat', {
@@ -790,6 +792,8 @@ export function AnnotatedPdfViewer({
       const decoder = new TextDecoder();
       let done = false;
       let streamedResponse = "";
+      const STATUS_PREFIX = "<<STATUS:";
+      const STATUS_SUFFIX = ">>";
 
       while (!done) {
         const { value, done: doneReading } = await reader.read();
@@ -797,16 +801,33 @@ export function AnnotatedPdfViewer({
         const chunkValue = decoder.decode(value, { stream: true });
         streamedResponse += chunkValue;
 
-        // Update the last message with the cumulative text
-        setChatMessages(prev => {
-          const newHistory = [...prev];
-          newHistory[newHistory.length - 1] = { 
-            role: 'assistant', 
-            content: streamedResponse 
-          };
-          return newHistory;
-        });
+        // Extract and display status messages, keep only real content
+        let displayContent = streamedResponse;
+        const statusRegex = /<<STATUS:(.*?)>>/g;
+        let lastStatus: string | null = null;
+        let match;
+        while ((match = statusRegex.exec(streamedResponse)) !== null) {
+          lastStatus = match[1];
+        }
+        if (lastStatus) {
+          setChatStatus(lastStatus);
+        }
+        // Strip all status messages from the displayed content
+        displayContent = displayContent.replace(/<<STATUS:.*?>>/g, "").trim();
+
+        // Update the last message with content (sans status messages)
+        if (displayContent) {
+          setChatMessages(prev => {
+            const newHistory = [...prev];
+            newHistory[newHistory.length - 1] = {
+              role: 'assistant',
+              content: displayContent
+            };
+            return newHistory;
+          });
+        }
       }
+      setChatStatus(null);
       
     } catch (error) {
       console.error("Chat error:", error);
@@ -814,6 +835,7 @@ export function AnnotatedPdfViewer({
       setChatMessages(prev => [...prev, { role: 'assistant', content: `Error: ${errorMessage}. Please check your configuration.` }]);
     } finally {
       setIsChatLoading(false);
+      setChatStatus(null);
     }
   }, [chatInput, chatMessages, isChatLoading, pdfText]);
 
@@ -1057,7 +1079,7 @@ export function AnnotatedPdfViewer({
                         className={`rounded-lg p-2 text-xs max-w-[90%] overflow-hidden ${
                           msg.role === "user"
                             ? "bg-primary text-primary-foreground whitespace-pre-wrap"
-                            : "bg-muted text-foreground"
+                            : "text-foreground"
                         }`}
                       >
                          {msg.role === "user" ? (
@@ -1088,7 +1110,7 @@ export function AnnotatedPdfViewer({
                                             e.preventDefault();
                                             goToPage(pageNum);
                                           }}
-                                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-primary/10 text-primary hover:bg-primary/20 text-[10px] font-medium transition-colors cursor-pointer border-none"
+                                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/80 text-muted-foreground text-[10px] font-medium transition-colors cursor-pointer border-none"
                                           title={`Go to page ${pageNum}`}
                                         >
                                           <FileText className="h-2.5 w-2.5" />
@@ -1112,10 +1134,10 @@ export function AnnotatedPdfViewer({
                     </div>
                   ))}
                   {isChatLoading && (!chatMessages.length || chatMessages[chatMessages.length - 1].role !== 'assistant' || !chatMessages[chatMessages.length - 1].content) && (
-                    <div className="flex items-start gap-2 text-xs text-muted-foreground p-2">
-                       <div className="flex items-center gap-1.5">
-                         <Sparkles className="h-3 w-3 animate-pulse text-primary" />
-                         <span>Reading paper and thinking...</span>
+                    <div className="flex items-start gap-2 text-xs p-2">
+                       <div className="flex items-center gap-1.5 text-primary">
+                         <Loader2 className="h-3 w-3 animate-spin" />
+                         <span className="font-medium">{chatStatus || "Analyzing your question..."}</span>
                        </div>
                     </div>
                   )}

@@ -15,13 +15,20 @@ export interface ChatResponse {
   };
 }
 
+// Status message prefix used to send agent step updates to the frontend
+export const STATUS_PREFIX = "<<STATUS:";
+export const STATUS_SUFFIX = ">>";
+
 const SYSTEM_INSTRUCTION = `You are a helpful research assistant analyzing an academic paper.
 
 You have a tool called "search_paper" that lets you search the paper by topic or request specific pages. Use it to find relevant sections before answering. You can call it multiple times if needed (e.g. first search for "methodology", then "results").
 
-IMPORTANT: When referencing, quoting, or discussing any content from the paper, you MUST include clickable page references using this exact markdown link format: [Page N](#page-N) where N is the page number.
+RULES:
+- Be concise and direct. Do NOT include any preamble, thinking, or reasoning process. Jump straight to the answer.
+- Do NOT say things like "Let me search for...", "Based on my analysis...", "I found that...". Just state the information directly.
+- When referencing paper content, ALWAYS include clickable page references using this exact markdown link format: [Page N](#page-N) where N is the page number.
 
-Examples:
+Examples of good responses:
 - "The authors propose a novel architecture [Page 3](#page-3) that builds on transformer models."
 - "Results show a 15% improvement [Page 7](#page-7), with ablation studies on [Page 8](#page-8)."
 
@@ -102,8 +109,8 @@ export class GeminiLLM {
       const chat = modelWithTools.startChat({
         history: history,
         generationConfig: {
-          temperature: 0.5,
-          maxOutputTokens: 8192,
+          temperature: 0.3,
+          maxOutputTokens: 4096,
         },
       });
 
@@ -160,25 +167,42 @@ export class GeminiLLM {
       const chat = modelWithTools.startChat({
         history: history,
         generationConfig: {
-          temperature: 0.5,
-          maxOutputTokens: 8192,
+          temperature: 0.3,
+          maxOutputTokens: 4096,
         },
       });
 
+      // Yield initial status
+      yield `${STATUS_PREFIX}Analyzing your question...${STATUS_SUFFIX}`;
+
       // Use non-streaming sendMessage to handle function calls reliably.
-      // Streaming + function calls in the Gemini SDK causes history ordering
-      // errors ("function response must immediately follow function call").
       let result = await chat.sendMessage(newMessage);
       let response = await result.response;
       let functionCalls = response.functionCalls();
+      let searchCount = 0;
 
       while (functionCalls && functionCalls.length > 0) {
         const call = functionCalls[0];
         if (call.name === "search_paper" && context) {
-          const searchResult = handleSearchPaper(
-            (call.args as Record<string, unknown>) || {},
-            context
-          );
+          const args = (call.args as Record<string, unknown>) || {};
+          const query = (args.query as string) || "";
+          const pages = args.pages as number[] | undefined;
+          searchCount++;
+
+          // Yield status about what we're searching for
+          if (pages && pages.length > 0) {
+            yield `${STATUS_PREFIX}Reading page${pages.length > 1 ? "s" : ""} ${pages.join(", ")}...${STATUS_SUFFIX}`;
+          } else if (query) {
+            yield `${STATUS_PREFIX}Searching for "${query}"...${STATUS_SUFFIX}`;
+          }
+
+          const searchResult = handleSearchPaper(args, context);
+
+          // Yield status about results found
+          const pageMatches = searchResult.match(/\[Page \d+\]/g);
+          if (pageMatches) {
+            yield `${STATUS_PREFIX}Found relevant content on ${pageMatches.length} page${pageMatches.length > 1 ? "s" : ""}${STATUS_SUFFIX}`;
+          }
 
           result = await chat.sendMessage([
             {
@@ -193,6 +217,10 @@ export class GeminiLLM {
         } else {
           break;
         }
+      }
+
+      if (searchCount > 0) {
+        yield `${STATUS_PREFIX}Writing response...${STATUS_SUFFIX}`;
       }
 
       // Yield the final text response
