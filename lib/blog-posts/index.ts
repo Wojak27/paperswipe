@@ -50,6 +50,12 @@ export const blogGroups: BlogGroup[] = [
     description:
       'Guides for bioinformatics, quantitative finance, HCI, signal processing, and data science.',
   },
+  {
+    id: 'ai-research',
+    label: 'AI for Research',
+    description:
+      'Guides on using AI tools like ChatGPT, Claude, and Perplexity for academic discovery, writing, and analysis.',
+  },
 ];
 
 import { toolkitPosts } from './toolkit';
@@ -57,6 +63,7 @@ import { aiMlPosts } from './ai-ml';
 import { hardTechPosts } from './hard-tech';
 import { quantSciencesPosts } from './quant-sciences';
 import { emergingPosts } from './emerging';
+import { aiResearchPosts } from './ai-research';
 
 export const blogPosts: BlogPost[] = [
   ...toolkitPosts,
@@ -64,6 +71,7 @@ export const blogPosts: BlogPost[] = [
   ...hardTechPosts,
   ...quantSciencesPosts,
   ...emergingPosts,
+  ...aiResearchPosts,
 ];
 
 export function getBlogPost(slug: string): BlogPost | undefined {
