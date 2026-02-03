@@ -509,10 +509,15 @@ export function AnnotatedPdfViewer({
               // Highlight matched spans
               matchedSpans.forEach((span) => {
                 const prev = span.style.cssText;
-                span.style.cssText += ';background:rgba(59,130,246,0.25);border-radius:2px;transition:background 0.6s ease-out;';
+                span.style.cssText += ';background:rgba(59,130,246,0.25);border-radius:2px;transition:background 2.4s ease-out;';
+                // After hold duration, fade background to transparent
                 setTimeout(() => {
-                  span.style.cssText = prev;
-                }, 1800);
+                  span.style.background = 'transparent';
+                  // After fade completes, restore original styles
+                  setTimeout(() => {
+                    span.style.cssText = prev;
+                  }, 2400);
+                }, 7200);
               });
 
               // Scroll to the first matched span
@@ -525,7 +530,7 @@ export function AnnotatedPdfViewer({
         // Fallback: highlight the whole page
         const overlay = document.createElement('div');
         overlay.style.cssText =
-          'position:absolute;inset:0;background:rgba(59,130,246,0.15);border:2px solid rgba(59,130,246,0.5);border-radius:4px;pointer-events:none;z-index:10;transition:opacity 0.6s ease-out;';
+          'position:absolute;inset:0;background:rgba(59,130,246,0.15);border:2px solid rgba(59,130,246,0.5);border-radius:4px;pointer-events:none;z-index:10;transition:opacity 2.4s ease-out;';
         const pos = getComputedStyle(pageElement).position;
         if (pos === 'static') pageElement.style.position = 'relative';
         pageElement.appendChild(overlay);
@@ -534,8 +539,8 @@ export function AnnotatedPdfViewer({
           setTimeout(() => {
             overlay.remove();
             if (pos === 'static') pageElement.style.position = '';
-          }, 600);
-        }, 1200);
+          }, 2400);
+        }, 4800);
       }, 400);
     },
     [],
