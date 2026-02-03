@@ -79,11 +79,14 @@ import {
   ChevronUp,
   Sparkles,
   Loader2,
+  Lock,
 
 } from "lucide-react";
+import Link from "next/link";
 import { Button } from "./ui/button";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { useQuotaStore } from "@/lib/store";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -184,6 +187,10 @@ export function AnnotatedPdfViewer({
   const [outline, setOutline] = useState<Array<{ title: string; pageNumber: number; level: number }>>([]);
   const [loadingThumbnails, setLoadingThumbnails] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Subscription
+  const subscriptionTier = useQuotaStore((s) => s.subscriptionTier);
+  const isPro = subscriptionTier === 'pro' || subscriptionTier === 'lifetime';
 
   // Chat state
   const [chatMessages, setChatMessages] = useState<Array<{ role: 'user' | 'assistant'; content: string }>>([
@@ -963,6 +970,7 @@ export function AnnotatedPdfViewer({
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   Chat
+                  {!isPro && <Lock className="h-2.5 w-2.5 ml-0.5 opacity-60" />}
                 </button>
                 <button
                   onClick={() => setSidebarTab("annotations")}
@@ -1065,7 +1073,26 @@ export function AnnotatedPdfViewer({
             )}
 
             {/* Chat Tab */}
-            {sidebarTab === "chat" && (
+            {sidebarTab === "chat" && !isPro && (
+              <div className="flex flex-col items-center justify-center h-full p-6 text-center gap-3">
+                <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center">
+                  <Lock className="h-5 w-5 text-muted-foreground" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium">AI Chat is a Pro feature</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Ask questions about this paper and get answers with page references.
+                  </p>
+                </div>
+                <Link href="/pro">
+                  <Button size="sm" className="mt-1">
+                    Upgrade to Pro
+                  </Button>
+                </Link>
+              </div>
+            )}
+
+            {sidebarTab === "chat" && isPro && (
               <div className="flex flex-col h-full">
                 <div className="flex-1 overflow-y-auto p-3 space-y-4">
                   {chatMessages.map((msg, i) => (
