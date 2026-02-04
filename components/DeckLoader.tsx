@@ -70,6 +70,17 @@ export default function DeckLoader({
   // Ref for debouncing database saves
   const dbSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Ref for debouncing cache saves on index change
+  const cacheSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Refs to access current values in handleIndexChange without adding deps
+  const papersRef = useRef<DBPaper[]>(papers);
+  const usedQueriesRef = useRef<Set<string>>(usedQueries);
+  const seenPaperIdsRef = useRef<Set<string>>(seenPaperIds);
+  papersRef.current = papers;
+  usedQueriesRef.current = usedQueries;
+  seenPaperIdsRef.current = seenPaperIds;
+
   // Track sortBy to detect changes
   const prevSortByRef = useRef(sortBy);
 
@@ -82,14 +93,27 @@ export default function DeckLoader({
       if (dbSaveTimeoutRef.current) {
         clearTimeout(dbSaveTimeoutRef.current);
       }
+      if (cacheSaveTimeoutRef.current) {
+        clearTimeout(cacheSaveTimeoutRef.current);
+      }
       if (fetchAbortRef.current) {
         fetchAbortRef.current.abort();
       }
     };
   }, []);
 
+  // Track which deckId the prevSortByRef belongs to
+  const prevDeckIdRef = useRef(deckId);
+
   // Detect sortBy changes and reload deck with new sorting
   useEffect(() => {
+    // When switching decks, just sync the ref — don't treat it as a sort change
+    if (prevDeckIdRef.current !== deckId) {
+      prevDeckIdRef.current = deckId;
+      prevSortByRef.current = sortBy;
+      return;
+    }
+
     if (prevSortByRef.current !== sortBy && loadedDeckId === deckId) {
       console.log(
         `[DeckSmartLoader] SortBy changed from ${prevSortByRef.current} to ${sortBy}, reloading deck`,
@@ -250,6 +274,10 @@ export default function DeckLoader({
         const data = await response.json();
         newPapers = data.papers || [];
 
+        console.log(
+          `[DeckSmartLoader] Search returned ${newPapers.length} papers for query "${randomQuery}" (sortBy: ${sortBy}, page: 1)`,
+        );
+
         // Mark this query as used
         setUsedQueries((prev) => new Set(prev).add(randomQuery));
       }
@@ -386,47 +414,56 @@ export default function DeckLoader({
       fetchAbortRef.current.abort();
     }
 
-    // Async function to handle cache loading with filtering
-    const loadDeck = async () => {
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+    // Check cache synchronously first — show papers immediately if available
+    const cached = getCache(deckId);
 
-      // For saved decks, try to get the saved index from database
-      let dbCurrentIndex: number | null = null;
-      if (tab && user) {
-        try {
-          const { data: deckData } = await supabase
-            .from("decks")
-            .select("current_index")
-            .eq("id", tab)
-            .eq("user_id", user.id)
-            .single();
+    if (cached && cached.papers.length > 0) {
+      // Show cached papers immediately (no loading screen)
+      console.log(
+        `[DeckSmartLoader] Instant restore: ${cached.papers.length} papers from cache for deck ${deckId} at index ${cached.currentIndex}`,
+        `\n  Current paper: "${cached.papers[cached.currentIndex]?.title?.substring(0, 60)}"`,
+      );
+      setPapers(cached.papers);
+      setUsedQueries(cached.usedQueries);
+      setSeenPaperIds(cached.seenPaperIds);
+      deckIndicesRef.current.set(deckId, cached.currentIndex);
+      setIsInitialLoading(false);
+      setLoadedDeckId(deckId);
 
-          if (deckData?.current_index !== undefined) {
-            dbCurrentIndex = deckData.current_index;
-            console.log(
-              `[DeckSmartLoader] Found saved index ${dbCurrentIndex} in database for deck ${tab}`,
+      // Async: filter swiped papers and sync DB index in background
+      (async () => {
+        const supabase = createClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+
+        // Sync index from database for saved decks
+        if (tab && user) {
+          try {
+            const { data: deckData } = await supabase
+              .from("decks")
+              .select("current_index")
+              .eq("id", tab)
+              .eq("user_id", user.id)
+              .single();
+
+            if (deckData?.current_index !== undefined && deckData.current_index !== cached.currentIndex) {
+              const dbIdx = Math.max(0, Math.min(deckData.current_index, cached.papers.length - 1));
+              console.log(
+                `[DeckSmartLoader] Syncing index from DB: ${dbIdx}`,
+              );
+              deckIndicesRef.current.set(deckId, dbIdx);
+            }
+          } catch (error) {
+            console.error(
+              "[DeckSmartLoader] Error fetching deck from database:",
+              error,
             );
           }
-        } catch (error) {
-          console.error(
-            "[DeckSmartLoader] Error fetching deck from database:",
-            error,
-          );
         }
-      }
 
-      // Check if we have cached data for this deck
-      const cached = getCache(deckId);
-
-      if (cached) {
-        // Filter cached papers to remove ones user has swiped (unless includeSeen is on)
-        let filteredPapers = cached.papers;
-
+        // Filter out swiped papers in background
         if (user && !includeSeen) {
-          // Get all interactions (papers user has swiped) from work_interactions table
           const { data: interactions } = await supabase
             .from("work_interactions")
             .select("work_id")
@@ -436,52 +473,45 @@ export default function DeckLoader({
             interactions?.map((i) => i.work_id) || [],
           );
 
-          // Filter out swiped papers from cache
-          filteredPapers = cached.papers.filter(
+          console.log(
+            `[DeckSmartLoader] Swiped papers so far: ${swipedWorkIds.size} total`,
+            swipedWorkIds.size <= 20 ? Array.from(swipedWorkIds) : `(showing first 20: ${Array.from(swipedWorkIds).slice(0, 20).join(', ')})`,
+          );
+
+          const filteredPapers = cached.papers.filter(
             (p) => !swipedWorkIds.has(p.id),
           );
 
-          console.log(
-            `[DeckSmartLoader] Filtered ${cached.papers.length - filteredPapers.length} swiped papers from cache`,
-          );
-        }
-
-        if (filteredPapers.length > 0) {
-          // Use database index if available (cross-device), but clamp to paper count
-          let indexToUse = cached.currentIndex;
-          if (dbCurrentIndex !== null) {
-            // Clamp db index to valid range for filtered papers
-            indexToUse = Math.min(dbCurrentIndex, filteredPapers.length - 1);
-            indexToUse = Math.max(0, indexToUse);
+          const removedCount = cached.papers.length - filteredPapers.length;
+          if (removedCount > 0) {
+            console.log(
+              `[DeckSmartLoader] Background filter: removed ${removedCount} swiped papers from ${cached.papers.length}`,
+            );
+            if (filteredPapers.length > 0) {
+              setPapers(filteredPapers);
+              // Clamp index if needed
+              const currentIdx = deckIndicesRef.current.get(deckId) || 0;
+              if (currentIdx >= filteredPapers.length) {
+                deckIndicesRef.current.set(deckId, Math.max(0, filteredPapers.length - 1));
+              }
+            } else {
+              // All cached papers were swiped — fetch fresh
+              console.log(
+                `[DeckSmartLoader] All cached papers were swiped, fetching fresh data`,
+              );
+              setPapers([]);
+              setUsedQueries(new Set());
+              setSeenPaperIds(new Set());
+              deckIndicesRef.current.set(deckId, 0);
+              setIsInitialLoading(true);
+              fetchNextBatch();
+            }
           }
-
-          // Restore from cache with filtered papers
-          console.log(
-            `[DeckSmartLoader] Restored ${filteredPapers.length} papers from cache for deck ${deckId} at index ${indexToUse}`,
-          );
-          setPapers(filteredPapers);
-          setUsedQueries(cached.usedQueries);
-          setSeenPaperIds(cached.seenPaperIds);
-          // Store the index in our per-deck map
-          deckIndicesRef.current.set(deckId, indexToUse);
-          setIsInitialLoading(false);
-          setLoadedDeckId(deckId);
-        } else {
-          // All cached papers were swiped, fetch fresh data
-          console.log(
-            `[DeckSmartLoader] All cached papers were swiped, fetching fresh data`,
-          );
-          setPapers([]);
-          setUsedQueries(new Set());
-          setSeenPaperIds(new Set());
-          deckIndicesRef.current.set(deckId, 0);
-          setIsInitialLoading(true);
-          setLoadedDeckId(deckId);
-          fetchNextBatch();
         }
-      } else {
-        // No cache found - fetch fresh data and ALWAYS start at index 0
-        // (database index is meaningless for a fresh set of papers)
+      })();
+    } else {
+      // No cache — fetch fresh data
+      const loadFresh = async () => {
         console.log(
           `[DeckSmartLoader] No cache found for deck ${deckId}, fetching fresh data with queries:`,
           queries,
@@ -494,22 +524,45 @@ export default function DeckLoader({
         setLoadedDeckId(deckId);
 
         // Reset database index to 0 since we're starting fresh
-        if (tab && dbCurrentIndex !== null && dbCurrentIndex > 0) {
-          fetch(`/api/decks/${tab}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ current_index: 0 }),
-          }).catch((err) =>
-            console.error("[DeckSmartLoader] Error resetting db index:", err),
-          );
+        if (tab) {
+          const supabase = createClient();
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+
+          if (user) {
+            try {
+              const { data: deckData } = await supabase
+                .from("decks")
+                .select("current_index")
+                .eq("id", tab)
+                .eq("user_id", user.id)
+                .single();
+
+              if (deckData?.current_index && deckData.current_index > 0) {
+                fetch(`/api/decks/${tab}`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ current_index: 0 }),
+                }).catch((err) =>
+                  console.error("[DeckSmartLoader] Error resetting db index:", err),
+                );
+              }
+            } catch (error) {
+              console.error(
+                "[DeckSmartLoader] Error fetching deck from database:",
+                error,
+              );
+            }
+          }
         }
 
         // Fetch initial batch
         fetchNextBatch();
-      }
-    };
+      };
 
-    loadDeck();
+      loadFresh();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deckId, _hasHydrated]); // Re-run when deckId changes or hydration completes
 
@@ -519,7 +572,33 @@ export default function DeckLoader({
   // Callbacks for Deck - stable references
   const handleIndexChange = useCallback(
     (newIndex: number) => {
+      // Skip if index hasn't actually changed (e.g., mount notification or callback recreation)
+      const currentRefIndex = deckIndicesRef.current.get(deckId) ?? 0;
+      if (newIndex === currentRefIndex) {
+        return;
+      }
+
       updateCurrentIndex(newIndex);
+
+      console.log(
+        `[DeckSmartLoader] Index changed to ${newIndex} for deck ${deckId} (${papersRef.current.length} papers total)`,
+      );
+
+      // Debounced cache save so the index persists across reloads
+      if (cacheSaveTimeoutRef.current) {
+        clearTimeout(cacheSaveTimeoutRef.current);
+      }
+      cacheSaveTimeoutRef.current = setTimeout(() => {
+        const currentPapers = papersRef.current;
+        if (currentPapers.length > 0) {
+          saveCache(deckId, {
+            papers: currentPapers,
+            currentIndex: newIndex,
+            usedQueries: usedQueriesRef.current,
+            seenPaperIds: seenPaperIdsRef.current,
+          });
+        }
+      }, 500);
 
       // Debounced save to database for saved decks (not chatbot decks)
       // Only save if this is a saved deck (has tab parameter which is the deck UUID)
@@ -549,7 +628,7 @@ export default function DeckLoader({
         }, 1000);
       }
     },
-    [updateCurrentIndex, tab],
+    [updateCurrentIndex, tab, deckId, saveCache],
   );
 
   const handleLowPapers = useCallback(() => {

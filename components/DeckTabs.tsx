@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { X, Pencil, Check, Plus, Clock, Quote, Share2, BookOpen, ChevronDown, Search, User, Hash, Building, FileText, GripVertical, Layers, Sparkles } from "lucide-react";
 import {
   DndContext,
@@ -44,6 +45,7 @@ interface DeckTab {
   queries: string[];
   isNew: boolean; // true if this tab should show the chatbot
   position?: number;
+  feed_mode?: string; // persisted in DB for cross-device sync
 }
 
 interface DeckTabsProps {
@@ -51,13 +53,14 @@ interface DeckTabsProps {
 }
 
 // Helper to get/set per-tab mode preferences in localStorage
-const getTabMode = (tabId: string): string => {
-  if (typeof window === 'undefined') return 'new';
+// localStorage acts as a fast cache; the database is the source of truth
+const getTabMode = (tabId: string, fallback?: string): string => {
+  if (typeof window === 'undefined') return fallback || 'new';
   try {
     const modes = JSON.parse(localStorage.getItem('tab-modes') || '{}');
-    return modes[tabId] || 'new'; // Default to 'new' if no preference saved
+    return modes[tabId] || fallback || 'new';
   } catch {
-    return 'new';
+    return fallback || 'new';
   }
 };
 
@@ -604,7 +607,16 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                 queries: deck.queries || [],
                 isNew: false, // Saved decks are never "new"
                 position: deck.position,
+                feed_mode: deck.feed_mode || 'new',
               }));
+
+            // Seed localStorage from DB feed_mode (DB is source of truth for cross-device)
+            // Always overwrite localStorage with DB values to ensure cross-device sync
+            for (const deck of formattedDecks) {
+              if (deck.feed_mode) {
+                setTabMode(deck.id, deck.feed_mode);
+              }
+            }
 
             // Combine saved decks with "New Deck" tab at the end
             setDecks([...formattedDecks, newDeckTab]);
@@ -630,9 +642,9 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
             if (!hasQueries) {
               const targetDeck = formattedDecks.find((d: DeckTab) => d.id === targetTab);
               if (targetDeck && targetDeck.queries && targetDeck.queries.length > 0) {
-                // Use cached mode for this deck
-                const cachedMode = getTabMode(targetDeck.id);
-                router.push(buildDeckUrl(targetDeck.id, targetDeck.queries, cachedMode));
+                // Use DB feed_mode (already seeded into localStorage above)
+                const mode = targetDeck.feed_mode || getTabMode(targetDeck.id);
+                router.push(buildDeckUrl(targetDeck.id, targetDeck.queries, mode));
               }
             }
           } else {
@@ -648,6 +660,57 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
 
     loadDecks();
   }, [hasQueries, router, searchParams]);
+
+  // Supabase realtime subscription for cross-device deck sync
+  useEffect(() => {
+    const supabase = createClient();
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    const setupRealtime = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      channel = supabase
+        .channel('deck-sync')
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'decks',
+            filter: `user_id=eq.${user.id}`,
+          },
+          (payload) => {
+            const updated = payload.new as any;
+            console.log(`[DeckTabs] Realtime update for deck ${updated.id}: feed_mode=${updated.feed_mode}`);
+
+            // Update local deck state
+            setDecks((prev) =>
+              prev.map((d) =>
+                d.id === updated.id
+                  ? { ...d, feed_mode: updated.feed_mode || d.feed_mode }
+                  : d
+              )
+            );
+
+            // Sync localStorage
+            if (updated.feed_mode) {
+              setTabMode(updated.id, updated.feed_mode);
+            }
+          }
+        )
+        .subscribe();
+    };
+
+    setupRealtime();
+
+    return () => {
+      if (channel) {
+        const supabase = createClient();
+        supabase.removeChannel(channel);
+      }
+    };
+  }, []);
 
   // Fetch entity counts for decks with entity queries
   useEffect(() => {
@@ -812,6 +875,12 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
         console.log(`[DeckTabs] Found existing deck with same query: ${existingDeck.name}`);
         setActiveTab(existingDeck.id);
         setTabMode(existingDeck.id, 'new');
+        // Persist to DB for cross-device sync
+        fetch(`/api/decks/${existingDeck.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ feed_mode: 'new' }),
+        }).catch((err) => console.error('[DeckTabs] Error saving feed_mode:', err));
         router.push(buildDeckUrl(existingDeck.id, existingDeck.queries, 'new'));
         return;
       }
@@ -830,6 +899,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
               name: deckName,
               queries,
               position: decks.length - 1, // Position before the "New Deck" tab
+              feed_mode: 'new',
             }),
           });
 
@@ -844,6 +914,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
               queries,
               isNew: false,
               position: deck.position,
+              feed_mode: 'new',
             };
 
             // Insert before the last item (which is "New Deck")
@@ -901,6 +972,12 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
         console.log(`[DeckTabs] Found existing deck with same query: ${existingDeck.name}`);
         setActiveTab(existingDeck.id);
         setTabMode(existingDeck.id, mode);
+        // Persist to DB for cross-device sync
+        fetch(`/api/decks/${existingDeck.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ feed_mode: mode }),
+        }).catch((err) => console.error('[DeckTabs] Error saving feed_mode:', err));
         router.push(buildDeckUrl(existingDeck.id, existingDeck.queries, mode));
         return;
       }
@@ -919,6 +996,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
               name: deckName,
               queries,
               position: decks.length - 1,
+              feed_mode: mode,
             }),
           });
 
@@ -932,6 +1010,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
               queries,
               isNew: false,
               position: deck.position,
+              feed_mode: mode,
             };
 
             const updatedDecks = [...decks.slice(0, -1), newDeck, decks[decks.length - 1]];
@@ -967,9 +1046,10 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   // Handler for tab clicks (passed to SortableTab)
   const handleTabClick = (deck: DeckTab) => {
     setActiveTab(deck.id);
-    const cachedMode = getTabMode(deck.id);
-    console.log(`[DeckTabs] Switching to tab ${deck.id}, cached mode: ${cachedMode}`);
-    router.push(buildDeckUrl(deck.id, deck.queries, cachedMode));
+    // Use DB feed_mode (synced to localStorage on load), fall back to localStorage
+    const mode = deck.feed_mode || getTabMode(deck.id);
+    console.log(`[DeckTabs] Switching to tab ${deck.id}, mode: ${mode}`);
+    router.push(buildDeckUrl(deck.id, deck.queries, mode));
   };
 
   return (

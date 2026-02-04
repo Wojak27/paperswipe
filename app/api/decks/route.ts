@@ -58,20 +58,23 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json();
-  const { name, queries, position } = body;
+  const { name, queries, position, feed_mode } = body;
 
   if (!name) {
     return NextResponse.json({ error: 'Name is required' }, { status: 400 });
   }
 
+  const insertData: any = {
+    user_id: user.id,
+    name,
+    queries: queries || [],
+    position: position || 0,
+  };
+  if (feed_mode) insertData.feed_mode = feed_mode;
+
   const { data: deck, error } = await supabase
     .from('decks')
-    .insert({
-      user_id: user.id,
-      name,
-      queries: queries || [],
-      position: position || 0,
-    })
+    .insert(insertData)
     .select()
     .single();
 

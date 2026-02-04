@@ -464,6 +464,13 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
       } catch (error) {
         console.error('Error saving tab mode:', error);
       }
+
+      // Persist to database for cross-device sync
+      fetch(`/api/decks/${tab}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ feed_mode: newMode }),
+      }).catch((err) => console.error('[Deck] Error saving feed_mode to DB:', err));
     }
 
     // Build new URL with updated mode
@@ -756,7 +763,9 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
                         handleSwipe(papers[index].id, "skip", papers[index]);
                         setCurrentIndex((prev) => {
                           const newIndex = prev + 1;
-                          // Trigger fetch when we have 5 or fewer papers left
+                          console.log(
+                            `[Deck] Swiped LEFT (skip) → index ${prev}→${newIndex}/${papers.length}, paper: "${papers[index]?.title?.substring(0, 60)}"`,
+                          );
                           if (papers.length - newIndex <= 5 && onLowPapers) {
                             onLowPapers();
                           }
@@ -767,7 +776,9 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
                         handleSwipe(papers[index].id, "hot", papers[index]);
                         setCurrentIndex((prev) => {
                           const newIndex = prev + 1;
-                          // Trigger fetch when we have 5 or fewer papers left
+                          console.log(
+                            `[Deck] Swiped RIGHT (hot) → index ${prev}→${newIndex}/${papers.length}, paper: "${papers[index]?.title?.substring(0, 60)}"`,
+                          );
                           if (papers.length - newIndex <= 5 && onLowPapers) {
                             onLowPapers();
                           }

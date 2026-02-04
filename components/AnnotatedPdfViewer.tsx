@@ -1663,7 +1663,11 @@ export function AnnotatedPdfViewer({
           )}
 
           <PdfLoader
-            document={pdfUrl}
+            document={{
+              url: pdfUrl,
+              standardFontDataUrl: `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/standard_fonts/`,
+              isEvalSupported: false,
+            }}
             beforeLoad={() => <div />}
             onError={(error: Error) => {
               console.error("PDF load error:", error);

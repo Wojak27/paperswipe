@@ -139,6 +139,7 @@ export default function PdfViewer({
           const loadingTask = pdfjsLib.getDocument({
             data: uint8Array,
             isEvalSupported: false,
+            standardFontDataUrl: `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/standard_fonts/`,
           });
           pdf = await loadingTask.promise;
           pdfDocRef.current = pdf;
