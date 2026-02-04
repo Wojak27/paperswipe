@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Flame, Sparkles } from 'lucide-react';
 import { isDebugMode } from '@/lib/debug';
 
@@ -10,11 +10,31 @@ interface StreakData {
   total: number;
 }
 
+// Module-level cache shared across all StreakDisplay instances
+let streakFetchPromise: Promise<StreakData | null> | null = null;
+let cachedStreak: StreakData | null = null;
+
+function fetchStreakOnce(): Promise<StreakData | null> {
+  if (cachedStreak) return Promise.resolve(cachedStreak);
+  if (!streakFetchPromise) {
+    streakFetchPromise = fetch('/api/streak')
+      .then(res => {
+        if (!res.ok) return null;
+        return res.json().then(data => {
+          cachedStreak = data.streak;
+          return cachedStreak;
+        });
+      })
+      .catch(() => null)
+      .finally(() => { streakFetchPromise = null; });
+  }
+  return streakFetchPromise;
+}
+
 export default function StreakDisplay() {
-  const [streak, setStreak] = useState<StreakData | null>(null);
+  const [streak, setStreak] = useState<StreakData | null>(cachedStreak);
   const [showTooltip, setShowTooltip] = useState(false);
   const [debugMode, setDebugMode] = useState(false);
-  const hasFetchedStreakRef = useRef(false);
 
   // Check debug mode on mount and when storage changes
   useEffect(() => {
@@ -27,36 +47,18 @@ export default function StreakDisplay() {
   }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
-
-    if (!hasFetchedStreakRef.current) {
-      hasFetchedStreakRef.current = true;
-      fetchStreak(controller.signal);
-    }
-
-    return () => {
-      controller.abort();
-    };
+    let ignore = false;
+    fetchStreakOnce().then(data => {
+      if (!ignore && data) setStreak(data);
+    });
+    return () => { ignore = true; };
   }, []);
-
-  const fetchStreak = async (signal?: AbortSignal) => {
-    try {
-      const response = await fetch('/api/streak', { signal });
-      if (signal?.aborted) return;
-      if (response.ok) {
-        const data = await response.json();
-        setStreak(data.streak);
-      }
-    } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') return;
-      console.error('Error fetching streak:', error);
-    }
-  };
 
   // Update streak from interaction responses
   useEffect(() => {
     const handleStreakUpdate = (event: CustomEvent) => {
       if (event.detail?.streak) {
+        cachedStreak = event.detail.streak;
         setStreak(event.detail.streak);
       }
     };

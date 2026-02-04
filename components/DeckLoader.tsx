@@ -283,28 +283,25 @@ export default function DeckLoader({
             `[DeckSmartLoader] Tracking ${uniqueNewPapers.length} impressions for authenticated user`,
           );
 
-          // Track all papers in parallel (fire and forget)
-          Promise.all(
-            uniqueNewPapers.map((paper: DBPaper) =>
-              fetch("/api/impressions", {
-                method: "POST",
-                headers,
-                body: JSON.stringify({
-                  paperId: paper.id,
-                  paper,
-                }),
-              }).catch((err) =>
-                console.error(
-                  `Failed to track impression for paper ${paper.id}:`,
-                  err,
-                ),
-              ),
-            ),
-          ).then(() => {
-            console.log(
-              `[DeckSmartLoader] Successfully tracked ${uniqueNewPapers.length} impressions`,
+          // Batch all impressions in a single request
+          fetch("/api/impressions", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              papers: uniqueNewPapers.map((paper: DBPaper) => ({
+                paperId: paper.id,
+                paper,
+              })),
+            }),
+          })
+            .then(() => {
+              console.log(
+                `[DeckSmartLoader] Successfully tracked ${uniqueNewPapers.length} impressions`,
+              );
+            })
+            .catch((err) =>
+              console.error("Failed to track impressions:", err),
             );
-          });
         }
       }
 

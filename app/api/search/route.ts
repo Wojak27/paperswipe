@@ -213,50 +213,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-
-    // Proactively store all papers in database for SEO (before filtering)
-    if (papers && papers.length > 0) {
-      try {
-        // Map papers to works table schema
-        const dbWorks = papers.map(p => {
-          // Safe extraction of PDF URL
-          const pdf_url = p.open_access?.oa_url || p.primary_location?.pdf_url || p.best_oa_location?.pdf_url || '';
-
-          // Extract short ID from full OpenAlex URL
-          const shortId = p.id.replace(/^https:\/\/openalex\.org\//, '');
-
-          return {
-            id: shortId,
-            doi: p.doi || null,
-            title: p.title,
-            abstract: p.abstract || null,
-            publication_date: p.publication_date || null,
-            publication_year: p.publication_year || null,
-            type: p.type || null,
-            language: p.language || null,
-            cited_by_count: p.cited_by_count || 0,
-            is_retracted: p.is_retracted || false,
-            is_oa: p.open_access?.is_oa || false,
-            oa_status: p.open_access?.oa_status || null,
-            oa_url: p.open_access?.oa_url || null,
-            pdf_url: pdf_url || null,
-            openalex_data: p,
-            last_updated_at: new Date().toISOString(),
-          };
-        });
-
-        await supabase.from('works').upsert(dbWorks, {
-          onConflict: 'id',
-          ignoreDuplicates: true
-        });
-
-        console.log(`[SEO] Stored ${papers.length} papers in works table for indexing`);
-      } catch (storageError) {
-        // Don't fail the request if storage fails, just log it
-        console.error('[SEO] Failed to store papers:', storageError);
-      }
-    }
-
     // Filter out seen papers AND papers without valid abstracts
     const filteredPapers = papers.filter(p => {
       // Must have abstract with reasonable length (e.g. > 50 chars)

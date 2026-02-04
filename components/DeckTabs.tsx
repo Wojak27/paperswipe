@@ -277,6 +277,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
 
   // State for entity paper counts
   const [entityCounts, setEntityCounts] = useState<Map<string, number>>(new Map());
+  const fetchedEntityIdsRef = useRef<Set<string>>(new Set());
 
   // State for deck limit modal
   const [showDeckLimitModal, setShowDeckLimitModal] = useState(false);
@@ -662,8 +663,9 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
 
         if (match) {
           const [, type, id] = match;
-          // Check if we already have the count cached
-          if (entityCounts.has(id)) continue;
+          // Skip if already fetched (ref survives re-renders)
+          if (fetchedEntityIdsRef.current.has(id)) continue;
+          fetchedEntityIdsRef.current.add(id);
 
           try {
             const response = await fetch(`/api/entities/${type}/${id}`);
@@ -672,6 +674,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
               setEntityCounts(prev => new Map(prev).set(id, data.worksCount));
             }
           } catch (error) {
+            fetchedEntityIdsRef.current.delete(id); // allow retry on failure
             console.error(`[DeckTabs] Error fetching count for ${type}:${id}:`, error);
           }
         }

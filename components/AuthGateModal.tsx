@@ -95,14 +95,6 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
       } else {
         showToast({ message: 'Successfully signed in!', type: 'success' });
 
-        // Trigger slate generation in background for new users
-        // Don't await - let it run while user navigates
-        if (data.user) {
-          fetch('/api/slates/generate', { method: 'POST' }).catch(err => {
-            console.error('Failed to trigger slate generation:', err);
-          });
-        }
-
         handleClose();
         // Redirect to deck
         window.location.href = '/deck';

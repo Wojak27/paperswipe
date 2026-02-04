@@ -12,6 +12,7 @@ import { extractRepositoryLinks } from '@/lib/extractRepositoryLinks';
 import AuthGateModal from './AuthGateModal';
 import PaperPreviewCard from './PaperPreviewCard';
 import { createClient } from '@/lib/supabase/client';
+import { useAuthStore } from '@/lib/store';
 
 interface PaperPageClientProps {
   paper: DBPaper;
@@ -26,7 +27,7 @@ interface RelatedPaper {
 }
 
 export default function PaperPageClient({ paper }: PaperPageClientProps) {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const { isAuthenticated } = useAuthStore();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [interactionStatus, setInteractionStatus] = useState<'none' | 'hot' | 'bookmark'>('none');
   const [isLoading, setIsLoading] = useState(false);
@@ -38,39 +39,32 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
   // Extract repository links
   const repositoryLinks = extractRepositoryLinks(paper.abstract);
 
-  // Check authentication and interaction status
+  // Check interaction status when authenticated
   useEffect(() => {
-    const checkStatus = async () => {
-      try {
-        // Check if user is authenticated
-        const authResponse = await fetch('/api/auth/status');
-        const authData = await authResponse.json();
-        setIsAuthenticated(authData.authenticated);
+    if (!isAuthenticated) return;
 
-        // If authenticated, check interaction status for this paper
-        if (authData.authenticated) {
-          const interactionResponse = await fetch(`/api/interactions/${paper.id}`);
-          if (interactionResponse.ok) {
-            const interactionData = await interactionResponse.json();
-            setInteractionStatus(interactionData.action || 'none');
-          }
+    const checkInteraction = async () => {
+      try {
+        const response = await fetch(`/api/interactions/${paper.id}`);
+        if (response.ok) {
+          const data = await response.json();
+          setInteractionStatus(data.action || 'none');
         }
       } catch (error) {
-        console.error('Error checking status:', error);
-        setIsAuthenticated(false);
+        console.error('Error checking interaction status:', error);
       }
     };
 
-    checkStatus();
-  }, [paper.id]);
+    checkInteraction();
+  }, [paper.id, isAuthenticated]);
 
-  // Listen for auth state changes - only auto-add when user signs in through auth modal
+  // Auto-add to hot when user signs in through the auth modal on this page
   useEffect(() => {
+    if (!showAuthModal) return;
+
     const supabase = createClient();
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === 'SIGNED_IN' && session && showAuthModal) {
-        // Only auto-add to hot if user just signed in through the auth modal
-        setIsAuthenticated(true);
+      if (event === 'SIGNED_IN' && session) {
         setShowAuthModal(false);
 
         try {

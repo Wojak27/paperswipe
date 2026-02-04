@@ -33,25 +33,20 @@ export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hotCount, setHotCount] = useState(0);
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const hasFetchedHotCountRef = useRef(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
 
   useEffect(() => {
-    const controller = new AbortController();
-
-    if (isAuthenticated && !hasFetchedHotCountRef.current) {
-      hasFetchedHotCountRef.current = true;
-      fetchHotCount(controller.signal);
-      fetchUserTier(controller.signal);
-    } else if (!isAuthenticated) {
+    if (!isAuthenticated) {
       setHotCount(0);
-      hasFetchedHotCountRef.current = false;
+      return;
     }
 
-    return () => {
-      controller.abort();
-    };
+    const controller = new AbortController();
+    fetchHotCount(controller.signal);
+    fetchUserTier(controller.signal);
+
+    return () => controller.abort();
   }, [isAuthenticated]);
 
   // Fetch hot count when user likes an article (called by Deck after successful hot interaction)
@@ -96,21 +91,15 @@ export default function Header() {
   };
 
   const fetchUserTier = async (signal?: AbortSignal) => {
+    if (!user?.id) return;
+
     try {
       const supabase = createClient();
-
-      // Get the current user
-      const { data: { user: currentUser } } = await supabase.auth.getUser();
-
-      if (!currentUser) {
-        console.log("[Header] No authenticated user found");
-        return;
-      }
 
       const { data: profile, error } = await supabase
         .from("profiles")
         .select("subscription_tier")
-        .eq("user_id", currentUser.id)
+        .eq("user_id", user.id)
         .single();
 
       if (error) {
@@ -121,10 +110,7 @@ export default function Header() {
       if (signal?.aborted) return;
 
       const tier = profile?.subscription_tier || "free";
-      console.log("[Header] Fetched tier from DB:", tier, profile);
-      // Update the quota store with the tier (keep existing quota values)
       setQuota(0, 0, tier as "free" | "pro" | "lifetime");
-      console.log("[Header] Updated quota store with tier:", tier);
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") return;
       console.error("Error fetching user tier:", error);

@@ -3,24 +3,36 @@
 import { useRef, useState, useEffect } from 'react';
 import { Upload, CheckCircle, AlertCircle, Loader2, FileUp, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useWorkPdfUpload } from '@/hooks/useWorkPdfUpload';
+import type { UploadState, UploadCredits } from '@/hooks/useWorkPdfUpload';
 import { validatePdfTitle } from '@/lib/pdf-utils';
 import { cn } from '@/lib/utils';
 
 interface PdfUploadPromptProps {
-  workId: string;
   paperTitle?: string;
   onUploadComplete?: (pdfUrl: string) => void;
   className?: string;
   compact?: boolean;
+  state: UploadState;
+  credits: UploadCredits | null;
+  hasOwnUpload: boolean;
+  upload: (file: File) => Promise<void>;
+  reset: () => void;
+  removeUpload: () => Promise<boolean>;
+  prepareUpload?: () => Promise<void>;
 }
 
 export function PdfUploadPrompt({
-  workId,
   paperTitle,
   onUploadComplete,
   className,
   compact = false,
+  state,
+  credits,
+  hasOwnUpload,
+  upload,
+  reset,
+  removeUpload,
+  prepareUpload,
 }: PdfUploadPromptProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -29,7 +41,11 @@ export function PdfUploadPrompt({
   const [showTitleWarning, setShowTitleWarning] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
-  const { state, credits, upload, reset, hasOwnUpload, removeUpload } = useWorkPdfUpload(workId);
+
+  // Lazy-fetch can-upload and credits when this component mounts
+  useEffect(() => {
+    prepareUpload?.();
+  }, [prepareUpload]);
 
   // Notify parent when upload completes (only once)
   useEffect(() => {

@@ -41,6 +41,7 @@ interface UseWorkPdfUploadResult {
   removeUpload: () => Promise<boolean>;
   reset: () => void;
   checkCanUpload: () => Promise<void>;
+  prepareUpload: () => Promise<void>;
 }
 
 const initialState: UploadState = {
@@ -147,12 +148,18 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
     }
   }, []);
 
-  // Initialize on mount
+  // Only check for existing upload on mount (needed for PDF loading priority).
+  // can-upload and upload-credits are lazy — fetched when prepareUpload() is called.
   useEffect(() => {
-    checkCanUpload();
+    if (!shortId) return;
     checkOwnUpload();
-    fetchCredits();
-  }, [checkCanUpload, checkOwnUpload, fetchCredits]);
+  }, [checkOwnUpload, shortId]);
+
+  // Lazy initializer: fetch can-upload + credits on demand (called before showing upload UI)
+  const prepareUpload = useCallback(async () => {
+    if (!shortId) return;
+    await Promise.all([checkCanUpload(), fetchCredits()]);
+  }, [shortId, checkCanUpload, fetchCredits]);
 
   // Reset state
   const reset = useCallback(() => {
@@ -248,5 +255,6 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
     removeUpload,
     reset,
     checkCanUpload,
+    prepareUpload,
   };
 }

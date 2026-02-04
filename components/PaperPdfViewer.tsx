@@ -96,8 +96,9 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
   // Get the work ID
   const workId = paper.id?.replace(/^https:\/\/openalex\.org\//, "") || "";
 
-  // Check for existing uploaded PDF
-  const { existingPdfUrl, isCheckingUpload } = useWorkPdfUpload(workId);
+  // Check for existing uploaded PDF (also provides upload actions for PdfUploadPrompt)
+  const pdfUpload = useWorkPdfUpload(workId);
+  const { existingPdfUrl, isCheckingUpload } = pdfUpload;
 
   // Check for approved sources
   const {
@@ -375,10 +376,16 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
                       Have an institutional copy? Upload it to read here.
                     </p>
                     <PdfUploadPrompt
-                      workId={workId}
                       paperTitle={paper.title}
                       onUploadComplete={handleUploadComplete}
                       compact
+                      state={pdfUpload.state}
+                      credits={pdfUpload.credits}
+                      hasOwnUpload={pdfUpload.hasOwnUpload}
+                      upload={pdfUpload.upload}
+                      reset={pdfUpload.reset}
+                      removeUpload={pdfUpload.removeUpload}
+                      prepareUpload={pdfUpload.prepareUpload}
                     />
                   </div>
                 )}

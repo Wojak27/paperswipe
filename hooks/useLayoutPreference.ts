@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuthStore } from '@/lib/store';
+import { useUserPreferences } from './useUserPreferences';
 
 export type LayoutPreference = 'list-left' | 'list-right';
 
@@ -15,66 +16,38 @@ interface UseLayoutPreferenceReturn {
  */
 export function useLayoutPreference(): UseLayoutPreferenceReturn {
   const { isAuthenticated } = useAuthStore();
+  const { preferences, isLoading: prefsLoading, updatePreferences } = useUserPreferences();
   const [layout, setLayout] = useState<LayoutPreference>('list-left');
   const [isLoading, setIsLoading] = useState(true);
 
-  // Load preference on mount
   useEffect(() => {
-    const loadPreference = async () => {
-      if (isAuthenticated) {
-        // Load from database
-        try {
-          const response = await fetch('/api/user/preferences');
-          if (response.ok) {
-            const data = await response.json();
-            const savedLayout = data.preferences?.layout as LayoutPreference;
-            if (savedLayout === 'list-left' || savedLayout === 'list-right') {
-              setLayout(savedLayout);
-            }
-          }
-        } catch (error) {
-          console.error('Error loading layout preference:', error);
+    if (isAuthenticated) {
+      if (!prefsLoading) {
+        const savedLayout = preferences?.layout as LayoutPreference;
+        if (savedLayout === 'list-left' || savedLayout === 'list-right') {
+          setLayout(savedLayout);
         }
-      } else {
-        // Load from localStorage for anonymous users
-        const saved = localStorage.getItem('layoutPreference');
-        if (saved === 'list-left' || saved === 'list-right') {
-          setLayout(saved);
-        }
+        setIsLoading(false);
+      }
+    } else {
+      const saved = localStorage.getItem('layoutPreference');
+      if (saved === 'list-left' || saved === 'list-right') {
+        setLayout(saved);
       }
       setIsLoading(false);
-    };
+    }
+  }, [isAuthenticated, prefsLoading, preferences]);
 
-    loadPreference();
-  }, [isAuthenticated]);
-
-  // Swap layout function
-  const swapLayout = useCallback(async () => {
+  const swapLayout = useCallback(() => {
     const newLayout: LayoutPreference = layout === 'list-left' ? 'list-right' : 'list-left';
     setLayout(newLayout);
 
     if (isAuthenticated) {
-      // Save to database
-      try {
-        await fetch('/api/user/preferences', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            preferences: { layout: newLayout },
-          }),
-        });
-      } catch (error) {
-        console.error('Error saving layout preference:', error);
-      }
+      updatePreferences({ layout: newLayout });
     } else {
-      // Save to localStorage for anonymous users
       localStorage.setItem('layoutPreference', newLayout);
     }
-  }, [layout, isAuthenticated]);
+  }, [layout, isAuthenticated, updatePreferences]);
 
-  return {
-    layout,
-    swapLayout,
-    isLoading,
-  };
+  return { layout, swapLayout, isLoading };
 }

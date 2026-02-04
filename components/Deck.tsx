@@ -72,11 +72,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
   );
   const [isLoadingPapers, setIsLoadingPapers] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [currentCategories, setCurrentCategories] = useState<string[]>([]);
-  const [hasMorePapers, setHasMorePapers] = useState(true);
   const [scrollLocked, setScrollLocked] = useState(false);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [autoLoadPdf, setAutoLoadPdf] = useState(true);
   const cardRef = useRef<SimpleSwipeCardRef>(null);
 
@@ -163,38 +159,13 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     };
   }, [isAuthenticated]);
 
-  // Infinite loading: fetch more papers when running low
+  // Notify parent when running low on papers (DeckLoader handles fetching)
   useEffect(() => {
     const remainingPapers = papers.length - currentIndex;
-
-    console.log(
-      `[Infinite Scroll Effect] Triggered - remaining: ${remainingPapers}, isLoadingMore: ${isLoadingMore}, isLoadingPapers: ${isLoadingPapers}`
-    );
-
-    // If less than 3 papers remaining and not already loading, fetch more
-    // Don't trigger while papers are being loaded initially
-    if (
-      remainingPapers < 3 &&
-      !isLoadingMore &&
-      !isLoadingPapers &&
-      !showPaywall &&
-      hasMorePapers
-    ) {
-      console.log(
-        `[Infinite Scroll Effect] Condition met, calling fetchMorePapers()`
-      );
-      fetchMorePapers();
-    } else {
-      console.log(`[Infinite Scroll Effect] Condition NOT met, skipping fetch`);
+    if (remainingPapers < 3 && !isLoadingPapers && !showPaywall && onLowPapers) {
+      onLowPapers();
     }
-  }, [
-    currentIndex,
-    papers.length,
-    isLoadingMore,
-    isLoadingPapers,
-    showPaywall,
-    hasMorePapers,
-  ]);
+  }, [currentIndex, papers.length, isLoadingPapers, showPaywall, onLowPapers]);
 
   // Debug: Log papers changes
   useEffect(() => {
@@ -289,74 +260,6 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     }
   };
 
-  const fetchMorePapers = async () => {
-    if (isLoadingMore || !hasMorePapers) return;
-
-    setIsLoadingMore(true);
-
-    try {
-      const params = new URLSearchParams();
-      if (currentCategories.length > 0) {
-        params.set("cats", currentCategories.join(","));
-      }
-
-      // Add cursor for pagination
-      if (nextCursor) {
-        params.set("cursor", nextCursor);
-      }
-
-      // Normal feed mode
-      console.log(
-        `[fetchMorePapers] Fetching MORE papers in ${feedMode} mode`
-      );
-      params.set("mode", feedMode);
-      const response = await fetch(`/api/papers?${params.toString()}`);
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch more papers");
-      }
-
-      const data = await response.json();
-      const newPapers = data.items || [];
-
-      // Update cursor for next fetch
-      if (data.nextCursor) {
-        setNextCursor(data.nextCursor);
-      } else {
-        setHasMorePapers(false);
-      }
-
-      if (newPapers.length > 0) {
-        // Append new papers, filtering out any duplicates
-        setPapers((prev) => {
-          const existingIds = new Set(prev.map((p) => p.id));
-          const uniqueNew = newPapers.filter(
-            (p: DBPaper) => !existingIds.has(p.id)
-          );
-
-          // If no new unique papers were added, stop fetching more
-          if (uniqueNew.length === 0) {
-            console.log("[Deck] No new unique papers, stopping infinite load");
-            setHasMorePapers(false);
-          }
-
-          return [...prev, ...uniqueNew];
-        });
-      } else {
-        // No papers returned, stop trying to fetch more
-        console.log(
-          "[Deck] No papers returned from API, stopping infinite load"
-        );
-        setHasMorePapers(false);
-      }
-    } catch (error) {
-      console.error("Error fetching more papers:", error);
-      // On error, stop trying to fetch more to prevent infinite loop
-      setHasMorePapers(false);
-    } finally {
-      setIsLoadingMore(false);
-    }
-  };
 
   const handleSwipe = useCallback(
     async (
