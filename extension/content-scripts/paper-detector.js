@@ -58,6 +58,10 @@
     if (hostname.includes('scholar.google')) {
       return detectGoogleScholar();
     }
+    if (hostname.includes('ieeexplore.ieee.org')) {
+      const ieeeResult = detectIEEE(url);
+      if (ieeeResult) return ieeeResult;
+    }
     // These site-specific detectors fall through to generic detection if they return null,
     // since many of these sites DO have standard citation meta tags as well.
     if (hostname.includes('thecvf.com')) {
@@ -292,6 +296,41 @@
         return { type: 'doi', id: match[1], source: 'google_scholar', url: window.location.href };
       }
     }
+    return null;
+  }
+
+  /**
+   * Extract from IEEE Xplore (ieeexplore.ieee.org)
+   * Handles document pages and stamp.jsp (PDF viewer).
+   * The arnumber in the URL doesn't directly map to a DOI, so we use meta tags or title.
+   */
+  function detectIEEE(url) {
+    // Try DOI from meta tags first (works on document pages, not stamp.jsp)
+    const metaDoi = detectDoiFromMeta();
+    if (metaDoi) {
+      metaDoi.source = 'ieee';
+      return metaDoi;
+    }
+
+    // Try citation meta tags (document pages have these)
+    const citationMeta = detectFromCitationMeta();
+    if (citationMeta) {
+      citationMeta.source = 'ieee';
+      return citationMeta;
+    }
+
+    // On stamp.jsp, try to build a DOI from the arnumber
+    // IEEE DOIs are typically 10.1109/{arnumber} but this isn't always reliable
+    // Better to use title from the page if available
+    const titleEl = document.querySelector('.document-title, h1.document-title, meta[name="citation_title"]');
+    const title = titleEl?.textContent?.trim() || titleEl?.getAttribute('content')?.trim();
+    if (title && title.length > 10) {
+      return {
+        type: 'title_search', id: title, source: 'ieee',
+        url, metadata: { title },
+      };
+    }
+
     return null;
   }
 
@@ -716,6 +755,17 @@
         .replace(/\s*[|–—-]\s*(proceedings|paper|pdf|conference|journal|arxiv|open\s*access).*/i, '')
         .replace(/\s*[|–—-]\s*[^|–—-]{0,30}$/, '') // remove short trailing site name
         .trim();
+    }
+
+    // Reject titles that are obviously site names, not paper titles
+    const titleBlocklist = [
+      /^ieee xplore/i, /^scopus/i, /^web of science/i, /^google scholar/i,
+      /^springer/i, /^wiley online/i, /^sciencedirect/i, /^pubmed/i,
+      /^jstor/i, /^researchgate/i, /^academia\.edu/i, /^semantic scholar/i,
+      /^full.?text/i, /^pdf viewer/i, /^document/i, /^untitled/i,
+    ];
+    if (title && titleBlocklist.some(p => p.test(title))) {
+      return null;
     }
 
     if (title && title.length > 10 && title.length < 300) {

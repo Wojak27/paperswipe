@@ -10,14 +10,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   useEffect(() => {
     const supabase = createClient();
 
-    // Check initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) {
-        setUser({ id: session.user.id, email: session.user.email });
-      }
-    });
-
-    // Listen for auth changes
+    // onAuthStateChange fires INITIAL_SESSION on subscribe, so no need for a separate getSession() call
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
