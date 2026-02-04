@@ -251,13 +251,13 @@ export default function SavedPage() {
         </TabsList>
 
         <TabsContent value="hot" className="mt-0 flex-1 min-h-0 flex flex-col">
-          <PullToRefresh onRefresh={fetchPapers}>
+          <PullToRefresh onRefresh={fetchPapers} className="flex-1 min-h-0 flex flex-col">
             <SavedPapersView papers={hot} type="hot" showPdf={showPdf} />
           </PullToRefresh>
         </TabsContent>
 
         <TabsContent value="bookmarks" className="mt-0 flex-1 min-h-0 flex flex-col">
-          <PullToRefresh onRefresh={fetchPapers}>
+          <PullToRefresh onRefresh={fetchPapers} className="flex-1 min-h-0 flex flex-col">
             <SavedPapersView papers={bookmarked} type="bookmark" showPdf={showPdf} />
           </PullToRefresh>
         </TabsContent>

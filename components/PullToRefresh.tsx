@@ -139,6 +139,7 @@ export default function PullToRefresh({
 
       {/* Content with pull offset */}
       <div
+        className="flex-1 min-h-0 flex flex-col"
         style={{
           transform: `translateY(${pullDistance > 0 || isRefreshing ? Math.max(pullDistance, isRefreshing ? threshold * 0.6 : 0) : 0}px)`,
           transition: isPullingRef.current ? 'none' : 'transform 0.3s ease-out',
