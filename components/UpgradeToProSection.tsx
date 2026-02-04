@@ -36,7 +36,7 @@ export default function UpgradeToProSection({ currentTier }: UpgradeToProSection
     }
   };
 
-  // If already Pro or Alpha Lifetime, don't show anything (info is in Account Information section)
+  // If already Pro or Beta Lifetime, don't show anything (info is in Account Information section)
   if (currentTier === 'pro' || currentTier === 'lifetime') {
     return null;
   }
@@ -46,11 +46,11 @@ export default function UpgradeToProSection({ currentTier }: UpgradeToProSection
     <div className="p-6 bg-card border border-border rounded-lg">
       <div className="flex items-center gap-2 mb-2">
         <Crown className="w-6 h-6 text-yellow-500" />
-        <h2 className="text-xl font-semibold">Upgrade to Alpha Lifetime</h2>
+        <h2 className="text-xl font-semibold">Upgrade to Beta Lifetime</h2>
       </div>
 
       <p className="text-sm text-muted-foreground mb-4">
-        Get lifetime access during our Alpha phase at a special price
+        Get lifetime access during our Beta phase at a special price
       </p>
 
       <div className="mb-6 space-y-3">
@@ -97,10 +97,10 @@ export default function UpgradeToProSection({ currentTier }: UpgradeToProSection
 
       <div className="mb-4 p-4 bg-gradient-to-r from-purple-500/10 to-pink-500/10 border border-purple-500/20 rounded-md">
         <div className="flex items-baseline gap-2 mb-1">
-          <span className="text-3xl font-bold">€29</span>
+          <span className="text-3xl font-bold">€59</span>
         </div>
         <p className="text-sm font-medium text-purple-600 dark:text-purple-400">One-time • Lifetime access</p>
-        <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">After Alpha: €19/month subscription</p>
+        <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">After Beta: €19/month subscription</p>
       </div>
 
       {error && (

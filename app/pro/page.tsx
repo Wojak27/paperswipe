@@ -39,9 +39,9 @@ export default function ProPage() {
         {/* Hero */}
         <div className="space-y-4">
           <div className="inline-block px-4 py-2 bg-gradient-to-r from-purple-100 to-pink-100 dark:from-purple-900/30 dark:to-pink-900/30 rounded-full text-purple-700 dark:text-purple-300 text-sm font-semibold">
-            🚀 Alpha Special
+            🚀 Beta Special
           </div>
-          <h1 className="text-4xl font-bold">Alpha Lifetime Access</h1>
+          <h1 className="text-4xl font-bold">Beta Lifetime Access</h1>
           <p className="text-xl text-muted-foreground">
             Pay once, use forever. Special price for early supporters.
           </p>
@@ -55,13 +55,13 @@ export default function ProPage() {
 
           <div className="space-y-2 pt-2">
             <div className="flex items-baseline justify-center gap-2">
-              <h2 className="text-4xl font-bold">€29</h2>
+              <h2 className="text-4xl font-bold">€59</h2>
             </div>
             <p className="text-sm font-semibold text-primary">
               One-time payment • Lifetime access
             </p>
             <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">
-              After Alpha: €19/month subscription
+              After Beta: €19/month subscription
             </p>
           </div>
 

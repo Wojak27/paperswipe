@@ -3,7 +3,8 @@ import { createClient } from '@/lib/supabase/server';
 import PromoCodeInput from '@/components/PromoCodeInput';
 import UpgradeToProSection from '@/components/UpgradeToProSection';
 import StripeStatusBanner from '@/components/StripeStatusBanner';
-import { Crown } from 'lucide-react';
+import { Crown, Mail } from 'lucide-react';
+import Link from 'next/link';
 
 interface RedeemedCode {
   code: string;
@@ -91,6 +92,23 @@ export default async function SettingsPage() {
           </div>
         </div>
       </div>
+
+      {/* Email Preferences */}
+      <Link
+        href="/me/settings/email"
+        className="mb-8 p-6 bg-card border border-border rounded-lg flex items-center justify-between hover:bg-muted/50 transition-colors"
+      >
+        <div className="flex items-center gap-3">
+          <Mail className="w-5 h-5 text-muted-foreground" />
+          <div>
+            <h2 className="text-xl font-semibold">Email Preferences</h2>
+            <p className="text-sm text-muted-foreground">
+              Manage your email subscriptions and notification frequency
+            </p>
+          </div>
+        </div>
+        <span className="text-muted-foreground">&rarr;</span>
+      </Link>
 
       {/* Upgrade to Pro Section */}
       <div className="mb-8">

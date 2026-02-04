@@ -35,7 +35,7 @@ export class ResendClient {
     }
 
     this.apiKey = apiKey;
-    this.fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@paperswipe.com';
+    this.fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@paperswipe.co';
     this.fromName = process.env.RESEND_FROM_NAME || 'PaperSwipe';
   }
 

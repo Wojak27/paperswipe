@@ -56,10 +56,10 @@ export default function StripeStatusBanner() {
             <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
             <div>
               <h3 className="font-semibold text-green-600 mb-1">
-                Welcome to PaperSwipe Pro!
+                Welcome to PaperSwipe Beta Lifetime!
               </h3>
               <p className="text-sm text-green-700">
-                Your payment was successful. You now have access to all Pro features including Smart Mode,
+                Your payment was successful. You now have lifetime access to all premium features including Smart Mode,
                 unlimited projects, priority support, and early access to new features.
               </p>
               <p className="text-sm text-green-700 mt-2">
@@ -86,7 +86,7 @@ export default function StripeStatusBanner() {
                 Payment Canceled
               </h3>
               <p className="text-sm text-yellow-700">
-                Your payment was canceled. You can try again anytime by clicking the "Upgrade to Pro" button below.
+                Your payment was canceled. You can try again anytime by clicking the upgrade button below.
               </p>
             </div>
           </div>
@@ -111,7 +111,7 @@ export default function StripeStatusBanner() {
                 Processing Your Payment
               </h3>
               <p className="text-sm text-blue-700">
-                Your payment is being processed. This usually takes a few seconds. Please refresh the page in a moment to see your Pro features.
+                Your payment is being processed. This usually takes a few seconds. Please refresh the page in a moment to see your premium features.
               </p>
             </div>
           </div>

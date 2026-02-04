@@ -99,14 +99,15 @@ export async function POST(request: Request) {
     // Get the app URL
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
-    // Create Checkout Session for one-time Alpha Lifetime payment
+    // Create Checkout Session for one-time Beta Lifetime payment
+    const priceId = process.env.STRIPE_BETA_LIFETIME_PRICE_ID || process.env.STRIPE_ALPHA_LIFETIME_PRICE_ID!;
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: 'payment', // One-time payment instead of subscription
       payment_method_types: ['card'],
       line_items: [
         {
-          price: process.env.STRIPE_ALPHA_LIFETIME_PRICE_ID!, // Alpha Lifetime €29 price
+          price: priceId, // Beta Lifetime €59 price
           quantity: 1,
         },
       ],

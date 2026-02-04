@@ -42,11 +42,11 @@ export default function AlphaBanner() {
           <div className="flex-1 flex items-center gap-3">
             <div className="flex-shrink-0">
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
-                Alpha
+                Beta
               </span>
             </div>
             <p className="text-sm text-gray-700 dark:text-gray-300">
-              This is an <span className="font-semibold">alpha version</span> of our project.
+              This is a <span className="font-semibold">beta version</span> of our project.
               Join our community on{' '}
               <a
                 href="https://www.reddit.com/r/PaperSwipe/"

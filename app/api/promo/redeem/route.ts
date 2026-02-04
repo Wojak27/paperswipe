@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
 
     // Apply benefit to user profile
     if (promoCode.type === 'free_forever') {
-      // Upgrade to lifetime tier (same as paying for Alpha Lifetime)
+      // Upgrade to lifetime tier (same as paying for Beta Lifetime)
       const { error: profileError } = await supabase
         .from('profiles')
         .update({

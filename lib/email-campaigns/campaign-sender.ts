@@ -43,7 +43,7 @@ export class CampaignSender {
     this.recommendationEngine = new RecommendationEngine();
     this.emailTemplates = new EmailTemplates();
     this.resendClient = getResendClient();
-    this.appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paperswipe.com';
+    this.appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paperswipe.co';
   }
 
   // Execute a complete campaign

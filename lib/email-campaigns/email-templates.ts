@@ -20,7 +20,7 @@ export class EmailTemplates {
   private appUrl: string;
 
   constructor() {
-    this.appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paperswipe.com';
+    this.appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paperswipe.co';
   }
 
   // Generate personalized weekly recommendations email

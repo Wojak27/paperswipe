@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
           name: `Automated ${campaignType}`,
           subject: `${campaignType} Campaign`,
           status: 'active',
-          from_email: process.env.RESEND_FROM_EMAIL || 'noreply@paperswipe.com',
+          from_email: process.env.RESEND_FROM_EMAIL || 'noreply@paperswipe.co',
           from_name: process.env.RESEND_FROM_NAME || 'PaperSwipe',
         })
         .select()

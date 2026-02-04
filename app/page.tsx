@@ -465,7 +465,7 @@ export default function LandingPage() {
             Simple, transparent pricing
           </h2>
           <p className="text-muted-foreground text-center mb-12 max-w-xl mx-auto">
-            Start free forever. Upgrade to Alpha Lifetime for unlimited saves
+            Start free forever. Upgrade to Beta Lifetime for unlimited saves
             and AI features.
           </p>
 
@@ -512,20 +512,20 @@ export default function LandingPage() {
               </Link>
             </div>
 
-            {/* Alpha Card (Hero) */}
+            {/* Beta Card (Hero) */}
             <div className="glow-card-intense p-8 flex flex-col relative overflow-hidden">
               {/* Badge */}
               <div className="absolute top-4 right-4 px-3 py-1 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 text-xs font-bold text-white">
-                Limited Time Alpha Offer
+                Limited Time Beta Offer
               </div>
 
-              <h3 className="text-2xl font-bold mb-2">Alpha Lifetime</h3>
+              <h3 className="text-2xl font-bold mb-2">Beta Lifetime</h3>
               <p className="text-muted-foreground text-sm mb-6">
                 Everything, forever
               </p>
               <div className="mb-6">
                 <span className="text-4xl font-bold bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">
-                  &euro;29
+                  &euro;59
                 </span>
                 <span className="text-base font-normal text-gray-500 ml-2">
                   one-time
@@ -553,10 +553,10 @@ export default function LandingPage() {
                 href="/pricing"
                 className="block w-full text-center py-3 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-semibold shadow-lg shadow-pink-500/25 hover:shadow-xl hover:scale-[1.02] transition-all"
               >
-                Get Alpha Access — &euro;29
+                Get Beta Access — &euro;59
               </Link>
               <p className="text-xs text-muted-foreground text-center mt-3">
-                After Alpha: &euro;19/month subscription
+                After Beta: &euro;19/month subscription
               </p>
             </div>
           </div>
@@ -579,7 +579,7 @@ export default function LandingPage() {
               href="/pricing"
               className="inline-flex items-center gap-2 px-10 py-4 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-semibold text-lg shadow-lg shadow-pink-500/25 hover:shadow-xl hover:shadow-pink-500/30 hover:scale-105 transition-all"
             >
-              Get Alpha Access — &euro;29
+              Get Beta Access — &euro;59
             </Link>
             <p className="mt-4 text-sm text-muted-foreground">
               No credit card required for free tier

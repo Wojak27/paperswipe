@@ -107,7 +107,7 @@ export async function POST(request: Request) {
         name,
         template_id,
         subject,
-        from_email: from_email || 'noreply@paperswipe.com',
+        from_email: from_email || 'noreply@paperswipe.co',
         from_name: from_name || 'PaperSwipe',
         target_audience: target_audience || {},
         scheduled_at,
