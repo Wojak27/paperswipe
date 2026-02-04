@@ -55,6 +55,63 @@ const elements = {
 };
 
 /**
+ * Try to extract paper info directly from a PDF URL (no DOM needed).
+ * This runs in the popup when the content script can't access the PDF page.
+ * Checks for DOIs, arXiv IDs, and known filename patterns.
+ */
+function detectPaperFromPdfUrl(url) {
+  if (!url) return null;
+
+  // 1. arXiv PDF URLs: arxiv.org/pdf/2301.12345 or arxiv.org/pdf/2301.12345v2.pdf
+  const arxivMatch = url.match(/arxiv\.org\/pdf\/(\d{4}\.\d{4,5}(?:v\d+)?)/i);
+  if (arxivMatch) {
+    return { type: 'arxiv', id: arxivMatch[1], source: 'pdf_url' };
+  }
+
+  // 2. bioRxiv/medRxiv PDF URLs
+  const biorxivMatch = url.match(/(bio|med)rxiv\.org\/content\/.+?\/(\d{4}\.\d{2}\.\d{2}\.\d+)/i);
+  if (biorxivMatch) {
+    return { type: 'doi', id: `10.1101/${biorxivMatch[2]}`, source: 'pdf_url' };
+  }
+
+  // 3. DOI embedded in URL path (common for publishers)
+  const doiMatch = url.match(/\/(10\.\d{4,}\/[^\s?#/]+(?:\/[^\s?#/]+)*)/);
+  if (doiMatch) {
+    return { type: 'doi', id: doiMatch[1], source: 'pdf_url' };
+  }
+
+  // 4. Known conference filename patterns (CVF, NeurIPS, etc.)
+  // CVF: .../papers/Author_Title_Words_CONF_YEAR_paper.pdf
+  const cvfMatch = url.match(/\/papers\/(.+?)_(?:CVPR|ICCV|ECCV|WACV)_\d{4}_paper\.pdf/i);
+  if (cvfMatch) {
+    const parts = cvfMatch[1].split('_');
+    const title = parts.slice(1).join(' '); // skip author last name
+    if (title && title.length > 5) {
+      return { type: 'title_search', id: title, source: 'pdf_url', metadata: { title } };
+    }
+  }
+
+  // 5. Generic: extract a meaningful title from the PDF filename
+  try {
+    const pathname = new URL(url).pathname;
+    const filename = pathname.split('/').pop()?.replace(/\.pdf$/i, '');
+    if (filename && filename.length > 10) {
+      // Convert common separators to spaces
+      const cleaned = filename
+        .replace(/[-_]+/g, ' ')
+        .replace(/\b\d{4}\b/g, '')       // remove standalone years
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+      if (cleaned.length > 10 && cleaned.length < 300) {
+        return { type: 'title_search', id: cleaned, source: 'pdf_url', metadata: { title: cleaned } };
+      }
+    }
+  } catch { /* invalid URL */ }
+
+  return null;
+}
+
+/**
  * Show a specific state and hide others
  */
 function showState(stateName) {
@@ -114,6 +171,16 @@ async function init() {
       } catch (injectError) {
         console.log('[Paperswipe] Injection failed:', injectError.message);
         state.paperInfo = null;
+      }
+    }
+
+    // If content script returned nothing, try URL-based detection for PDFs
+    if (!state.paperInfo && tab.url) {
+      const isPdf = tab.url.match(/\.pdf(\?|#|$)/i) || state.isOnPdfPage;
+      if (isPdf) {
+        console.log('[Paperswipe] PDF page detected, trying URL-based detection');
+        state.paperInfo = detectPaperFromPdfUrl(tab.url);
+        console.log('[Paperswipe] PDF URL detection result:', state.paperInfo);
       }
     }
 

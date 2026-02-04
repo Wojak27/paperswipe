@@ -58,6 +58,26 @@
     if (hostname.includes('scholar.google')) {
       return detectGoogleScholar();
     }
+    // These site-specific detectors fall through to generic detection if they return null,
+    // since many of these sites DO have standard citation meta tags as well.
+    if (hostname.includes('thecvf.com')) {
+      console.log('[Paperswipe] Detected CVF domain, running detectCVF');
+      const cvfResult = detectCVF(url);
+      console.log('[Paperswipe] CVF detection result:', cvfResult);
+      if (cvfResult) return cvfResult;
+    }
+    if (hostname.includes('aclanthology.org')) {
+      const aclResult = detectACLAnthology(url);
+      if (aclResult) return aclResult;
+    }
+    if (hostname.includes('proceedings.mlr.press')) {
+      const mlrResult = detectMLR(url);
+      if (mlrResult) return mlrResult;
+    }
+    if (hostname.includes('papers.nips.cc') || hostname.includes('proceedings.neurips.cc')) {
+      const neuripsResult = detectNeurIPS(url);
+      if (neuripsResult) return neuripsResult;
+    }
 
     // Try generic DOI detection from URL
     const urlDoi = detectDoiFromUrl(url);
@@ -74,6 +94,10 @@
     // Try comprehensive citation meta-tag scraper (covers most academic sites)
     const citationMeta = detectFromCitationMeta();
     if (citationMeta) return citationMeta;
+
+    // Last resort: smart title extraction with academic signal heuristics
+    const titleFallback = detectFromPageTitle();
+    if (titleFallback) return titleFallback;
 
     return null;
   }
@@ -268,6 +292,157 @@
         return { type: 'doi', id: match[1], source: 'google_scholar', url: window.location.href };
       }
     }
+    return null;
+  }
+
+  /**
+   * Extract from CVF Open Access (CVPR, ICCV, ECCV, WACV)
+   * Handles both HTML paper pages and direct PDF URLs.
+   * HTML pages have structured DOM with title, authors, BibTeX.
+   * PDF URLs encode the title in the filename.
+   */
+  function detectCVF(url) {
+    // PDF pages are handled by popup's detectPaperFromPdfUrl() — skip here
+    if (/\.pdf(\?|#|$)/i.test(url)) return null;
+
+    // Only match HTML paper pages for DOM scraping
+    if (!/_paper\.html/.test(url)) return null;
+
+    // Title is typically in a <div id="papertitle"> or the first large text block
+    const titleEl = document.querySelector('#papertitle, #paper_title');
+    let title = titleEl?.textContent?.trim();
+
+    // Fallback: look for a prominent heading-like element
+    if (!title) {
+      // CVF pages sometimes use plain text structure; try first large text
+      const allDivs = document.querySelectorAll('div#content div');
+      for (const div of allDivs) {
+        const text = div.textContent?.trim();
+        if (text && text.length > 15 && text.length < 300 && !text.includes('\n')) {
+          title = text;
+          break;
+        }
+      }
+    }
+
+    // Try to find DOI in BibTeX block
+    const bibtexEl = document.querySelector('#bibtex, .bibref, pre');
+    if (bibtexEl) {
+      const bibtexText = bibtexEl.textContent || '';
+      const doiMatch = bibtexText.match(/doi\s*=\s*\{(10\.\d{4,}\/[^}]+)\}/i);
+      if (doiMatch) {
+        return {
+          type: 'doi', id: doiMatch[1], source: 'cvf',
+          url, metadata: { title },
+        };
+      }
+    }
+
+    // Try DOI from any link on the page
+    const doiFromContent = detectDoiFromContent();
+    if (doiFromContent) {
+      doiFromContent.source = 'cvf';
+      doiFromContent.metadata = { title };
+      return doiFromContent;
+    }
+
+    if (title && title.length > 10) {
+      return {
+        type: 'title_search', id: title, source: 'cvf',
+        url, metadata: { title },
+      };
+    }
+
+    return null;
+  }
+
+  /**
+   * Extract from ACL Anthology
+   * Has DOI on the page and structured JS data (paper_params)
+   */
+  function detectACLAnthology(url) {
+    // ACL Anthology has DOIs in format 10.18653/v1/...
+    // Try DOI from meta/content first
+    const metaDoi = detectDoiFromMeta('aclanthology');
+    if (metaDoi) return metaDoi;
+
+    const contentDoi = detectDoiFromContent();
+    if (contentDoi) {
+      contentDoi.source = 'aclanthology';
+      return contentDoi;
+    }
+
+    // Try extracting from the page's paper_params JS object
+    const scripts = document.querySelectorAll('script');
+    for (const script of scripts) {
+      const text = script.textContent || '';
+      const titleMatch = text.match(/title:\s*"([^"]+)"/);
+      if (titleMatch) {
+        return {
+          type: 'title_search', id: titleMatch[1], source: 'aclanthology',
+          url, metadata: { title: titleMatch[1] },
+        };
+      }
+    }
+
+    // Fallback to page heading
+    const titleEl = document.querySelector('h2.card-title, h1');
+    const title = titleEl?.textContent?.trim();
+    if (title && title.length > 10) {
+      return {
+        type: 'title_search', id: title, source: 'aclanthology',
+        url, metadata: { title },
+      };
+    }
+
+    return null;
+  }
+
+  /**
+   * Extract from PMLR / proceedings.mlr.press
+   * No meta tags, but clean heading structure
+   */
+  function detectMLR(url) {
+    const metaDoi = detectDoiFromMeta('mlr');
+    if (metaDoi) return metaDoi;
+
+    // Title is in <h1> or <p class="title">
+    const titleEl = document.querySelector('h1, p.title, .paper-title');
+    const title = titleEl?.textContent?.trim();
+
+    if (title && title.length > 10) {
+      return {
+        type: 'title_search', id: title, source: 'mlr',
+        url, metadata: { title },
+      };
+    }
+
+    return null;
+  }
+
+  /**
+   * Extract from NeurIPS proceedings (papers.nips.cc / proceedings.neurips.cc)
+   */
+  function detectNeurIPS(url) {
+    const metaDoi = detectDoiFromMeta('neurips');
+    if (metaDoi) return metaDoi;
+
+    const contentDoi = detectDoiFromContent();
+    if (contentDoi) {
+      contentDoi.source = 'neurips';
+      return contentDoi;
+    }
+
+    const titleEl = document.querySelector('h4, h1, .paper-title');
+    const title = titleEl?.textContent?.trim();
+
+    if (title && title.length > 10) {
+      return {
+        type: 'title_search', id: title, source: 'neurips',
+        url, metadata: { title },
+      };
+    }
+
     return null;
   }
 
@@ -476,6 +651,77 @@
       return {
         type: 'title_search', id: title, source: 'citation_meta',
         url: window.location.href, metadata,
+      };
+    }
+
+    return null;
+  }
+
+  /**
+   * Last-resort fallback: extract title from the page heading or document.title,
+   * but only if the page shows strong academic signals to avoid false positives.
+   * @returns {Object|null}
+   */
+  function detectFromPageTitle() {
+    const url = window.location.href;
+    const hostname = window.location.hostname;
+    const pageText = document.body?.innerText || '';
+
+    // Check for academic signals before trusting the page title
+    const academicHostSignals = [
+      /\.edu\b/, /\.ac\./, /\.gov\b/,
+      /ieee\.org/, /acm\.org/, /springer/, /elsevier/,
+      /proceedings/, /conference/, /journal/, /academic/,
+      /research/, /scholar/, /paper/, /science/,
+      /openreview/, /neurips/, /nips\.cc/, /icml/, /iclr/,
+      /cvpr/, /iccv/, /eccv/, /aaai/, /ijcai/,
+      /aclweb/, /anthology/, /mlr\.press/,
+    ];
+    const hasAcademicHost = academicHostSignals.some(p => p.test(hostname) || p.test(url));
+
+    // Check page content for academic signals
+    const academicContentSignals = [
+      /\babstract\b/i, /\breferences\b/i, /\bcitation\b/i,
+      /\bproceedings\b/i, /\bconference\b/i, /\bjournal\b/i,
+      /\barxiv\b/i, /\bdoi\b/i, /\bpdf\b/i,
+      /\bauthors?\b/i, /\bet al\b/i,
+    ];
+    const contentSignalCount = academicContentSignals.filter(p => p.test(pageText.slice(0, 5000))).length;
+
+    // Check for PDF links on the page (strong signal)
+    const hasPdfLink = document.querySelector('a[href$=".pdf"], a[href*="/pdf"]') !== null;
+
+    // Require at least: academic host OR (3+ content signals AND a PDF link)
+    if (!hasAcademicHost && !(contentSignalCount >= 3 && hasPdfLink)) {
+      return null;
+    }
+
+    // Extract title: prefer <h1>, then og:title, then document.title
+    let title = null;
+    const h1 = document.querySelector('h1');
+    if (h1) {
+      title = h1.textContent?.trim();
+    }
+    if (!title || title.length < 10) {
+      const ogTitle = document.querySelector('meta[property="og:title"]');
+      title = ogTitle?.getAttribute('content')?.trim();
+    }
+    if (!title || title.length < 10) {
+      title = document.title?.trim();
+    }
+
+    // Clean common title suffixes (site names, separators)
+    if (title) {
+      title = title
+        .replace(/\s*[|–—-]\s*(proceedings|paper|pdf|conference|journal|arxiv|open\s*access).*/i, '')
+        .replace(/\s*[|–—-]\s*[^|–—-]{0,30}$/, '') // remove short trailing site name
+        .trim();
+    }
+
+    if (title && title.length > 10 && title.length < 300) {
+      return {
+        type: 'title_search', id: title, source: 'page_title',
+        url, metadata: { title },
       };
     }
 
