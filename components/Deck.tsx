@@ -31,9 +31,12 @@ interface DeckProps {
   initialIndex?: number;
   onIndexChange?: (index: number) => void;
   onLowPapers?: () => void;
+  isExhausted?: boolean;
+  onResetDeck?: () => void;
+  onDeleteDeck?: () => void;
 }
 
-export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, onLowPapers }: DeckProps) {
+export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, onLowPapers, isExhausted, onResetDeck, onDeleteDeck }: DeckProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [papers, setPapers] = useState(initialPapers);
@@ -799,9 +802,36 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
               })}
             </div>
           ) : !showPaywall ? (
-            <div className="text-center text-muted-foreground">
-              <p className="text-lg">No more papers</p>
-              <p className="text-sm mt-2">Come back tomorrow for fresh picks</p>
+            <div className="text-center text-muted-foreground space-y-4">
+              {isExhausted ? (
+                <>
+                  <p className="text-lg font-medium">You've reached the end of this deck</p>
+                  <p className="text-sm">No more papers match your queries.</p>
+                  <div className="flex flex-col gap-3 mt-6 max-w-xs mx-auto">
+                    {onResetDeck && (
+                      <button
+                        onClick={onResetDeck}
+                        className="px-4 py-2.5 bg-purple-600 text-white rounded-lg font-medium hover:bg-purple-700 transition-colors"
+                      >
+                        Start from scratch
+                      </button>
+                    )}
+                    {onDeleteDeck && (
+                      <button
+                        onClick={onDeleteDeck}
+                        className="px-4 py-2.5 border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 rounded-lg font-medium hover:bg-red-50 dark:hover:bg-red-950 transition-colors"
+                      >
+                        Remove deck
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-lg">No more papers</p>
+                  <p className="text-sm mt-2">Come back tomorrow for fresh picks</p>
+                </>
+              )}
             </div>
           ) : null}
         </div>

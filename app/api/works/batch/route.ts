@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchByIds, OpenAlexPaper } from '@/lib/openalex';
+import { createClient } from '@/lib/supabase/server';
+import { transformWorkToDBPaper, convertOpenAlexToPaper } from '@/lib/papers';
 
-export const runtime = 'edge';
+export const runtime = 'nodejs';
 
 interface ReferenceWork {
   id: string;
@@ -37,7 +39,7 @@ function transformToReferenceWork(paper: OpenAlexPaper): ReferenceWork {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { ids } = body;
+    const { ids, full = false } = body;
 
     if (!ids || !Array.isArray(ids) || ids.length === 0) {
       return NextResponse.json(
@@ -46,16 +48,54 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Limit to 50 IDs per request
+    // Full mode: return DBPaper format with DB-first lookup (for deck snapshot restoration)
+    if (full) {
+      const limitedIds = ids.slice(0, 500);
+      const supabase = await createClient();
+
+      // 1. Check works table first
+      const { data: dbWorks } = await supabase
+        .from('works')
+        .select('*')
+        .in('id', limitedIds);
+
+      const foundIds = new Set((dbWorks || []).map(w => w.id));
+      const missingIds = limitedIds.filter(id => !foundIds.has(id));
+
+      // 2. Fetch missing from OpenAlex
+      let oaPapers: OpenAlexPaper[] = [];
+      if (missingIds.length > 0) {
+        console.log(`[WorksBatch] Fetching ${missingIds.length} missing papers from OpenAlex`);
+        oaPapers = await fetchByIds(missingIds);
+      }
+
+      // 3. Build paper map keyed by ID
+      const paperMap = new Map<string, any>();
+
+      for (const work of (dbWorks || [])) {
+        paperMap.set(work.id, transformWorkToDBPaper(work));
+      }
+
+      for (const paper of oaPapers) {
+        const shortId = paper.id.replace('https://openalex.org/', '');
+        paperMap.set(shortId, convertOpenAlexToPaper(paper));
+        // Also map the full URL form
+        paperMap.set(paper.id, convertOpenAlexToPaper(paper));
+      }
+
+      // 4. Return in requested order
+      const orderedPapers = limitedIds
+        .map(id => paperMap.get(id))
+        .filter(Boolean);
+
+      return NextResponse.json({ papers: orderedPapers });
+    }
+
+    // Simple mode: return simplified ReferenceWork format (existing behavior)
     const limitedIds = ids.slice(0, 50);
-
-    // Fetch papers from OpenAlex
     const papers = await fetchByIds(limitedIds);
-
-    // Transform to simplified format
     const works = papers.map(transformToReferenceWork);
 
-    // Sort by the original order of IDs
     const orderedWorks = limitedIds
       .map(id => {
         const normalizedId = id.startsWith('https://') ? id : `https://openalex.org/${id}`;

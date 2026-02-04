@@ -322,19 +322,17 @@ function buildOpenAlexUrl(endpoint: string, params: Record<string, string | numb
   const email = process.env.OPENALEX_EMAIL || 'noreply@paperswipe.co';
   url.searchParams.append('mailto', email);
 
-  // Add per_page parameter for pagination
-  // We process papers sequentially to respect CORE rate limits, so we can fetch
-  // a reasonable batch size. Using 50 provides good UX while staying under limits.
-  if (!url.searchParams.has('per_page')) {
-    url.searchParams.append('per_page', '50');
-  }
-
-  // Add all custom parameters
+  // Add all custom parameters first
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null) {
       url.searchParams.append(key, String(value));
     }
   });
+
+  // Add default per_page only if caller didn't specify one
+  if (!url.searchParams.has('per_page')) {
+    url.searchParams.append('per_page', '50');
+  }
 
   return url.toString();
 }

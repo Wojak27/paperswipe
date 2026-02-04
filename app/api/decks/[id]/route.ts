@@ -15,7 +15,7 @@ export async function PATCH(
   }
 
   const body = await request.json();
-  const { name, queries, position, current_index, feed_mode } = body;
+  const { name, queries, position, current_index, feed_mode, snapshot_ids, snapshot_page, snapshot_exhausted } = body;
 
   const updateData: any = {};
   if (name !== undefined) updateData.name = name;
@@ -23,6 +23,9 @@ export async function PATCH(
   if (position !== undefined) updateData.position = position;
   if (current_index !== undefined) updateData.current_index = current_index;
   if (feed_mode !== undefined) updateData.feed_mode = feed_mode;
+  if (snapshot_ids !== undefined) updateData.snapshot_ids = snapshot_ids;
+  if (snapshot_page !== undefined) updateData.snapshot_page = snapshot_page;
+  if (snapshot_exhausted !== undefined) updateData.snapshot_exhausted = snapshot_exhausted;
 
   const { data: deck, error } = await supabase
     .from('decks')

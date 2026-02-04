@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
 
     const body = await request.json();
-    const { query, maxResults = 5, sortBy = 'relevance', sources = [] } = body;
+    const { query, maxResults = 5, sortBy = 'relevance', sources = [], start = 0 } = body;
 
     if (!query || query.trim().length < 2) {
       return NextResponse.json({
@@ -146,6 +146,7 @@ export async function POST(request: NextRequest) {
       if (prefixMatch) {
         const params: any = {
           maxResults: fetchMaxResults,
+          page: Math.floor(start / fetchMaxResults) + 1,
           sortBy: oaSortBy === 'submittedDate' ? 'publication_date' : oaSortBy === 'citations' ? 'cited_by_count' : 'relevance',
         };
 
@@ -205,10 +206,10 @@ export async function POST(request: NextRequest) {
           // For category-based searches with date sorting, use the specialized function
           const categories = categoryMatch[1].split(' OR ').map((c: string) => c.replace('cat:', '').trim());
           const { fetchRecentByCategoriesPaginated } = await import('@/lib/papers');
-          papers = await fetchRecentByCategoriesPaginated(categories, fetchMaxResults, 0);
+          papers = await fetchRecentByCategoriesPaginated(categories, fetchMaxResults, start);
         } else {
           // For keyword queries, use searchByKeyword with appropriate sorting
-          papers = await searchByKeyword(query, undefined, fetchMaxResults, 0, undefined, oaSortBy, sources);
+          papers = await searchByKeyword(query, undefined, fetchMaxResults, start, undefined, oaSortBy, sources);
         }
       }
     }

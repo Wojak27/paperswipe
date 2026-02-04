@@ -9,6 +9,10 @@ import { useDeckCache } from "@/lib/deckCache";
 import { createClient } from "@/lib/supabase/client";
 import PaperLoadingAnimation from "./PaperLoadingAnimation";
 
+// Track which decks have been loaded in this page session.
+// Resets on page refresh (module re-evaluated), persists across tab switches.
+const loadedThisSession = new Set<string>();
+
 interface DeckLoaderProps {
   queries: string[];
   sortBy?: "relevance" | "date" | "citations";
@@ -64,6 +68,10 @@ export default function DeckLoader({
   const [traversePage, setTraversePage] = useState<number>(1);
   const [hasMoreTraverse, setHasMoreTraverse] = useState<boolean>(true);
 
+  // Snapshot state for saved decks
+  const [snapshotPage, setSnapshotPage] = useState<number>(1);
+  const [snapshotExhausted, setSnapshotExhausted] = useState<boolean>(false);
+
   // Track index per deck using a ref to avoid unnecessary re-renders
   const deckIndicesRef = useRef<Map<string, number>>(new Map());
 
@@ -72,6 +80,9 @@ export default function DeckLoader({
 
   // Ref for debouncing cache saves on index change
   const cacheSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Ref for debouncing snapshot saves
+  const snapshotSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Refs to access current values in handleIndexChange without adding deps
   const papersRef = useRef<DBPaper[]>(papers);
@@ -95,6 +106,9 @@ export default function DeckLoader({
       }
       if (cacheSaveTimeoutRef.current) {
         clearTimeout(cacheSaveTimeoutRef.current);
+      }
+      if (snapshotSaveTimeoutRef.current) {
+        clearTimeout(snapshotSaveTimeoutRef.current);
       }
       if (fetchAbortRef.current) {
         fetchAbortRef.current.abort();
@@ -130,11 +144,22 @@ export default function DeckLoader({
       setPapers([]);
       setUsedQueries(new Set());
       setSeenPaperIds(new Set());
+      setSnapshotPage(1);
+      setSnapshotExhausted(false);
       deckIndicesRef.current.set(deckId, 0);
       setIsInitialLoading(true);
       setLoadedDeckId(null); // Triggers the main loadDeck effect
+
+      // Clear snapshot in DB for saved decks
+      if (tab) {
+        fetch(`/api/decks/${tab}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ snapshot_ids: [], snapshot_page: 1, snapshot_exhausted: false, current_index: 0 }),
+        }).catch((err) => console.error("[DeckSmartLoader] Error clearing snapshot:", err));
+      }
     }
-  }, [sortBy, deckId, loadedDeckId, clearCache]);
+  }, [sortBy, deckId, loadedDeckId, clearCache, tab]);
 
   // Fetch papers from traverse endpoint (for related/references mode with swiped-right papers)
   const fetchFromTraverse = useCallback(
@@ -180,9 +205,31 @@ export default function DeckLoader({
     [tab, mode, traversePage, hasMoreTraverse],
   );
 
+  // Save snapshot IDs to DB (debounced)
+  const saveSnapshotToDb = useCallback((paperIds: string[], page: number, exhausted: boolean) => {
+    if (!tab) return;
+
+    if (snapshotSaveTimeoutRef.current) {
+      clearTimeout(snapshotSaveTimeoutRef.current);
+    }
+
+    snapshotSaveTimeoutRef.current = setTimeout(() => {
+      console.log(`[DeckSmartLoader] Saving snapshot: ${paperIds.length} IDs, page ${page}, exhausted: ${exhausted}`);
+      fetch(`/api/decks/${tab}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          snapshot_ids: paperIds,
+          snapshot_page: page,
+          snapshot_exhausted: exhausted,
+        }),
+      }).catch((err) => console.error("[DeckSmartLoader] Error saving snapshot:", err));
+    }, 1000);
+  }, [tab]);
+
   // Fetch papers for a random query
   const fetchNextBatch = useCallback(async () => {
-    if (isFetchingMore) return;
+    if (isFetchingMore || snapshotExhausted) return;
 
     setIsFetchingMore(true);
 
@@ -233,7 +280,7 @@ export default function DeckLoader({
           queriesToUse[Math.floor(Math.random() * queriesToUse.length)];
 
         console.log(
-          `[DeckSmartLoader] Fetching papers for query: "${randomQuery}"`,
+          `[DeckSmartLoader] Fetching papers for query: "${randomQuery}" (page offset: ${snapshotPage})`,
         );
 
         // Get sources from localStorage if available
@@ -252,6 +299,9 @@ export default function DeckLoader({
           }
         }
 
+        // Use start offset based on snapshot page for pagination
+        const startOffset = (snapshotPage - 1) * 10;
+
         const response = await fetch("/api/search", {
           method: "POST",
           headers,
@@ -260,6 +310,7 @@ export default function DeckLoader({
             maxResults: 10,
             sortBy,
             sources,
+            start: startOffset,
           }),
         });
 
@@ -275,8 +326,26 @@ export default function DeckLoader({
         newPapers = data.papers || [];
 
         console.log(
-          `[DeckSmartLoader] Search returned ${newPapers.length} papers for query "${randomQuery}" (sortBy: ${sortBy}, page: 1)`,
+          `[DeckSmartLoader] Search returned ${newPapers.length} papers for query "${randomQuery}" (sortBy: ${sortBy}, start: ${startOffset})`,
         );
+
+        // If no papers returned, mark as exhausted
+        if (newPapers.length === 0) {
+          console.log(`[DeckSmartLoader] No more papers available, marking as exhausted`);
+          setSnapshotExhausted(true);
+          if (tab) {
+            saveSnapshotToDb(
+              papersRef.current.map(p => p.id),
+              snapshotPage,
+              true,
+            );
+          }
+          return;
+        }
+
+        // Increment snapshot page for next fetch
+        const nextPage = snapshotPage + 1;
+        setSnapshotPage(nextPage);
 
         // Mark this query as used
         setUsedQueries((prev) => new Set(prev).add(randomQuery));
@@ -297,7 +366,18 @@ export default function DeckLoader({
           const trulyNew = uniqueNewPapers.filter(
             (p) => !existingIds.has(p.id),
           );
-          return trulyNew.length > 0 ? [...prev, ...trulyNew] : prev;
+          const updated = trulyNew.length > 0 ? [...prev, ...trulyNew] : prev;
+
+          // Save snapshot IDs to DB for saved decks
+          if (tab && trulyNew.length > 0) {
+            saveSnapshotToDb(
+              updated.map(p => p.id),
+              snapshotPage + 1,
+              false,
+            );
+          }
+
+          return updated;
         });
         setSeenPaperIds((prev) => {
           const newSet = new Set(prev);
@@ -354,6 +434,9 @@ export default function DeckLoader({
     tab,
     hasMoreTraverse,
     fetchFromTraverse,
+    snapshotPage,
+    snapshotExhausted,
+    saveSnapshotToDb,
   ]);
 
   // Get current index for this deck
@@ -414,8 +497,13 @@ export default function DeckLoader({
       fetchAbortRef.current.abort();
     }
 
-    // Check cache synchronously first — show papers immediately if available
-    const cached = getCache(deckId);
+    // Only use localStorage cache for tab switches within the same session.
+    // On page refresh (loadedThisSession is empty), always fetch fresh papers.
+    const isTabSwitch = loadedThisSession.has(deckId);
+    const cached = isTabSwitch ? getCache(deckId) : null;
+
+    // Mark this deck as loaded in the current session (for future tab switches)
+    loadedThisSession.add(deckId);
 
     if (cached && cached.papers.length > 0) {
       // Show cached papers immediately (no loading screen)
@@ -437,12 +525,12 @@ export default function DeckLoader({
           data: { user },
         } = await supabase.auth.getUser();
 
-        // Sync index from database for saved decks
+        // Sync index and snapshot state from database for saved decks
         if (tab && user) {
           try {
             const { data: deckData } = await supabase
               .from("decks")
-              .select("current_index")
+              .select("current_index, snapshot_page, snapshot_exhausted")
               .eq("id", tab)
               .eq("user_id", user.id)
               .single();
@@ -454,6 +542,8 @@ export default function DeckLoader({
               );
               deckIndicesRef.current.set(deckId, dbIdx);
             }
+            if (deckData?.snapshot_page) setSnapshotPage(deckData.snapshot_page);
+            if (deckData?.snapshot_exhausted) setSnapshotExhausted(deckData.snapshot_exhausted);
           } catch (error) {
             console.error(
               "[DeckSmartLoader] Error fetching deck from database:",
@@ -494,6 +584,14 @@ export default function DeckLoader({
               if (currentIdx >= filteredPapers.length) {
                 deckIndicesRef.current.set(deckId, Math.max(0, filteredPapers.length - 1));
               }
+              // If running low after filtering, proactively fetch more
+              const remaining = filteredPapers.length - (deckIndicesRef.current.get(deckId) || 0);
+              if (remaining < 5) {
+                console.log(
+                  `[DeckSmartLoader] Only ${remaining} papers remaining after filter, fetching more`,
+                );
+                fetchNextBatch();
+              }
             } else {
               // All cached papers were swiped — fetch fresh
               console.log(
@@ -508,14 +606,11 @@ export default function DeckLoader({
             }
           }
         }
+
       })();
     } else {
-      // No cache — fetch fresh data
-      const loadFresh = async () => {
-        console.log(
-          `[DeckSmartLoader] No cache found for deck ${deckId}, fetching fresh data with queries:`,
-          queries,
-        );
+      // No localStorage cache — try to restore from DB snapshot (for saved decks)
+      const loadDeck = async () => {
         setPapers([]);
         setUsedQueries(new Set());
         setSeenPaperIds(new Set());
@@ -523,7 +618,6 @@ export default function DeckLoader({
         setIsInitialLoading(true);
         setLoadedDeckId(deckId);
 
-        // Reset database index to 0 since we're starting fresh
         if (tab) {
           const supabase = createClient();
           const {
@@ -534,18 +628,59 @@ export default function DeckLoader({
             try {
               const { data: deckData } = await supabase
                 .from("decks")
-                .select("current_index")
+                .select("current_index, snapshot_ids, snapshot_page, snapshot_exhausted")
                 .eq("id", tab)
                 .eq("user_id", user.id)
                 .single();
 
+              // Restore from DB snapshot if available
+              if (deckData?.snapshot_ids && deckData.snapshot_ids.length > 0) {
+                console.log(
+                  `[DeckSmartLoader] Restoring snapshot: ${deckData.snapshot_ids.length} papers, page ${deckData.snapshot_page}, index ${deckData.current_index}`,
+                );
+
+                // Restore snapshot state
+                setSnapshotPage(deckData.snapshot_page || 1);
+                setSnapshotExhausted(deckData.snapshot_exhausted || false);
+
+                // Fetch full paper data from works table / OpenAlex
+                const response = await fetch("/api/works/batch", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ ids: deckData.snapshot_ids, full: true }),
+                });
+
+                if (response.ok) {
+                  const data = await response.json();
+                  const snapshotPapers = data.papers || [];
+
+                  if (snapshotPapers.length > 0) {
+                    console.log(
+                      `[DeckSmartLoader] Restored ${snapshotPapers.length} papers from snapshot`,
+                    );
+                    setPapers(snapshotPapers);
+                    setSeenPaperIds(new Set(snapshotPapers.map((p: DBPaper) => p.id)));
+
+                    // Restore index
+                    const idx = Math.min(deckData.current_index || 0, snapshotPapers.length - 1);
+                    deckIndicesRef.current.set(deckId, Math.max(0, idx));
+
+                    setIsInitialLoading(false);
+                    return; // Done — snapshot restored successfully
+                  }
+                }
+
+                console.log("[DeckSmartLoader] Snapshot restore failed, fetching fresh");
+              }
+
+              // No snapshot or restore failed — reset DB state
               if (deckData?.current_index && deckData.current_index > 0) {
                 fetch(`/api/decks/${tab}`, {
                   method: "PATCH",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ current_index: 0 }),
+                  body: JSON.stringify({ current_index: 0, snapshot_ids: [], snapshot_page: 1, snapshot_exhausted: false }),
                 }).catch((err) =>
-                  console.error("[DeckSmartLoader] Error resetting db index:", err),
+                  console.error("[DeckSmartLoader] Error resetting db state:", err),
                 );
               }
             } catch (error) {
@@ -557,11 +692,17 @@ export default function DeckLoader({
           }
         }
 
-        // Fetch initial batch
+        // No snapshot available — fetch fresh from search API
+        console.log(
+          `[DeckSmartLoader] Fetching fresh data for deck ${deckId} with queries:`,
+          queries,
+        );
+        setSnapshotPage(1);
+        setSnapshotExhausted(false);
         fetchNextBatch();
       };
 
-      loadFresh();
+      loadDeck();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deckId, _hasHydrated]); // Re-run when deckId changes or hydration completes
@@ -634,11 +775,63 @@ export default function DeckLoader({
   const handleLowPapers = useCallback(() => {
     // Fetch more when we have fewer than 5 papers left
     const currentIdx = getCurrentIndex();
-    if (papers.length - currentIdx < 5 && !isFetchingMore) {
+    if (papers.length - currentIdx < 5 && !isFetchingMore && !snapshotExhausted) {
       console.log("[DeckSmartLoader] Running low on papers, fetching more...");
       fetchNextBatch();
     }
-  }, [papers.length, isFetchingMore, fetchNextBatch, getCurrentIndex]);
+  }, [papers.length, isFetchingMore, fetchNextBatch, getCurrentIndex, snapshotExhausted]);
+
+  // Reset deck: clear snapshot and re-fetch from scratch
+  const handleResetDeck = useCallback(() => {
+    console.log(`[DeckSmartLoader] Resetting deck ${deckId}`);
+
+    // Clear local state
+    setPapers([]);
+    setUsedQueries(new Set());
+    setSeenPaperIds(new Set());
+    setSnapshotPage(1);
+    setSnapshotExhausted(false);
+    deckIndicesRef.current.set(deckId, 0);
+    clearCache(deckId);
+    setIsInitialLoading(true);
+
+    // Clear snapshot in DB
+    if (tab) {
+      fetch(`/api/decks/${tab}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          snapshot_ids: [],
+          snapshot_page: 1,
+          snapshot_exhausted: false,
+          current_index: 0,
+        }),
+      }).catch((err) => console.error("[DeckSmartLoader] Error resetting snapshot:", err));
+    }
+
+    // Fetch fresh papers
+    fetchNextBatch();
+  }, [deckId, tab, clearCache, fetchNextBatch]);
+
+  // Delete deck handler
+  const handleDeleteDeck = useCallback(async () => {
+    if (!tab) return;
+
+    try {
+      const response = await fetch(`/api/decks/${tab}`, {
+        method: "DELETE",
+      });
+
+      if (response.ok) {
+        console.log(`[DeckSmartLoader] Deck ${tab} deleted`);
+        clearCache(deckId);
+        // Navigate to deck page without tab param
+        window.location.href = "/deck";
+      }
+    } catch (error) {
+      console.error("[DeckSmartLoader] Error deleting deck:", error);
+    }
+  }, [tab, deckId, clearCache]);
 
   if (isInitialLoading) {
     return (
@@ -677,6 +870,9 @@ export default function DeckLoader({
         initialIndex={initialIndex}
         onIndexChange={handleIndexChange}
         onLowPapers={handleLowPapers}
+        isExhausted={snapshotExhausted}
+        onResetDeck={handleResetDeck}
+        onDeleteDeck={tab ? handleDeleteDeck : undefined}
       />
 
       {/* Fetching indicator */}
