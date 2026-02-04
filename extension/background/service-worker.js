@@ -1,6 +1,7 @@
 // Background service worker for handling auth and API communication
 
 import { CONFIG, getApiUrl } from '../lib/config.js';
+import { lookupPaper as lookupPaperOA, getShortId as getShortIdFromOA } from '../lib/openalex.js';
 
 // Storage keys
 const STORAGE_KEYS = {
@@ -358,6 +359,27 @@ async function handleMessage(request) {
       }
       return removeFromProjectResponse.json();
 
+    case 'getPaperProjectStatus':
+      const paperStatusResponse = await apiRequest('/api/projects/paper-status', {
+        method: 'POST',
+        body: JSON.stringify({ workIds: [request.paperId] }),
+      });
+      if (!paperStatusResponse.ok) {
+        return { paperMap: {} };
+      }
+      return paperStatusResponse.json();
+
+    case 'createProject':
+      const createProjectResponse = await apiRequest('/api/projects', {
+        method: 'POST',
+        body: JSON.stringify({ name: request.name }),
+      });
+      if (!createProjectResponse.ok) {
+        const createErr = await createProjectResponse.json().catch(() => ({}));
+        throw new Error(createErr.error || 'Failed to create project');
+      }
+      return createProjectResponse.json();
+
     case 'extractPdfMetadata':
       // Delegate to offscreen document
       if (!request.url) {
@@ -434,7 +456,152 @@ async function handleMessage(request) {
       }
       return canUploadResponse.json();
 
+    case 'getAutoSaveSettings':
+      return getAutoSaveSettings();
+
+    case 'setAutoSaveSettings':
+      await chrome.storage.local.set({ autoSaveSettings: request.settings });
+      return { success: true };
+
     default:
       throw new Error(`Unknown action: ${request.action}`);
   }
 }
+
+// ──────────────────────────────────────────────────
+// Auto-Save
+// ──────────────────────────────────────────────────
+
+const AUTO_SAVE_DEFAULTS = {
+  enabled: false,
+  target: 'hot',       // 'hot' | 'project'
+  projectId: null,
+  projectName: null,
+};
+
+async function getAutoSaveSettings() {
+  const result = await chrome.storage.local.get('autoSaveSettings');
+  return result.autoSaveSettings || { ...AUTO_SAVE_DEFAULTS };
+}
+
+// URL debounce cache: URL -> timestamp (avoid re-processing within 60s)
+const autoSaveCache = new Map();
+const AUTO_SAVE_COOLDOWN = 60_000;
+
+function setBadge(tabId, type) {
+  const badges = {
+    saved:  { text: '✓', color: '#16a34a' },
+    exists: { text: '•', color: '#6b7280' },
+    error:  { text: '!', color: '#dc2626' },
+  };
+  const badge = badges[type] || badges.saved;
+  chrome.action.setBadgeText({ text: badge.text, tabId });
+  chrome.action.setBadgeBackgroundColor({ color: badge.color, tabId });
+}
+
+function clearBadge(tabId) {
+  chrome.action.setBadgeText({ text: '', tabId });
+}
+
+// Listen for tab loads to auto-save detected papers
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+  if (changeInfo.status !== 'complete') return;
+  if (!tab.url || !tab.url.startsWith('http')) return;
+
+  try {
+    const settings = await getAutoSaveSettings();
+    if (!settings.enabled) return;
+
+    // Debounce: skip if we processed this URL recently
+    const now = Date.now();
+    const lastProcessed = autoSaveCache.get(tab.url);
+    if (lastProcessed && (now - lastProcessed) < AUTO_SAVE_COOLDOWN) return;
+    autoSaveCache.set(tab.url, now);
+
+    // Clean old cache entries
+    for (const [url, ts] of autoSaveCache) {
+      if (now - ts > AUTO_SAVE_COOLDOWN * 2) autoSaveCache.delete(url);
+    }
+
+    // Check auth
+    const auth = await checkAuth();
+    if (!auth.authenticated) return;
+
+    // Get paper info from content script
+    let paperInfo;
+    try {
+      paperInfo = await chrome.tabs.sendMessage(tabId, { action: 'getPaperInfo' });
+    } catch {
+      // Content script not loaded, inject and retry
+      try {
+        await chrome.scripting.executeScript({
+          target: { tabId },
+          files: ['content-scripts/paper-detector.js'],
+        });
+        await new Promise(r => setTimeout(r, 300));
+        paperInfo = await chrome.tabs.sendMessage(tabId, { action: 'getPaperInfo' });
+      } catch {
+        return;
+      }
+    }
+
+    // Only auto-save confident detections (not title-only)
+    if (!paperInfo || paperInfo.type === 'title_search') return;
+
+    // Look up in OpenAlex
+    const openalexData = await lookupPaperOA(paperInfo);
+    if (!openalexData) return;
+
+    const paperId = getShortIdFromOA(openalexData.id);
+    if (!paperId) return;
+
+    // Dedup: check if already saved
+    try {
+      const statusResponse = await apiRequest(`/api/interactions/${paperId}`);
+      if (statusResponse.ok) {
+        const status = await statusResponse.json();
+        if (status.action) {
+          setBadge(tabId, 'exists');
+          setTimeout(() => clearBadge(tabId), 5000);
+          return;
+        }
+      }
+    } catch {
+      // If status check fails, proceed anyway
+    }
+
+    // Check quota before saving
+    try {
+      const quotaResponse = await apiRequest('/api/quota');
+      if (quotaResponse.ok) {
+        const quota = await quotaResponse.json();
+        if (settings.target === 'hot' && quota.subscription_tier === 'free') {
+          const remaining = quota.limits.rights - quota.rights_used;
+          if (remaining <= 0) return; // Silently skip when quota exhausted
+        }
+      }
+    } catch {
+      // Proceed if quota check fails
+    }
+
+    // Save the paper
+    if (settings.target === 'hot') {
+      await apiRequest('/api/interactions', {
+        method: 'POST',
+        body: JSON.stringify({ paperId, action: 'hot', paper: openalexData }),
+      });
+    } else if (settings.target === 'project' && settings.projectId) {
+      await apiRequest(`/api/projects/${settings.projectId}/papers`, {
+        method: 'POST',
+        body: JSON.stringify({ paperId, paper: openalexData }),
+      });
+    } else {
+      return; // No valid target configured
+    }
+
+    setBadge(tabId, 'saved');
+    setTimeout(() => clearBadge(tabId), 5000);
+  } catch (error) {
+    console.error('[Paperswipe] Auto-save error:', error);
+  }
+});

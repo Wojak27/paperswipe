@@ -47,6 +47,21 @@ export async function lookupByArxiv(arxivId) {
       }
     }
 
+    // Try via arXiv DOI (10.48550/arXiv.XXXX.XXXXX) as final fallback
+    const arxivDoi = `10.48550/arXiv.${cleanId}`;
+    url = `${OPENALEX_API}/works?filter=doi:${encodeURIComponent(arxivDoi)}&mailto=${MAILTO}`;
+    console.log('[Paperswipe] arXiv DOI lookup URL:', url);
+
+    response = await fetch(url);
+    if (response.ok) {
+      const data = await response.json();
+      console.log('[Paperswipe] arXiv DOI lookup results count:', data.results?.length || 0);
+      if (data.results && data.results.length > 0) {
+        console.log('[Paperswipe] Found paper (DOI):', data.results[0].title);
+        return data.results[0];
+      }
+    }
+
     return null;
   } catch (error) {
     console.error('[Paperswipe] OpenAlex lookup failed:', error);
@@ -145,6 +160,11 @@ export async function lookupPaper(paperInfo) {
     case 'pmid':
       console.log('[Paperswipe] Looking up by PMID:', paperInfo.id);
       result = await lookupByPmid(paperInfo.id);
+      break;
+    case 'title_search':
+      console.log('[Paperswipe] Looking up by title search:', paperInfo.id);
+      const titleResults = await searchOpenAlex(paperInfo.id);
+      result = titleResults.length > 0 ? titleResults[0] : null;
       break;
     default:
       // Try DOI as fallback for unknown types

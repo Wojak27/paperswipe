@@ -71,6 +71,10 @@
     const contentDoi = detectDoiFromContent();
     if (contentDoi) return contentDoi;
 
+    // Try comprehensive citation meta-tag scraper (covers most academic sites)
+    const citationMeta = detectFromCitationMeta();
+    if (citationMeta) return citationMeta;
+
     return null;
   }
 
@@ -346,6 +350,133 @@
       if (match) {
         return { type: 'doi', id: match[0], source: 'page_text', url: window.location.href };
       }
+    }
+
+    return null;
+  }
+
+  /**
+   * Get the content attribute from the first matching meta tag
+   * @param {string[]} names - List of meta tag name/property values to try
+   * @returns {string|null}
+   */
+  function getMetaContent(names) {
+    for (const name of names) {
+      // Handle [scheme=...] qualifiers like DC.Identifier[scheme=doi]
+      const bracketMatch = name.match(/^([^[]+)\[([^=]+)=([^\]]+)\]$/);
+      if (bracketMatch) {
+        const [, baseName, attr, val] = bracketMatch;
+        const selectors = [
+          `meta[name="${baseName}"][${attr}="${val}"]`,
+          `meta[name="${baseName.toLowerCase()}"][${attr}="${val}"]`,
+        ];
+        for (const sel of selectors) {
+          const el = document.querySelector(sel);
+          const content = el?.getAttribute('content');
+          if (content?.trim()) return content.trim();
+        }
+        continue;
+      }
+
+      const selectors = [
+        `meta[name="${name}"]`,
+        `meta[property="${name}"]`,
+        `meta[name="${name.toLowerCase()}"]`,
+      ];
+      for (const sel of selectors) {
+        const el = document.querySelector(sel);
+        const content = el?.getAttribute('content');
+        if (content?.trim()) return content.trim();
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Get content from all matching meta tags (e.g., multiple citation_author tags)
+   * @param {string[]} names - List of meta tag name/property values to try
+   * @returns {string[]|null}
+   */
+  function getAllMetaContent(names) {
+    const results = [];
+    for (const name of names) {
+      document.querySelectorAll(`meta[name="${name}"], meta[property="${name}"]`)
+        .forEach(el => {
+          const content = el?.getAttribute('content')?.trim();
+          if (content) results.push(content);
+        });
+    }
+    return results.length > 0 ? results : null;
+  }
+
+  /**
+   * Detect paper from generic citation meta tags (Highwire, Dublin Core, PRISM, etc.)
+   * This is a broad fallback that works on most academic publisher sites.
+   * @returns {Object|null}
+   */
+  function detectFromCitationMeta() {
+    // DOI
+    const rawDoi = getMetaContent([
+      'citation_doi', 'DC.Identifier[scheme=doi]', 'DC.identifier[scheme=doi]',
+      'prism.doi', 'doi', 'DOI',
+    ]);
+
+    // arXiv ID
+    let arxivId = getMetaContent(['citation_arxiv_id']);
+    if (!arxivId) {
+      const dcId = getMetaContent(['DC.Identifier', 'DC.identifier']);
+      if (dcId) {
+        const arxivMatch = dcId.match(/\d{4}\.\d{4,5}/);
+        if (arxivMatch) arxivId = arxivMatch[0];
+      }
+    }
+
+    // PMID
+    const pmid = getMetaContent(['citation_pmid']);
+
+    // Metadata (always collect for enrichment)
+    const title = getMetaContent(['citation_title', 'DC.Title', 'DC.title', 'og:title']);
+    const authors = getAllMetaContent(['citation_author', 'DC.Creator', 'DC.creator']);
+    const date = getMetaContent([
+      'citation_publication_date', 'citation_date', 'citation_online_date',
+      'DC.Date', 'DC.date', 'prism.publicationDate',
+    ]);
+    const journal = getMetaContent(['citation_journal_title', 'prism.publicationName', 'DC.Source']);
+    const pdfUrl = getMetaContent(['citation_pdf_url']);
+
+    const metadata = { title, authors, publicationDate: date, journal, pdfUrl };
+
+    // Return based on priority: DOI > arXiv > PMID > title-only
+    if (rawDoi) {
+      const cleanDoi = rawDoi.replace(/^https?:\/\/doi\.org\//, '').replace(/^doi:?\s*/i, '');
+      if (cleanDoi.startsWith('10.')) {
+        return {
+          type: 'doi', id: cleanDoi, source: 'citation_meta',
+          url: window.location.href, metadata,
+        };
+      }
+    }
+
+    if (arxivId) {
+      return {
+        type: 'arxiv', id: arxivId.replace(/v\d+$/, ''), source: 'citation_meta',
+        url: window.location.href, metadata,
+      };
+    }
+
+    if (pmid) {
+      return {
+        type: 'pmid', id: pmid, source: 'citation_meta',
+        url: window.location.href, metadata,
+      };
+    }
+
+    // Title-only: let the popup do an OpenAlex text search
+    if (title && title.length > 10) {
+      return {
+        type: 'title_search', id: title, source: 'citation_meta',
+        url: window.location.href, metadata,
+      };
     }
 
     return null;

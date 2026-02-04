@@ -31,14 +31,22 @@ const elements = {
   currentStatus: document.getElementById('current-status'),
   statusText: document.getElementById('status-text'),
   hotBtn: document.getElementById('hot-btn'),
-  projectSelect: document.getElementById('project-select'),
-  saveProjectBtn: document.getElementById('save-project-btn'),
+  newProjectBtn: document.getElementById('new-project-btn'),
+  newProjectForm: document.getElementById('new-project-form'),
+  newProjectName: document.getElementById('new-project-name'),
+  createProjectBtn: document.getElementById('create-project-btn'),
+  projectList: document.getElementById('project-list'),
   quotaInfo: document.getElementById('quota-info'),
   quotaText: document.getElementById('quota-text'),
   errorMessage: document.getElementById('error-message'),
   searchInput: document.getElementById('search-input'),
   searchBtn: document.getElementById('search-btn'),
   searchResults: document.getElementById('search-results'),
+  settingsToggle: document.getElementById('settings-toggle'),
+  settingsPanel: document.getElementById('settings-panel'),
+  autosaveEnabled: document.getElementById('autosave-enabled'),
+  autosaveOptions: document.getElementById('autosave-options'),
+  autosaveProjectSelect: document.getElementById('autosave-project-select'),
   pdfUploadSection: document.getElementById('pdf-upload-section'),
   uploadPdfBtn: document.getElementById('upload-pdf-btn'),
   uploadProgress: document.getElementById('upload-progress'),
@@ -116,6 +124,24 @@ async function init() {
       return;
     }
 
+    // Title-only detection: show search results for user to confirm
+    if (state.paperInfo.type === 'title_search') {
+      console.log('[Paperswipe] Title-only detection, showing results for confirmation');
+      const results = await searchOpenAlex(state.paperInfo.id);
+      if (results.length > 0) {
+        showState('noPaper');
+        elements.searchInput.value = state.paperInfo.id;
+        displaySearchResults(results);
+        elements.searchResults.classList.remove('hidden');
+        await loadProjects();
+        return;
+      }
+      showState('noPaper');
+      elements.searchInput.value = state.paperInfo.id;
+      await loadProjects();
+      return;
+    }
+
     // Look up paper in OpenAlex
     console.log('[Paperswipe] Looking up paper:', state.paperInfo);
     state.openalexData = await lookupPaper(state.paperInfo);
@@ -180,7 +206,7 @@ function displayPaperFromOpenAlex() {
 }
 
 /**
- * Load user's projects
+ * Load user's projects and paper-project membership
  */
 async function loadProjects() {
   try {
@@ -189,22 +215,118 @@ async function loadProjects() {
     if (result.error) {
       console.error('Projects API error:', result.error);
       state.projects = [];
+      renderProjectList([]);
       return;
     }
 
     state.projects = result.projects || [];
 
-    // Populate project dropdown
-    elements.projectSelect.innerHTML = '<option value="">Save to project...</option>';
-    state.projects.forEach((project) => {
-      const option = document.createElement('option');
-      option.value = project.id;
-      option.textContent = project.name + (project.is_default ? ' (default)' : '');
-      elements.projectSelect.appendChild(option);
-    });
+    // Get which projects contain this paper
+    let activeProjectIds = [];
+    const paperId = getPaperId();
+    if (paperId) {
+      try {
+        const statusResult = await chrome.runtime.sendMessage({
+          action: 'getPaperProjectStatus',
+          paperId,
+        });
+        const paperEntry = statusResult?.paperMap?.[paperId];
+        activeProjectIds = paperEntry?.projects?.map(p => p.id) || [];
+      } catch (err) {
+        console.error('Failed to fetch paper project status:', err);
+      }
+    }
+
+    // Get last-used project
+    const stored = await chrome.storage.local.get('lastUsedProjectId');
+    renderProjectList(activeProjectIds, stored.lastUsedProjectId);
   } catch (error) {
     console.error('Failed to load projects:', error);
     state.projects = [];
+    renderProjectList([]);
+  }
+}
+
+/**
+ * Render the toggleable project list
+ */
+function renderProjectList(activeProjectIds, lastUsedId) {
+  const container = elements.projectList;
+  if (!container) return;
+
+  if (state.projects.length === 0) {
+    container.innerHTML = '<div class="project-empty">No projects yet</div>';
+    return;
+  }
+
+  // Sort: default first, last-used second, then alphabetical
+  const sorted = [...state.projects].sort((a, b) => {
+    if (a.is_default) return -1;
+    if (b.is_default) return 1;
+    if (a.id === lastUsedId) return -1;
+    if (b.id === lastUsedId) return 1;
+    return a.name.localeCompare(b.name);
+  });
+
+  container.innerHTML = sorted.map(project => {
+    const isActive = activeProjectIds.includes(project.id);
+    return `
+      <div class="project-row ${isActive ? 'active' : ''}" data-project-id="${project.id}">
+        <span class="project-check">${isActive ? '✓' : ''}</span>
+        <span class="project-name">${escapeHtml(project.name)}${project.is_default ? ' (default)' : ''}</span>
+        <span class="project-action">${isActive ? '−' : '+'}</span>
+      </div>
+    `;
+  }).join('');
+
+  // Add click handlers
+  container.querySelectorAll('.project-row').forEach(row => {
+    row.addEventListener('click', () => toggleProjectMembership(row));
+  });
+}
+
+/**
+ * Toggle paper membership in a project
+ */
+async function toggleProjectMembership(row) {
+  const projectId = row.dataset.projectId;
+  const isActive = row.classList.contains('active');
+  const paperId = getPaperId();
+  if (!paperId || !projectId) return;
+
+  row.classList.add('toggling');
+
+  try {
+    if (isActive) {
+      await chrome.runtime.sendMessage({
+        action: 'removeFromProject',
+        projectId,
+        paperId,
+      });
+      row.classList.remove('active');
+      row.querySelector('.project-check').textContent = '';
+      row.querySelector('.project-action').textContent = '+';
+    } else {
+      await chrome.runtime.sendMessage({
+        action: 'addToProject',
+        projectId,
+        paperId,
+        paper: state.openalexData,
+      });
+      row.classList.add('active');
+      row.querySelector('.project-check').textContent = '✓';
+      row.querySelector('.project-action').textContent = '−';
+
+      // Auto-upload PDF if on a PDF page
+      await tryAutoUploadPdf();
+
+      // Remember last-used project
+      await chrome.storage.local.set({ lastUsedProjectId: projectId });
+    }
+  } catch (error) {
+    console.error('Failed to toggle project:', error);
+  } finally {
+    row.classList.remove('toggling');
   }
 }
 
@@ -324,47 +446,31 @@ async function handleHotClick() {
 }
 
 /**
- * Handle project selection change
+ * Handle inline project creation
  */
-function handleProjectChange() {
-  elements.saveProjectBtn.disabled = !elements.projectSelect.value;
-}
+async function handleCreateProject() {
+  const name = elements.newProjectName.value.trim();
+  if (!name) return;
 
-/**
- * Handle save to project click
- */
-async function handleSaveToProject() {
-  const projectId = elements.projectSelect.value;
-  const paperId = getPaperId();
-  if (!projectId || !paperId) return;
-
-  elements.saveProjectBtn.classList.add('loading');
-  elements.saveProjectBtn.disabled = true;
+  elements.createProjectBtn.disabled = true;
 
   try {
-    await chrome.runtime.sendMessage({
-      action: 'addToProject',
-      projectId,
-      paperId,
-      paper: state.openalexData,
+    const result = await chrome.runtime.sendMessage({
+      action: 'createProject',
+      name,
     });
 
-    // Auto-upload PDF if on a PDF page
-    await tryAutoUploadPdf();
-
-    // Show success feedback
-    const originalText = elements.saveProjectBtn.textContent;
-    elements.saveProjectBtn.textContent = '✓ Saved';
-    setTimeout(() => {
-      elements.saveProjectBtn.textContent = originalText;
-      elements.projectSelect.value = '';
-      elements.saveProjectBtn.disabled = true;
-    }, 1500);
+    if (result.project) {
+      state.projects.push(result.project);
+      elements.newProjectName.value = '';
+      elements.newProjectForm.classList.add('hidden');
+      // Re-render project list
+      await loadProjects();
+    }
   } catch (error) {
-    console.error('Failed to save to project:', error);
-    alert(error.message);
+    console.error('Failed to create project:', error);
   } finally {
-    elements.saveProjectBtn.classList.remove('loading');
+    elements.createProjectBtn.disabled = false;
   }
 }
 
@@ -633,8 +739,17 @@ function updateUploadProgress(percent, status) {
 elements.loginBtn.addEventListener('click', handleLogin);
 elements.retryBtn.addEventListener('click', handleRetry);
 elements.hotBtn.addEventListener('click', handleHotClick);
-elements.projectSelect.addEventListener('change', handleProjectChange);
-elements.saveProjectBtn.addEventListener('click', handleSaveToProject);
+// Project creation
+elements.newProjectBtn.addEventListener('click', () => {
+  elements.newProjectForm.classList.toggle('hidden');
+  if (!elements.newProjectForm.classList.contains('hidden')) {
+    elements.newProjectName.focus();
+  }
+});
+elements.createProjectBtn.addEventListener('click', handleCreateProject);
+elements.newProjectName.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') handleCreateProject();
+});
 
 // PDF upload event listener
 if (elements.uploadPdfBtn) {
@@ -652,6 +767,90 @@ if (elements.searchInput) {
     }
   });
 }
+
+// ── Auto-save settings ──
+
+async function loadAutoSaveSettings() {
+  try {
+    const settings = await chrome.runtime.sendMessage({ action: 'getAutoSaveSettings' });
+    elements.autosaveEnabled.checked = settings.enabled || false;
+    elements.autosaveOptions.classList.toggle('hidden', !settings.enabled);
+
+    // Set target radio
+    const targetRadio = document.querySelector(`input[name="autosave-target"][value="${settings.target || 'hot'}"]`);
+    if (targetRadio) targetRadio.checked = true;
+
+    // Show project dropdown if target is project
+    elements.autosaveProjectSelect.classList.toggle('hidden', settings.target !== 'project');
+
+    // Populate project dropdown
+    if (state.projects.length > 0) {
+      populateAutoSaveProjectSelect(settings.projectId);
+    }
+  } catch (error) {
+    console.error('Failed to load auto-save settings:', error);
+  }
+}
+
+function populateAutoSaveProjectSelect(selectedId) {
+  elements.autosaveProjectSelect.innerHTML = '<option value="">Select project...</option>';
+  state.projects.forEach(project => {
+    const option = document.createElement('option');
+    option.value = project.id;
+    option.textContent = project.name + (project.is_default ? ' (default)' : '');
+    if (project.id === selectedId) option.selected = true;
+    elements.autosaveProjectSelect.appendChild(option);
+  });
+}
+
+async function saveAutoSaveSettings() {
+  const enabled = elements.autosaveEnabled.checked;
+  const targetRadio = document.querySelector('input[name="autosave-target"]:checked');
+  const target = targetRadio?.value || 'hot';
+  const projectId = elements.autosaveProjectSelect.value || null;
+  const selectedProject = state.projects.find(p => p.id === projectId);
+
+  await chrome.runtime.sendMessage({
+    action: 'setAutoSaveSettings',
+    settings: {
+      enabled,
+      target,
+      projectId,
+      projectName: selectedProject?.name || null,
+    },
+  });
+}
+
+// Settings toggle
+elements.settingsToggle.addEventListener('click', () => {
+  elements.settingsPanel.classList.toggle('hidden');
+  if (!elements.settingsPanel.classList.contains('hidden')) {
+    loadAutoSaveSettings();
+  }
+});
+
+// Auto-save enabled toggle
+elements.autosaveEnabled.addEventListener('change', () => {
+  elements.autosaveOptions.classList.toggle('hidden', !elements.autosaveEnabled.checked);
+  saveAutoSaveSettings();
+});
+
+// Target radio change
+document.querySelectorAll('input[name="autosave-target"]').forEach(radio => {
+  radio.addEventListener('change', () => {
+    const isProject = radio.value === 'project';
+    elements.autosaveProjectSelect.classList.toggle('hidden', !isProject);
+    if (isProject && state.projects.length > 0) {
+      populateAutoSaveProjectSelect(null);
+    }
+    saveAutoSaveSettings();
+  });
+});
+
+// Project dropdown change
+elements.autosaveProjectSelect.addEventListener('change', () => {
+  saveAutoSaveSettings();
+});
 
 // Initialize on load
 init();

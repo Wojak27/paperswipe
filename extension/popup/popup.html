@@ -8,6 +8,31 @@
 </head>
 <body>
   <div id="app">
+    <!-- Settings toggle (top-right) -->
+    <button id="settings-toggle" class="settings-toggle" title="Auto-save settings">⚙</button>
+
+    <!-- Settings Panel -->
+    <div id="settings-panel" class="settings-panel hidden">
+      <div class="settings-header">Auto-Save</div>
+      <label class="toggle-row">
+        <span>Auto-save detected papers</span>
+        <input type="checkbox" id="autosave-enabled">
+      </label>
+      <div id="autosave-options" class="autosave-options hidden">
+        <label class="radio-row">
+          <input type="radio" name="autosave-target" value="hot" checked>
+          <span>Save as Hot</span>
+        </label>
+        <label class="radio-row">
+          <input type="radio" name="autosave-target" value="project">
+          <span>Save to project</span>
+        </label>
+        <select id="autosave-project-select" class="autosave-project-select hidden">
+          <option value="">Select project...</option>
+        </select>
+      </div>
+    </div>
+
     <!-- Loading State -->
     <div id="loading" class="state">
       <div class="spinner"></div>
@@ -53,10 +78,15 @@
         </button>
 
         <div class="project-section">
-          <select id="project-select">
-            <option value="">Save to project...</option>
-          </select>
-          <button id="save-project-btn" class="btn btn-secondary" disabled>Save</button>
+          <div class="project-header">
+            <span class="project-label">Projects</span>
+            <button id="new-project-btn" class="btn-icon" title="New project">+</button>
+          </div>
+          <div id="new-project-form" class="new-project-form hidden">
+            <input type="text" id="new-project-name" placeholder="Project name..." maxlength="50">
+            <button id="create-project-btn" class="btn btn-sm btn-primary">Create</button>
+          </div>
+          <div id="project-list" class="project-list"></div>
         </div>
 
         <!-- PDF Upload Section -->

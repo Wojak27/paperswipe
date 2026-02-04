@@ -43,16 +43,17 @@ export async function POST(request: NextRequest) {
 
     if (worksError) throw worksError;
 
-    // Build map: workId -> { projectNames: string[] }
-    const paperMap: Record<string, { projectNames: string[] }> = {};
+    // Build map: workId -> { projectNames: string[], projects: { id, name }[] }
+    const paperMap: Record<string, { projectNames: string[]; projects: { id: string; name: string }[] }> = {};
 
     for (const pw of projectWorks || []) {
       if (!paperMap[pw.work_id]) {
-        paperMap[pw.work_id] = { projectNames: [] };
+        paperMap[pw.work_id] = { projectNames: [], projects: [] };
       }
       const name = projectNameMap[pw.project_id];
       if (name && !paperMap[pw.work_id].projectNames.includes(name)) {
         paperMap[pw.work_id].projectNames.push(name);
+        paperMap[pw.work_id].projects.push({ id: pw.project_id, name });
       }
     }
 
