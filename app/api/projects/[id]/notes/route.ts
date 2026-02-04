@@ -101,7 +101,8 @@ export async function POST(
       .single();
 
     const isPro = profile?.subscription_tier === 'pro' ||
-                  profile?.subscription_tier === 'lifetime';
+                  profile?.subscription_tier === 'lifetime' ||
+                  profile?.subscription_tier === 'ultra';
 
     // For free users, check if they already have a note for this project
     if (!isPro) {

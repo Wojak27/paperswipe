@@ -45,12 +45,12 @@ export function useFeedMode() {
           .single();
 
         if (profile) {
-          setIsPro(profile.subscription_tier === 'pro' || profile.subscription_tier === 'lifetime');
+          setIsPro(profile.subscription_tier === 'pro' || profile.subscription_tier === 'lifetime' || profile.subscription_tier === 'ultra');
 
           // URL parameter takes precedence over database
           if (urlMode && (urlMode === 'new' || urlMode === 'relevant' || urlMode === 'citations' || urlMode === 'smart' || urlMode === 'related' || urlMode === 'references')) {
             // If user is free tier and URL has smart mode, fall back to 'relevant'
-            if (urlMode === 'smart' && profile.subscription_tier !== 'pro' && profile.subscription_tier !== 'lifetime') {
+            if (urlMode === 'smart' && profile.subscription_tier !== 'pro' && profile.subscription_tier !== 'lifetime' && profile.subscription_tier !== 'ultra') {
               console.log('[useFeedMode] Setting mode to relevant (smart mode not allowed for free tier)');
               setModeState('relevant');
             } else {

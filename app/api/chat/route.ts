@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
 
     // Convert frontend messages to Gemini format if needed
     // Assuming frontend allows { role: 'user' | 'assistant', content: string }
-    let history: ChatMessage[] = messages.slice(0, -1).map((m: any) => ({
+    const history: ChatMessage[] = messages.slice(0, -1).map((m: any) => ({
       role: m.role === 'assistant' ? 'model' : 'user',
       parts: [{ text: m.content }],
     }));

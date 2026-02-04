@@ -105,7 +105,7 @@ export class GeminiLLM {
 
       const modelWithTools = this.genAI.getGenerativeModel({
         model: this.modelName,
-        tools: tools,
+        tools: tools as any,
         systemInstruction: SYSTEM_INSTRUCTION,
       });
 
@@ -119,7 +119,7 @@ export class GeminiLLM {
 
       let result = await chat.sendMessage(newMessage);
       let response = await result.response;
-      let functionCalls = response.functionCalls();
+      const functionCalls = response.functionCalls();
 
       // Handle single function call (capped at 1 for speed)
       if (functionCalls && functionCalls.length > 0) {
@@ -160,7 +160,7 @@ export class GeminiLLM {
 
       const modelWithTools = this.genAI.getGenerativeModel({
         model: this.modelName,
-        tools: tools,
+        tools: tools as any,
         systemInstruction: SYSTEM_INSTRUCTION,
       });
 

@@ -15,7 +15,7 @@ interface User {
   user_id: string;
   email: string;
   display_name: string | null;
-  subscription_tier: 'free' | 'pro' | 'lifetime';
+  subscription_tier: 'free' | 'pro' | 'lifetime' | 'ultra';
   role: 'user' | 'admin';
   created_at: string;
 }
@@ -127,12 +127,14 @@ export default function UsersPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
-                      {(user.subscription_tier === 'pro' || user.subscription_tier === 'lifetime') && (
+                      {(user.subscription_tier === 'pro' || user.subscription_tier === 'lifetime' || user.subscription_tier === 'ultra') && (
                         <Crown className="h-4 w-4 text-yellow-500" />
                       )}
                       <span
                         className={`text-xs px-2 py-1 rounded-full ${
-                          user.subscription_tier === 'lifetime'
+                          user.subscription_tier === 'ultra'
+                            ? 'bg-blue-100 text-blue-700'
+                            : user.subscription_tier === 'lifetime'
                             ? 'bg-purple-100 text-purple-700'
                             : user.subscription_tier === 'pro'
                             ? 'bg-yellow-100 text-yellow-700'
@@ -205,7 +207,7 @@ function EditUserDialog({
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const [subscriptionTier, setSubscriptionTier] = useState<'free' | 'pro' | 'lifetime'>(
+  const [subscriptionTier, setSubscriptionTier] = useState<'free' | 'pro' | 'lifetime' | 'ultra'>(
     user.subscription_tier
   );
   const [role, setRole] = useState<'user' | 'admin'>(user.role);
@@ -268,9 +270,10 @@ function EditUserDialog({
               <option value="free">Free</option>
               <option value="pro">Pro</option>
               <option value="lifetime">Lifetime</option>
+              <option value="ultra">Ultra</option>
             </select>
             <p className="text-xs text-muted-foreground mt-1">
-              Pro and Lifetime tiers remove all quotas and limits
+              Pro, Lifetime, and Ultra tiers remove all quotas and limits. Ultra also enables AI Chat.
             </p>
           </div>
 

@@ -193,7 +193,8 @@ export function AnnotatedPdfViewer({
 
   // Subscription
   const subscriptionTier = useQuotaStore((s) => s.subscriptionTier);
-  const isPro = subscriptionTier === 'pro' || subscriptionTier === 'lifetime';
+  const isPro = subscriptionTier === 'pro' || subscriptionTier === 'lifetime' || subscriptionTier === 'ultra';
+  const isUltra = subscriptionTier === 'ultra';
   const user = useAuthStore((s) => s.user);
 
   // Chat state
@@ -1081,7 +1082,7 @@ export function AnnotatedPdfViewer({
                   <List className="h-3.5 w-3.5" />
                   Outline
                 </button>
-                {/* Chat tab temporarily disabled
+                {isUltra && (
                 <button
                   onClick={() => {
                     setSidebarTab("chat");
@@ -1096,9 +1097,8 @@ export function AnnotatedPdfViewer({
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   Chat
-                  {!isPro && <Lock className="h-2.5 w-2.5 ml-0.5 opacity-60" />}
                 </button>
-                */}
+                )}
                 <button
                   onClick={() => setSidebarTab("annotations")}
                   className={`flex items-center gap-1 px-2 py-1.5 rounded text-xs font-medium transition-colors ${
@@ -1199,34 +1199,114 @@ export function AnnotatedPdfViewer({
               </div>
             )}
 
-            {/* Chat Tab - temporarily disabled
-            {sidebarTab === "chat" && !isPro && (
-              <div className="flex flex-col items-center justify-center h-full p-6 text-center gap-3">
-                <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center">
-                  <Lock className="h-5 w-5 text-muted-foreground" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium">AI Chat is a Pro feature</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Ask questions about this paper and get answers with page references.
-                  </p>
-                </div>
-                <Link href="/pro">
-                  <Button size="sm" className="mt-1">
-                    Upgrade to Pro
-                  </Button>
-                </Link>
-              </div>
-            )}
-            */}
-
-            {/* Chat pro panel - temporarily disabled
-            {sidebarTab === "chat" && isPro && (
+            {/* Chat Tab - ultra only */}
+            {sidebarTab === "chat" && isUltra && (
               <div className="flex flex-col h-full">
-                ...
+                <div className="flex-1 overflow-y-auto p-3 space-y-4">
+                  {chatMessages.map((msg, i) => (
+                    <div
+                      key={i}
+                      className={`flex flex-col gap-1 ${
+                        msg.role === "user" ? "items-end" : "items-start"
+                      }`}
+                    >
+                      <div
+                        className={`rounded-lg p-2 text-xs max-w-[90%] overflow-hidden ${
+                          msg.role === "user"
+                            ? "bg-primary text-primary-foreground whitespace-pre-wrap"
+                            : "text-foreground"
+                        }`}
+                      >
+                         {msg.role === "user" ? (
+                           msg.content
+                         ) : (
+                           <div className="prose prose-xs dark:prose-invert max-w-none break-words">
+                             <ReactMarkdown
+                               remarkPlugins={[remarkGfm, remarkMath]}
+                               rehypePlugins={[rehypeKatex]}
+                               components={{
+                                 p: ({children}) => <p className="mb-2 last:mb-0">{children}</p>,
+                                 ul: ({children}) => <ul className="list-disc pl-4 mb-2">{children}</ul>,
+                                 ol: ({children}) => <ol className="list-decimal pl-4 mb-2">{children}</ol>,
+                                 li: ({children}) => <li className="mb-0.5">{children}</li>,
+                                 code: ({className, children, ...props}: any) => {
+                                    return (
+                                      <code className={`${className} bg-black/10 dark:bg-white/10 rounded px-1 py-0.5`} {...props}>
+                                        {children}
+                                      </code>
+                                    )
+                                 },
+                                 a: ({href, children, ...props}: any) => {
+                                    const pageMatch = href?.match(/^#page-(\d+)$/);
+                                    if (pageMatch) {
+                                      const pageNum = parseInt(pageMatch[1], 10);
+                                      return (
+                                        <button
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            goToPage(pageNum);
+                                            const paragraph = (e.currentTarget as HTMLElement).closest('p, li, div.prose');
+                                            const contextText = paragraph?.textContent || '';
+                                            flashPageHighlight(pageNum, contextText);
+                                          }}
+                                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/80 text-muted-foreground text-[10px] font-medium transition-colors cursor-pointer border-none"
+                                          title={`Go to page ${pageNum}`}
+                                        >
+                                          <FileText className="h-2.5 w-2.5" />
+                                          {children}
+                                        </button>
+                                      );
+                                    }
+                                    return (
+                                      <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary underline" {...props}>
+                                        {children}
+                                      </a>
+                                    );
+                                 }
+                               }}
+                             >
+                               {msg.content}
+                             </ReactMarkdown>
+                           </div>
+                         )}
+                      </div>
+                    </div>
+                  ))}
+                  {isChatLoading && (!chatMessages.length || chatMessages[chatMessages.length - 1].role !== 'assistant' || !chatMessages[chatMessages.length - 1].content) && (
+                    <div className="flex items-start gap-2 text-xs p-2">
+                       <div className="flex items-center gap-1.5 text-primary">
+                         <Loader2 className="h-3 w-3 animate-spin" />
+                         <span className="font-medium">{chatStatus || "Analyzing your question..."}</span>
+                       </div>
+                    </div>
+                  )}
+                  <div ref={el => el?.scrollIntoView()} />
+                </div>
+
+                <form
+                  onSubmit={handleChatSubmit}
+                  className="p-2 border-t border-border bg-background"
+                >
+                  <div className="flex gap-2">
+                    <input
+                      className="flex-1 min-w-0 h-8 rounded-md border border-input bg-background px-3 py-1 text-xs ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      placeholder={pdfText ? "Ask a question..." : "Reading PDF..."}
+                      value={chatInput}
+                      onChange={(e) => setChatInput(e.target.value)}
+                      disabled={isChatLoading || !pdfText}
+                    />
+                    <Button
+                      type="submit"
+                      size="sm"
+                      className="h-8 px-3"
+                      disabled={isChatLoading || !pdfText || !chatInput.trim()}
+                    >
+                      <Sparkles className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </form>
               </div>
             )}
-            */}
 
             {/* Annotations Tab */}
             {sidebarTab === "annotations" && (

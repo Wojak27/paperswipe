@@ -67,7 +67,7 @@ export async function incrementRightQuota(userId: string): Promise<boolean> {
     .eq('user_id', userId)
     .single();
 
-  const isPro = profile?.subscription_tier === 'pro' || profile?.subscription_tier === 'lifetime';
+  const isPro = profile?.subscription_tier === 'pro' || profile?.subscription_tier === 'lifetime' || profile?.subscription_tier === 'ultra';
 
   // Get current quota
   const quota = await getUserQuota(userId);
@@ -101,7 +101,7 @@ export async function incrementBookmarkQuota(userId: string): Promise<boolean> {
     .eq('user_id', userId)
     .single();
 
-  const isPro = profile?.subscription_tier === 'pro' || profile?.subscription_tier === 'lifetime';
+  const isPro = profile?.subscription_tier === 'pro' || profile?.subscription_tier === 'lifetime' || profile?.subscription_tier === 'ultra';
 
   // Get current quota
   const quota = await getUserQuota(userId);

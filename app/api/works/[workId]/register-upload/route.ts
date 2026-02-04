@@ -65,7 +65,7 @@ export async function POST(
       .eq('user_id', user.id)
       .single();
 
-    const isPro = profile?.subscription_tier === 'pro' || profile?.subscription_tier === 'lifetime';
+    const isPro = profile?.subscription_tier === 'pro' || profile?.subscription_tier === 'lifetime' || profile?.subscription_tier === 'ultra';
 
     if (!isPro) {
       const { data: credits } = await supabase
