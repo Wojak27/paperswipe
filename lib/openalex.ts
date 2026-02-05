@@ -321,6 +321,13 @@ function buildOpenAlexUrl(endpoint: string, params: Record<string, string | numb
   const email = process.env.OPENALEX_EMAIL || 'noreply@paperswipe.co';
   const parts: string[] = [`mailto=${encodeURIComponent(email)}`];
 
+  // For /works queries, always include baseline quality filters
+  if (endpoint === '/works') {
+    const baseFilters = 'type:article,is_retracted:false,has_orcid:true,language:en';
+    const existingFilter = params.filter ? String(params.filter) : '';
+    params = { ...params, filter: existingFilter ? `${existingFilter},${baseFilters}` : baseFilters };
+  }
+
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null) {
       parts.push(`${encodeURIComponent(key)}=${String(value)}`);
