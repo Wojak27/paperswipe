@@ -18,19 +18,22 @@ export interface DBPaper extends openalex.OpenAlexPaper {
  * Reconstruct abstract from inverted index
  */
 function reconstructAbstractFromInvertedIndex(invertedIndex: any): string {
+  if (!invertedIndex || typeof invertedIndex !== 'object') return '';
+
   // Create an array to hold words at their positions
   const abstractArray: string[] = [];
 
   // Iterate over each word in the index
   for (const word in invertedIndex) {
     const positions = invertedIndex[word];
+    if (!Array.isArray(positions)) continue;
     positions.forEach((pos: number) => {
       abstractArray[pos] = word;
     });
   }
 
-  // Join the array into a string
-  return abstractArray.join(' ');
+  // Join the array into a string, filtering out any sparse undefined entries
+  return abstractArray.filter(Boolean).join(' ');
 }
 
 /**
@@ -122,13 +125,13 @@ export async function fetchRecentByCategoriesPaginated(
   try {
     const papers = await openalex.advancedSearch({
       keywords: categoryKeywords,
-      maxResults: Math.min(maxResults + start, 200),
-      page: Math.floor(start / 200) + 1,
+      maxResults: Math.min(maxResults + start, 25),
+      page: Math.floor(start / 25) + 1,
       sortBy: 'publication_date',
     });
 
     return papers
-      .slice(start % 200, (start % 200) + maxResults)
+      .slice(start % 25, (start % 25) + maxResults)
       .map(convertOpenAlexToPaper);
   } catch (error) {
     console.error('[OpenAlex] Error fetching papers by categories:', error);
@@ -274,18 +277,25 @@ export async function searchByKeyword(
 
     const papers = await openalex.advancedSearch({
       keywords: searchQuery,
-      maxResults: Math.min(maxResults + start, 200),
-      page: Math.floor(start / 200) + 1,
+      maxResults: Math.min(maxResults + start, 25),
+      page: Math.floor(start / 25) + 1,
       sortBy: oaSortBy as any,
       sinceDate,
       sources,
     });
 
+    const totalCount = openalex.getTotalCount(papers);
     const result = papers
-      .slice(start % 200, (start % 200) + maxResults)
+      .slice(start % 25, (start % 25) + maxResults)
       .map(convertOpenAlexToPaper);
 
-    console.log(`[OpenAlex] Keyword search "${query}" found ${result.length} papers`);
+    // Preserve total count on the result array
+    Object.defineProperty(result, '_totalCount', {
+      value: totalCount,
+      enumerable: false,
+    });
+
+    console.log(`[OpenAlex] Keyword search "${query}" found ${result.length} papers (total: ${totalCount})`);
     return result;
   } catch (error) {
     console.error(`[OpenAlex] Error searching for "${query}":`, error);
@@ -304,12 +314,12 @@ export async function searchByAuthor(
   try {
     const papers = await openalex.searchByAuthor(
       authorName,
-      Math.min(maxResults + start, 200),
-      Math.floor(start / 200) + 1
+      Math.min(maxResults + start, 25),
+      Math.floor(start / 25) + 1
     );
 
     const result = papers
-      .slice(start % 200, (start % 200) + maxResults)
+      .slice(start % 25, (start % 25) + maxResults)
       .map(convertOpenAlexToPaper);
 
     console.log(`[OpenAlex] Author search "${authorName}" found ${result.length} papers`);
@@ -367,13 +377,13 @@ export async function advancedSearch(params: SearchParams): Promise<DBPaper[]> {
       keywords: searchQuery || undefined,
       author: author || undefined,
       sinceDate,
-      maxResults: Math.min(maxResults + start, 200),
-      page: Math.floor(start / 200) + 1,
+      maxResults: Math.min(maxResults + start, 25),
+      page: Math.floor(start / 25) + 1,
       sortBy: 'publication_date',
     });
 
     const result = papers
-      .slice(start % 200, (start % 200) + maxResults)
+      .slice(start % 25, (start % 25) + maxResults)
       .map(convertOpenAlexToPaper);
 
     console.log(`Advanced search found ${result.length} papers`);

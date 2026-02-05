@@ -316,25 +316,18 @@ const rateLimiter = new OpenAlexRateLimiter();
  * Build OpenAlex API URL with common parameters
  */
 function buildOpenAlexUrl(endpoint: string, params: Record<string, string | number | boolean> = {}): string {
-  const url = new URL(`https://api.openalex.org${endpoint}`);
-
-  // Add email for polite pool access if available
+  // Build URL manually to avoid URLSearchParams encoding colons (:) as %3A
+  // OpenAlex expects unencoded colons in filter and sort values
   const email = process.env.OPENALEX_EMAIL || 'noreply@paperswipe.co';
-  url.searchParams.append('mailto', email);
+  const parts: string[] = [`mailto=${encodeURIComponent(email)}`];
 
-  // Add all custom parameters first
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null) {
-      url.searchParams.append(key, String(value));
+      parts.push(`${encodeURIComponent(key)}=${String(value)}`);
     }
   });
 
-  // Add default per_page only if caller didn't specify one
-  if (!url.searchParams.has('per_page')) {
-    url.searchParams.append('per_page', '50');
-  }
-
-  return url.toString();
+  return `https://api.openalex.org${endpoint}?${parts.join('&')}`;
 }
 
 /**
@@ -553,7 +546,7 @@ function getAbstractUrl(work: any, openalexId: string): string {
  */
 export async function searchByKeyword(
   query: string,
-  maxResults = 50,
+  _maxResults = 50,
   page = 1
 ): Promise<OpenAlexPaper[]> {
   const sanitizedQuery = query
@@ -568,7 +561,6 @@ export async function searchByKeyword(
   try {
     const url = buildOpenAlexUrl('/works', {
       search: sanitizedQuery,
-      per_page: Math.min(maxResults, 200),
       page,
     });
 
@@ -595,7 +587,7 @@ export async function searchByKeyword(
  */
 export async function searchByAuthor(
   authorName: string,
-  maxResults = 50,
+  _maxResults = 50,
   page = 1
 ): Promise<OpenAlexPaper[]> {
   if (!authorName?.trim()) {
@@ -605,7 +597,6 @@ export async function searchByAuthor(
   try {
     const url = buildOpenAlexUrl('/works', {
       'filter': `authorships.author.display_name.search:${encodeURIComponent(authorName)}`,
-      per_page: Math.min(maxResults, 200),
       page,
     });
 
@@ -631,14 +622,13 @@ export async function searchByAuthor(
  */
 export async function fetchByYear(
   year: number,
-  maxResults = 100,
+  _maxResults = 100,
   page = 1
 ): Promise<OpenAlexPaper[]> {
   try {
     const url = buildOpenAlexUrl('/works', {
       'filter': `publication_year:${year}`,
       sort: 'cited_by_count:desc',
-      per_page: Math.min(maxResults, 200),
       page,
     });
 
@@ -664,7 +654,7 @@ export async function fetchByYear(
  */
 export async function fetchRecent(
   daysBack = 7,
-  maxResults = 100
+  _maxResults = 100
 ): Promise<OpenAlexPaper[]> {
   try {
     const startDate = new Date();
@@ -674,7 +664,6 @@ export async function fetchRecent(
     const url = buildOpenAlexUrl('/works', {
       'filter': `publication_date:>${startDateStr}`,
       sort: 'publication_date:desc',
-      per_page: Math.min(maxResults, 200),
     });
 
     const response = await fetchWithRetry(url);
@@ -960,7 +949,6 @@ export async function advancedSearch(params: OpenAlexSearchParams): Promise<Open
   });
 
   const urlParams: Record<string, string | number | boolean> = {
-    per_page: Math.min(maxResults, 200),
     page,
   };
 
@@ -997,11 +985,23 @@ export async function advancedSearch(params: OpenAlexSearchParams): Promise<Open
     const data = await response.json();
     const papers = data.results || [];
 
+    // Attach total count as a non-enumerable property so callers can access it
+    // without changing the return type (still OpenAlexPaper[])
+    Object.defineProperty(papers, '_totalCount', {
+      value: data.meta?.count || 0,
+      enumerable: false,
+    });
+
     return papers;
   } catch (error) {
     console.error('[OpenAlex] Error in advancedSearch:', error);
     return [];
   }
+}
+
+/** Extract the total result count from an advancedSearch result */
+export function getTotalCount(papers: OpenAlexPaper[]): number {
+  return (papers as any)._totalCount || 0;
 }
 
 

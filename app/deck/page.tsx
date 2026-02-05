@@ -68,7 +68,7 @@ async function getDeckQueries(searchParams: {
     }
 
     // Determine sortBy based on mode
-    const sortBy = mode === "citations" ? "citations" : mode === "relevant" ? "relevance" : "date";
+    const sortBy = mode === "citations" ? "citations" : mode === "relevant" ? "citations" : "date";
 
     console.log("[Deck] Using smart loader with queries:", queryList, "sortBy:", sortBy);
 

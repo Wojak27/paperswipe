@@ -170,14 +170,14 @@ function SortableTab({
             onTabClick(deck);
           }}
           className={`
-            relative group flex items-center gap-2 px-4 py-3 text-sm font-medium
-            transition-all duration-200 cursor-grab active:cursor-grabbing
+            relative group flex items-center gap-2 px-3 py-2 text-sm font-medium whitespace-nowrap
+            transition-all duration-150 cursor-grab active:cursor-grabbing border
             ${
               activeTab === deck.id
-                ? "text-pink-600 dark:text-pink-400 border-b-2 border-pink-500 dark:border-pink-500"
-                : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+                ? "bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 border-b-white dark:border-b-gray-900 -mb-px z-10 text-gray-900 dark:text-gray-100"
+                : "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700 border-b-gray-300 dark:border-b-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/60 hover:text-gray-700 dark:hover:text-gray-300"
             }
-            ${isDragging ? "shadow-lg bg-white dark:bg-gray-800 rounded-t" : ""}
+            ${isDragging ? "shadow-lg z-20" : ""}
           `}
         >
           {editingDeckId === deck.id ? (
@@ -1055,10 +1055,10 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
   return (
     <>
       {/* Tab Bar */}
-      <div className="border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
-        <div className="container mx-auto px-4">
+      <div className="relative border-b border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800">
+        <div className="container mx-auto px-2">
           <TooltipProvider delayDuration={300}>
-            <div className="flex items-center gap-2 overflow-x-auto [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-transparent [&:hover::-webkit-scrollbar-thumb]:bg-gray-300 dark:[&:hover::-webkit-scrollbar-thumb]:bg-gray-600">
+            <div className="flex items-end gap-0 pt-1.5 overflow-x-auto [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-transparent [&:hover::-webkit-scrollbar-thumb]:bg-gray-300 dark:[&:hover::-webkit-scrollbar-thumb]:bg-gray-600">
               {/* Sortable Deck Tabs */}
               <DndContext
                 sensors={sensors}
@@ -1095,12 +1095,12 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                 <button
                   onClick={() => handleTabClick(newDeckTab)}
                   className={`
-                    relative group flex items-center gap-2 px-4 py-3 text-sm font-medium
-                    transition-all duration-200
+                    relative group flex items-center gap-2 px-3 py-2 text-sm font-medium whitespace-nowrap
+                    transition-all duration-150 border
                     ${
                       activeTab === 'new-deck'
-                        ? "text-pink-600 dark:text-pink-400 border-b-2 border-pink-500 dark:border-pink-500"
-                        : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+                        ? "bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 border-b-white dark:border-b-gray-900 -mb-px z-10 text-gray-900 dark:text-gray-100"
+                        : "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700 border-b-gray-300 dark:border-b-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/60 hover:text-gray-700 dark:hover:text-gray-300"
                     }
                   `}
                 >

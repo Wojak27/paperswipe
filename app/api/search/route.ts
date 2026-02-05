@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { fetchById, searchByKeyword, DBPaper } from '@/lib/papers';
-import { advancedSearch } from '@/lib/openalex';
+import { advancedSearch, getTotalCount } from '@/lib/openalex';
 
 export const runtime = 'nodejs';
 
@@ -65,6 +65,7 @@ export async function POST(request: NextRequest) {
     const fetchMaxResults = maxResults + seenPaperIds.length + 5;
 
     let papers: DBPaper[] = [];
+    let totalCount = 0;
 
     // DATABASE-FIRST APPROACH: Try to search database before hitting OpenAlex API
     // This dramatically reduces API calls and improves response time
@@ -110,6 +111,7 @@ export async function POST(request: NextRequest) {
       }
 
       const oaPapers = await advancedSearch(oaParams);
+      totalCount = getTotalCount(oaPapers);
       const { convertOpenAlexToPaper } = await import('@/lib/papers');
       papers = oaPapers.map(convertOpenAlexToPaper);
     } else if (shouldCheckDb) {
@@ -143,10 +145,14 @@ export async function POST(request: NextRequest) {
       // Supported prefixes: topic, author, source (journal/venue), institution, related_to, cited_by
       const prefixMatch = query.match(/^(topic|author|source|institution|related_to|cited_by):(.+)$/);
 
+      let handledByPrefix = false;
+
       if (prefixMatch) {
+        // OpenAlex default page size is 25 (we no longer send per_page)
+        const OA_PAGE_SIZE = 25;
         const params: any = {
           maxResults: fetchMaxResults,
-          page: Math.floor(start / fetchMaxResults) + 1,
+          page: Math.floor(start / OA_PAGE_SIZE) + 1,
           sortBy: oaSortBy === 'submittedDate' ? 'publication_date' : oaSortBy === 'citations' ? 'cited_by_count' : 'relevance',
         };
 
@@ -156,15 +162,11 @@ export async function POST(request: NextRequest) {
         let validHelper = false;
 
         if (type === 'topic') {
-          if (id.startsWith('T')) {
+          if (id.startsWith('T') || id.startsWith('t')) {
             params['topics.id'] = id;
             validHelper = true;
-          } else if (id.startsWith('C') || /^\d+$/.test(id)) {
-            // OpenAlex Concepts (legacy or numerical)
-            // If numerical, assume Concept (OpenAlex IDs used to be just numbers or https://openalex.org/C...)
-            // But safer to assume C prefix if passing through system.
-            // If purely numeric, might be old ID -> treat as Concept ID (C...)
-            const cid = id.startsWith('C') ? id : `C${id}`;
+          } else if (id.startsWith('C') || id.startsWith('c') || /^\d+$/.test(id)) {
+            const cid = (id.startsWith('C') || id.startsWith('c')) ? id : `C${id}`;
             params['concepts.id'] = cid;
             validHelper = true;
           }
@@ -172,34 +174,33 @@ export async function POST(request: NextRequest) {
           params['authorships.author.id'] = id;
           validHelper = true;
         } else if (type === 'source') {
-          // Source = journal/venue - OpenAlex ID starts with S
           params['primary_location.source.id'] = id;
           validHelper = true;
         } else if (type === 'institution') {
-          // Institution - OpenAlex ID starts with I
           params['authorships.institutions.id'] = id;
           validHelper = true;
         } else if (type === 'related_to') {
-          // related_to: finds papers related/similar to the given work
           params['related_to'] = id;
           validHelper = true;
         } else if (type === 'cited_by') {
-          // cited_by: finds papers that are cited BY the given work (the references of that paper)
           params['cited_by'] = id;
           validHelper = true;
         }
 
         if (validHelper) {
+          handledByPrefix = true;
           console.log('[Search] Parsed prefixed query:', { type, id });
-          const { advancedSearch } = await import('@/lib/openalex');
+          const { advancedSearch, getTotalCount: getCount } = await import('@/lib/openalex');
           const oaPapers = await advancedSearch(params);
+          totalCount = getCount(oaPapers);
           const { convertOpenAlexToPaper } = await import('@/lib/papers');
           papers = oaPapers.map(convertOpenAlexToPaper);
         }
       }
 
-      // If still no papers (or not a prefixed query), fall back to standard search
-      if (papers.length === 0) {
+      // Only fall back to keyword search if no prefix was handled
+      // (avoids treating "related_to:W123" as a keyword search term)
+      if (papers.length === 0 && !handledByPrefix) {
         // Parse the query to extract categories if it's a category-based search
         const categoryMatch = query.match(/^cat:(.+)$/);
         if (categoryMatch && sortBy === 'date') {
@@ -210,26 +211,36 @@ export async function POST(request: NextRequest) {
         } else {
           // For keyword queries, use searchByKeyword with appropriate sorting
           papers = await searchByKeyword(query, undefined, fetchMaxResults, start, undefined, oaSortBy, sources);
+          if (!totalCount) totalCount = (papers as any)._totalCount || 0;
         }
       }
     }
 
-    // Filter out seen papers AND papers without valid abstracts
-    const filteredPapers = papers.filter(p => {
-      // Must have abstract with reasonable length (e.g. > 50 chars)
-      const hasAbstract = p.abstract && p.abstract.trim().length > 50;
-      // Must not be seen
-      const notSeen = !seenPaperIds.includes(p.id);
+    // For related_to/cited_by queries, skip both the abstract and seen filters — these return
+    // a small, specific set of papers (~10-25). Many lack abstracts in OpenAlex, and permanently
+    // excluding seen papers makes these decks unusable after one viewing.
+    const isRelationQuery = query && /^(related_to|cited_by):/.test(query.trim());
 
-      return hasAbstract && notSeen;
-    });
+    // Filter out seen papers AND papers without valid abstracts
+    const filteredPapers = isRelationQuery
+      ? papers // No filtering for relation queries — return all results
+      : papers.filter(p => {
+          // Must not be seen
+          const notSeen = !seenPaperIds.includes(p.id);
+          if (!notSeen) return false;
+
+          // Must have abstract with reasonable length (e.g. > 50 chars)
+          return p.abstract && p.abstract.trim().length > 50;
+        });
 
     // Return the requested number of papers
     const finalPapers = filteredPapers.slice(0, maxResults);
 
     return NextResponse.json({
       papers: finalPapers || [],
-      count: finalPapers?.length || 0
+      count: finalPapers?.length || 0,
+      totalCount: totalCount || 0,
+      rawCount: papers.length, // pre-filter count so client knows if OpenAlex had results
     });
   } catch (error: any) {
     console.error('Error searching papers:', error);

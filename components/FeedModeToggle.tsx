@@ -31,26 +31,20 @@ export default function FeedModeToggle({
     // Ignore click on current mode
     if (newMode === mode) return;
 
-    // If selecting related/references but no paper context, ignore
-    if ((newMode === 'related' || newMode === 'references') && !currentPaperId) {
+    // If selecting related/references/relevant but no paper context, ignore
+    if ((newMode === 'related' || newMode === 'references' || newMode === 'relevant') && !currentPaperId) {
        return;
     }
 
-    // For related/references, always create a new deck (different query needed)
-    if ((newMode === 'related' || newMode === 'references') && onCreateNewDeck) {
-      onCreateNewDeck(newMode);
-      return;
-    }
-
-    // For sorting modes (new/relevant/citations), change sorting within the current deck
-    if (onModeChange) {
-      onModeChange(newMode);
-      return;
-    }
-
-    // Fallback: create new deck if no onModeChange handler
+    // All mode changes create a new deck tab
     if (onCreateNewDeck) {
       onCreateNewDeck(newMode);
+      return;
+    }
+
+    // Fallback: change mode in-place if no onCreateNewDeck handler
+    if (onModeChange) {
+      onModeChange(newMode);
       return;
     }
 
@@ -79,8 +73,8 @@ export default function FeedModeToggle({
       value: "relevant" as FeedMode,
       label: "Relevance",
       icon: Sparkles,
-      description: "Most relevant papers for your query",
-      available: true,
+      description: "Papers related to the current article",
+      available: !!currentPaperId,
       proOnly: false,
     },
     {

@@ -25,6 +25,16 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import Image from "next/image";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface DeckProps {
   initialPapers: DBPaper[];
@@ -32,11 +42,12 @@ interface DeckProps {
   onIndexChange?: (index: number) => void;
   onLowPapers?: () => void;
   isExhausted?: boolean;
+  totalCount?: number;
   onResetDeck?: () => void;
   onDeleteDeck?: () => void;
 }
 
-export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, onLowPapers, isExhausted, onResetDeck, onDeleteDeck }: DeckProps) {
+export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, onLowPapers, isExhausted, totalCount, onResetDeck, onDeleteDeck }: DeckProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [papers, setPapers] = useState(initialPapers);
@@ -65,6 +76,39 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
       onIndexChange(currentIndex);
     }
   }, [currentIndex, onIndexChange]);
+
+  // On-demand enrichment: fetch full metadata when current/nearby papers are missing abstract or authorships
+  const enrichingRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    // Enrich current paper + next 2 (prefetch)
+    const indicesToEnrich = [currentIndex, currentIndex + 1, currentIndex + 2];
+    for (const idx of indicesToEnrich) {
+      const paper = papers[idx];
+      if (!paper) continue;
+
+      const needsAbstract = !paper.abstract || paper.abstract.trim().length < 30;
+      const needsAuthors = !paper.authorships || paper.authorships.length === 0;
+      if (!needsAbstract && !needsAuthors) continue;
+      if (enrichingRef.current.has(paper.id)) continue;
+
+      enrichingRef.current.add(paper.id);
+
+      fetch(`/api/paper/${encodeURIComponent(paper.id)}`)
+        .then(res => res.ok ? res.json() : null)
+        .then(enriched => {
+          if (!enriched) return;
+          setPapers(prev => prev.map(p =>
+            p.id === paper.id ? { ...p, ...enriched } : p
+          ));
+        })
+        .catch(() => {})
+        .finally(() => {
+          // Allow retry after 60s in case it was a transient failure
+          setTimeout(() => enrichingRef.current.delete(paper.id), 60000);
+        });
+    }
+  }, [currentIndex, papers]);
+
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
   const [selectedPaper, setSelectedPaper] = useState<DBPaper | null>(null);
@@ -77,6 +121,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
   const [showSettings, setShowSettings] = useState(false);
   const [scrollLocked, setScrollLocked] = useState(false);
   const [autoLoadPdf, setAutoLoadPdf] = useState(true);
+  const [pendingNewDeckMode, setPendingNewDeckMode] = useState<FeedMode | null>(null);
   const cardRef = useRef<SimpleSwipeCardRef>(null);
 
   // Load autoLoadPdf preference from localStorage
@@ -515,10 +560,30 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     });
   };
 
+  // Helper to extract short OpenAlex ID from full URL (lowercase for API filters)
+  // e.g. "https://openalex.org/W4405425569" → "w4405425569"
+  const toShortId = (id: string) => id.replace('https://openalex.org/', '').toLowerCase();
+
   const handleCreateNewDeck = async (newMode: FeedMode) => {
+    // For paper-relative modes, show confirmation modal first
+    if (newMode === 'related' || newMode === 'references' || newMode === 'relevant') {
+      if (!papers[currentIndex]) {
+        showToast({ message: "No paper selected", type: "error" });
+        return;
+      }
+      setPendingNewDeckMode(newMode);
+      return;
+    }
+
+    // For non-paper-relative modes (new, citations), proceed directly
+    await createNewDeck(newMode);
+  };
+
+  const createNewDeck = async (newMode: FeedMode) => {
     console.log(`[Deck] Creating new deck with mode: ${newMode}`);
 
-    // Get current deck's queries
+    // Get current deck's tab ID and queries
+    const tab = searchParams.get("tab");
     const queriesParam = searchParams.get("queries");
     let queries: string[] = [];
     if (queriesParam) {
@@ -529,14 +594,14 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
       }
     }
 
-    // For related/references modes, use the current paper as the seed
-    if (newMode === 'related' || newMode === 'references') {
+    // For related/references/relevant modes, use the current paper as the seed
+    if (newMode === 'related' || newMode === 'references' || newMode === 'relevant') {
       if (papers[currentIndex]) {
-        const seedPaperId = papers[currentIndex].id;
+        const seedPaperId = toShortId(papers[currentIndex].id);
         // Create query based on the current paper
-        // related_to: finds similar papers
+        // related_to: finds similar papers (used for both 'related' and 'relevant')
         // cited_by: finds papers that this paper references (its citations)
-        const filterType = newMode === 'related' ? 'related_to' : 'cited_by';
+        const filterType = newMode === 'references' ? 'cited_by' : 'related_to';
         queries = [`${filterType}:${seedPaperId}`];
       }
     }
@@ -549,36 +614,64 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
       return;
     }
 
+    // Check if a deck with the same queries + feed_mode already exists
+    try {
+      const decksRes = await fetch("/api/decks");
+      if (decksRes.ok) {
+        const { decks: existingDecks } = await decksRes.json();
+        if (existingDecks && existingDecks.length > 0) {
+          const normalizeQueries = (q: string[]) =>
+            [...q].sort().map(s => s.trim().toLowerCase()).join('|');
+          const targetNorm = normalizeQueries(queries);
+          const match = existingDecks.find(
+            (d: any) =>
+              d.id !== 'new-deck' &&
+              normalizeQueries(d.queries || []) === targetNorm &&
+              (d.feed_mode || 'new') === newMode
+          );
+          if (match) {
+            console.log(`[Deck] Found existing deck with same queries + mode: ${match.name}`);
+            const params = new URLSearchParams();
+            params.set('tab', match.id);
+            params.set('queries', JSON.stringify(match.queries || queries));
+            params.set('mode', newMode);
+            router.push(`/deck?${params.toString()}`);
+            return;
+          }
+        }
+      }
+    } catch {
+      // Continue to create a new deck if lookup fails
+    }
+
     // Generate deck name based on mode and context
     let deckName = "New Deck";
     const currentPaper = papers[currentIndex];
 
-    if (newMode === 'related' || newMode === 'references') {
-      // For related/references, use the seed paper's title (truncated)
+    if (newMode === 'related' || newMode === 'references' || newMode === 'relevant') {
+      // For related/references/relevant, use the seed paper's title (truncated)
       if (currentPaper?.title) {
         const shortTitle = currentPaper.title.length > 30
           ? currentPaper.title.substring(0, 30) + '...'
           : currentPaper.title;
-        const modeLabel = newMode === 'related' ? 'Related to' : 'Refs of';
+        const modeLabel = newMode === 'references' ? 'Refs of' : 'Related to';
         deckName = `${modeLabel} "${shortTitle}"`;
       } else {
-        deckName = newMode === 'related' ? 'Related Papers' : 'References';
+        deckName = newMode === 'references' ? 'References' : 'Related Papers';
       }
-    } else if (newMode === 'relevant') {
-      // For citations mode, check if we have an author filter
-      const authorQuery = queries.find(q => q.startsWith('author:'));
-      if (authorQuery) {
-        deckName = 'Top Cited';
-      } else {
-        deckName = 'Most Cited';
-      }
-    } else {
-      // For new mode
-      const authorQuery = queries.find(q => q.startsWith('author:'));
-      if (authorQuery) {
-        deckName = 'Newest Papers';
-      } else {
-        deckName = 'Recent Papers';
+    } else if (tab) {
+      // For sorting modes (new/relevant/citations), reuse the current deck's name.
+      // The tab icon will change based on feed_mode — no need to rename.
+      try {
+        const deckRes = await fetch(`/api/decks/${tab}`);
+        if (deckRes.ok) {
+          const { deck: currentDeck } = await deckRes.json();
+          if (currentDeck?.name) {
+            deckName = currentDeck.name;
+          }
+        }
+      } catch {
+        // Fall through to default name
       }
     }
 
@@ -589,6 +682,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
         body: JSON.stringify({
           name: deckName,
           queries,
+          feed_mode: newMode,
         }),
       });
 
@@ -610,8 +704,8 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
         params.set('queries', JSON.stringify(queries));
         params.set('mode', newMode);
 
-        // Add seed if needed for related/references
-        if ((newMode === 'related' || newMode === 'references') && papers[currentIndex]) {
+        // Add seed if needed for related/references/relevant
+        if ((newMode === 'related' || newMode === 'references' || newMode === 'relevant') && papers[currentIndex]) {
           params.set('seed', papers[currentIndex].id);
         }
 
@@ -652,7 +746,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
                 currentPaperId={papers[currentIndex]?.id}
               />
               <span className="text-xs font-medium text-muted-foreground tabular-nums whitespace-nowrap">
-                {currentIndex + 1} / {papers.length}
+                {currentIndex + 1} / {totalCount && totalCount > papers.length ? totalCount.toLocaleString() : papers.length}
               </span>
 
               {/* Auto-load PDF Toggle */}
@@ -918,6 +1012,38 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
           onClose={() => setShowDetail(false)}
         />
       )}
+
+      {/* Confirmation modal for creating paper-relative deck */}
+      <AlertDialog open={!!pendingNewDeckMode} onOpenChange={(open) => { if (!open) setPendingNewDeckMode(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Create new deck?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingNewDeckMode === 'references'
+                ? 'This will create a new deck with papers referenced by:'
+                : 'This will create a new deck with papers related to:'}
+              <span className="block mt-2 font-medium text-foreground">
+                {papers[currentIndex]?.title
+                  ? `"${papers[currentIndex].title.length > 80
+                      ? papers[currentIndex].title.substring(0, 80) + '...'
+                      : papers[currentIndex].title}"`
+                  : 'the current paper'}
+              </span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => {
+              if (pendingNewDeckMode) {
+                createNewDeck(pendingNewDeckMode);
+              }
+              setPendingNewDeckMode(null);
+            }}>
+              Create deck
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PDFCacheProvider>
   );
 }

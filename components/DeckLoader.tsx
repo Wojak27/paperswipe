@@ -72,6 +72,12 @@ export default function DeckLoader({
   const [snapshotPage, setSnapshotPage] = useState<number>(1);
   const [snapshotExhausted, setSnapshotExhausted] = useState<boolean>(false);
 
+  // Total available results from OpenAlex (for display)
+  const [totalCount, setTotalCount] = useState<number>(0);
+
+  // Trigger to force the main load effect to re-run (e.g., on sortBy change)
+  const [reloadTrigger, setReloadTrigger] = useState(0);
+
   // Track index per deck using a ref to avoid unnecessary re-renders
   const deckIndicesRef = useRef<Map<string, number>>(new Map());
 
@@ -95,6 +101,9 @@ export default function DeckLoader({
   // Track sortBy to detect changes
   const prevSortByRef = useRef(sortBy);
 
+  // Ref to prevent concurrent fetchNextBatch calls (React state is stale in closures)
+  const isFetchingRef = useRef(false);
+
   // Abort controller to cancel stale fetches
   const fetchAbortRef = useRef<AbortController | null>(null);
 
@@ -113,6 +122,7 @@ export default function DeckLoader({
       if (fetchAbortRef.current) {
         fetchAbortRef.current.abort();
       }
+      isFetchingRef.current = false;
     };
   }, []);
 
@@ -138,6 +148,7 @@ export default function DeckLoader({
       if (fetchAbortRef.current) {
         fetchAbortRef.current.abort();
       }
+      isFetchingRef.current = false;
 
       // Clear cache and force reload
       clearCache(deckId);
@@ -148,7 +159,8 @@ export default function DeckLoader({
       setSnapshotExhausted(false);
       deckIndicesRef.current.set(deckId, 0);
       setIsInitialLoading(true);
-      setLoadedDeckId(null); // Triggers the main loadDeck effect
+      setLoadedDeckId(null);
+      setReloadTrigger((t) => t + 1); // Force main load effect to re-run
 
       // Clear snapshot in DB for saved decks
       if (tab) {
@@ -228,8 +240,11 @@ export default function DeckLoader({
   }, [tab]);
 
   // Fetch papers for a random query
-  const fetchNextBatch = useCallback(async () => {
-    if (isFetchingMore || snapshotExhausted) return;
+  // force=true bypasses the snapshotExhausted guard (used for initial deck loads after state reset)
+  const fetchNextBatch = useCallback(async (force = false) => {
+    // Use ref for concurrency guard — React state is stale in closures
+    if (isFetchingRef.current || (!force && snapshotExhausted)) return;
+    isFetchingRef.current = true;
 
     setIsFetchingMore(true);
 
@@ -299,53 +314,78 @@ export default function DeckLoader({
           }
         }
 
-        // Use start offset based on snapshot page for pagination
-        const startOffset = (snapshotPage - 1) * 10;
+        // Retry loop: if all papers on a page get filtered out (seen/no abstract),
+        // advance to the next page instead of giving up. Max 5 retries to avoid infinite loops.
+        // When force=true, snapshotPage may be stale (React state hasn't updated yet), so start from 1.
+        let currentPage = force ? 1 : snapshotPage;
+        const MAX_PAGE_RETRIES = 5;
 
-        const response = await fetch("/api/search", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            query: randomQuery,
-            maxResults: 10,
-            sortBy,
-            sources,
-            start: startOffset,
-          }),
-        });
+        for (let attempt = 0; attempt < MAX_PAGE_RETRIES; attempt++) {
+          const startOffset = (currentPage - 1) * 10;
 
-        // Check if aborted
-        if (abortController.signal.aborted) return;
+          const response = await fetch("/api/search", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              query: randomQuery,
+              maxResults: 10,
+              sortBy,
+              sources,
+              start: startOffset,
+            }),
+          });
 
-        if (!response.ok) {
-          console.error(`Failed to fetch papers for query "${randomQuery}"`);
-          return;
-        }
+          // Check if aborted
+          if (abortController.signal.aborted) return;
 
-        const data = await response.json();
-        newPapers = data.papers || [];
-
-        console.log(
-          `[DeckSmartLoader] Search returned ${newPapers.length} papers for query "${randomQuery}" (sortBy: ${sortBy}, start: ${startOffset})`,
-        );
-
-        // If no papers returned, mark as exhausted
-        if (newPapers.length === 0) {
-          console.log(`[DeckSmartLoader] No more papers available, marking as exhausted`);
-          setSnapshotExhausted(true);
-          if (tab) {
-            saveSnapshotToDb(
-              papersRef.current.map(p => p.id),
-              snapshotPage,
-              true,
-            );
+          if (!response.ok) {
+            console.error(`Failed to fetch papers for query "${randomQuery}"`);
+            return;
           }
-          return;
+
+          const data = await response.json();
+          newPapers = data.papers || [];
+
+          // Update total available count from OpenAlex
+          if (data.totalCount) {
+            setTotalCount(data.totalCount);
+          }
+
+          const rawCount = data.rawCount || 0;
+
+          console.log(
+            `[DeckSmartLoader] Search returned ${newPapers.length} papers (raw: ${rawCount}) for query "${randomQuery}" (sortBy: ${sortBy}, start: ${startOffset}, total: ${data.totalCount || '?'})`,
+          );
+
+          if (newPapers.length > 0) {
+            // Got usable papers — advance page and break out of retry loop
+            currentPage++;
+            break;
+          }
+
+          if (rawCount === 0) {
+            // OpenAlex itself had no results — truly exhausted
+            console.log(`[DeckSmartLoader] OpenAlex returned 0 raw results, marking as exhausted`);
+            setSnapshotExhausted(true);
+            setSnapshotPage(currentPage);
+            if (tab) {
+              saveSnapshotToDb(
+                papersRef.current.map(p => p.id),
+                currentPage,
+                true,
+              );
+            }
+            isFetchingRef.current = false;
+            setIsFetchingMore(false);
+            return;
+          }
+
+          // OpenAlex had results but all were filtered — try next page
+          console.log(`[DeckSmartLoader] All ${rawCount} papers filtered out, trying next page`);
+          currentPage++;
         }
 
-        // Increment snapshot page for next fetch
-        const nextPage = snapshotPage + 1;
-        setSnapshotPage(nextPage);
+        setSnapshotPage(currentPage);
 
         // Mark this query as used
         setUsedQueries((prev) => new Set(prev).add(randomQuery));
@@ -420,6 +460,7 @@ export default function DeckLoader({
       if (error instanceof Error && error.name === 'AbortError') return;
       console.error(`Error fetching papers:`, error);
     } finally {
+      isFetchingRef.current = false;
       setIsFetchingMore(false);
       setIsInitialLoading(false);
     }
@@ -602,7 +643,7 @@ export default function DeckLoader({
               setSeenPaperIds(new Set());
               deckIndicesRef.current.set(deckId, 0);
               setIsInitialLoading(true);
-              fetchNextBatch();
+              fetchNextBatch(true);
             }
           }
         }
@@ -699,13 +740,13 @@ export default function DeckLoader({
         );
         setSnapshotPage(1);
         setSnapshotExhausted(false);
-        fetchNextBatch();
+        fetchNextBatch(true);
       };
 
       loadDeck();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deckId, _hasHydrated]); // Re-run when deckId changes or hydration completes
+  }, [deckId, _hasHydrated, reloadTrigger]); // Re-run when deckId changes, hydration completes, or sortBy triggers reload
 
   // Get initial index for Deck - memoized to prevent unnecessary re-renders
   const initialIndex = getCurrentIndex();
@@ -809,8 +850,8 @@ export default function DeckLoader({
       }).catch((err) => console.error("[DeckSmartLoader] Error resetting snapshot:", err));
     }
 
-    // Fetch fresh papers
-    fetchNextBatch();
+    // Fetch fresh papers (force=true to bypass stale snapshotExhausted in closure)
+    fetchNextBatch(true);
   }, [deckId, tab, clearCache, fetchNextBatch]);
 
   // Delete deck handler
@@ -871,6 +912,7 @@ export default function DeckLoader({
         onIndexChange={handleIndexChange}
         onLowPapers={handleLowPapers}
         isExhausted={snapshotExhausted}
+        totalCount={totalCount}
         onResetDeck={handleResetDeck}
         onDeleteDeck={tab ? handleDeleteDeck : undefined}
       />
