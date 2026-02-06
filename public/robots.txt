@@ -1,4 +1,11 @@
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /me/settings
+Disallow: /paper/
+Disallow: /author/
+Disallow: /source/
+Disallow: /topic/
 
 Sitemap: https://paperswipe.co/sitemap.xml
