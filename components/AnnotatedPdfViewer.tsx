@@ -168,6 +168,14 @@ export function AnnotatedPdfViewer({
     mode: (resolvedTheme === "dark" ? "dark" : "light") as "light" | "dark",
   }), [resolvedTheme]);
 
+  // Memoize PdfLoader document object to prevent infinite re-fetch loop
+  // Without this, the object is recreated on every render, causing PdfLoader to re-fetch
+  const pdfDocument = useMemo(() => ({
+    url: pdfUrl,
+    standardFontDataUrl: `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/standard_fonts/`,
+    isEvalSupported: false,
+  }), [pdfUrl]);
+
   // State
   const [highlights, setHighlights] = useState<ExtendedHighlight[]>(initialHighlights);
   const [isLoadingAnnotations, setIsLoadingAnnotations] = useState(false);
@@ -258,6 +266,15 @@ export function AnnotatedPdfViewer({
   const pdfDocumentRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastSavedHighlightsRef = useRef<string>("");
+  const isMountedRef = useRef(true);
+
+  // Track component mount state to cancel async operations on unmount
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Load annotations from database on mount
   useEffect(() => {
@@ -747,7 +764,19 @@ export function AnnotatedPdfViewer({
 
     try {
       for (let i = 1; i <= pdfDoc.numPages; i++) {
-        const page = await pdfDoc.getPage(i);
+        // Check if component is still mounted before each page operation
+        if (!isMountedRef.current) return;
+
+        let page;
+        try {
+          page = await pdfDoc.getPage(i);
+        } catch (e: any) {
+          // PDF document was destroyed (transport destroyed)
+          if (e?.message?.includes('destroyed') || !isMountedRef.current) return;
+          throw e;
+        }
+        if (!isMountedRef.current) return;
+
         const viewport = page.getViewport({ scale });
 
         const canvas = document.createElement("canvas");
@@ -757,25 +786,42 @@ export function AnnotatedPdfViewer({
         canvas.width = viewport.width;
         canvas.height = viewport.height;
 
-        await page.render({
-          canvasContext: context,
-          viewport,
-        }).promise;
+        try {
+          await page.render({
+            canvasContext: context,
+            viewport,
+          }).promise;
+        } catch (e: any) {
+          // Rendering was cancelled or transport destroyed
+          if (e?.name === 'RenderingCancelledException' || e?.message?.includes('destroyed') || !isMountedRef.current) return;
+          throw e;
+        }
 
+        if (!isMountedRef.current) return;
         thumbs.push(canvas.toDataURL("image/jpeg", 0.7));
       }
-      setThumbnails(thumbs);
+      if (isMountedRef.current) {
+        setThumbnails(thumbs);
+      }
     } catch (error) {
+      // Ignore errors if component unmounted (transport destroyed)
+      if (!isMountedRef.current) return;
       console.error("Error generating thumbnails:", error);
     } finally {
-      setLoadingThumbnails(false);
+      if (isMountedRef.current) {
+        setLoadingThumbnails(false);
+      }
     }
   }, [loadingThumbnails, thumbnails.length]);
 
   // Extract outline from PDF document
   const extractOutline = useCallback(async (pdfDoc: pdfjsLib.PDFDocumentProxy) => {
     try {
+      if (!isMountedRef.current) return;
+
       const pdfOutline = await pdfDoc.getOutline();
+      if (!isMountedRef.current) return;
+
       if (!pdfOutline) {
         setOutline([]);
         return;
@@ -788,6 +834,8 @@ export function AnnotatedPdfViewer({
         const result: Array<{ title: string; pageNumber: number; level: number }> = [];
 
         for (const item of items) {
+          if (!isMountedRef.current) return result;
+
           let pageNumber = 1;
 
           if (item.dest) {
@@ -795,6 +843,8 @@ export function AnnotatedPdfViewer({
               const dest = typeof item.dest === "string"
                 ? await pdfDoc.getDestination(item.dest)
                 : item.dest;
+
+              if (!isMountedRef.current) return result;
 
               if (dest && dest[0]) {
                 const pageRef = dest[0];
@@ -822,8 +872,12 @@ export function AnnotatedPdfViewer({
       };
 
       const flatOutline = await flattenOutline(pdfOutline);
-      setOutline(flatOutline);
+      if (isMountedRef.current) {
+        setOutline(flatOutline);
+      }
     } catch (error) {
+      // Ignore errors if component unmounted (transport destroyed)
+      if (!isMountedRef.current) return;
       console.error("Error extracting outline:", error);
       setOutline([]);
     }
@@ -841,7 +895,6 @@ export function AnnotatedPdfViewer({
         const cached = localStorage.getItem(cacheKey);
         if (cached) {
           setPdfText(cached);
-          console.log("Loaded PDF text from cache", cacheKey);
           return;
         }
       } catch (e) {
@@ -853,16 +906,38 @@ export function AnnotatedPdfViewer({
       let fullText = "";
       // Limit to first 50 pages (increased from 20)
       const maxPages = Math.min(pdfDoc.numPages, 50);
-      
+
       for (let i = 1; i <= maxPages; i++) {
-        const page = await pdfDoc.getPage(i);
-        const textContent = await page.getTextContent();
+        // Check if component is still mounted before each page operation
+        if (!isMountedRef.current) return;
+
+        let page;
+        try {
+          page = await pdfDoc.getPage(i);
+        } catch (e: any) {
+          // PDF document was destroyed (transport destroyed)
+          if (e?.message?.includes('destroyed') || !isMountedRef.current) return;
+          throw e;
+        }
+        if (!isMountedRef.current) return;
+
+        let textContent;
+        try {
+          textContent = await page.getTextContent();
+        } catch (e: any) {
+          // PDF document was destroyed
+          if (e?.message?.includes('destroyed') || e?.message?.includes('terminated') || !isMountedRef.current) return;
+          throw e;
+        }
+        if (!isMountedRef.current) return;
+
         const pageText = textContent.items
           .map((item: any) => item.str)
           .join(" ");
         fullText += `[Page ${i}]\n${pageText}\n\n`;
       }
-      
+
+      if (!isMountedRef.current) return;
       setPdfText(fullText);
 
       // Save to cache
@@ -874,6 +949,8 @@ export function AnnotatedPdfViewer({
         }
       }
     } catch (error) {
+      // Ignore errors if component unmounted (transport destroyed)
+      if (!isMountedRef.current) return;
       console.error("Error extracting text for chat:", error);
     }
   }, [pdfText, workId]);
@@ -1663,11 +1740,7 @@ export function AnnotatedPdfViewer({
           )}
 
           <PdfLoader
-            document={{
-              url: pdfUrl,
-              standardFontDataUrl: `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/standard_fonts/`,
-              isEvalSupported: false,
-            }}
+            document={pdfDocument}
             beforeLoad={() => <div />}
             onError={(error: Error) => {
               console.error("PDF load error:", error);
