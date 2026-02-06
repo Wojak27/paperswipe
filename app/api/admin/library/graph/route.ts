@@ -3,6 +3,7 @@ import { requireAdmin } from '@/lib/admin';
 import { createServiceClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 interface GraphNode {
   id: string;

@@ -746,7 +746,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
                 currentPaperId={papers[currentIndex]?.id}
               />
               <span className="text-xs font-medium text-muted-foreground tabular-nums whitespace-nowrap">
-                {currentIndex + 1} / {totalCount && totalCount > papers.length ? totalCount.toLocaleString() : papers.length}
+                {currentIndex + 1} / {papers.length}
               </span>
 
               {/* Auto-load PDF Toggle */}
