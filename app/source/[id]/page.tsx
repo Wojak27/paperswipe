@@ -45,17 +45,42 @@ export async function generateMetadata({
   const typeLabel = source.type ? source.type.charAt(0).toUpperCase() + source.type.slice(1) : 'Venue';
   const description = `Browse ${source.worksCount?.toLocaleString()} papers from ${source.displayName}. ${source.citedByCount?.toLocaleString()} total citations.${source.isOa ? ' Open Access.' : ''}`;
 
+  // Build OG image URL
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paperswipe.co';
+  const ogImageUrl = new URL('/api/og/venue', baseUrl);
+  ogImageUrl.searchParams.set('name', source.displayName);
+  ogImageUrl.searchParams.set('type', typeLabel);
+  ogImageUrl.searchParams.set('works', source.worksCount?.toString() || '0');
+  ogImageUrl.searchParams.set('citations', source.citedByCount?.toString() || '0');
+  if (source.isOa) {
+    ogImageUrl.searchParams.set('oa', 'true');
+  }
+
   return {
     title: `${source.displayName} — ${typeLabel}`,
     description,
     alternates: {
-      canonical: `/source/${id}`,
+      canonical: `${baseUrl}/source/${id}`,
     },
     openGraph: {
       title: `${source.displayName} | PaperSwipe`,
       description,
-      url: `https://paperswipe.co/source/${id}`,
+      url: `${baseUrl}/source/${id}`,
       type: 'website',
+      images: [
+        {
+          url: ogImageUrl.toString(),
+          width: 1200,
+          height: 630,
+          alt: `${source.displayName} - ${typeLabel} on PaperSwipe`,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${source.displayName} | PaperSwipe`,
+      description,
+      images: [ogImageUrl.toString()],
     },
   };
 }

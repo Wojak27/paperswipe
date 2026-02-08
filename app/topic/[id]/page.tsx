@@ -46,17 +46,38 @@ export async function generateMetadata({
     ? `${topic.description.slice(0, 140)}${topic.description.length > 140 ? '...' : ''}`
     : `Browse ${topic.worksCount?.toLocaleString()} research papers on ${topic.displayName}. ${topic.citedByCount?.toLocaleString()} total citations.`;
 
+  // Build OG image URL
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paperswipe.co';
+  const ogImageUrl = new URL('/api/og/topic', baseUrl);
+  ogImageUrl.searchParams.set('name', topic.displayName);
+  ogImageUrl.searchParams.set('works', topic.worksCount?.toString() || '0');
+  ogImageUrl.searchParams.set('citations', topic.citedByCount?.toString() || '0');
+
   return {
     title: `${topic.displayName} — Research Topic`,
     description,
     alternates: {
-      canonical: `/topic/${id}`,
+      canonical: `${baseUrl}/topic/${id}`,
     },
     openGraph: {
       title: `${topic.displayName} | PaperSwipe`,
       description,
-      url: `https://paperswipe.co/topic/${id}`,
+      url: `${baseUrl}/topic/${id}`,
       type: 'website',
+      images: [
+        {
+          url: ogImageUrl.toString(),
+          width: 1200,
+          height: 630,
+          alt: `${topic.displayName} - Research Topic on PaperSwipe`,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${topic.displayName} | PaperSwipe`,
+      description,
+      images: [ogImageUrl.toString()],
     },
   };
 }

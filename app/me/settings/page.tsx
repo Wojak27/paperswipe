@@ -74,7 +74,7 @@ export default async function SettingsPage() {
                 {tier === 'lifetime' ? 'Lifetime' : tier}
               </span>
               {tier === 'lifetime' && (
-                <span className="px-2 py-0.5 bg-gradient-to-r from-purple-500/20 to-pink-500/20 text-purple-600 dark:text-purple-400 text-xs rounded-full font-semibold">
+                <span className="px-2 py-0.5 bg-gradient-to-r from-teal-500/20 to-emerald-500/20 text-teal-600 dark:text-teal-400 text-xs rounded-full font-semibold">
                   Forever Yours
                 </span>
               )}

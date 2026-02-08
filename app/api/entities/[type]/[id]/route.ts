@@ -76,7 +76,15 @@ export async function GET(
     if (entityType === 'author') {
       Object.assign(result, {
         lastKnownInstitution: data.last_known_institution?.display_name,
+        lastKnownInstitutionCountry: data.last_known_institution?.country_code,
         orcid: data.orcid,
+        hIndex: data.summary_stats?.h_index,
+        i10Index: data.summary_stats?.i10_index,
+        meanCitedness: data.summary_stats?.['2yr_mean_citedness'],
+        topics: data.topics?.slice(0, 5).map((t: any) => ({
+          id: t.id,
+          displayName: t.display_name,
+        })),
       });
     } else if (entityType === 'institution') {
       Object.assign(result, {

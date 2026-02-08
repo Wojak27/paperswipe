@@ -81,9 +81,9 @@ export function WebApplicationJsonLd() {
     "offers": {
       "@type": "AggregateOffer",
       "lowPrice": "0",
-      "highPrice": "29",
+      "highPrice": "59",
       "priceCurrency": "EUR",
-      "offerCount": "2"
+      "offerCount": "3"
     },
     "featureList": [
       "AI-powered paper recommendations",
@@ -92,7 +92,7 @@ export function WebApplicationJsonLd() {
       "PDF preview and reading",
       "Daily personalized feeds"
     ],
-    "screenshot": "https://paperswipe.co/og-image.png"
+    "screenshot": "https://paperswipe.co/api/og/default"
   };
 
   return (
@@ -121,7 +121,7 @@ export function FAQPageJsonLd() {
         "name": "Is PaperSwipe free to use?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes! PaperSwipe has a free forever tier that includes 10 paper saves per day, 5 bookmarks, and access to New & Relevant discovery modes. You can upgrade to Beta Lifetime for unlimited saves and AI features."
+          "text": "Yes! PaperSwipe has a free forever tier with daily paper saves and access to New & Relevant discovery modes. You can upgrade to Beta Lifetime (€59 one-time) for unlimited saves, AI-powered recommendations, and advanced features."
         }
       },
       {

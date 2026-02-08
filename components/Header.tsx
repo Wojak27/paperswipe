@@ -162,7 +162,7 @@ export default function Header() {
                 <Button
                   asChild
                   size="sm"
-                  className={`bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 dark:from-pink-600 dark:to-rose-600 dark:hover:from-pink-700 dark:hover:to-rose-700 text-white shadow-md hover:shadow-lg transition-all ${
+                  className={`bg-gradient-to-br from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 dark:from-orange-600 dark:to-red-600 dark:hover:from-orange-700 dark:hover:to-red-700 text-white shadow-md hover:shadow-lg transition-all ${
                     pathname === "/deck"
                       ? "ring-2 ring-white ring-offset-2"
                       : ""
@@ -245,7 +245,7 @@ export default function Header() {
                       {subscriptionTier === "free" && (
                         <Link
                           href="/pricing"
-                          className="block mx-2 my-2 px-4 py-2 text-sm text-center rounded bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-medium transition-all"
+                          className="block mx-2 my-2 px-4 py-2 text-sm text-center rounded bg-gradient-to-r from-teal-600 to-emerald-500 hover:from-teal-700 hover:to-emerald-600 text-white font-medium transition-all"
                           onClick={() => setShowUserMenu(false)}
                         >
                           <Crown className="h-4 w-4 inline mr-2" />
@@ -305,22 +305,6 @@ export default function Header() {
                 >
                   About
                 </Link>
-                <Link
-                  href="/privacy"
-                  className={`text-sm hover:underline ${
-                    pathname === "/privacy" ? "underline font-semibold" : ""
-                  }`}
-                >
-                  Privacy
-                </Link>
-                <Link
-                  href="/terms"
-                  className={`text-sm hover:underline ${
-                    pathname === "/terms" ? "underline font-semibold" : ""
-                  }`}
-                >
-                  Terms
-                </Link>
                 <ThemeToggle />
                 <Button
                   variant="default"
@@ -379,7 +363,7 @@ export default function Header() {
                     <Button
                       asChild
                       size="sm"
-                      className="bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 dark:from-pink-600 dark:to-rose-600 dark:hover:from-pink-700 dark:hover:to-rose-700 text-white shadow-md hover:shadow-lg transition-all w-full h-11"
+                      className="bg-gradient-to-br from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 dark:from-orange-600 dark:to-red-600 dark:hover:from-orange-700 dark:hover:to-red-700 text-white shadow-md hover:shadow-lg transition-all w-full h-11"
                       onClick={closeMobileMenu}
                     >
                       <Link href="/deck" className="flex items-center gap-2">
@@ -452,7 +436,7 @@ export default function Header() {
                     {subscriptionTier === "free" && (
                       <Link
                         href="/pricing"
-                        className="flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors text-purple-600 dark:text-purple-400"
+                        className="flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors text-teal-600 dark:text-teal-400"
                         onClick={closeMobileMenu}
                       >
                         <Crown className="h-4 w-4" />

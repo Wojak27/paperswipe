@@ -11,14 +11,32 @@ export default function robots(): MetadataRoute.Robots {
         disallow: [
           '/api/',
           '/admin/',
-          '/me/settings',
+          '/me/',
+        ],
+      },
+      {
+        // Special rule for Googlebot to ensure it indexes our valuable content
+        userAgent: 'Googlebot',
+        allow: [
           '/paper/',
           '/author/',
           '/source/',
           '/topic/',
+          '/reading-list/',
+          '/blog/',
+          '/about',
+          '/pricing',
+          '/faq',
+          '/leaderboard',
+        ],
+        disallow: [
+          '/api/',
+          '/admin/',
+          '/me/',
         ],
       },
     ],
     sitemap: `${baseUrl}/sitemap.xml`,
+    host: baseUrl,
   };
 }

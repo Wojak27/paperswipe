@@ -23,6 +23,7 @@
     "@supabase/ssr": "^0.1.0",
     "@supabase/supabase-js": "^2.39.3",
     "@vercel/analytics": "^1.1.1",
+    "@vercel/og": "^0.8.6",
     "@vercel/speed-insights": "^1.1.0",
     "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.0",

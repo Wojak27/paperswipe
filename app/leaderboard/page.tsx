@@ -326,11 +326,11 @@ export default async function LeaderboardPage({ searchParams }: PageProps) {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         {/* Header */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-100 to-pink-100 dark:from-purple-900/30 dark:to-pink-900/30 rounded-full text-purple-700 dark:text-purple-300 text-sm font-semibold mb-4">
+          <div className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-teal-100 to-emerald-100 dark:from-teal-900/30 dark:to-emerald-900/30 rounded-full text-teal-700 dark:text-teal-300 text-sm font-semibold mb-4">
             <Trophy className="w-4 h-4" />
             Community Favorites
           </div>
-          <h1 className="text-4xl sm:text-5xl font-bold mb-4 bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent">
+          <h1 className="text-4xl sm:text-5xl font-bold mb-4 bg-gradient-to-r from-primary to-teal-600 bg-clip-text text-transparent">
             Paper Leaderboard
           </h1>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
@@ -364,7 +364,7 @@ export default async function LeaderboardPage({ searchParams }: PageProps) {
               </div>
             </div>
             <div className="bg-card border border-border rounded-xl p-4">
-              <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">
+              <div className="text-2xl font-bold text-teal-600 dark:text-teal-400">
                 {formatNumber(stats.totalInteractions)}
               </div>
               <div className="text-sm text-muted-foreground">
@@ -396,7 +396,7 @@ export default async function LeaderboardPage({ searchParams }: PageProps) {
         ) : null}
 
         {/* CTA */}
-        <div className="mt-12 text-center bg-gradient-to-br from-purple-50 to-blue-50 dark:from-purple-900/20 dark:to-blue-900/20 rounded-2xl p-8 border border-purple-200 dark:border-purple-800">
+        <div className="mt-12 text-center bg-gradient-to-br from-teal-50 to-emerald-50 dark:from-teal-900/20 dark:to-emerald-900/20 rounded-2xl p-8 border border-teal-200 dark:border-teal-800">
           <h2 className="text-2xl font-bold mb-3">Want to discover more papers?</h2>
           <p className="text-muted-foreground mb-6 max-w-xl mx-auto">
             Start swiping through papers and find your next research breakthrough
@@ -404,7 +404,7 @@ export default async function LeaderboardPage({ searchParams }: PageProps) {
           <Link href="/deck">
             <Button
               size="lg"
-              className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
+              className="bg-gradient-to-r from-teal-600 to-emerald-500 hover:from-teal-700 hover:to-emerald-600"
             >
               Start Swiping
               <ArrowUpRight className="ml-2 h-5 w-5" />

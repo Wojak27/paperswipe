@@ -31,7 +31,7 @@ export default function PaywallCard() {
   return (
     <div className="max-w-lg mx-auto bg-card border border-border rounded-2xl shadow-xl p-6 sm:p-8 space-y-6">
       <div className="text-center space-y-2">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br from-indigo-500 via-fuchsia-500 to-rose-500 mb-2">
+        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br from-teal-500 via-emerald-500 to-cyan-500 mb-2">
           <Zap className="h-8 w-8 text-white" />
         </div>
         <h2 className="text-2xl sm:text-3xl font-bold">You've hit your daily limit</h2>
@@ -61,7 +61,7 @@ export default function PaywallCard() {
       </div>
 
       <div className="space-y-2 pt-2">
-        <Button asChild size="lg" className="w-full bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-rose-500 hover:from-indigo-600 hover:via-fuchsia-600 hover:to-rose-600">
+        <Button asChild size="lg" className="w-full bg-gradient-to-r from-teal-500 via-emerald-500 to-cyan-500 hover:from-teal-600 hover:via-emerald-600 hover:to-cyan-600">
           <Link href="/pro">
             Upgrade to Pro
           </Link>

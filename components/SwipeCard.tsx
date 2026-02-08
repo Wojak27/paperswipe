@@ -870,9 +870,9 @@ export default function SwipeCard({
                       {currentPage > 1 && (
                         <button
                           onClick={handlePrevPage}
-                          className="absolute left-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-7 h-7 rounded-full bg-white/90 dark:bg-black/70 hover:bg-white dark:hover:bg-black/90 backdrop-blur-sm transition-all shadow-lg"
+                          className="absolute left-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-10 h-10 rounded-full bg-white/90 dark:bg-black/70 hover:bg-white dark:hover:bg-black/90 backdrop-blur-sm transition-all shadow-lg"
                         >
-                          <ChevronLeft className="h-4 w-4 text-gray-900 dark:text-gray-100" />
+                          <ChevronLeft className="h-5 w-5 text-gray-900 dark:text-gray-100" />
                         </button>
                       )}
 
@@ -880,9 +880,9 @@ export default function SwipeCard({
                       {currentPage < totalPages && (
                         <button
                           onClick={handleNextPage}
-                          className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-7 h-7 rounded-full bg-white/90 dark:bg-black/70 hover:bg-white dark:hover:bg-black/90 backdrop-blur-sm transition-all shadow-lg"
+                          className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-10 h-10 rounded-full bg-white/90 dark:bg-black/70 hover:bg-white dark:hover:bg-black/90 backdrop-blur-sm transition-all shadow-lg"
                         >
-                          <ChevronRight className="h-4 w-4 text-gray-900 dark:text-gray-100" />
+                          <ChevronRight className="h-5 w-5 text-gray-900 dark:text-gray-100" />
                         </button>
                       )}
 

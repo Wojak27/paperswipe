@@ -9,19 +9,25 @@ import AuthProvider from "@/components/AuthProvider";
 import CookieConsent from "@/components/CookieConsent";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { BreadcrumbJsonLd, OrganizationJsonLd, WebApplicationJsonLd, FAQPageJsonLd } from "@/components/JsonLd";
+import {
+  BreadcrumbJsonLd,
+  OrganizationJsonLd,
+  WebApplicationJsonLd,
+  FAQPageJsonLd,
+} from "@/components/JsonLd";
 import MicrosoftClarity from "@/components/MicrosoftClarity";
 import { ThemeProvider } from "@/components/ThemeProvider";
 
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://paperswipe.co'),
+  metadataBase: new URL("https://paperswipe.co"),
   title: {
     default: "PaperSwipe - AI-Powered Research Paper Discovery",
     template: "%s | PaperSwipe",
   },
-  description: "Discover research papers by swiping — like Tinder for academic papers. AI-powered recommendations from arXiv, bioRxiv & medRxiv. Save, annotate PDFs, and organize into projects. Free to use.",
+  description:
+    "Discover research papers by swiping — like Tinder for academic papers. AI-powered recommendations from arXiv, bioRxiv & medRxiv. Save, annotate PDFs, and organize into projects. Free to use.",
   keywords: [
     "research papers",
     "academic papers",
@@ -54,13 +60,11 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
   icons: {
     icon: [
-      { url: '/favicon.ico', sizes: 'any' },
-      { url: '/icon-192.png', type: 'image/png', sizes: '192x192' },
-      { url: '/icon-512.png', type: 'image/png', sizes: '512x512' },
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
     ],
-    apple: [
-      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
   },
   alternates: {
     canonical: "/",
@@ -71,21 +75,23 @@ export const metadata: Metadata = {
     url: "https://paperswipe.co",
     siteName: "PaperSwipe",
     title: "PaperSwipe - AI-Powered Research Paper Discovery",
-    description: "Discover research papers by swiping — like Tinder for academic papers. AI recommendations from arXiv, bioRxiv & medRxiv. Free to use.",
+    description:
+      "Discover research papers by swiping — like Tinder for academic papers. AI recommendations from arXiv, bioRxiv & medRxiv. Free to use.",
     images: [
       {
-        url: "/og-image.png",
+        url: "/api/og/default",
         width: 1200,
         height: 630,
-        alt: "PaperSwipe - Swipe to discover research papers with AI-powered recommendations",
+        alt: "PaperSwipe - Discover Research Papers with AI",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
     title: "PaperSwipe - AI-Powered Research Paper Discovery",
-    description: "Discover research papers by swiping — like Tinder for academic papers. AI recommendations from arXiv, bioRxiv & medRxiv. Free to use.",
-    images: ["/og-image.png"],
+    description:
+      "Discover research papers by swiping — like Tinder for academic papers. AI recommendations from arXiv, bioRxiv & medRxiv. Free to use.",
+    images: ["/api/og/default"],
   },
   robots: {
     index: true,
@@ -93,24 +99,26 @@ export const metadata: Metadata = {
     googleBot: {
       index: true,
       follow: true,
-      'max-video-preview': -1,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
     },
   },
   verification: {
-    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || 'google-site-verification-code-here',
+    google:
+      process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ||
+      "google-site-verification-code-here",
     // yandex: 'yandex-verification-code',
     // other: 'other-verification-code',
   },
 };
 
 export const viewport: Viewport = {
-  width: 'device-width',
+  width: "device-width",
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: '#3b82f6',
+  themeColor: "#0D9488",
 };
 
 export default function RootLayout({
@@ -121,6 +129,13 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Preconnect to external APIs for faster loading */}
+        <link rel="preconnect" href="https://api.openalex.org" />
+        <link rel="dns-prefetch" href="https://api.openalex.org" />
+        <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+        <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
+
+        {/* Structured Data */}
         <BreadcrumbJsonLd />
         <OrganizationJsonLd />
         <WebApplicationJsonLd />
@@ -128,17 +143,20 @@ export default function RootLayout({
       </head>
       <body className={inter.className}>
         <ThemeProvider>
-        <AuthProvider>
-          <ToastProvider>
-            <Header />
-            <AlphaBanner />
-            <main className="pt-14 min-h-screen" style={{ paddingTop: 'var(--header-offset, 3.5rem)' }}>
-              {children}
-            </main>
-            <Footer />
-            <CookieConsent />
-          </ToastProvider>
-        </AuthProvider>
+          <AuthProvider>
+            <ToastProvider>
+              <Header />
+              <AlphaBanner />
+              <main
+                className="pt-14 min-h-screen"
+                style={{ paddingTop: "var(--header-offset, 3.5rem)" }}
+              >
+                {children}
+              </main>
+              <Footer />
+              <CookieConsent />
+            </ToastProvider>
+          </AuthProvider>
         </ThemeProvider>
         <Analytics />
         <SpeedInsights />

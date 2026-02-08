@@ -256,7 +256,7 @@ const SmartSearchInput = forwardRef<SmartSearchInputHandle, SmartSearchInputProp
           case 'topic': return 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300 border-purple-200 dark:border-purple-800';
           case 'source': return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
           case 'institution': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border-amber-200 dark:border-amber-800';
-          case 'work': return 'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300 border-pink-200 dark:border-pink-800';
+          case 'work': return 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300 border-orange-200 dark:border-orange-800';
           default: return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300 border-gray-200 dark:border-gray-700';
       }
   };
@@ -268,7 +268,7 @@ const SmartSearchInput = forwardRef<SmartSearchInputHandle, SmartSearchInputProp
           case 'topic': return 'bg-purple-100 text-purple-600 dark:bg-purple-900/50 dark:text-purple-400';
           case 'source': return 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/50 dark:text-emerald-400';
           case 'institution': return 'bg-amber-100 text-amber-600 dark:bg-amber-900/50 dark:text-amber-400';
-          case 'work': return 'bg-pink-100 text-pink-600 dark:bg-pink-900/50 dark:text-pink-400';
+          case 'work': return 'bg-orange-100 text-orange-600 dark:bg-orange-900/50 dark:text-orange-400';
           default: return 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400';
       }
   };

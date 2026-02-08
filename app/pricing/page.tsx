@@ -10,10 +10,10 @@ export default function PricingPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
         {/* Header */}
         <div className="text-center mb-16">
-          <div className="inline-block px-4 py-2 bg-gradient-to-r from-purple-100 to-pink-100 dark:from-purple-900/30 dark:to-pink-900/30 rounded-full text-purple-700 dark:text-purple-300 text-sm font-semibold mb-4">
+          <div className="inline-block px-4 py-2 bg-gradient-to-r from-teal-100 to-emerald-100 dark:from-teal-900/30 dark:to-emerald-900/30 rounded-full text-teal-700 dark:text-teal-300 text-sm font-semibold mb-4">
             🎉 Beta One-Time Offer
           </div>
-          <h1 className="text-4xl sm:text-5xl font-bold mb-4 bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent">
+          <h1 className="text-4xl sm:text-5xl font-bold mb-4 bg-gradient-to-r from-teal-500 to-emerald-500 bg-clip-text text-transparent">
             Choose Your Plan
           </h1>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
@@ -27,7 +27,7 @@ export default function PricingPage() {
           <div className="bg-card border border-border rounded-2xl p-8 flex flex-col shadow-lg hover:shadow-xl transition-shadow">
             <div className="mb-6">
               <div className="flex items-center gap-2 mb-2">
-                <Zap className="h-5 w-5 text-blue-500" />
+                <Zap className="h-5 w-5 text-teal-600" />
                 <h2 className="text-2xl font-bold">Free</h2>
               </div>
               <div className="flex items-baseline gap-1 mb-2">
@@ -41,27 +41,27 @@ export default function PricingPage() {
 
             <ul className="space-y-3 mb-8 flex-grow">
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">10 hot saves per day</span>
               </li>
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">5 bookmarks per day</span>
               </li>
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">2 projects</span>
               </li>
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">20 papers per project</span>
               </li>
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">New & Relevant feed modes</span>
               </li>
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">Basic paper organization</span>
               </li>
             </ul>
@@ -75,8 +75,8 @@ export default function PricingPage() {
           </div>
 
           {/* Beta Lifetime License */}
-          <div className="bg-card border-2 border-primary rounded-2xl p-8 flex flex-col shadow-xl relative">
-            <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-purple-600 to-pink-600 text-white px-4 py-1 rounded-full text-sm font-semibold">
+          <div className="bg-card border-2 border-teal-400 dark:border-teal-500 rounded-2xl p-8 flex flex-col shadow-xl relative">
+            <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-teal-600 to-emerald-500 text-white px-4 py-1 rounded-full text-sm font-semibold">
               🚀 Beta Special
             </div>
 
@@ -101,37 +101,37 @@ export default function PricingPage() {
 
             <ul className="space-y-3 mb-8 flex-grow">
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm font-semibold">Everything in Free, plus:</span>
               </li>
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">Unlimited saves and bookmarks</span>
               </li>
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">Unlimited projects</span>
               </li>
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">Unlimited papers per project</span>
               </li>
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">PDF paper upload</span>
               </li>
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">Zotero imports/exports</span>
               </li>
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">Graph view</span>
               </li>
             </ul>
 
             <Link href="/pro" className="w-full">
-              <Button className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700">
+              <Button className="w-full bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600">
                 Grab Lifetime Access
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
@@ -140,13 +140,13 @@ export default function PricingPage() {
 
           {/* Pro Tier */}
           <div className="bg-card border border-border rounded-2xl p-8 flex flex-col shadow-lg hover:shadow-xl transition-shadow relative opacity-90">
-            <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white px-4 py-1 rounded-full text-sm font-semibold">
+            <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-teal-600 to-teal-700 text-white px-4 py-1 rounded-full text-sm font-semibold">
               Coming Soon
             </div>
 
             <div className="mb-6">
               <div className="flex items-center gap-2 mb-2">
-                <Rocket className="h-5 w-5 text-purple-600" />
+                <Rocket className="h-5 w-5 text-teal-600" />
                 <h2 className="text-2xl font-bold">Pro</h2>
               </div>
               <div className="flex items-baseline gap-1 mb-2">
@@ -159,33 +159,33 @@ export default function PricingPage() {
 
             <ul className="space-y-3 mb-8 flex-grow">
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm font-semibold">Everything in Plus, plus:</span>
               </li>
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-purple-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">
                   <strong>AI Agent:</strong> Ask questions and get explanations about papers
                 </span>
               </li>
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-purple-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">
                   <strong>Advanced Search:</strong> Complex queries across all your papers
                 </span>
               </li>
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-purple-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">
                   <strong>Graph View:</strong> Visualize connections between papers
                 </span>
               </li>
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-purple-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">10GB+ storage</span>
               </li>
               <li className="flex items-start gap-3">
-                <Check className="w-5 h-5 text-purple-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">Custom integrations</span>
               </li>
             </ul>
@@ -248,7 +248,7 @@ export default function PricingPage() {
               </Button>
             </Link>
             <Link href="/pro">
-              <Button size="lg" className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700">
+              <Button size="lg" className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600">
                 Get Lifetime Access - €59
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Button>

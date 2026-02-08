@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   Flame,
   CheckCircle,
@@ -19,8 +19,27 @@ import {
 export default function LandingPage() {
   const [activeSlide, setActiveSlide] = useState(0);
   const [showcaseTab, setShowcaseTab] = useState(0);
-  const slideTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const touchStartX = useRef<number | null>(null);
+
+  // Scroll-reveal: observe elements and add 'revealed' class when they enter viewport
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("revealed");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.1, rootMargin: "0px 0px -40px 0px" }
+    );
+
+    const elements = document.querySelectorAll(".scroll-reveal, .scroll-reveal-left, .scroll-reveal-right");
+    elements.forEach((el) => observer.observe(el));
+
+    return () => observer.disconnect();
+  }, []);
 
   const SLIDES = [
     {
@@ -53,57 +72,41 @@ export default function LandingPage() {
     },
   ];
 
-  const startTimer = useCallback(() => {
-    if (slideTimerRef.current) clearInterval(slideTimerRef.current);
-    slideTimerRef.current = setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % SLIDES.length);
-    }, 4000);
-  }, [SLIDES.length]);
-
-  useEffect(() => {
-    startTimer();
-    return () => {
-      if (slideTimerRef.current) clearInterval(slideTimerRef.current);
-    };
-  }, [startTimer]);
-
   const goToSlide = (index: number) => {
     setActiveSlide(index);
-    startTimer();
   };
 
   const prevSlide = () => {
     setActiveSlide((prev) => (prev - 1 + SLIDES.length) % SLIDES.length);
-    startTimer();
   };
 
   const nextSlide = () => {
     setActiveSlide((prev) => (prev + 1) % SLIDES.length);
-    startTimer();
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-[#0a0a0a] dark:to-[#0a0a0a] text-foreground">
+    <div className="min-h-screen bg-gradient-to-b from-background to-muted/30 text-foreground">
       {/* ── Section 1: Hero & Bento Grid ── */}
-      <section className="relative overflow-hidden pt-10 pb-16">
+      <section className="relative overflow-hidden pt-6 sm:pt-10 pb-12 sm:pb-16">
         {/* Background glow blobs */}
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 h-[600px] w-[800px] rounded-full bg-violet-600/10 blur-[120px]" />
-          <div className="absolute bottom-0 right-0 h-96 w-96 rounded-full bg-fuchsia-600/10 blur-[100px]" />
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 h-[600px] w-[800px] rounded-full bg-teal-600/8 blur-[120px]" />
+          <div className="absolute bottom-0 right-0 h-96 w-96 rounded-full bg-emerald-600/6 blur-[100px]" />
         </div>
 
         <div className="mx-auto max-w-6xl px-4">
           {/* Headline */}
-          <div className="text-center mb-16">
-            <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight leading-tight mb-6">
-              The only tool you{" "}
-              <span className="bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">
-                need for research.
+          <div className="text-center mb-8 sm:mb-16">
+            <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight leading-tight mb-4 sm:mb-6">
+              Stop wasting hours finding papers.{" "}
+              <span className="bg-gradient-to-r from-teal-500 to-emerald-500 bg-clip-text text-transparent">
+                Start reading the right ones.
               </span>
             </h1>
-            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Discover, save, annotate, and organize papers — all in one place.
-              Replace your messy stack of tools with PaperSwipe.
+            <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto">
+              474M+ papers from arXiv, bioRxiv &amp; medRxiv. AI learns what you
+              like. Swipe right to save, left to skip. No sign-up required to
+              browse.
             </p>
           </div>
 
@@ -111,7 +114,7 @@ export default function LandingPage() {
           <div className="max-w-5xl mx-auto">
             {/* Image area */}
             <div
-              className="relative h-[240px] sm:h-[480px] overflow-hidden group"
+              className="relative h-[280px] sm:h-[480px] overflow-hidden group"
               onTouchStart={(e) => {
                 touchStartX.current = e.touches[0].clientX;
               }}
@@ -178,7 +181,7 @@ export default function LandingPage() {
                     onClick={() => goToSlide(i)}
                     className={`h-2 rounded-full transition-all duration-300 ${
                       i === activeSlide
-                        ? "w-6 bg-violet-500"
+                        ? "w-6 bg-teal-500"
                         : "w-2 bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500"
                     }`}
                     aria-label={`Go to slide ${i + 1}`}
@@ -189,13 +192,13 @@ export default function LandingPage() {
           </div>
 
           {/* CTA buttons */}
-          <div className="mt-12 flex flex-col sm:flex-row items-center justify-center gap-4">
+          <div className="mt-8 sm:mt-12 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
             <Link
               href="/deck"
-              className="group inline-flex items-center gap-2 px-8 py-3.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-semibold shadow-lg shadow-pink-500/25 hover:shadow-xl hover:shadow-pink-500/30 hover:scale-105 transition-all"
+              className="group inline-flex items-center gap-2 px-6 sm:px-8 py-3 sm:py-3.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold shadow-lg shadow-orange-500/20 hover:shadow-xl hover:shadow-orange-500/25 active:scale-95 sm:hover:scale-105 transition-all w-full sm:w-auto justify-center"
             >
               <Flame className="h-5 w-5" />
-              Try it — start swiping
+              Start swiping — it&apos;s free
               <ChevronRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
             </Link>
             <button
@@ -206,11 +209,20 @@ export default function LandingPage() {
                   block: "center",
                 });
               }}
-              className="group inline-flex items-center gap-2 px-8 py-3.5 border border-gray-300 dark:border-gray-700 rounded-xl text-gray-600 dark:text-gray-300 font-semibold hover:border-violet-500/50 hover:text-violet-600 dark:hover:text-white hover:shadow-lg transition-all"
+              className="group inline-flex items-center gap-2 px-6 sm:px-8 py-3 sm:py-3.5 border border-gray-300 dark:border-gray-700 rounded-xl text-gray-600 dark:text-gray-300 font-semibold hover:border-teal-500/50 hover:text-teal-600 dark:hover:text-white hover:shadow-lg transition-all w-full sm:w-auto justify-center"
             >
               See how it works
               <ChevronDown className="h-5 w-5 group-hover:translate-y-1 transition-transform animate-bounce" />
             </button>
+          </div>
+
+          {/* Stats bar */}
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 mt-8 text-sm text-muted-foreground">
+            <span>474M+ papers</span>
+            <span className="hidden sm:inline">&middot;</span>
+            <span>arXiv &middot; bioRxiv &middot; medRxiv</span>
+            <span className="hidden sm:inline">&middot;</span>
+            <span>Free forever</span>
           </div>
         </div>
       </section>
@@ -218,9 +230,9 @@ export default function LandingPage() {
       {/* ── Feature Showcase ── */}
       <section
         id="demo-section"
-        className="relative py-16 bg-gray-50 dark:bg-[#0d1117]"
+        className="relative py-16 bg-gray-50 dark:bg-[#141210]"
       >
-        <div className="mx-auto max-w-5xl px-4">
+        <div className="mx-auto max-w-5xl px-4 scroll-reveal">
           <div className="text-center mb-8">
             <h2 className="text-3xl sm:text-4xl font-bold mb-4">
               See it in action
@@ -251,7 +263,7 @@ export default function LandingPage() {
           </div>
 
           {/* Image container */}
-          <div className="relative w-full rounded-lg overflow-hidden bg-white dark:bg-[#111827] border border-gray-200 dark:border-gray-700 shadow-xl">
+          <div className="relative w-full rounded-lg overflow-hidden bg-white dark:bg-[#1c1917] border border-gray-200 dark:border-gray-700 shadow-xl">
             {/* Mobile: natural height, Desktop: fixed height */}
             <div className="relative sm:h-[540px] md:h-[640px]">
               {["/step1.png", "/step2.png", "/step3.png"].map((src, i) => (
@@ -284,11 +296,11 @@ export default function LandingPage() {
       </section>
 
       {/* ── Section 2: Replace Your Stack ── */}
-      <section className="py-20 bg-white dark:bg-[#0a0a0a]">
-        <div className="mx-auto max-w-5xl px-4">
+      <section className="py-20 bg-white dark:bg-[#0c0a09]">
+        <div className="mx-auto max-w-5xl px-4 scroll-reveal">
           <h2 className="text-3xl sm:text-4xl font-bold text-center mt-24 mb-16">
             Replace your entire messy{" "}
-            <span className="bg-gradient-to-r from-violet-400 to-fuchsia-400 dark:from-violet-200 dark:to-fuchsia-200 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-teal-500 to-emerald-500 dark:from-teal-300 dark:to-emerald-300 bg-clip-text text-transparent">
               research stack.
             </span>
           </h2>
@@ -364,9 +376,9 @@ export default function LandingPage() {
                 ].map((feature) => (
                   <div
                     key={feature}
-                    className="flex items-center gap-3 px-4 py-3 rounded-xl bg-green-500/5 border border-green-500/20"
+                    className="flex items-center gap-3 px-4 py-3 rounded-xl bg-teal-600/5 border border-teal-600/20"
                   >
-                    <CheckCircle className="w-5 h-5 text-green-400 flex-shrink-0" />
+                    <CheckCircle className="w-5 h-5 text-teal-600 dark:text-teal-400 flex-shrink-0" />
                     <span className="text-gray-700 dark:text-gray-200 font-medium">
                       {feature}
                     </span>
@@ -379,8 +391,8 @@ export default function LandingPage() {
       </section>
 
       {/* ── Section 3: How It Works ── */}
-      <section className="py-20 bg-gray-50 dark:bg-[#0d1117]">
-        <div className="mx-auto max-w-5xl px-4">
+      <section className="py-20 bg-gray-50 dark:bg-[#141210]">
+        <div className="mx-auto max-w-5xl px-4 scroll-reveal">
           <h2 className="text-3xl sm:text-4xl font-bold text-center mb-4">
             How It Works
           </h2>
@@ -392,12 +404,12 @@ export default function LandingPage() {
           {/* Timeline */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative">
             {/* Connector lines (desktop only) */}
-            <div className="hidden md:block absolute top-[120px] left-[33%] right-[33%] h-px bg-gradient-to-r from-violet-500/30 via-fuchsia-500/30 to-violet-500/30 z-0" />
+            <div className="hidden md:block absolute top-[120px] left-[33%] right-[33%] h-px bg-gradient-to-r from-teal-500/30 via-emerald-500/30 to-teal-500/30 z-0" />
 
             {/* Step 1 */}
             <div className="glow-card p-6 relative z-10">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-violet-400">
+                <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-teal-400">
                   1
                 </div>
                 <h3 className="text-lg font-semibold">Explore Papers</h3>
@@ -418,7 +430,7 @@ export default function LandingPage() {
             {/* Step 2 */}
             <div className="glow-card p-6 relative z-10">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-fuchsia-400">
+                <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-emerald-400">
                   2
                 </div>
                 <h3 className="text-lg font-semibold">Review in Hot</h3>
@@ -438,7 +450,7 @@ export default function LandingPage() {
             {/* Step 3 */}
             <div className="glow-card p-6 relative z-10">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-violet-400">
+                <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-teal-400">
                   3
                 </div>
                 <h3 className="text-lg font-semibold">Deep Dive</h3>
@@ -459,8 +471,8 @@ export default function LandingPage() {
       </section>
 
       {/* ── Section 4: Pricing ── */}
-      <section id="pricing" className="py-20 bg-white dark:bg-[#0a0a0a]">
-        <div className="mx-auto max-w-4xl px-4">
+      <section id="pricing" className="py-20 bg-white dark:bg-[#0c0a09]">
+        <div className="mx-auto max-w-4xl px-4 scroll-reveal">
           <h2 className="text-3xl sm:text-4xl font-bold text-center mb-4">
             Simple, transparent pricing
           </h2>
@@ -515,7 +527,7 @@ export default function LandingPage() {
             {/* Beta Card (Hero) */}
             <div className="glow-card-intense p-8 flex flex-col relative overflow-hidden">
               {/* Badge */}
-              <div className="absolute top-4 right-4 px-3 py-1 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 text-xs font-bold text-white">
+              <div className="absolute top-4 right-4 px-3 py-1 rounded-full bg-gradient-to-r from-teal-600 to-emerald-500 text-xs font-bold text-white">
                 Limited Time Beta Offer
               </div>
 
@@ -524,7 +536,7 @@ export default function LandingPage() {
                 Everything, forever
               </p>
               <div className="mb-6">
-                <span className="text-4xl font-bold bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">
+                <span className="text-4xl font-bold bg-gradient-to-r from-teal-400 to-emerald-400 bg-clip-text text-transparent">
                   &euro;59
                 </span>
                 <span className="text-base font-normal text-gray-500 ml-2">
@@ -544,14 +556,14 @@ export default function LandingPage() {
                     key={feature}
                     className="flex items-center gap-3 text-sm text-gray-700 dark:text-gray-200"
                   >
-                    <CheckCircle className="w-4 h-4 text-violet-400 flex-shrink-0" />
+                    <CheckCircle className="w-4 h-4 text-teal-400 flex-shrink-0" />
                     {feature}
                   </li>
                 ))}
               </ul>
               <Link
                 href="/pricing"
-                className="block w-full text-center py-3 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-semibold shadow-lg shadow-pink-500/25 hover:shadow-xl hover:scale-[1.02] transition-all"
+                className="block w-full text-center py-3 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold shadow-lg shadow-orange-500/20 hover:shadow-xl hover:scale-[1.02] transition-all"
               >
                 Get Beta Access — &euro;59
               </Link>
@@ -564,8 +576,8 @@ export default function LandingPage() {
       </section>
 
       {/* ── Footer & Trust ── */}
-      <section className="relative py-20 bg-gray-50 dark:bg-[#0a0a0a] dot-grid-pattern">
-        <div className="mx-auto max-w-5xl px-4">
+      <section className="relative py-20 bg-gray-50 dark:bg-[#0c0a09] dot-grid-pattern">
+        <div className="mx-auto max-w-5xl px-4 scroll-reveal">
           {/* Final CTA */}
           <div className="text-center mb-16">
             <h2 className="text-3xl sm:text-4xl font-bold mb-4">
@@ -576,13 +588,13 @@ export default function LandingPage() {
               the latest research.
             </p>
             <Link
-              href="/pricing"
-              className="inline-flex items-center gap-2 px-10 py-4 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-semibold text-lg shadow-lg shadow-pink-500/25 hover:shadow-xl hover:shadow-pink-500/30 hover:scale-105 transition-all"
+              href="/deck"
+              className="inline-flex items-center gap-2 px-10 py-4 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold text-lg shadow-lg shadow-orange-500/20 hover:shadow-xl hover:shadow-orange-500/25 hover:scale-105 transition-all"
             >
-              Get Beta Access — &euro;59
+              Start swiping — it&apos;s free
             </Link>
             <p className="mt-4 text-sm text-muted-foreground">
-              No credit card required for free tier
+              No credit card required &middot; Upgrade anytime
             </p>
           </div>
 

@@ -1,12 +1,15 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { BookOpen, Quote, Library, Unlock, Lock, X, Heart, FolderPlus, Globe, Calendar, ChevronDown, FileText, ExternalLink } from 'lucide-react';
+import { BookOpen, Quote, Library, Unlock, Lock, X, Heart, FolderPlus, Globe, Calendar, ChevronDown, FileText, ExternalLink, Layers, Loader2, ArrowRight } from 'lucide-react';
+import Pagination from '@/components/Pagination';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import BookmarkDialog from '@/components/BookmarkDialog';
+import DeckLimitModal from '@/components/DeckLimitModal';
+import { useAuthStore } from '@/lib/store';
 
 interface Source {
   id: string;
@@ -42,6 +45,7 @@ interface Work {
     id: string;
     name: string;
     orcid?: string;
+    institution?: string | null;
   }>;
   primaryTopic: {
     id: string;
@@ -65,7 +69,9 @@ export interface SourcePageInitialData {
 export type { Source, Work };
 
 export default function SourcePageClient({ initialData, sourceId }: { initialData: SourcePageInitialData; sourceId: string }) {
+  const router = useRouter();
   const { showToast } = useToast();
+  const { isAuthenticated } = useAuthStore();
 
   const [source] = useState<Source | null>(initialData.source);
   const [works, setWorks] = useState<Work[]>(initialData.works);
@@ -79,8 +85,11 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
   const [selectedPaper, setSelectedPaper] = useState<Work | null>(null);
+  const [showDeckLimitModal, setShowDeckLimitModal] = useState(false);
+  const [isCreatingDeck, setIsCreatingDeck] = useState(false);
 
   const shortId = sourceId?.replace('https://openalex.org/', '') || '';
+  const browseUrl = `/deck?queries=${encodeURIComponent(JSON.stringify([`source:${shortId}`]))}&mode=new`;
 
   const handleAddToHot = async (work: Work) => {
     try {
@@ -153,6 +162,39 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
     } catch (error) {
       console.error('Error adding paper to project:', error);
       showToast({ message: 'Failed to add to project', type: 'error' });
+    }
+  };
+
+  const handleCreateDeck = async () => {
+    if (!source) return;
+    setIsCreatingDeck(true);
+    try {
+      const response = await fetch('/api/decks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: source.displayName,
+          queries: [`source:${shortId}`],
+          position: 0,
+        }),
+      });
+
+      if (response.status === 403) {
+        setShowDeckLimitModal(true);
+        return;
+      }
+
+      if (response.ok) {
+        const { deck } = await response.json();
+        router.push(`/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([`source:${shortId}`]))}&mode=new`);
+      } else {
+        showToast({ message: 'Failed to create deck', type: 'error' });
+      }
+    } catch (error) {
+      console.error('Error creating deck:', error);
+      showToast({ message: 'Failed to create deck', type: 'error' });
+    } finally {
+      setIsCreatingDeck(false);
     }
   };
 
@@ -264,7 +306,7 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-900 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-b from-background to-muted/30 flex items-center justify-center">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
       </div>
     );
@@ -272,7 +314,7 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
 
   if (!source) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-900 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-b from-background to-muted/30 flex items-center justify-center">
         <div className="text-center">
           <h1 className="text-2xl font-bold mb-2">Source Not Found</h1>
           <p className="text-muted-foreground mb-4">The requested venue or journal could not be found.</p>
@@ -288,17 +330,17 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
   const sourceTypeLabel = source.type ? source.type.charAt(0).toUpperCase() + source.type.slice(1) : 'Venue';
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-900">
+    <div className="min-h-screen bg-gradient-to-b from-background to-muted/30">
       <div className="container mx-auto px-4 py-8 max-w-5xl">
         {/* Source header */}
-        <div className="bg-card border border-border rounded-xl p-6 mb-8">
+        <div className="bg-card border border-border border-l-4 border-l-teal-500 rounded-xl p-6 mb-8">
           <div className="flex items-start justify-between mb-4">
             <div>
               <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 rounded-lg bg-purple-100 dark:bg-purple-900">
-                  <Library className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                <div className="p-2 rounded-lg bg-teal-100 dark:bg-teal-900/50">
+                  <Library className="h-5 w-5 text-teal-600 dark:text-teal-400" />
                 </div>
-                <span className="text-sm font-medium text-purple-600 dark:text-purple-400 bg-purple-100 dark:bg-purple-900 px-2 py-0.5 rounded">
+                <span className="text-sm font-medium text-teal-600 dark:text-teal-400 bg-teal-100 dark:bg-teal-900/50 px-2 py-0.5 rounded">
                   {sourceTypeLabel}
                 </span>
               </div>
@@ -409,19 +451,52 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
           )}
         </div>
 
+        {/* Swipe CTA */}
+        <div className="bg-gradient-to-r from-orange-500/10 to-red-500/10 dark:from-orange-500/5 dark:to-red-500/5 border border-orange-200/50 dark:border-orange-800/30 rounded-xl p-6 mb-8">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-bold text-foreground">
+                Swipe papers from {source.displayName}
+              </h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                Browse {totalCount.toLocaleString()} papers in the swipe deck — no sign-up needed
+              </p>
+            </div>
+            <div className="flex gap-3 flex-shrink-0">
+              <Link
+                href={browseUrl}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold shadow-lg shadow-orange-500/20 transition-all text-sm"
+              >
+                Start swiping
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              {isAuthenticated && totalCount > 20 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleCreateDeck}
+                  disabled={isCreatingDeck}
+                  className="gap-2 h-10"
+                >
+                  {isCreatingDeck ? <Loader2 className="h-4 w-4 animate-spin" /> : <Layers className="h-4 w-4" />}
+                  Save as Deck
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+
         {/* Papers list */}
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold">
-              Papers in this {sourceTypeLabel.toLowerCase()}
-              <span className="text-sm font-normal text-muted-foreground ml-2">
-                {hasFilters
-                  ? `(${filteredWorks.length} of ${works.length} shown)`
-                  : `(${totalCount.toLocaleString()} total)`
-                }
-              </span>
-            </h2>
-          </div>
+          <h2 className="text-xl font-semibold">
+            Papers in this {sourceTypeLabel.toLowerCase()}
+            <span className="text-sm font-normal text-muted-foreground ml-2">
+              {hasFilters
+                ? `(${filteredWorks.length} of ${works.length} shown)`
+                : `(${totalCount.toLocaleString()} total)`
+              }
+            </span>
+          </h2>
 
           {worksLoading ? (
             <div className="flex justify-center py-12">
@@ -467,6 +542,12 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
                               ))}
                               {work.authors.length > 3 && ` +${work.authors.length - 3} more`}
                             </span>
+                          )}
+                          {work.authors[0]?.institution && (
+                            <>
+                              <span>•</span>
+                              <span className="truncate max-w-[200px]">{work.authors[0].institution}</span>
+                            </>
                           )}
                           {work.publicationYear && (
                             <>
@@ -577,28 +658,26 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
               </div>
 
               {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 mt-8">
-                  <button
-                    onClick={() => setPage(p => Math.max(1, p - 1))}
-                    disabled={page === 1}
-                    className="px-4 py-2 rounded-lg bg-secondary text-secondary-foreground disabled:opacity-50 disabled:cursor-not-allowed hover:bg-secondary/80 transition-colors"
-                  >
-                    Previous
-                  </button>
-                  <span className="text-sm text-muted-foreground">
-                    Page {page} of {totalPages}
-                  </span>
-                  <button
-                    onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                    disabled={page === totalPages}
-                    className="px-4 py-2 rounded-lg bg-secondary text-secondary-foreground disabled:opacity-50 disabled:cursor-not-allowed hover:bg-secondary/80 transition-colors"
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
+              <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} className="mt-8" />
             </>
+          )}
+
+          {/* Conversion banner for unauthenticated users */}
+          {!isAuthenticated && (
+            <div className="mt-12 text-center bg-gradient-to-r from-teal-50 to-emerald-50 dark:from-teal-950/30 dark:to-emerald-950/30 border border-teal-200 dark:border-teal-800 rounded-xl p-8">
+              <h3 className="text-xl font-bold text-foreground mb-2">Discover papers tailored to you</h3>
+              <p className="text-muted-foreground mb-4 max-w-md mx-auto">
+                PaperSwipe learns what you like and surfaces the best papers. Start swiping — it&apos;s free.
+              </p>
+              <Link
+                href="/deck"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold shadow-lg shadow-orange-500/20 transition-all"
+              >
+                Start swiping — it&apos;s free
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <p className="text-xs text-muted-foreground mt-3">No credit card required</p>
+            </div>
           )}
         </div>
       </div>
@@ -611,6 +690,11 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
           paperTitle={selectedPaper.title}
         />
       )}
+
+      <DeckLimitModal
+        open={showDeckLimitModal}
+        onClose={() => setShowDeckLimitModal(false)}
+      />
     </div>
   );
 }

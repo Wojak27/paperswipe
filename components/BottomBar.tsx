@@ -27,7 +27,7 @@ export default function BottomBar({ onSkip, onHot, onBookmark, disabled }: Botto
             <X className="h-8 w-8 transition-transform group-hover:rotate-90 group-hover:scale-110 group-active:scale-90 group-active:rotate-180" />
             <div className="flex flex-col items-center gap-0.5">
               <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">SKIP</span>
-              <span className="text-[10px] sm:text-xs text-muted-foreground">Press X</span>
+              <span className="text-xs text-muted-foreground hidden sm:inline">Press X</span>
             </div>
           </Button>
 
@@ -41,14 +41,14 @@ export default function BottomBar({ onSkip, onHot, onBookmark, disabled }: Botto
             <Bookmark className="h-8 w-8" />
             <div className="flex flex-col items-center gap-0.5">
               <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">SAVE</span>
-              <span className="text-[10px] sm:text-xs text-muted-foreground">Press S</span>
+              <span className="text-xs text-muted-foreground hidden sm:inline">Press S</span>
             </div>
           </Button>
 
           {/* Interested Button */}
           <Button
             variant="default"
-            className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 dark:from-pink-600 dark:to-rose-600 dark:hover:from-pink-700 dark:hover:to-rose-700 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
+            className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 dark:from-orange-600 dark:to-red-600 dark:hover:from-orange-700 dark:hover:to-red-700 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
             onClick={() => { hapticFeedback('medium'); onHot(); }}
             disabled={disabled}
           >
@@ -61,7 +61,7 @@ export default function BottomBar({ onSkip, onHot, onBookmark, disabled }: Botto
             />
             <div className="flex flex-col items-center gap-0.5">
               <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">INTERESTED</span>
-              <span className="text-[10px] sm:text-xs text-white/80">Press I</span>
+              <span className="text-xs text-white/80 hidden sm:inline">Press I</span>
             </div>
           </Button>
         </div>

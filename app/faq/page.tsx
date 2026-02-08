@@ -25,10 +25,10 @@ const faqs: FAQItem[] = [
         Getting started is easy:
         <ol className="list-decimal list-inside mt-2 space-y-1">
           <li>Sign up with your email or Google account</li>
-          <li>Go to the <Link href="/deck" className="text-blue-600 hover:underline">Deck</Link> to start swiping through papers</li>
+          <li>Go to the <Link href="/deck" className="text-teal-600 dark:text-teal-400 hover:underline">Deck</Link> to start swiping through papers</li>
           <li>Swipe right (Hot) on papers you like, left (Skip) on others</li>
           <li>Our AI learns your preferences and personalizes your feed</li>
-          <li>Check <Link href="/me/saved" className="text-blue-600 hover:underline">Hot</Link> to review your saved papers</li>
+          <li>Check <Link href="/me/saved" className="text-teal-600 dark:text-teal-400 hover:underline">Hot</Link> to review your saved papers</li>
         </ol>
       </>
     )
@@ -72,7 +72,7 @@ const faqs: FAQItem[] = [
     question: 'How do I change my email preferences?',
     answer: (
       <>
-        Go to your <Link href="/me/settings" className="text-blue-600 hover:underline">Settings</Link> page and navigate to the Email Preferences section. You can control:
+        Go to your <Link href="/me/settings" className="text-teal-600 dark:text-teal-400 hover:underline">Settings</Link> page and navigate to the Email Preferences section. You can control:
         <ul className="list-disc list-inside mt-2 space-y-1">
           <li>Newsletter subscriptions</li>
           <li>Weekly paper recommendations</li>
@@ -87,7 +87,7 @@ const faqs: FAQItem[] = [
     question: 'How do I delete my account?',
     answer: (
       <>
-        We\'re sorry to see you go! To delete your account, please post a request on <a href="https://www.reddit.com/r/PaperSwipe/" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">r/PaperSwipe</a> or DM us there with your email address. We\'ll process your request within 48 hours. Note that this action is permanent and will delete all your saved papers, projects, and preferences.
+        We\'re sorry to see you go! To delete your account, please post a request on <a href="https://www.reddit.com/r/PaperSwipe/" target="_blank" rel="noopener noreferrer" className="text-teal-600 dark:text-teal-400 hover:underline">r/PaperSwipe</a> or DM us there with your email address. We\'ll process your request within 48 hours. Note that this action is permanent and will delete all your saved papers, projects, and preferences.
       </>
     )
   },
@@ -109,7 +109,7 @@ const faqs: FAQItem[] = [
           <li><strong>Pro ($9.99/month):</strong> 100 papers/day, unlimited projects, AI chat, citation graphs, priority support</li>
           <li><strong>Lifetime:</strong> One-time payment for all Pro features forever</li>
         </ul>
-        Check our <Link href="/pricing" className="text-blue-600 hover:underline">Pricing</Link> page for current details.
+        Check our <Link href="/pricing" className="text-teal-600 dark:text-teal-400 hover:underline">Pricing</Link> page for current details.
       </>
     )
   },
@@ -123,7 +123,7 @@ const faqs: FAQItem[] = [
     question: 'Do you offer student discounts?',
     answer: (
       <>
-        Yes! We offer special pricing for students. Reach out to us on <a href="https://www.reddit.com/r/PaperSwipe/" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">r/PaperSwipe</a> with proof of your student status (e.g., .edu email or student ID) for a discount code.
+        Yes! We offer special pricing for students. Reach out to us on <a href="https://www.reddit.com/r/PaperSwipe/" target="_blank" rel="noopener noreferrer" className="text-teal-600 dark:text-teal-400 hover:underline">r/PaperSwipe</a> with proof of your student status (e.g., .edu email or student ID) for a discount code.
       </>
     )
   },
@@ -155,7 +155,7 @@ const faqs: FAQItem[] = [
           <li>Clear your browser cache and cookies</li>
           <li>Try a different browser or incognito mode</li>
           <li>Check your internet connection</li>
-          <li>If issues persist, post about it on <a href="https://www.reddit.com/r/PaperSwipe/" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">r/PaperSwipe</a> and we'll help</li>
+          <li>If issues persist, post about it on <a href="https://www.reddit.com/r/PaperSwipe/" target="_blank" rel="noopener noreferrer" className="text-teal-600 dark:text-teal-400 hover:underline">r/PaperSwipe</a> and we'll help</li>
         </ol>
       </>
     )
@@ -194,26 +194,26 @@ export default function FAQPage() {
     : faqs.filter(faq => faq.category === selectedCategory);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
+    <div className="min-h-screen bg-gradient-to-b from-background to-muted/30">
       <div className="container mx-auto px-4 py-8 md:py-12 max-w-4xl">
         {/* Header */}
         <div className="text-center mb-12">
-          <h1 className="text-4xl font-bold text-slate-900 mb-4">
+          <h1 className="text-4xl font-bold text-foreground mb-4">
             Frequently Asked Questions
           </h1>
-          <p className="text-lg text-slate-600 mb-8">
+          <p className="text-lg text-muted-foreground mb-8">
             Find answers to common questions about PaperSwipe
           </p>
 
           {/* Contact Support */}
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 max-w-2xl mx-auto">
+          <div className="bg-teal-50/50 border border-teal-200 dark:bg-teal-950/30 dark:border-teal-800 rounded-lg p-6 max-w-2xl mx-auto">
             <div className="flex items-start gap-3">
-              <MessageCircle className="h-6 w-6 text-blue-600 flex-shrink-0 mt-0.5" />
+              <MessageCircle className="h-6 w-6 text-teal-600 dark:text-teal-400 flex-shrink-0 mt-0.5" />
               <div className="text-left flex-1">
-                <h3 className="font-semibold text-slate-900 mb-2">
+                <h3 className="font-semibold text-foreground mb-2">
                   Can't find what you're looking for?
                 </h3>
-                <p className="text-sm text-slate-600 mb-3">
+                <p className="text-sm text-muted-foreground mb-3">
                   Post your question on our subreddit — we read every post and reply quickly!
                 </p>
                 <div className="flex flex-wrap gap-3">
@@ -239,8 +239,8 @@ export default function FAQPage() {
               onClick={() => setSelectedCategory('all')}
               className={`px-4 py-2.5 rounded-full text-sm font-medium transition-colors min-h-[44px] ${
                 selectedCategory === 'all'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  ? 'bg-teal-600 text-white'
+                  : 'bg-secondary text-secondary-foreground hover:bg-secondary/80'
               }`}
             >
               All
@@ -251,8 +251,8 @@ export default function FAQPage() {
                 onClick={() => setSelectedCategory(key)}
                 className={`px-4 py-2.5 rounded-full text-sm font-medium transition-colors min-h-[44px] ${
                   selectedCategory === key
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    ? 'bg-teal-600 text-white'
+                    : 'bg-secondary text-secondary-foreground hover:bg-secondary/80'
                 }`}
               >
                 {name}
@@ -277,22 +277,22 @@ export default function FAQPage() {
                   className="w-full px-4 sm:px-6 py-4 text-left flex items-center justify-between gap-4 hover:bg-accent transition-colors min-h-[56px]"
                 >
                   <div className="flex-1">
-                    <span className="text-xs font-medium text-blue-600 uppercase tracking-wide mb-1 block">
+                    <span className="text-xs font-medium text-teal-600 dark:text-teal-400 uppercase tracking-wide mb-1 block">
                       {categoryNames[faq.category]}
                     </span>
-                    <span className="font-semibold text-slate-900">
+                    <span className="font-semibold text-foreground">
                       {faq.question}
                     </span>
                   </div>
                   <ChevronDown
-                    className={`h-5 w-5 text-slate-400 flex-shrink-0 transition-transform ${
+                    className={`h-5 w-5 text-muted-foreground flex-shrink-0 transition-transform ${
                       isOpen ? 'transform rotate-180' : ''
                     }`}
                   />
                 </button>
                 {isOpen && (
-                  <div className="px-6 py-4 border-t border-slate-100 bg-slate-50">
-                    <div className="text-slate-700 leading-relaxed">
+                  <div className="px-6 py-4 border-t border-border bg-muted">
+                    <div className="text-foreground/80 leading-relaxed">
                       {faq.answer}
                     </div>
                   </div>
@@ -304,16 +304,16 @@ export default function FAQPage() {
 
         {/* Bottom CTA */}
         <div className="mt-12 text-center">
-          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-8">
-            <h2 className="text-2xl font-bold text-slate-900 mb-3">
+          <div className="bg-gradient-to-r from-teal-50 to-emerald-50 dark:from-teal-950/30 dark:to-emerald-950/30 border border-teal-200 dark:border-teal-800 rounded-lg p-8">
+            <h2 className="text-2xl font-bold text-foreground mb-3">
               Ready to discover amazing research?
             </h2>
-            <p className="text-slate-600 mb-6">
+            <p className="text-muted-foreground mb-6">
               Start swiping through papers and let AI help you find the good stuff.
             </p>
             <Link
               href="/deck"
-              className="inline-block bg-blue-600 text-white px-8 py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors"
+              className="inline-block bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white px-8 py-3 rounded-lg font-semibold transition-all shadow-lg shadow-orange-500/20"
             >
               Start Swiping
             </Link>

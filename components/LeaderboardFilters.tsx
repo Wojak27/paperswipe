@@ -172,7 +172,7 @@ export default function LeaderboardFilters({
                 flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all
                 ${
                   isActive
-                    ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg'
+                    ? 'bg-gradient-to-r from-teal-600 to-emerald-500 text-white shadow-lg'
                     : 'bg-card border border-border text-muted-foreground hover:bg-muted'
                 }
               `}

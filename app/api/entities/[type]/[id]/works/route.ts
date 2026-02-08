@@ -79,6 +79,7 @@ export async function GET(
         id: a.author?.id?.replace('https://openalex.org/', '') || '',
         name: a.author?.display_name || 'Unknown',
         orcid: a.author?.orcid,
+        institution: a.institutions?.[0]?.display_name || null,
       })) || [],
       primaryTopic: work.primary_topic ? {
         id: work.primary_topic.id,

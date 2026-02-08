@@ -38,7 +38,7 @@ export default function ProPage() {
       <div className="text-center space-y-8">
         {/* Hero */}
         <div className="space-y-4">
-          <div className="inline-block px-4 py-2 bg-gradient-to-r from-purple-100 to-pink-100 dark:from-purple-900/30 dark:to-pink-900/30 rounded-full text-purple-700 dark:text-purple-300 text-sm font-semibold">
+          <div className="inline-block px-4 py-2 bg-gradient-to-r from-teal-100 to-emerald-100 dark:from-teal-900/30 dark:to-emerald-900/30 rounded-full text-teal-700 dark:text-teal-300 text-sm font-semibold">
             🚀 Beta Special
           </div>
           <h1 className="text-4xl font-bold">Beta Lifetime Access</h1>
@@ -49,7 +49,7 @@ export default function ProPage() {
 
         {/* Pricing card */}
         <div className="border-2 border-primary rounded-2xl p-8 space-y-6 bg-card shadow-xl relative">
-          <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-purple-600 to-pink-600 text-white px-4 py-1 rounded-full text-sm font-semibold">
+          <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-teal-600 to-emerald-500 text-white px-4 py-1 rounded-full text-sm font-semibold">
             🎉 Limited Time Offer
           </div>
 
@@ -107,7 +107,7 @@ export default function ProPage() {
           <div className="pt-4">
             <Button
               size="lg"
-              className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
+              className="w-full bg-gradient-to-r from-teal-600 to-emerald-500 hover:from-teal-700 hover:to-emerald-600"
               onClick={handleUpgrade}
               disabled={loading}
             >

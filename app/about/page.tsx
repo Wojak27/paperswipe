@@ -114,7 +114,7 @@ export default function AboutPage() {
           </p>
           <Link
             href="/deck"
-            className="inline-flex items-center gap-2 text-foreground font-medium underline underline-offset-4 decoration-muted-foreground/40 hover:decoration-foreground transition-colors"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold shadow-lg shadow-orange-500/20 transition-all"
           >
             Start swiping
             <ArrowRight className="w-4 h-4" />

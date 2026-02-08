@@ -45,17 +45,41 @@ export async function generateMetadata({
   const institution = author.lastKnownInstitution ? ` at ${author.lastKnownInstitution}` : '';
   const description = `Browse ${author.worksCount?.toLocaleString()} papers by ${author.displayName}${institution}. ${author.citedByCount?.toLocaleString()} total citations.`;
 
+  // Build OG image URL
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paperswipe.co';
+  const ogImageUrl = new URL('/api/og/author', baseUrl);
+  ogImageUrl.searchParams.set('name', author.displayName);
+  if (author.lastKnownInstitution) {
+    ogImageUrl.searchParams.set('institution', author.lastKnownInstitution);
+  }
+  ogImageUrl.searchParams.set('works', author.worksCount?.toString() || '0');
+  ogImageUrl.searchParams.set('citations', author.citedByCount?.toString() || '0');
+
   return {
     title: `${author.displayName} — Researcher`,
     description,
     alternates: {
-      canonical: `/author/${id}`,
+      canonical: `${baseUrl}/author/${id}`,
     },
     openGraph: {
       title: `${author.displayName} | PaperSwipe`,
       description,
-      url: `https://paperswipe.co/author/${id}`,
+      url: `${baseUrl}/author/${id}`,
       type: 'profile',
+      images: [
+        {
+          url: ogImageUrl.toString(),
+          width: 1200,
+          height: 630,
+          alt: `${author.displayName} - Researcher Profile on PaperSwipe`,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${author.displayName} | PaperSwipe`,
+      description,
+      images: [ogImageUrl.toString()],
     },
   };
 }

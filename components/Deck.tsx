@@ -739,7 +739,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
         {/* Component A: Feed Mode Toggle and Categories */}
         <div className="flex-shrink-0 bg-background border-b border-border">
           <div className="w-full max-w-2xl mx-auto py-3 px-2 sm:px-4 flex flex-row lg:flex-col justify-between lg:justify-normal items-center gap-3">
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 sm:gap-4">
               <FeedModeToggle
                 onModeChange={handleFeedModeChange}
                 onCreateNewDeck={handleCreateNewDeck}
@@ -753,10 +753,10 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
               <TooltipProvider delayDuration={300}>
                 <div className="flex items-center gap-1">
                   <label
-                    className="flex items-center gap-2 cursor-pointer select-none"
+                    className="flex items-center gap-1.5 sm:gap-2 cursor-pointer select-none"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                    <FileText className="h-3.5 w-3.5 text-muted-foreground hidden sm:block" />
                     <span className="text-xs text-muted-foreground hidden sm:inline">Always Load Preview</span>
                     <div
                       className="relative inline-block w-9 h-5"
@@ -777,7 +777,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <button
-                        className="p-1 text-muted-foreground hover:text-foreground transition-colors"
+                        className="p-1 text-muted-foreground hover:text-foreground transition-colors hidden sm:inline-flex"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <Info className="h-3.5 w-3.5" />
@@ -968,7 +968,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
                 {/* Interested Button */}
                 <Button
                   variant="default"
-                  className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 dark:from-pink-600 dark:to-rose-600 dark:hover:from-pink-700 dark:hover:to-rose-700 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
+                  className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 dark:from-orange-600 dark:to-red-600 dark:hover:from-orange-700 dark:hover:to-red-700 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
                   onClick={handleHot}
                   disabled={!canInteract}
                 >

@@ -23,7 +23,7 @@ export default function RisingBadge({
       <span
         className={`
           inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium
-          bg-gradient-to-r from-purple-500 to-pink-500 text-white
+          bg-gradient-to-r from-teal-600 to-emerald-500 text-white
           ${size === 'sm' ? 'text-xs' : 'text-sm'}
         `}
       >

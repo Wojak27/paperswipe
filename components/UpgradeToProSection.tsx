@@ -95,11 +95,11 @@ export default function UpgradeToProSection({ currentTier }: UpgradeToProSection
         </div>
       </div>
 
-      <div className="mb-4 p-4 bg-gradient-to-r from-purple-500/10 to-pink-500/10 border border-purple-500/20 rounded-md">
+      <div className="mb-4 p-4 bg-gradient-to-r from-teal-500/10 to-emerald-500/10 border border-teal-500/20 rounded-md">
         <div className="flex items-baseline gap-2 mb-1">
           <span className="text-3xl font-bold">€59</span>
         </div>
-        <p className="text-sm font-medium text-purple-600 dark:text-purple-400">One-time • Lifetime access</p>
+        <p className="text-sm font-medium text-teal-600 dark:text-teal-400">One-time • Lifetime access</p>
         <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">After Beta: €19/month subscription</p>
       </div>
 
@@ -112,7 +112,7 @@ export default function UpgradeToProSection({ currentTier }: UpgradeToProSection
       <Button
         onClick={handleUpgrade}
         disabled={loading}
-        className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white"
+        className="w-full bg-gradient-to-r from-teal-600 to-emerald-500 hover:from-teal-700 hover:to-emerald-600 text-white"
       >
         {loading ? (
           <>

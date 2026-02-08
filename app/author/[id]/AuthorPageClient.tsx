@@ -3,10 +3,12 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, BookOpen, Quote, Building2, ExternalLink, Unlock, Lock, Layers, Loader2 } from 'lucide-react';
+import { ArrowRight, BookOpen, Quote, Building2, Unlock, Lock, Layers, Loader2, GraduationCap, TrendingUp } from 'lucide-react';
+import Pagination from '@/components/Pagination';
 import { Button } from '@/components/ui/button';
 import DeckLimitModal from '@/components/DeckLimitModal';
 import { useToast } from '@/components/ui/toast';
+import { useAuthStore } from '@/lib/store';
 
 export interface Author {
   id: string;
@@ -14,7 +16,12 @@ export interface Author {
   worksCount: number;
   citedByCount: number;
   lastKnownInstitution?: string;
+  lastKnownInstitutionCountry?: string;
   orcid?: string;
+  hIndex?: number;
+  i10Index?: number;
+  meanCitedness?: number;
+  topics?: Array<{ id: string; displayName: string }>;
 }
 
 interface Work {
@@ -39,6 +46,7 @@ interface Work {
     id: string;
     name: string;
     orcid?: string;
+    institution?: string | null;
   }>;
   primaryTopic: {
     id: string;
@@ -66,8 +74,14 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
   const [totalCount, setTotalCount] = useState(initialData.totalCount);
   const [showDeckLimitModal, setShowDeckLimitModal] = useState(false);
   const [isCreatingDeck, setIsCreatingDeck] = useState(false);
+  const [abstractExpanded, setAbstractExpanded] = useState(false);
 
   const shortId = authorId?.replace('https://openalex.org/', '') || '';
+  const { isAuthenticated } = useAuthStore();
+  const browseUrl = `/deck?queries=${encodeURIComponent(JSON.stringify([`author:${shortId}`]))}&mode=new`;
+
+  // Top paper (works come sorted by cited_by_count desc from API)
+  const topPaper = initialData.works[0] || null;
 
   // Only fetch works on page change (page 1 data comes from server)
   useEffect(() => {
@@ -130,7 +144,7 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-900 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-b from-background to-muted/30 flex items-center justify-center">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
       </div>
     );
@@ -138,7 +152,7 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
 
   if (!author) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-900 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-b from-background to-muted/30 flex items-center justify-center">
         <div className="text-center">
           <h1 className="text-2xl font-bold mb-2">Author Not Found</h1>
           <p className="text-muted-foreground mb-4">The requested author could not be found.</p>
@@ -151,31 +165,54 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-900">
+    <div className="min-h-screen bg-gradient-to-b from-background to-muted/30">
       <div className="container mx-auto px-4 py-8 max-w-5xl">
-        {/* Back link */}
-        <Link
-          href="/deck"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-6 transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Deck
-        </Link>
-
         {/* Author header */}
-        <div className="bg-card border border-border rounded-xl p-6 mb-8">
-          <div className="flex items-start justify-between mb-4">
-            <div>
-              <h1 className="text-2xl md:text-3xl font-bold text-foreground mb-2">
-                {author.displayName}
-              </h1>
+        <div className="bg-card border border-border border-l-4 border-l-teal-500 rounded-xl p-6 mb-8">
+          {/* Name row with Create Deck button */}
+          <div className="flex items-start justify-between gap-4 mb-4">
+            <h1 className="text-2xl md:text-3xl font-bold text-foreground">
+              {author.displayName}
+            </h1>
+            {isAuthenticated ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleCreateDeck}
+                disabled={isCreatingDeck}
+                className="gap-1.5 h-8 text-xs rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/10 border-orange-200 dark:border-orange-800 hover:from-orange-500/20 hover:to-red-500/20 text-orange-700 dark:text-orange-300 flex-shrink-0"
+              >
+                {isCreatingDeck ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Layers className="h-3.5 w-3.5" />}
+                Create Deck
+              </Button>
+            ) : (
+              <Link
+                href={browseUrl}
+                className="inline-flex items-center gap-1.5 h-8 px-3 text-xs rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/10 border border-orange-200 dark:border-orange-800 hover:from-orange-500/20 hover:to-red-500/20 text-orange-700 dark:text-orange-300 font-medium flex-shrink-0"
+              >
+                <Layers className="h-3.5 w-3.5" />
+                Create Deck
+              </Link>
+            )}
+          </div>
+
+          {/* Two-column layout: metadata + known for */}
+          <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+            {/* Left column: metadata */}
+            <div className="space-y-3">
+              {/* Institution */}
               {author.lastKnownInstitution && (
-                <div className="flex items-center gap-2 text-muted-foreground mb-3">
-                  <Building2 className="h-4 w-4" />
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <Building2 className="h-4 w-4 flex-shrink-0" />
                   <span>{author.lastKnownInstitution}</span>
+                  {author.lastKnownInstitutionCountry && (
+                    <span className="text-xs text-muted-foreground/70">({author.lastKnownInstitutionCountry})</span>
+                  )}
                 </div>
               )}
-              <div className="flex items-center gap-4 text-sm text-muted-foreground">
+
+              {/* Stats */}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
                 <div className="flex items-center gap-1">
                   <BookOpen className="h-4 w-4" />
                   <span>{author.worksCount?.toLocaleString()} papers</span>
@@ -184,6 +221,18 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
                   <Quote className="h-4 w-4 text-amber-500" />
                   <span>{author.citedByCount?.toLocaleString()} citations</span>
                 </div>
+                {author.hIndex !== undefined && author.hIndex > 0 && (
+                  <div className="flex items-center gap-1">
+                    <GraduationCap className="h-4 w-4" />
+                    <span>h-index: {author.hIndex}</span>
+                  </div>
+                )}
+                {author.i10Index !== undefined && author.i10Index > 0 && (
+                  <div className="flex items-center gap-1">
+                    <TrendingUp className="h-4 w-4" />
+                    <span>i10-index: {author.i10Index}</span>
+                  </div>
+                )}
                 {author.orcid && (
                   <a
                     href={author.orcid}
@@ -195,44 +244,69 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
                   </a>
                 )}
               </div>
+
+              {/* Top topics */}
+              {author.topics && author.topics.length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {author.topics.map((topic) => (
+                    <Link
+                      key={topic.id}
+                      href={`/topic/${topic.id.replace('https://openalex.org/', '')}`}
+                      className="px-2.5 py-1 bg-primary/10 text-primary text-xs font-medium rounded-full border border-primary/20 hover:bg-primary/20 transition-colors"
+                    >
+                      {topic.displayName}
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
-            <a
-              href={`https://openalex.org/${shortId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1"
-            >
-              View on OpenAlex
-              <ExternalLink className="h-3 w-3" />
-            </a>
+
+            {/* Right column: Known for (top cited paper) */}
+            {topPaper && (
+              <div className="lg:border-l lg:pl-6 border-border">
+                <h4 className="text-sm font-semibold text-muted-foreground mb-2">Known for</h4>
+                <Link
+                  href={`/paper/${topPaper.id}`}
+                  className="block group"
+                >
+                  <p className="text-sm font-medium text-foreground group-hover:text-primary transition-colors line-clamp-2">
+                    {topPaper.title}
+                  </p>
+                </Link>
+                {topPaper.abstract && (
+                  <div className="mt-1">
+                    <p className={`text-xs text-muted-foreground leading-relaxed ${abstractExpanded ? '' : 'line-clamp-3'}`}>
+                      {topPaper.abstract}
+                    </p>
+                    <button
+                      onClick={() => setAbstractExpanded(!abstractExpanded)}
+                      className="text-xs text-primary hover:underline mt-1"
+                    >
+                      {abstractExpanded ? 'Show less' : 'Show more'}
+                    </button>
+                  </div>
+                )}
+                <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
+                  {topPaper.publicationYear && (
+                    <span>{topPaper.publicationYear}</span>
+                  )}
+                  <span className="text-amber-600 dark:text-amber-500 font-medium">
+                    {topPaper.citedByCount.toLocaleString()} citations
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
         {/* Papers list */}
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold">
-              Papers by {author.displayName.split(' ').pop()}
-              <span className="text-sm font-normal text-muted-foreground ml-2">
-                ({totalCount.toLocaleString()} total)
-              </span>
-            </h2>
-            {author.worksCount > 20 && (
-              <Button
-                size="sm"
-                onClick={handleCreateDeck}
-                disabled={isCreatingDeck}
-                className="gap-2 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white"
-              >
-                {isCreatingDeck ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Layers className="h-4 w-4" />
-                )}
-                Create a Deck
-              </Button>
-            )}
-          </div>
+          <h2 className="text-xl font-semibold">
+            Papers by {author.displayName.split(' ').pop()}
+            <span className="text-sm font-normal text-muted-foreground ml-2">
+              ({totalCount.toLocaleString()} total)
+            </span>
+          </h2>
 
           {worksLoading ? (
             <div className="flex justify-center py-12">
@@ -279,6 +353,12 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
                               ))}
                               {work.authors.length > 3 && ` +${work.authors.length - 3} more`}
                             </span>
+                          )}
+                          {work.authors[0]?.institution && (
+                            <>
+                              <span>•</span>
+                              <span className="truncate max-w-[200px]">{work.authors[0].institution}</span>
+                            </>
                           )}
                           {work.publicationYear && (
                             <>
@@ -335,28 +415,26 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
               </div>
 
               {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 mt-8">
-                  <button
-                    onClick={() => setPage(p => Math.max(1, p - 1))}
-                    disabled={page === 1}
-                    className="px-4 py-2 rounded-lg bg-secondary text-secondary-foreground disabled:opacity-50 disabled:cursor-not-allowed hover:bg-secondary/80 transition-colors"
-                  >
-                    Previous
-                  </button>
-                  <span className="text-sm text-muted-foreground">
-                    Page {page} of {totalPages}
-                  </span>
-                  <button
-                    onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                    disabled={page === totalPages}
-                    className="px-4 py-2 rounded-lg bg-secondary text-secondary-foreground disabled:opacity-50 disabled:cursor-not-allowed hover:bg-secondary/80 transition-colors"
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
+              <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} className="mt-8" />
             </>
+          )}
+
+          {/* Conversion banner for unauthenticated users */}
+          {!isAuthenticated && (
+            <div className="mt-12 text-center bg-gradient-to-r from-teal-50 to-emerald-50 dark:from-teal-950/30 dark:to-emerald-950/30 border border-teal-200 dark:border-teal-800 rounded-xl p-8">
+              <h3 className="text-xl font-bold text-foreground mb-2">Discover papers tailored to you</h3>
+              <p className="text-muted-foreground mb-4 max-w-md mx-auto">
+                PaperSwipe learns what you like and surfaces the best papers. Start swiping — it&apos;s free.
+              </p>
+              <Link
+                href="/deck"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold shadow-lg shadow-orange-500/20 transition-all"
+              >
+                Start swiping — it&apos;s free
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <p className="text-xs text-muted-foreground mt-3">No credit card required</p>
+            </div>
           )}
         </div>
       </div>

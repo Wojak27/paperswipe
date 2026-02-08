@@ -1,12 +1,12 @@
-import { DBPaper } from '@/lib/papers';
-import { Button } from '@/components/ui/button';
-import Link from 'next/link';
-import { Metadata } from 'next';
-import PaperPageClient from '@/components/PaperPageClient';
-import { createClient } from '@/lib/supabase/server';
+import { DBPaper } from "@/lib/papers";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Metadata } from "next";
+import PaperPageClient from "@/components/PaperPageClient";
+import { createClient } from "@/lib/supabase/server";
 
 async function getPaper(id: string): Promise<DBPaper | null> {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
   try {
     const response = await fetch(`${baseUrl}/api/paper/${id}`, {
@@ -19,7 +19,7 @@ async function getPaper(id: string): Promise<DBPaper | null> {
 
     return await response.json();
   } catch (error) {
-    console.error('Error fetching paper:', error);
+    console.error("Error fetching paper:", error);
     return null;
   }
 }
@@ -34,21 +34,26 @@ export async function generateStaticParams() {
 
     // Fetch all work IDs from the database (using short OpenAlex IDs)
     const { data: works, error } = await supabase
-      .from('works')
-      .select('id')
+      .from("works")
+      .select("id")
       .limit(10000); // Fetch up to 10k works (covers current and future growth)
 
     if (error) {
-      console.error('[Paper Pages] Error fetching works for static generation:', error);
+      console.error(
+        "[Paper Pages] Error fetching works for static generation:",
+        error,
+      );
       return [];
     }
 
     // Return array of params for each work (IDs are short format like W2741809807)
-    return works?.map(work => ({
-      id: work.id,
-    })) ?? [];
+    return (
+      works?.map((work) => ({
+        id: work.id,
+      })) ?? []
+    );
   } catch (error) {
-    console.error('[Paper Pages] Error generating static params:', error);
+    console.error("[Paper Pages] Error generating static params:", error);
     return [];
   }
 }
@@ -71,53 +76,82 @@ export async function generateMetadata({
 
   if (!paper) {
     return {
-      title: 'Paper Not Found',
-      description: 'The requested research paper could not be found.',
+      title: "Paper Not Found",
+      description: "The requested research paper could not be found.",
     };
   }
 
   // Create a concise description from abstract (first 160 chars)
-  const description = paper.abstract.length > 157
-    ? paper.abstract.substring(0, 157) + '...'
-    : paper.abstract;
+  const description =
+    paper.abstract.length > 157
+      ? paper.abstract.substring(0, 157) + "..."
+      : paper.abstract;
 
   // Format authors for display
-  const authorsText = paper.authorships.slice(0, 3).join(', ') +
-    (paper.authorships.length > 3 ? ` et al.` : '');
+  const authorNames = paper.authorships
+    .filter((a) => a.author?.display_name)
+    .map((a) => a.author.display_name);
+  const authorsText =
+    authorNames.slice(0, 3).join(", ") +
+    (authorNames.length > 3 ? ` et al.` : "");
+
+  // Build OG image URL
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://paperswipe.co";
+  const ogImageUrl = new URL("/api/og/paper", baseUrl);
+  ogImageUrl.searchParams.set("title", paper.title);
+  ogImageUrl.searchParams.set("authors", authorsText);
+  if (paper.primary_location?.source?.display_name) {
+    ogImageUrl.searchParams.set(
+      "venue",
+      paper.primary_location.source.display_name,
+    );
+  }
+  if (paper.publication_date) {
+    ogImageUrl.searchParams.set("year", paper.publication_date.split("-")[0]);
+  }
 
   return {
     title: paper.title,
     description,
     keywords: [
-      ...paper.topics.map(topic => topic.display_name),
-      'arxiv',
-      'research paper',
-      'academic paper',
-      ...paper.authorships.map(authorship => authorship.author.display_name).slice(0, 5),
+      ...paper.topics.map((topic) => topic.display_name),
+      "arxiv",
+      "research paper",
+      "academic paper",
+      ...authorNames.slice(0, 5),
     ],
-    authors: paper.authorships.map(authorship => ({ name: authorship.author.display_name })),
+    authors: authorNames.map((name) => ({ name })),
     openGraph: {
       title: paper.title,
       description,
-      type: 'article',
+      type: "article",
       publishedTime: paper.publication_date,
-      authors: paper.authorships.map(authorship => authorship.author.display_name),
-      tags: paper.topics.map(topic => topic.display_name),
-      url: `${process.env.NEXT_PUBLIC_APP_URL}/paper/${id}`,
-      siteName: 'PaperSwipe',
+      authors: authorNames,
+      tags: paper.topics.map((topic) => topic.display_name),
+      url: `${baseUrl}/paper/${id}`,
+      siteName: "PaperSwipe",
+      images: [
+        {
+          url: ogImageUrl.toString(),
+          width: 1200,
+          height: 630,
+          alt: `${paper.title} - Research Paper on PaperSwipe`,
+        },
+      ],
     },
     twitter: {
-      card: 'summary_large_image',
+      card: "summary_large_image",
       title: paper.title,
       description,
+      images: [ogImageUrl.toString()],
     },
     alternates: {
-      canonical: `https://paperswipe.co/paper/${id}`,
+      canonical: `${baseUrl}/paper/${id}`,
     },
     other: {
-      'article:author': authorsText,
-      'article:published_time': paper.publication_date,
-      'article:tag': paper.topics.map(topic => topic.display_name).join(', '),
+      "article:author": authorsText,
+      "article:published_time": paper.publication_date,
+      "article:tag": paper.topics.map((topic) => topic.display_name).join(", "),
     },
   };
 }
@@ -143,34 +177,34 @@ export default async function PaperPage({
 
   // Article JSON-LD Schema
   const articleSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'ScholarlyArticle',
+    "@context": "https://schema.org",
+    "@type": "ScholarlyArticle",
     headline: paper.title,
     abstract: paper.abstract,
-    author: paper.authorships.map(authorship => ({
-      '@type': 'Person',
+    author: paper.authorships.map((authorship) => ({
+      "@type": "Person",
       name: authorship.author.display_name,
     })),
     datePublished: paper.publication_date,
     publisher: {
-      '@type': 'Organization',
-      name: 'arXiv',
-      url: 'https://arxiv.org',
+      "@type": "Organization",
+      name: "arXiv",
+      url: "https://arxiv.org",
     },
-    about: paper.topics.map(topic => ({
-      '@type': 'DefinedTerm',
+    about: paper.topics.map((topic) => ({
+      "@type": "DefinedTerm",
       name: topic.display_name,
-      inDefinedTermSet: 'arXiv categories',
+      inDefinedTermSet: "arXiv categories",
     })),
     url: `https://paperswipe.co/paper/${paper.id}`,
-    sameAs: paper,
+    sameAs: paper.primary_location?.landing_page_url || (paper.doi ? `https://doi.org/${paper.doi}` : undefined),
     encoding: {
-      '@type': 'MediaObject',
-      contentUrl: paper.primary_location?.landing_page_url ,
-      encodingFormat: 'application/pdf',
+      "@type": "MediaObject",
+      contentUrl: paper.primary_location?.landing_page_url,
+      encodingFormat: "application/pdf",
     },
     identifier: {
-      '@type': 'PropertyValue',
+      "@type": "PropertyValue",
       value: paper.id,
     },
   };
@@ -183,7 +217,7 @@ export default async function PaperPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
       />
 
-      <main className="flex-1 container mx-auto px-4 py-8 max-w-4xl">
+      <main className="flex-1 container mx-auto px-4 py-8 max-w-6xl">
         <article className="space-y-6">
           {/* Title */}
           <h1 className="text-3xl md:text-4xl font-bold">{paper.title}</h1>
@@ -195,7 +229,7 @@ export default async function PaperPage({
 
       {/* Footer */}
       <footer className="border-t border-border bg-background mt-auto">
-        <div className="container mx-auto px-4 py-8 max-w-4xl">
+        <div className="container mx-auto px-4 py-8 max-w-6xl">
           <div className="flex flex-col items-center gap-6">
             {/* Links */}
             <div className="flex flex-wrap items-center justify-center gap-6 text-sm">
@@ -232,8 +266,9 @@ export default async function PaperPage({
               </p>
               <span className="hidden sm:inline">•</span>
               <p className="max-w-md text-xs">
-                This product uses the OpenAlex API but is not endorsed by OpenAlex.
-                All rights to papers remain with their authors and publishers.
+                This product uses the OpenAlex API but is not endorsed by
+                OpenAlex. All rights to papers remain with their authors and
+                publishers.
               </p>
             </div>
           </div>

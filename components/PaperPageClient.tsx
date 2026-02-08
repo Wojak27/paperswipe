@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { ExternalLink, GitBranch, Bot, Check, Loader2, FolderPlus } from 'lucide-react';
+import { ExternalLink, GitBranch, Bot, Check, FolderPlus, ArrowRight, Loader2, ChevronDown, ChevronUp, BookOpen } from 'lucide-react';
 import Link from 'next/link';
 import BookmarkDialog from './BookmarkDialog';
+import DeckLimitModal from './DeckLimitModal';
 import { useToast } from './ui/toast';
 import Image from 'next/image';
 import { DBPaper } from '@/lib/papers';
@@ -18,26 +20,72 @@ interface PaperPageClientProps {
   paper: DBPaper;
 }
 
-interface RelatedPaper {
+interface ReferenceWork {
   id: string;
-  title?: string | null;
-  publication_date?: string;
+  title: string;
+  authors?: string;
+  publication_year?: number;
   cited_by_count?: number;
-  authorships?: { author: { display_name: string } }[];
+  doi?: string;
 }
 
+const INITIAL_LOAD = 5;
+const LOAD_MORE_COUNT = 10;
+
 export default function PaperPageClient({ paper }: PaperPageClientProps) {
+  const router = useRouter();
   const { isAuthenticated } = useAuthStore();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [interactionStatus, setInteractionStatus] = useState<'none' | 'hot' | 'bookmark'>('none');
   const [isLoading, setIsLoading] = useState(false);
-  const [relatedPapers, setRelatedPapers] = useState<RelatedPaper[]>([]);
-  const [loadingRelated, setLoadingRelated] = useState(false);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
+  const [showDeckLimitModal, setShowDeckLimitModal] = useState(false);
+  const [isCreatingDeck, setIsCreatingDeck] = useState(false);
   const { showToast } = useToast();
+
+  // Related papers state
+  const [relatedPapers, setRelatedPapers] = useState<ReferenceWork[]>([]);
+  const [loadingRelated, setLoadingRelated] = useState(false);
+
+  // References state (bottom section)
+  const [references, setReferences] = useState<ReferenceWork[]>([]);
+  const [loadingReferences, setLoadingReferences] = useState(false);
+  const [referencesLoaded, setReferencesLoaded] = useState(0);
+  const [referencesExpanded, setReferencesExpanded] = useState(true);
 
   // Extract repository links
   const repositoryLinks = extractRepositoryLinks(paper.abstract);
+
+  // Build topic-based deck URL for "discover more" CTA
+  const topicId = paper.primary_topic?.id?.replace('https://openalex.org/', '');
+  const discoverUrl = topicId
+    ? `/deck?queries=${encodeURIComponent(JSON.stringify([`topic:${topicId}`]))}&mode=new`
+    : '/deck';
+
+  // Build related works deck URL
+  const relatedDeckUrl = paper.primary_topic
+    ? `/deck?queries=${encodeURIComponent(JSON.stringify([`topic:${topicId}`]))}&mode=new`
+    : '/deck';
+
+  // Fetch batch of works
+  const fetchWorks = useCallback(async (ids: string[], offset: number, count: number): Promise<ReferenceWork[]> => {
+    if (ids.length === 0) return [];
+    const idsToFetch = ids.slice(offset, offset + count);
+    if (idsToFetch.length === 0) return [];
+
+    try {
+      const response = await fetch('/api/works/batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: idsToFetch }),
+      });
+      if (!response.ok) return [];
+      const data = await response.json();
+      return data.works || [];
+    } catch {
+      return [];
+    }
+  }, []);
 
   // Check interaction status when authenticated
   useEffect(() => {
@@ -91,32 +139,39 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
     };
   }, [paper.id, showAuthModal]);
 
-  // Fetch related papers
+  // Load ALL related papers
   useEffect(() => {
-    const fetchRelatedPapers = async () => {
-      if (!paper.related_works || paper.related_works.length === 0) return;
+    if (!paper.related_works || paper.related_works.length === 0) return;
+    setLoadingRelated(true);
+    fetchWorks(paper.related_works, 0, paper.related_works.length).then(works => {
+      setRelatedPapers(works);
+      setLoadingRelated(false);
+    });
+  }, [paper.related_works, fetchWorks]);
 
-      setLoadingRelated(true);
-      try {
-        // Take first 5 related work IDs
-        const relatedIds = paper.related_works.slice(0, 5);
-        const ids = relatedIds.map(id => id.replace('https://openalex.org/', '')).join('|');
+  // Load references
+  useEffect(() => {
+    if (!paper.referenced_works || paper.referenced_works.length === 0) return;
+    if (!referencesExpanded) return;
+    setLoadingReferences(true);
+    fetchWorks(paper.referenced_works, 0, INITIAL_LOAD).then(works => {
+      setReferences(works);
+      setReferencesLoaded(INITIAL_LOAD);
+      setLoadingReferences(false);
+    });
+  }, [paper.referenced_works, referencesExpanded, fetchWorks]);
 
-        // Note: Removed select parameter as OpenAlex can return incomplete data with select for multiple IDs
-        const response = await fetch(`https://api.openalex.org/works?filter=ids.openalex:${ids}`);
-        if (response.ok) {
-          const data = await response.json();
-          setRelatedPapers(data.results || []);
-        }
-      } catch (error) {
-        console.error('Error fetching related papers:', error);
-      } finally {
-        setLoadingRelated(false);
-      }
-    };
+  const loadMoreReferences = async () => {
+    setLoadingReferences(true);
+    const works = await fetchWorks(paper.referenced_works, referencesLoaded, LOAD_MORE_COUNT);
+    setReferences(prev => [...prev, ...works]);
+    setReferencesLoaded(prev => prev + LOAD_MORE_COUNT);
+    setLoadingReferences(false);
+  };
 
-    fetchRelatedPapers();
-  }, [paper.related_works]);
+  const handlePaperClick = (shortId: string) => {
+    router.push(`/paper/${shortId}`);
+  };
 
   const handleAddToProject = () => {
     if (!isAuthenticated) {
@@ -126,11 +181,43 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
     setShowBookmarkDialog(true);
   };
 
+  const handleCreateRelatedDeck = async () => {
+    if (!paper.primary_topic) return;
+    setIsCreatingDeck(true);
+    try {
+      const response = await fetch('/api/decks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: paper.primary_topic.display_name,
+          queries: [`topic:${topicId}`],
+          position: 0,
+        }),
+      });
+
+      if (response.status === 403) {
+        setShowDeckLimitModal(true);
+        return;
+      }
+
+      if (response.ok) {
+        const { deck } = await response.json();
+        router.push(`/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([`topic:${topicId}`]))}&mode=new`);
+      } else {
+        showToast({ message: 'Failed to create deck', type: 'error' });
+      }
+    } catch (error) {
+      console.error('Error creating deck:', error);
+      showToast({ message: 'Failed to create deck', type: 'error' });
+    } finally {
+      setIsCreatingDeck(false);
+    }
+  };
+
   const handleProjectConfirm = async (projectId: string | null) => {
     if (!projectId) return;
 
     try {
-      // First save the bookmark interaction
       const interactionResponse = await fetch('/api/interactions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -149,7 +236,6 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
         return;
       }
 
-      // Then add to the selected project
       const response = await fetch(`/api/projects/${projectId}/papers`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -179,13 +265,11 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
   };
 
   const handleShowInterest = async () => {
-    // If not authenticated, show auth modal
     if (!isAuthenticated) {
       setShowAuthModal(true);
       return;
     }
 
-    // If already hot or bookmarked, do nothing
     if (interactionStatus !== 'none') {
       return;
     }
@@ -205,7 +289,6 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
 
       if (response.ok) {
         setInteractionStatus('hot');
-        // Show success message (you can add a toast here)
       } else {
         const errorData = await response.json();
         alert(errorData.error || 'Failed to add to Today\'s Hot');
@@ -292,114 +375,194 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
     );
   };
 
+  const hasReferences = paper.referenced_works && paper.referenced_works.length > 0;
+
   return (
     <>
-      {/* Visual Paper Preview Card */}
-      <div className="mb-8">
-        <PaperPreviewCard paper={paper} />
-      </div>
-
-      {/* Action Buttons */}
-      <div className="mb-6">
-        <div className="flex flex-wrap gap-3">
-          <Button
-            onClick={handleShowInterest}
-            disabled={isLoading || interactionStatus !== 'none'}
-            className={`
-              h-[80px] px-8
-              ${interactionStatus !== 'none'
-                ? 'bg-green-500 hover:bg-green-600 text-white border-0'
-                : 'bg-gradient-to-br from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 dark:from-pink-600 dark:to-rose-600 dark:hover:from-pink-700 dark:hover:to-rose-700 text-white shadow-lg hover:shadow-xl border-0'
-              }
-              transition-all rounded-xl
-            `}
-          >
-            {getInterestButtonContent()}
-          </Button>
-
-          <Button
-            onClick={handleAddToProject}
-            disabled={interactionStatus === 'bookmark'}
-            variant="outline"
-            className="h-[80px] px-8 rounded-xl"
-          >
-            <div className="flex flex-col items-center gap-2">
-              {interactionStatus === 'bookmark' ? (
-                <>
-                  <Check className="w-8 h-8" />
-                  <span className="font-bold text-sm uppercase tracking-wide">In Project</span>
-                </>
-              ) : (
-                <>
-                  <FolderPlus className="w-8 h-8" />
-                  <span className="font-bold text-sm uppercase tracking-wide">Add to Project</span>
-                </>
-              )}
-            </div>
-          </Button>
+      <div>
+        {/* Visual Paper Preview Card (includes related papers sidebar) */}
+        <div className="mb-8">
+          <PaperPreviewCard
+            paper={paper}
+            relatedPapers={relatedPapers}
+            loadingRelated={loadingRelated}
+            onCreateDeck={isAuthenticated && paper.primary_topic ? handleCreateRelatedDeck : undefined}
+            isCreatingDeck={isCreatingDeck}
+            deckUrl={!isAuthenticated && paper.primary_topic ? relatedDeckUrl : undefined}
+          />
         </div>
 
-        {interactionStatus === 'hot' && (
-          <p className="text-sm text-muted-foreground mt-2">
-            This paper has been added to your Hot list. Visit{' '}
-            <a href="/me/saved" className="underline hover:text-foreground">
-              your saved papers
-            </a>{' '}
-            to review it.
-          </p>
+        {/* Action Buttons */}
+        <div className="mb-6">
+          <div className="flex flex-wrap gap-3">
+            <Button
+              onClick={handleShowInterest}
+              disabled={isLoading || interactionStatus !== 'none'}
+              className={`
+                h-[60px] px-8
+                ${interactionStatus !== 'none'
+                  ? 'bg-green-500 hover:bg-green-600 text-white border-0'
+                  : 'bg-gradient-to-br from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 dark:from-orange-600 dark:to-red-600 dark:hover:from-orange-700 dark:hover:to-red-700 text-white shadow-lg hover:shadow-xl border-0'
+                }
+                transition-all rounded-xl
+              `}
+            >
+              {getInterestButtonContent()}
+            </Button>
+
+            <Button
+              onClick={handleAddToProject}
+              disabled={interactionStatus === 'bookmark'}
+              variant="outline"
+              className="h-[60px] px-8 rounded-xl"
+            >
+              <div className="flex flex-col items-center gap-2">
+                {interactionStatus === 'bookmark' ? (
+                  <>
+                    <Check className="w-8 h-8" />
+                    <span className="font-bold text-sm uppercase tracking-wide">In Project</span>
+                  </>
+                ) : (
+                  <>
+                    <FolderPlus className="w-8 h-8" />
+                    <span className="font-bold text-sm uppercase tracking-wide">Add to Project</span>
+                  </>
+                )}
+              </div>
+            </Button>
+          </div>
+
+          {interactionStatus === 'hot' && (
+            <p className="text-sm text-muted-foreground mt-2">
+              This paper has been added to your Hot list. Visit{' '}
+              <a href="/me/saved" className="underline hover:text-foreground">
+                your saved papers
+              </a>{' '}
+              to review it.
+            </p>
+          )}
+        </div>
+
+        {/* Repository Links */}
+        {repositoryLinks.length > 0 && (
+          <div className="mb-6">
+            <h2 className="font-semibold mb-3">Code & Resources</h2>
+            <div className="flex flex-wrap gap-2">
+              {repositoryLinks.map((repo, index) => (
+                <a
+                  key={index}
+                  href={repo.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors border ${getRepoButtonStyle(repo.type)}`}
+                >
+                  {getIconForRepoType(repo.type)}
+                  {repo.label}
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              ))}
+            </div>
+          </div>
         )}
       </div>
 
-      {/* Repository Links */}
-      {repositoryLinks.length > 0 && (
-        <div className="mb-6">
-          <h2 className="font-semibold mb-3">Code & Resources</h2>
-          <div className="flex flex-wrap gap-2">
-            {repositoryLinks.map((repo, index) => (
-              <a
-                key={index}
-                href={repo.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors border ${getRepoButtonStyle(repo.type)}`}
-              >
-                {getIconForRepoType(repo.type)}
-                {repo.label}
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* Discover More CTA */}
+      <div className="mt-8 text-center bg-gradient-to-r from-orange-500/10 to-red-500/10 dark:from-orange-500/5 dark:to-red-500/5 border border-orange-200/50 dark:border-orange-800/30 rounded-xl p-8">
+        <h3 className="text-xl font-bold text-foreground mb-2">Discover more papers like this</h3>
+        <p className="text-muted-foreground mb-4 max-w-md mx-auto">
+          {paper.primary_topic
+            ? `Swipe through more ${paper.primary_topic.display_name} papers in the deck`
+            : 'Swipe through related papers in your personalized deck'}
+        </p>
+        <Link
+          href={discoverUrl}
+          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold shadow-lg shadow-orange-500/20 transition-all"
+        >
+          Start swiping — it&apos;s free
+          <ArrowRight className="w-4 h-4" />
+        </Link>
+        <p className="text-xs text-muted-foreground mt-3">No sign-up required to browse</p>
+      </div>
 
-      {/* Related Papers */}
-      {(relatedPapers.length > 0 || loadingRelated) && (
-        <div className="mt-8 pt-6 border-t">
-          <h2 className="font-semibold text-lg mb-4">Related Papers</h2>
-          {loadingRelated ? (
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Loading related papers...</span>
+      {/* References Section (below CTA) */}
+      {hasReferences && (
+        <div className="mt-8 border-t border-border pt-6">
+          <button
+            onClick={() => setReferencesExpanded(!referencesExpanded)}
+            className="flex items-center justify-between w-full text-left"
+          >
+            <div className="flex items-center gap-2">
+              <BookOpen className="h-4 w-4 text-muted-foreground" />
+              <span className="font-semibold text-lg text-foreground">
+                References
+              </span>
+              <span className="text-sm text-muted-foreground">
+                ({paper.referenced_works.length})
+              </span>
             </div>
-          ) : (
-            <div className="space-y-3">
-              {relatedPapers.map((relatedPaper) => (
-                <Link
-                  key={relatedPaper.id}
-                  href={`/paper/${relatedPaper.id.replace('https://openalex.org/', '')}`}
-                  className="block p-4 border rounded-lg hover:bg-secondary/50 transition-colors"
-                >
-                  <h3 className="font-medium text-sm mb-1 line-clamp-2 hover:text-primary">
-                    {relatedPaper.title || 'Untitled Paper'}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    {relatedPaper.authorships?.slice(0, 2).map(a => a.author.display_name).join(', ')}
-                    {(relatedPaper.authorships?.length ?? 0) > 2 && ` +${(relatedPaper.authorships?.length ?? 0) - 2}`}
-                    {' · '}
-                    {relatedPaper.cited_by_count?.toLocaleString() || 0} citations
-                  </p>
-                </Link>
-              ))}
+            {referencesExpanded ? (
+              <ChevronUp className="h-5 w-5 text-muted-foreground" />
+            ) : (
+              <ChevronDown className="h-5 w-5 text-muted-foreground" />
+            )}
+          </button>
+
+          {referencesExpanded && (
+            <div className="mt-4 space-y-1">
+              {loadingReferences && references.length === 0 ? (
+                <div className="flex items-center justify-center py-6">
+                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                </div>
+              ) : (
+                <>
+                  {references.map((work) => {
+                    const shortId = work.id.replace('https://openalex.org/', '');
+                    return (
+                      <button
+                        key={work.id}
+                        onClick={() => handlePaperClick(shortId)}
+                        className="group w-full text-left p-3 rounded-lg hover:bg-muted/50 transition-colors"
+                      >
+                        <p className="text-sm font-medium text-foreground line-clamp-2 group-hover:text-primary transition-colors">
+                          {work.title || 'Unknown title'}
+                        </p>
+                        <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                          {work.authors && (
+                            <span className="truncate max-w-[250px]">{work.authors}</span>
+                          )}
+                          {work.publication_year && (
+                            <span className="flex-shrink-0">{work.publication_year}</span>
+                          )}
+                          {work.cited_by_count !== undefined && work.cited_by_count > 0 && (
+                            <span className="flex-shrink-0 text-primary">
+                              {work.cited_by_count} citations
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+
+                  {referencesLoaded < paper.referenced_works.length && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-full mt-2"
+                      onClick={loadMoreReferences}
+                      disabled={loadingReferences}
+                    >
+                      {loadingReferences ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Loading...
+                        </>
+                      ) : (
+                        `Load more (${paper.referenced_works.length - referencesLoaded} remaining)`
+                      )}
+                    </Button>
+                  )}
+                </>
+              )}
             </div>
           )}
         </div>
@@ -417,6 +580,12 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
         onClose={() => setShowBookmarkDialog(false)}
         onConfirm={handleProjectConfirm}
         paperTitle={paper.title}
+      />
+
+      {/* Deck Limit Modal */}
+      <DeckLimitModal
+        open={showDeckLimitModal}
+        onClose={() => setShowDeckLimitModal(false)}
       />
     </>
   );

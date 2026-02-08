@@ -1,15 +1,40 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { DBPaper } from '@/lib/papers';
 import { timeAgo } from '@/lib/time';
-import { Calendar, FileText, Users, ExternalLink, Quote } from 'lucide-react';
+import { Calendar, FileText, Users, ExternalLink, Quote, Layers, Loader2 } from 'lucide-react';
+import { Button } from './ui/button';
+import Link from 'next/link';
+
+interface ReferenceWork {
+  id: string;
+  title: string;
+  authors?: string;
+  publication_year?: number;
+  cited_by_count?: number;
+  doi?: string;
+}
 
 interface PaperPreviewCardProps {
   paper: DBPaper;
+  relatedPapers?: ReferenceWork[];
+  loadingRelated?: boolean;
+  onCreateDeck?: () => void;
+  isCreatingDeck?: boolean;
+  deckUrl?: string;
 }
 
-export default function PaperPreviewCard({ paper }: PaperPreviewCardProps) {
+export default function PaperPreviewCard({
+  paper,
+  relatedPapers = [],
+  loadingRelated = false,
+  onCreateDeck,
+  isCreatingDeck = false,
+  deckUrl,
+}: PaperPreviewCardProps) {
+  const router = useRouter();
   const [showAllAuthors, setShowAllAuthors] = useState(false);
 
   const authorNames = paper.authorships.map(a => a.author.display_name);
@@ -50,10 +75,12 @@ export default function PaperPreviewCard({ paper }: PaperPreviewCardProps) {
     return Array.from(pdfUrls.values());
   })();
 
+  const hasRelatedPapers = relatedPapers.length > 0 || loadingRelated;
+
   return (
     <div className="border border-border rounded-lg overflow-hidden bg-gradient-to-br from-background to-muted/20 shadow-sm hover:shadow-md transition-shadow">
       {/* Header with gradient */}
-      <div className="bg-gradient-to-r from-pink-500/10 via-purple-500/10 to-blue-500/10 border-b border-border p-6">
+      <div className="bg-gradient-to-r from-teal-500/10 via-emerald-500/10 to-cyan-500/10 border-b border-border p-6">
         {/* Metadata and Links row */}
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
           {/* Metadata */}
@@ -123,14 +150,90 @@ export default function PaperPreviewCard({ paper }: PaperPreviewCardProps) {
           </div>
         </div>
 
-        {/* Abstract */}
-        <div>
-          <h4 className="text-sm font-semibold text-muted-foreground mb-2">
-            Abstract
-          </h4>
-          <p className="text-sm text-foreground/80 leading-relaxed">
-            {paper.abstract}
-          </p>
+        {/* Two-column: Abstract + Related Papers */}
+        <div className={`grid gap-6 ${hasRelatedPapers ? 'lg:grid-cols-[1fr_280px]' : 'grid-cols-1'}`}>
+          {/* Left: Abstract */}
+          <div>
+            <h4 className="text-sm font-semibold text-muted-foreground mb-2">
+              Abstract
+            </h4>
+            <p className="text-sm text-foreground/80 leading-relaxed">
+              {paper.abstract}
+            </p>
+          </div>
+
+          {/* Right: Related Papers */}
+          {hasRelatedPapers && (
+            <div className="lg:border-l lg:pl-6 border-border">
+              {/* Header with Create Deck button */}
+              <div className="flex items-center justify-between mb-3">
+                <h4 className="text-sm font-semibold text-muted-foreground">
+                  Related Papers
+                </h4>
+                {onCreateDeck ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={onCreateDeck}
+                    disabled={isCreatingDeck}
+                    className="gap-1.5 h-7 text-xs rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/10 border-orange-200 dark:border-orange-800 hover:from-orange-500/20 hover:to-red-500/20 text-orange-700 dark:text-orange-300 flex-shrink-0"
+                  >
+                    {isCreatingDeck ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Layers className="h-3 w-3" />
+                    )}
+                    Create Deck
+                  </Button>
+                ) : deckUrl ? (
+                  <Link
+                    href={deckUrl}
+                    className="inline-flex items-center gap-1.5 h-7 px-3 text-xs rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/10 border border-orange-200 dark:border-orange-800 hover:from-orange-500/20 hover:to-red-500/20 text-orange-700 dark:text-orange-300 font-medium"
+                  >
+                    <Layers className="h-3 w-3" />
+                    Create Deck
+                  </Link>
+                ) : null}
+              </div>
+
+              {/* Scrollable related papers list */}
+              <div className="space-y-1 max-h-[400px] overflow-y-auto pr-1">
+                {loadingRelated ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                  </div>
+                ) : (
+                  relatedPapers.map((work) => {
+                    const shortId = work.id.replace('https://openalex.org/', '');
+                    return (
+                      <button
+                        key={work.id}
+                        onClick={() => router.push(`/paper/${shortId}`)}
+                        className="group w-full text-left p-2 rounded-lg hover:bg-muted/50 transition-colors"
+                      >
+                        <p className="text-xs font-medium text-foreground line-clamp-2 group-hover:text-primary transition-colors">
+                          {work.title || 'Unknown title'}
+                        </p>
+                        <div className="flex items-center gap-2 mt-0.5 text-[10px] text-muted-foreground">
+                          {work.authors && (
+                            <span className="truncate max-w-[120px]">{work.authors}</span>
+                          )}
+                          {work.publication_year && (
+                            <span className="flex-shrink-0">{work.publication_year}</span>
+                          )}
+                          {work.cited_by_count !== undefined && work.cited_by_count > 0 && (
+                            <span className="flex-shrink-0 text-primary">
+                              {work.cited_by_count} cit.
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Authors */}
