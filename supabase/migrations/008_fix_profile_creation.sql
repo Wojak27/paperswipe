@@ -2,6 +2,15 @@
 -- This migration ensures that a profile is automatically created when a new user signs up
 -- CRITICAL: This must run BEFORE the existing project creation and admin check triggers
 
+-- Step 0: Ensure required columns exist on profiles table
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT 'user';
+
+-- Ensure admin_emails table exists (needed for check_admin_email function)
+CREATE TABLE IF NOT EXISTS admin_emails (
+  email TEXT PRIMARY KEY,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Step 1: Create the function to handle new user profile creation
 CREATE OR REPLACE FUNCTION handle_new_user()
 RETURNS TRIGGER AS $$
