@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
-import { createClient as createServiceClient } from '@supabase/supabase-js';
+import { createClient, getAdminClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
 
@@ -22,12 +21,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Source project ID required' }, { status: 400 });
     }
 
-    // Use service client to read public project
-    const supabaseAdmin = createServiceClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      { auth: { persistSession: false } }
-    );
+    // Use singleton admin client to read public project
+    const supabaseAdmin = getAdminClient();
 
     // Verify source project is public
     const { data: sourceProject, error: sourceError } = await supabaseAdmin

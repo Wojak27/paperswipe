@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import LeaderboardFilters from '@/components/LeaderboardFilters';
 import LeaderboardAuthorCard from '@/components/LeaderboardAuthorCard';
 import RisingBadge from '@/components/RisingBadge';
-import { createClient } from '@supabase/supabase-js';
+import { getAdminClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
   title: 'Leaderboard — Trending Research Papers',
@@ -86,11 +86,7 @@ interface PageProps {
 }
 
 async function getLeaderboardData(view: string, period: string, field: string | null) {
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false } }
-  );
+  const supabase = getAdminClient();
 
   // Get available fields
   const { data: fields } = await supabase
@@ -260,8 +256,16 @@ async function getLeaderboardData(view: string, period: string, field: string | 
       .slice(0, 50) || [];
   }
 
-  // Get global stats
-  let statsQuery = supabase.from('work_stats').select('*');
+  // Get global stats - select only the columns needed for the current period
+  const statsColumns = period === 'week'
+    ? 'weekly_hot_count, weekly_bookmark_count, weekly_skip_count'
+    : period === 'month'
+      ? 'monthly_hot_count, monthly_bookmark_count, monthly_skip_count'
+      : 'hot_count, bookmark_count, skip_count';
+
+  let statsQuery = supabase.from('work_stats').select(
+    field ? `${statsColumns}, primary_field_id` : statsColumns
+  );
   if (field) {
     statsQuery = statsQuery.eq('primary_field_id', field);
   }

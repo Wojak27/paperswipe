@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClientFromRequest } from '@/lib/supabase/server';
-import { createClient as createServiceClient } from '@supabase/supabase-js';
+import { createClientFromRequest, getAdminClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
 
@@ -116,12 +115,8 @@ export async function POST(
       );
     }
 
-    // Use service role for storage operations
-    const supabaseAdmin = createServiceClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      { auth: { persistSession: false } }
-    );
+    // Use singleton admin client for storage operations
+    const supabaseAdmin = getAdminClient();
 
     // Check if this exact file already exists (by hash)
     const { data: existingFile } = await supabaseAdmin

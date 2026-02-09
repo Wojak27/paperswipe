@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClientFromRequest } from '@/lib/supabase/server';
-import { createClient as createServiceClient } from '@supabase/supabase-js';
+import { createClientFromRequest, getAdminClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
 
@@ -53,12 +52,8 @@ export async function POST(
       );
     }
 
-    // Use service role client to bypass RLS since we've already verified ownership
-    const supabaseAdmin = createServiceClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      { auth: { persistSession: false } }
-    );
+    // Use singleton admin client to bypass RLS since we've already verified ownership
+    const supabaseAdmin = getAdminClient();
 
     // Ensure work exists in works table first (to satisfy foreign key constraint)
     if (paper) {
@@ -90,27 +85,13 @@ export async function POST(
         // Continue anyway - work might already exist
       }
 
-      // Extract authors, sources, references, and related works to populate junction tables
-      // These functions are idempotent (use ON CONFLICT DO NOTHING)
-      await supabaseAdmin.rpc('extract_work_authors', {
-        p_work_id: shortId,
-        p_openalex_data: paper
-      });
-
-      await supabaseAdmin.rpc('extract_work_sources', {
-        p_work_id: shortId,
-        p_openalex_data: paper
-      });
-
-      await supabaseAdmin.rpc('extract_work_references', {
-        p_work_id: shortId,
-        p_openalex_data: paper
-      });
-
-      await supabaseAdmin.rpc('extract_work_related', {
-        p_work_id: shortId,
-        p_openalex_data: paper
-      });
+      // Extract all junction table data in parallel (all idempotent with ON CONFLICT DO NOTHING)
+      await Promise.all([
+        supabaseAdmin.rpc('extract_work_authors', { p_work_id: shortId, p_openalex_data: paper }),
+        supabaseAdmin.rpc('extract_work_sources', { p_work_id: shortId, p_openalex_data: paper }),
+        supabaseAdmin.rpc('extract_work_references', { p_work_id: shortId, p_openalex_data: paper }),
+        supabaseAdmin.rpc('extract_work_related', { p_work_id: shortId, p_openalex_data: paper }),
+      ]);
     }
 
     // Add work to project (upsert to handle duplicates gracefully)

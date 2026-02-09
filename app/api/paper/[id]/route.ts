@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DBPaper, fetchById, fetchByArxivId } from '@/lib/papers';
-import { createClient } from '@/lib/supabase/server';
-import { createClient as createServiceClient } from '@supabase/supabase-js';
+import { createClient, getAdminClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
 
@@ -21,11 +20,7 @@ function extractShortId(id: string): string {
 async function upsertWork(paper: DBPaper) {
   const shortId = extractShortId(paper.id);
 
-  const supabaseAdmin = createServiceClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false } }
-  );
+  const supabaseAdmin = getAdminClient();
 
   const { error } = await supabaseAdmin.from('works').upsert({
     id: shortId,
@@ -50,53 +45,18 @@ async function upsertWork(paper: DBPaper) {
     console.error('Error upserting work:', error);
   }
 
-  // Extract authors, sources, references, and related works to populate junction tables
-  // These functions are idempotent (use ON CONFLICT DO NOTHING)
-  await supabaseAdmin.rpc('extract_work_authors', {
-    p_work_id: shortId,
-    p_openalex_data: paper
-  });
-
-  await supabaseAdmin.rpc('extract_work_sources', {
-    p_work_id: shortId,
-    p_openalex_data: paper
-  });
-
-  await supabaseAdmin.rpc('extract_work_references', {
-    p_work_id: shortId,
-    p_openalex_data: paper
-  });
-
-  await supabaseAdmin.rpc('extract_work_related', {
-    p_work_id: shortId,
-    p_openalex_data: paper
-  });
-
-  // Extract normalized entities (institutions, topics, keywords, concepts, funders)
-  await supabaseAdmin.rpc('extract_work_institutions', {
-    p_work_id: shortId,
-    p_openalex_data: paper
-  });
-
-  await supabaseAdmin.rpc('extract_work_topics', {
-    p_work_id: shortId,
-    p_openalex_data: paper
-  });
-
-  await supabaseAdmin.rpc('extract_work_keywords', {
-    p_work_id: shortId,
-    p_openalex_data: paper
-  });
-
-  await supabaseAdmin.rpc('extract_work_concepts', {
-    p_work_id: shortId,
-    p_openalex_data: paper
-  });
-
-  await supabaseAdmin.rpc('extract_work_funders', {
-    p_work_id: shortId,
-    p_openalex_data: paper
-  });
+  // Extract all junction table data in parallel (all idempotent with ON CONFLICT DO NOTHING)
+  await Promise.all([
+    supabaseAdmin.rpc('extract_work_authors', { p_work_id: shortId, p_openalex_data: paper }),
+    supabaseAdmin.rpc('extract_work_sources', { p_work_id: shortId, p_openalex_data: paper }),
+    supabaseAdmin.rpc('extract_work_references', { p_work_id: shortId, p_openalex_data: paper }),
+    supabaseAdmin.rpc('extract_work_related', { p_work_id: shortId, p_openalex_data: paper }),
+    supabaseAdmin.rpc('extract_work_institutions', { p_work_id: shortId, p_openalex_data: paper }),
+    supabaseAdmin.rpc('extract_work_topics', { p_work_id: shortId, p_openalex_data: paper }),
+    supabaseAdmin.rpc('extract_work_keywords', { p_work_id: shortId, p_openalex_data: paper }),
+    supabaseAdmin.rpc('extract_work_concepts', { p_work_id: shortId, p_openalex_data: paper }),
+    supabaseAdmin.rpc('extract_work_funders', { p_work_id: shortId, p_openalex_data: paper }),
+  ]);
 }
 
 export async function GET(

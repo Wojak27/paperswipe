@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClientFromRequest } from '@/lib/supabase/server';
-import { createClient as createServiceClient } from '@supabase/supabase-js';
+import { getAdminClient } from '@/lib/supabase/server';
 import { incrementRightQuota, incrementBookmarkQuota, getUserQuota } from '@/lib/quota';
 import { updateStreak, getUserStreak } from '@/lib/streaks';
 
@@ -35,9 +35,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check quota for hot and bookmark
+    // Check quota for hot and bookmark (pass supabase client to reuse)
     if (action === 'hot') {
-      const canIncrement = await incrementRightQuota(user.id);
+      const canIncrement = await incrementRightQuota(user.id, supabase);
       if (!canIncrement) {
         return NextResponse.json(
           { error: 'Quota exceeded', reason: 'quota' },
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
         );
       }
     } else if (action === 'bookmark') {
-      const canIncrement = await incrementBookmarkQuota(user.id);
+      const canIncrement = await incrementBookmarkQuota(user.id, supabase);
       if (!canIncrement) {
         return NextResponse.json(
           { error: 'Bookmark quota exceeded', reason: 'quota' },
@@ -57,12 +57,8 @@ export async function POST(request: NextRequest) {
     // Extract short ID from full OpenAlex URL
     const shortId = paperId.replace(/^https:\/\/openalex\.org\//, '');
 
-    // Use service role client to bypass RLS for works table (requires service_role for writes)
-    const supabaseAdmin = createServiceClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      { auth: { persistSession: false } }
-    );
+    // Use singleton admin client (reused across requests)
+    const supabaseAdmin = getAdminClient();
 
     // First, ensure the work exists in the database
     if (paper) {
@@ -95,27 +91,26 @@ export async function POST(request: NextRequest) {
         // Continue anyway - work might already exist
       }
 
-      // Extract authors, sources, references, and related works to populate junction tables
+      // Extract authors, sources, references, and related works in parallel
       // These functions are idempotent (use ON CONFLICT DO NOTHING)
-      await supabaseAdmin.rpc('extract_work_authors', {
-        p_work_id: shortId,
-        p_openalex_data: paper
-      });
-
-      await supabaseAdmin.rpc('extract_work_sources', {
-        p_work_id: shortId,
-        p_openalex_data: paper
-      });
-
-      await supabaseAdmin.rpc('extract_work_references', {
-        p_work_id: shortId,
-        p_openalex_data: paper
-      });
-
-      await supabaseAdmin.rpc('extract_work_related', {
-        p_work_id: shortId,
-        p_openalex_data: paper
-      });
+      await Promise.all([
+        supabaseAdmin.rpc('extract_work_authors', {
+          p_work_id: shortId,
+          p_openalex_data: paper
+        }),
+        supabaseAdmin.rpc('extract_work_sources', {
+          p_work_id: shortId,
+          p_openalex_data: paper
+        }),
+        supabaseAdmin.rpc('extract_work_references', {
+          p_work_id: shortId,
+          p_openalex_data: paper
+        }),
+        supabaseAdmin.rpc('extract_work_related', {
+          p_work_id: shortId,
+          p_openalex_data: paper
+        }),
+      ]);
     }
 
     // Upsert interaction (last action wins) - use new work_interactions table
@@ -136,26 +131,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Update streak for hot swipes (only count hot as engagement)
-    let streak = null;
-    if (action === 'hot') {
-      streak = await updateStreak(user.id);
-    } else {
-      // Just get current streak for display
-      streak = await getUserStreak(user.id);
-    }
-
-
-
-    // Return updated quota and streak
-    const quota = await getUserQuota(user.id);
-
-    // Get subscription tier
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('subscription_tier')
-      .eq('user_id', user.id)
-      .single();
+    // Fetch streak and quota in parallel, reusing same client
+    const [streak, quota, { data: profile }] = await Promise.all([
+      action === 'hot'
+        ? updateStreak(user.id, supabase)
+        : getUserStreak(user.id, supabase),
+      getUserQuota(user.id, supabase),
+      supabase
+        .from('profiles')
+        .select('subscription_tier')
+        .eq('user_id', user.id)
+        .single(),
+    ]);
 
     return NextResponse.json({
       success: true,

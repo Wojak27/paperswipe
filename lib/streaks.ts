@@ -1,4 +1,5 @@
 import { createClient } from './supabase/server';
+import { SupabaseClient } from '@supabase/supabase-js';
 
 export interface UserStreak {
   user_id: string;
@@ -11,12 +12,13 @@ export interface UserStreak {
 }
 
 /**
- * Get user's streak data
+ * Get user's streak data.
+ * Accepts an optional supabase client to reuse across calls.
  */
-export async function getUserStreak(userId: string): Promise<UserStreak | null> {
-  const supabase = await createClient();
+export async function getUserStreak(userId: string, supabase?: SupabaseClient): Promise<UserStreak | null> {
+  const sb = supabase || await createClient();
 
-  const { data, error } = await supabase
+  const { data, error } = await sb
     .from('user_streaks')
     .select('*')
     .eq('user_id', userId)
@@ -32,18 +34,19 @@ export async function getUserStreak(userId: string): Promise<UserStreak | null> 
 }
 
 /**
- * Update user streak when they swipe a paper
+ * Update user streak when they swipe a paper.
+ * Accepts an optional supabase client to reuse across calls.
  */
-export async function updateStreak(userId: string): Promise<UserStreak | null> {
-  const supabase = await createClient();
+export async function updateStreak(userId: string, supabase?: SupabaseClient): Promise<UserStreak | null> {
+  const sb = supabase || await createClient();
   const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
 
-  // Get existing streak
-  const existing = await getUserStreak(userId);
+  // Get existing streak (reuse same client)
+  const existing = await getUserStreak(userId, sb);
 
   if (!existing) {
     // Create new streak
-    const { data, error } = await supabase
+    const { data, error } = await sb
       .from('user_streaks')
       .insert({
         user_id: userId,
@@ -66,7 +69,7 @@ export async function updateStreak(userId: string): Promise<UserStreak | null> {
   // Check if already swiped today
   if (existing.last_swipe_date === today) {
     // Already counted for today, just increment total
-    const { data, error } = await supabase
+    const { data } = await sb
       .from('user_streaks')
       .update({
         total_swipes: existing.total_swipes + 1,
@@ -96,7 +99,7 @@ export async function updateStreak(userId: string): Promise<UserStreak | null> {
 
   const newLongest = Math.max(existing.longest_streak, newStreak);
 
-  const { data, error } = await supabase
+  const { data, error } = await sb
     .from('user_streaks')
     .update({
       current_streak: newStreak,

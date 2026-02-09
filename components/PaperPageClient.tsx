@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { ExternalLink, GitBranch, Bot, Check, FolderPlus, ArrowRight, Loader2, ChevronDown, ChevronUp, BookOpen } from 'lucide-react';
+import { ExternalLink, GitBranch, Bot, Check, FolderPlus, ArrowRight, Loader2, ChevronDown, ChevronUp, BookOpen, Layers } from 'lucide-react';
 import Link from 'next/link';
 import BookmarkDialog from './BookmarkDialog';
 import DeckLimitModal from './DeckLimitModal';
@@ -41,6 +41,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
   const [showDeckLimitModal, setShowDeckLimitModal] = useState(false);
   const [isCreatingDeck, setIsCreatingDeck] = useState(false);
+  const [isCreatingRefDeck, setIsCreatingRefDeck] = useState(false);
   const { showToast } = useToast();
 
   // Related papers state
@@ -66,6 +67,10 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
   const relatedDeckUrl = paper.primary_topic
     ? `/deck?queries=${encodeURIComponent(JSON.stringify([`topic:${topicId}`]))}&mode=new`
     : '/deck';
+
+  // Build references deck URL
+  const paperShortId = paper.id?.replace('https://openalex.org/', '') || '';
+  const refDeckUrl = `/deck?queries=${encodeURIComponent(JSON.stringify([`cited_by:${paperShortId}`]))}&mode=new`;
 
   // Fetch batch of works
   const fetchWorks = useCallback(async (ids: string[], offset: number, count: number): Promise<ReferenceWork[]> => {
@@ -211,6 +216,38 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
       showToast({ message: 'Failed to create deck', type: 'error' });
     } finally {
       setIsCreatingDeck(false);
+    }
+  };
+
+  const handleCreateRefDeck = async () => {
+    setIsCreatingRefDeck(true);
+    try {
+      const response = await fetch('/api/decks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: `References: ${paper.title.replace(/<[^>]*>/g, '').slice(0, 60)}`,
+          queries: [`cited_by:${paperShortId}`],
+          position: 0,
+        }),
+      });
+
+      if (response.status === 403) {
+        setShowDeckLimitModal(true);
+        return;
+      }
+
+      if (response.ok) {
+        const { deck } = await response.json();
+        router.push(`/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([`cited_by:${paperShortId}`]))}&mode=new`);
+      } else {
+        showToast({ message: 'Failed to create deck', type: 'error' });
+      }
+    } catch (error) {
+      console.error('Error creating references deck:', error);
+      showToast({ message: 'Failed to create deck', type: 'error' });
+    } finally {
+      setIsCreatingRefDeck(false);
     }
   };
 
@@ -487,11 +524,11 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
       {/* References Section (below CTA) */}
       {hasReferences && (
         <div className="mt-8 border-t border-border pt-6">
-          <button
-            onClick={() => setReferencesExpanded(!referencesExpanded)}
-            className="flex items-center justify-between w-full text-left"
-          >
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between">
+            <button
+              onClick={() => setReferencesExpanded(!referencesExpanded)}
+              className="flex items-center gap-2"
+            >
               <BookOpen className="h-4 w-4 text-muted-foreground" />
               <span className="font-semibold text-lg text-foreground">
                 References
@@ -499,13 +536,38 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
               <span className="text-sm text-muted-foreground">
                 ({paper.referenced_works.length})
               </span>
-            </div>
-            {referencesExpanded ? (
-              <ChevronUp className="h-5 w-5 text-muted-foreground" />
+              {referencesExpanded ? (
+                <ChevronUp className="h-5 w-5 text-muted-foreground" />
+              ) : (
+                <ChevronDown className="h-5 w-5 text-muted-foreground" />
+              )}
+            </button>
+
+            {isAuthenticated ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleCreateRefDeck}
+                disabled={isCreatingRefDeck}
+                className="gap-1.5 h-7 text-xs rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/10 border-orange-200 dark:border-orange-800 hover:from-orange-500/20 hover:to-red-500/20 text-orange-700 dark:text-orange-300"
+              >
+                {isCreatingRefDeck ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <Layers className="h-3 w-3" />
+                )}
+                Create Deck
+              </Button>
             ) : (
-              <ChevronDown className="h-5 w-5 text-muted-foreground" />
+              <Link
+                href={refDeckUrl}
+                className="inline-flex items-center gap-1.5 h-7 px-3 text-xs rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/10 border border-orange-200 dark:border-orange-800 hover:from-orange-500/20 hover:to-red-500/20 text-orange-700 dark:text-orange-300 font-medium"
+              >
+                <Layers className="h-3 w-3" />
+                Create Deck
+              </Link>
             )}
-          </button>
+          </div>
 
           {referencesExpanded && (
             <div className="mt-4 space-y-1">
