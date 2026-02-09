@@ -523,9 +523,10 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
                         onClick={() => handlePaperClick(shortId)}
                         className="group w-full text-left p-3 rounded-lg hover:bg-muted/50 transition-colors"
                       >
-                        <p className="text-sm font-medium text-foreground line-clamp-2 group-hover:text-primary transition-colors">
-                          {work.title || 'Unknown title'}
-                        </p>
+                        <p
+                          className="text-sm font-medium text-foreground line-clamp-2 group-hover:text-primary transition-colors"
+                          dangerouslySetInnerHTML={{ __html: work.title || 'Unknown title' }}
+                        />
                         <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                           {work.authors && (
                             <span className="truncate max-w-[250px]">{work.authors}</span>

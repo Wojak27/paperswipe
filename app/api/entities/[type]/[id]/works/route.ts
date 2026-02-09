@@ -64,12 +64,25 @@ export async function GET(
 
     const data = await response.json();
 
+    // Reconstruct abstract from inverted index
+    const reconstructAbstract = (invertedIndex: Record<string, number[]> | null | undefined): string => {
+      if (!invertedIndex) return '';
+      const words: [string, number][] = [];
+      for (const [word, positions] of Object.entries(invertedIndex)) {
+        for (const pos of positions) {
+          words.push([word, pos]);
+        }
+      }
+      words.sort((a, b) => a[1] - b[1]);
+      return words.map(([word]) => word).join(' ');
+    };
+
     // Transform works to a simpler format
     const works = data.results.map((work: any) => ({
       id: work.id?.replace('https://openalex.org/', '') || '',
       doi: work.doi,
       title: work.title || 'Untitled',
-      abstract: work.abstract || '',
+      abstract: work.abstract || reconstructAbstract(work.abstract_inverted_index),
       publicationDate: work.publication_date,
       publicationYear: work.publication_year,
       citedByCount: work.cited_by_count || 0,

@@ -157,9 +157,15 @@ export default function PaperPreviewCard({
             <h4 className="text-sm font-semibold text-muted-foreground mb-2">
               Abstract
             </h4>
-            <p className="text-sm text-foreground/80 leading-relaxed">
-              {paper.abstract}
-            </p>
+            {paper.abstract ? (
+              <p className="text-sm text-foreground/80 leading-relaxed">
+                {paper.abstract}
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground italic">
+                No abstract available for this paper.
+              </p>
+            )}
           </div>
 
           {/* Right: Related Papers */}
@@ -211,9 +217,10 @@ export default function PaperPreviewCard({
                         onClick={() => router.push(`/paper/${shortId}`)}
                         className="group w-full text-left p-2 rounded-lg hover:bg-muted/50 transition-colors"
                       >
-                        <p className="text-xs font-medium text-foreground line-clamp-2 group-hover:text-primary transition-colors">
-                          {work.title || 'Unknown title'}
-                        </p>
+                        <p
+                          className="text-xs font-medium text-foreground line-clamp-2 group-hover:text-primary transition-colors"
+                          dangerouslySetInnerHTML={{ __html: work.title || 'Unknown title' }}
+                        />
                         <div className="flex items-center gap-2 mt-0.5 text-[10px] text-muted-foreground">
                           {work.authors && (
                             <span className="truncate max-w-[120px]">{work.authors}</span>
@@ -243,28 +250,38 @@ export default function PaperPreviewCard({
             Authors
           </h4>
           <p className="text-sm text-foreground/80">
-            {showAllAuthors || authorNames.length <= 3 ? (
-              <>
-                {authorNames.join(', ')}
-                {authorNames.length > 3 && (
-                  <button
-                    onClick={() => setShowAllAuthors(false)}
-                    className="text-primary hover:underline ml-1"
+            {(showAllAuthors ? paper.authorships : paper.authorships.slice(0, 3)).map((authorship, idx, arr) => {
+              const authorId = authorship.author.id?.replace('https://openalex.org/', '');
+              return (
+                <span key={authorship.author.id}>
+                  <Link
+                    href={`/author/${authorId}`}
+                    className="hover:text-primary hover:underline"
                   >
-                    (show less)
-                  </button>
-                )}
-              </>
-            ) : (
+                    {authorship.author.display_name}
+                  </Link>
+                  {idx < arr.length - 1 ? ', ' : ''}
+                </span>
+              );
+            })}
+            {!showAllAuthors && paper.authorships.length > 3 && (
               <>
-                {authorNames.slice(0, 3).join(', ')} et al.{' '}
+                {' '}et al.{' '}
                 <button
                   onClick={() => setShowAllAuthors(true)}
                   className="text-primary hover:underline"
                 >
-                  (+{authorNames.length - 3} more)
+                  (+{paper.authorships.length - 3} more)
                 </button>
               </>
+            )}
+            {showAllAuthors && paper.authorships.length > 3 && (
+              <button
+                onClick={() => setShowAllAuthors(false)}
+                className="text-primary hover:underline ml-1"
+              >
+                (show less)
+              </button>
             )}
           </p>
         </div>

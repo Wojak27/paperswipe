@@ -522,9 +522,8 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
                         <Link
                           href={`/paper/${work.id}`}
                           className="text-lg font-semibold text-foreground hover:text-primary transition-colors line-clamp-2"
-                        >
-                          {work.title}
-                        </Link>
+                          dangerouslySetInnerHTML={{ __html: work.title }}
+                        />
 
                         <div className="flex flex-wrap items-center gap-2 mt-2 text-sm text-muted-foreground">
                           {work.authors.length > 0 && (

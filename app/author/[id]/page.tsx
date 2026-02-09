@@ -42,8 +42,15 @@ export async function generateMetadata({
     return { title: 'Author Not Found' };
   }
 
-  const institution = author.lastKnownInstitution ? ` at ${author.lastKnownInstitution}` : '';
-  const description = `Browse ${author.worksCount?.toLocaleString()} papers by ${author.displayName}${institution}. ${author.citedByCount?.toLocaleString()} total citations.`;
+  const affiliationNames = author.affiliations
+    ?.map((a) => a.institution)
+    .filter(Boolean) || [];
+  const affiliationText = affiliationNames.length > 0
+    ? ` — ${affiliationNames.join(', ')}`
+    : author.lastKnownInstitution
+      ? ` at ${author.lastKnownInstitution}`
+      : '';
+  const description = `Browse ${author.worksCount?.toLocaleString()} papers by ${author.displayName}${affiliationText}. ${author.citedByCount?.toLocaleString()} total citations.`;
 
   // Build OG image URL
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paperswipe.co';

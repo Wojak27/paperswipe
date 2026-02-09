@@ -85,6 +85,11 @@ export async function GET(
           id: t.id,
           displayName: t.display_name,
         })),
+        affiliations: data.affiliations?.map((a: any) => ({
+          institution: a.institution?.display_name,
+          country: a.institution?.country_code,
+          years: a.years,
+        })).filter((a: any) => a.institution),
       });
     } else if (entityType === 'institution') {
       Object.assign(result, {

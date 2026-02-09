@@ -22,6 +22,7 @@ export interface Author {
   i10Index?: number;
   meanCitedness?: number;
   topics?: Array<{ id: string; displayName: string }>;
+  affiliations?: Array<{ institution: string; country?: string; years?: number[] }>;
 }
 
 interface Work {
@@ -269,9 +270,10 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
                   href={`/paper/${topPaper.id}`}
                   className="block group"
                 >
-                  <p className="text-sm font-medium text-foreground group-hover:text-primary transition-colors line-clamp-2">
-                    {topPaper.title}
-                  </p>
+                  <p
+                    className="text-sm font-medium text-foreground group-hover:text-primary transition-colors line-clamp-2"
+                    dangerouslySetInnerHTML={{ __html: topPaper.title }}
+                  />
                 </Link>
                 {topPaper.abstract && (
                   <div className="mt-1">
@@ -329,9 +331,8 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
                         <Link
                           href={`/paper/${work.id}`}
                           className="text-lg font-semibold text-foreground hover:text-primary transition-colors line-clamp-2"
-                        >
-                          {work.title}
-                        </Link>
+                          dangerouslySetInnerHTML={{ __html: work.title }}
+                        />
 
                         <div className="flex flex-wrap items-center gap-2 mt-2 text-sm text-muted-foreground">
                           {work.authors.length > 0 && (

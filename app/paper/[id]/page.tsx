@@ -220,7 +220,7 @@ export default async function PaperPage({
       <main className="flex-1 container mx-auto px-4 py-8 max-w-6xl">
         <article className="space-y-6">
           {/* Title */}
-          <h1 className="text-3xl md:text-4xl font-bold">{paper.title}</h1>
+          <h1 className="text-3xl md:text-4xl font-bold" dangerouslySetInnerHTML={{ __html: paper.title }} />
 
           {/* Client-side interactive features */}
           <PaperPageClient paper={paper} />
