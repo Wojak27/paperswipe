@@ -80,7 +80,8 @@ import {
   Sparkles,
   Loader2,
   Lock,
-
+  Copy,
+  Check,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "./ui/button";
@@ -1843,6 +1844,7 @@ function SelectionTip({
 }) {
   const [showNoteInput, setShowNoteInput] = useState(false);
   const [noteText, setNoteText] = useState("");
+  const [copied, setCopied] = useState(false);
   // Track color locally to avoid stale prop issues
   const [localColor, setLocalColor] = useState(initialColor);
   const selectionRef = useRef<{
@@ -1914,6 +1916,31 @@ function SelectionTip({
     setNoteText("");
     setShowNoteInput(false);
   };
+
+  const handleCopy = () => {
+    const text = selectionRef.current?.content?.text;
+    if (text) {
+      navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => {
+        removeGhostHighlight();
+        setTip(null);
+      }, 800);
+    }
+  };
+
+  // Support Ctrl+C / Cmd+C to copy selected text
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "c" && selectionRef.current?.content?.text) {
+        navigator.clipboard.writeText(selectionRef.current.content.text);
+        removeGhostHighlight();
+        setTip(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [removeGhostHighlight, setTip]);
 
   const handleCancel = () => {
     removeGhostHighlight();
@@ -2038,6 +2065,21 @@ function SelectionTip({
         <StickyNote className="h-3 w-3" />
         Note
       </button>
+      {/* Copy text button */}
+      {selectionRef.current?.type === "text" && selectionRef.current.content.text && (
+        <button
+          onClick={handleCopy}
+          className={`h-7 px-3 text-xs rounded transition-colors flex items-center gap-1 ${
+            copied
+              ? "bg-green-500/10 text-green-600"
+              : "hover:bg-muted"
+          }`}
+          title="Copy text (Ctrl+C)"
+        >
+          {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+          {copied ? "Copied" : "Copy"}
+        </button>
+      )}
       {/* Cancel button */}
       <button
         onClick={handleCancel}
