@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { readFile } from 'fs/promises';
+import { readFile, stat } from 'fs/promises';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { normalizePdfUrl } from '@/lib/url-normalizer';
 import { join } from 'path';
@@ -387,6 +387,144 @@ async function fetchPDFWithRetry(
 }
 
 
+// Lightweight Range request forwarder - bypasses rate limiting and retry logic
+async function fetchPDFRange(
+  fullPdfUrl: string,
+  rangeHeader: string
+): Promise<{ buffer: ArrayBuffer; status: number; responseHeaders: Record<string, string> }> {
+  const resolvedUrl = await resolveRepositoryPdfUrl(fullPdfUrl);
+  const pdfUrl = normalizePdfUrl(resolvedUrl);
+
+  const urlObj = new URL(pdfUrl);
+  if (urlObj.hostname.includes('doi.org')) {
+    throw new Error('DOI Resolver URL - Cannot fetch PDF directly');
+  }
+
+  const blocked = await isDomainBlocked(pdfUrl);
+  if (blocked) {
+    throw new Error(`Known Blocked Domain: ${urlObj.hostname}`);
+  }
+
+  const userAgent = getRandomUserAgent();
+  const cookies = getCookiesForUrl(pdfUrl);
+
+  const headers: Record<string, string> = {
+    'User-Agent': userAgent,
+    'Accept': 'application/pdf,*/*',
+    'Accept-Language': 'en-US,en;q=0.9',
+    'Range': rangeHeader,
+    'Referer': urlObj.origin,
+  };
+
+  if (cookies) {
+    headers['Cookie'] = cookies;
+  }
+
+  const response = await fetch(pdfUrl, { headers, redirect: 'follow' });
+  saveCookiesFromResponse(pdfUrl, response);
+
+  if (!response.ok && response.status !== 206) {
+    throw new Error(`HTTP Error ${response.status}: ${response.statusText}`);
+  }
+
+  const buffer = await response.arrayBuffer();
+  const responseHeaders: Record<string, string> = {
+    'Content-Type': 'application/pdf',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length',
+  };
+
+  if (response.status === 206) {
+    const contentRange = response.headers.get('content-range');
+    if (contentRange) responseHeaders['Content-Range'] = contentRange;
+    responseHeaders['Accept-Ranges'] = 'bytes';
+    responseHeaders['Content-Length'] = String(buffer.byteLength);
+  } else {
+    // Upstream returned 200 (doesn't support Range) - return full content
+    responseHeaders['Content-Length'] = String(buffer.byteLength);
+    const acceptRanges = response.headers.get('accept-ranges');
+    if (acceptRanges) responseHeaders['Accept-Ranges'] = acceptRanges;
+  }
+
+  return { buffer, status: response.status === 206 ? 206 : 200, responseHeaders };
+}
+
+export async function HEAD(request: NextRequest) {
+  const searchParams = request.nextUrl.searchParams;
+  const paperId = searchParams.get('paperId');
+  const pdfUrl = searchParams.get('pdfUrl');
+
+  if (!paperId) {
+    return new NextResponse(null, { status: 400 });
+  }
+
+  try {
+    // Demo PDFs
+    if (paperId in DEMO_PDFS) {
+      const filename = DEMO_PDFS[paperId];
+      const filePath = join(process.cwd(), 'public', filename);
+      const stats = await stat(filePath);
+      return new NextResponse(null, {
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Length': String(stats.size),
+          'Accept-Ranges': 'bytes',
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length',
+        },
+      });
+    }
+
+    // User-uploaded PDFs - redirect (Supabase handles HEAD natively)
+    const shortWorkId = paperId.replace(/^https:\/\/openalex\.org\//, '');
+    try {
+      const supabase = await createServiceClient();
+      const { data: workPdf } = await supabase
+        .from('work_pdfs')
+        .select('pdf_hash, pdf_files(storage_path)')
+        .eq('work_id', shortWorkId)
+        .eq('is_primary', true)
+        .single();
+
+      if (workPdf && workPdf.pdf_files) {
+        const pdfFiles = workPdf.pdf_files as { storage_path?: string } | { storage_path?: string }[];
+        const storagePath = Array.isArray(pdfFiles) ? pdfFiles[0]?.storage_path : pdfFiles?.storage_path;
+        if (storagePath) {
+          const storageUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/user-pdfs/${storagePath}`;
+          return NextResponse.redirect(storageUrl);
+        }
+      }
+    } catch {
+      // No user-uploaded PDF, continue
+    }
+
+    // Upstream PDFs - HEAD request
+    if (pdfUrl) {
+      const resolvedUrl = await resolveRepositoryPdfUrl(pdfUrl);
+      const normalizedUrl = normalizePdfUrl(resolvedUrl);
+      const response = await fetch(normalizedUrl, {
+        method: 'HEAD',
+        headers: { 'User-Agent': getRandomUserAgent() },
+        redirect: 'follow',
+      });
+
+      return new NextResponse(null, {
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Length': response.headers.get('content-length') || '0',
+          'Accept-Ranges': response.headers.get('accept-ranges') || 'bytes',
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length',
+        },
+      });
+    }
+
+    return new NextResponse(null, { status: 400 });
+  } catch {
+    return new NextResponse(null, { status: 500 });
+  }
+}
+
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const paperId = searchParams.get('paperId');
@@ -400,20 +538,44 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const rangeHeader = request.headers.get('range');
+
   try {
     // Check if this is a demo paper - serve from local files (no rate limiting needed)
     if (paperId in DEMO_PDFS) {
       const filename = DEMO_PDFS[paperId];
       const filePath = join(process.cwd(), 'public', filename);
-
-      console.log('[pdf-proxy] Serving local demo PDF:', filename);
       const pdfBuffer = await readFile(filePath);
+
+      if (rangeHeader) {
+        // Serve partial content for Range requests
+        const totalSize = pdfBuffer.byteLength;
+        const parts = rangeHeader.replace(/bytes=/, '').split('-');
+        const start = parseInt(parts[0], 10);
+        const end = parts[1] ? parseInt(parts[1], 10) : totalSize - 1;
+        const chunk = pdfBuffer.slice(start, end + 1);
+
+        return new NextResponse(chunk, {
+          status: 206,
+          headers: {
+            'Content-Type': 'application/pdf',
+            'Content-Range': `bytes ${start}-${end}/${totalSize}`,
+            'Content-Length': String(chunk.byteLength),
+            'Accept-Ranges': 'bytes',
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length',
+          },
+        });
+      }
 
       return new NextResponse(pdfBuffer, {
         headers: {
           'Content-Type': 'application/pdf',
+          'Content-Length': String(pdfBuffer.byteLength),
+          'Accept-Ranges': 'bytes',
           'Cache-Control': 'public, max-age=31536000, immutable',
           'Access-Control-Allow-Origin': '*',
+          'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length',
         },
       });
     }
@@ -445,6 +607,18 @@ export async function GET(request: NextRequest) {
       console.log('[pdf-proxy] No user-uploaded PDF for work:', shortWorkId);
     }
 
+    // Range requests: forward to upstream directly (bypass rate-limit queue)
+    if (rangeHeader && pdfUrl) {
+      try {
+        const { buffer, status, responseHeaders } = await fetchPDFRange(pdfUrl, rangeHeader);
+        return new NextResponse(buffer, { status, headers: responseHeaders });
+      } catch (error: any) {
+        const message = error instanceof Error ? error.message : 'Failed to proxy PDF range';
+        const isExpected = message.includes('DOI Resolver') || message.includes('Known Blocked Domain');
+        return NextResponse.json({ error: message }, { status: isExpected ? 400 : 500 });
+      }
+    }
+
     // Check if this request recently failed and should be blocked temporarily
     const failedRequest = failedRequests.get(paperId);
     if (failedRequest && Date.now() < failedRequest.nextRetryTime) {
@@ -468,8 +642,11 @@ export async function GET(request: NextRequest) {
         return new NextResponse(pdfBuffer, {
           headers: {
             'Content-Type': 'application/pdf',
-            'Cache-Control': 'public, max-age=86400', // Cache for 24 hours
+            'Content-Length': String(pdfBuffer.byteLength),
+            'Accept-Ranges': 'bytes',
+            'Cache-Control': 'public, max-age=86400',
             'Access-Control-Allow-Origin': '*',
+            'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length',
           },
         });
       } catch (error) {
@@ -508,8 +685,11 @@ export async function GET(request: NextRequest) {
       return new NextResponse(pdfBuffer, {
         headers: {
           'Content-Type': 'application/pdf',
-          'Cache-Control': 'public, max-age=86400', // Cache for 24 hours
+          'Content-Length': String(pdfBuffer.byteLength),
+          'Accept-Ranges': 'bytes',
+          'Cache-Control': 'public, max-age=86400',
           'Access-Control-Allow-Origin': '*',
+          'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length',
         },
       });
     } catch (error: any) {

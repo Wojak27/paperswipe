@@ -76,38 +76,6 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     }
   }, [currentIndex, onIndexChange]);
 
-  // On-demand enrichment: fetch full metadata when current/nearby papers are missing abstract or authorships
-  const enrichingRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    // Enrich previous, current + next 2 (prefetch for reel navigation)
-    const indicesToEnrich = [currentIndex - 1, currentIndex, currentIndex + 1, currentIndex + 2];
-    for (const idx of indicesToEnrich) {
-      const paper = papers[idx];
-      if (!paper) continue;
-
-      const needsAbstract = !paper.abstract || paper.abstract.trim().length < 30;
-      const needsAuthors = !paper.authorships || paper.authorships.length === 0;
-      if (!needsAbstract && !needsAuthors) continue;
-      if (enrichingRef.current.has(paper.id)) continue;
-
-      enrichingRef.current.add(paper.id);
-
-      fetch(`/api/paper/${encodeURIComponent(paper.id)}`)
-        .then(res => res.ok ? res.json() : null)
-        .then(enriched => {
-          if (!enriched) return;
-          setPapers(prev => prev.map(p =>
-            p.id === paper.id ? { ...p, ...enriched } : p
-          ));
-        })
-        .catch(() => {})
-        .finally(() => {
-          // Allow retry after 60s in case it was a transient failure
-          setTimeout(() => enrichingRef.current.delete(paper.id), 60000);
-        });
-    }
-  }, [currentIndex, papers]);
-
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
   const [selectedPaper, setSelectedPaper] = useState<DBPaper | null>(null);

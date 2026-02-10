@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { timeAgo } from "@/lib/time";
 import { DBPaper } from "@/lib/papers";
 import { usePDFCache } from "@/lib/pdfCache";
@@ -19,7 +19,11 @@ import {
   Users,
   FileText,
 } from "lucide-react";
-import { marked } from "marked";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import "katex/dist/katex.min.css";
 import Link from "next/link";
 
 // Set up PDF.js worker - use https and .mjs for ES module
@@ -83,6 +87,8 @@ export default function SwipeCard({
   const mobileCanvasRef = useRef<HTMLCanvasElement>(null); // Mobile preview canvas
   const expandedCanvasRef = useRef<HTMLCanvasElement>(null); // Expanded PDF canvas
   const pdfDocRef = useRef<any>(null);
+  const loadingTaskRef = useRef<any>(null);
+  const backgroundCacheRef = useRef<Set<string>>(new Set());
   const [retryCount, setRetryCount] = useState(0);
   const [authorsExpanded, setAuthorsExpanded] = useState(false);
 
@@ -102,6 +108,12 @@ export default function SwipeCard({
     setRetryCount(0);
     setAuthorsExpanded(false);
 
+    // Cancel any in-progress PDF.js loading task
+    if (loadingTaskRef.current) {
+      loadingTaskRef.current.destroy();
+      loadingTaskRef.current = null;
+    }
+
     // Skip PDF loading setup entirely if loadPdf is false
     if (!loadPdf) {
       pdfLoadingRef.current = false;
@@ -112,15 +124,14 @@ export default function SwipeCard({
     // Check if we have cached data to avoid showing loading state
     const checkCache = async () => {
       if (cacheReady) {
-        const hasCachedData = await pdfCache.hasCache(paper.id);
+        const cacheKey = `${paper.id}-source-0`;
+        const hasCachedData = await pdfCache.hasCache(cacheKey);
         const shouldLoad = !hasCachedData;
-        // Only update if state actually changes
         if (pdfLoadingRef.current !== shouldLoad) {
           pdfLoadingRef.current = shouldLoad;
           setPdfLoading(shouldLoad);
         }
       } else {
-        // Only update if not already loading
         if (!pdfLoadingRef.current) {
           pdfLoadingRef.current = true;
           setPdfLoading(true);
@@ -170,6 +181,45 @@ export default function SwipeCard({
     ? allPdfUrls[retryCount % allPdfUrls.length]
     : null;
 
+  // Build proxy URL for the current PDF source
+  const proxyUrl = useMemo(() => {
+    if (!currentPdfUrl) return null;
+    const proxyParams = new URLSearchParams({
+      paperId: paper.id,
+      pdfUrl: currentPdfUrl,
+    });
+    if (paper.doi) {
+      proxyParams.append("doi", paper.doi);
+    }
+    return `/api/pdf-proxy?${proxyParams.toString()}`;
+  }, [paper.id, paper.doi, currentPdfUrl]);
+
+  // Background cache: fetch full PDF for IndexedDB after page 1 renders via Range mode
+  const queueBackgroundCache = useCallback((cacheKey: string, url: string) => {
+    if (backgroundCacheRef.current.has(cacheKey)) return;
+    backgroundCacheRef.current.add(cacheKey);
+
+    setTimeout(async () => {
+      try {
+        if (cacheReady) {
+          const alreadyCached = await pdfCache.hasCache(cacheKey);
+          if (alreadyCached) return;
+        }
+        console.log(`[SwipeCard] Background caching full PDF: ${cacheKey}`);
+        const response = await fetch(url);
+        if (response.ok) {
+          const contentType = response.headers.get("content-type");
+          if (contentType && !contentType.includes("application/pdf")) return;
+          const blob = await response.blob();
+          await pdfCache.setCache(cacheKey, blob);
+          console.log(`[SwipeCard] Background cached: ${cacheKey} (${blob.size} bytes)`);
+        }
+      } catch (err) {
+        console.warn(`[SwipeCard] Background cache failed for ${cacheKey}:`, err);
+      }
+    }, 3000);
+  }, [cacheReady, pdfCache]);
+
   // Render PDF page to canvas
   useEffect(() => {
     let cancelled = false;
@@ -205,13 +255,9 @@ export default function SwipeCard({
         }
         setPdfError(false);
 
-        // Load PDF - use getOrFetch to prevent duplicate requests
         let pdf = pdfDocRef.current;
         if (!pdf) {
-          // Get or fetch the PDF blob (automatically handles caching and deduplication)
-          // We use the current URL index as part of the cache key to separate primary vs alternates
-
-          if (!currentPdfUrl) {
+          if (!currentPdfUrl || !proxyUrl) {
             console.log("[SwipeCard] No PDF URL available, skipping fetch");
             setPdfLoading(false);
             pdfLoadingRef.current = false;
@@ -221,51 +267,50 @@ export default function SwipeCard({
           const urlIndex = retryCount % allPdfUrls.length;
           const cacheKey = `${paper.id}-source-${urlIndex}`;
 
-          const blob = await pdfCache.getOrFetch(cacheKey, async () => {
-            console.log(
-              `[SwipeCard] Fetching PDF from source ${urlIndex + 1}/${allPdfUrls.length}: ${currentPdfUrl}`,
-            );
+          // Check IndexedDB cache first for instant loading
+          const cachedBlob = await pdfCache.getCache(cacheKey);
 
-            // Use PDF proxy to avoid CORS issues
-            const proxyParams = new URLSearchParams({
-              paperId: paper.id,
-              pdfUrl: currentPdfUrl,
-            });
+          if (cachedBlob) {
+            // Path A: Load from cached blob (instant)
+            console.log(`[SwipeCard] Loading PDF from cache: ${cacheKey}`);
+            const pdfData = await cachedBlob.arrayBuffer();
+            const loadingTask = pdfjsLib.getDocument({ data: pdfData });
+            pdf = await loadingTask.promise;
+          } else {
+            // Path B: Load via URL with Range requests (page-by-page)
+            console.log(`[SwipeCard] Loading PDF via Range mode from source ${urlIndex + 1}/${allPdfUrls.length}`);
 
-            // Add DOI if available for Unpaywall fallback
-            if (paper.doi) {
-              proxyParams.append("doi", paper.doi);
+            try {
+              const loadingTask = pdfjsLib.getDocument({
+                url: proxyUrl,
+                disableAutoFetch: true,
+                disableStream: false,
+                isEvalSupported: false,
+              });
+              loadingTaskRef.current = loadingTask;
+              pdf = await loadingTask.promise;
+              loadingTaskRef.current = null;
+
+              // Queue background fetch of full PDF for IndexedDB caching
+              queueBackgroundCache(cacheKey, proxyUrl);
+            } catch (urlError) {
+              // Fallback: fetch entire PDF as blob (if Range requests not supported)
+              console.warn(`[SwipeCard] Range loading failed, falling back to blob:`, urlError);
+              loadingTaskRef.current = null;
+
+              const blob = await pdfCache.getOrFetch(cacheKey, async () => {
+                const response = await fetch(proxyUrl);
+                if (!response.ok) {
+                  const errorText = await response.text().catch(() => "Unknown error");
+                  throw new Error(`Failed to fetch PDF: ${response.status} ${errorText}`);
+                }
+                return await response.blob();
+              });
+              const pdfData = await blob.arrayBuffer();
+              pdf = await pdfjsLib.getDocument({ data: pdfData }).promise;
             }
+          }
 
-            const proxyUrl = `/api/pdf-proxy?${proxyParams.toString()}`;
-            console.log(`[SwipeCard] Fetching PDF via proxy: ${proxyUrl}`);
-
-            const response = await fetch(proxyUrl);
-
-            if (!response.ok) {
-              const errorText = await response
-                .text()
-                .catch(() => "Unknown error");
-              throw new Error(
-                `Failed to fetch PDF: ${response.status} ${errorText}`,
-              );
-            }
-
-            const contentType = response.headers.get("content-type");
-            if (contentType && !contentType.includes("application/pdf")) {
-              console.warn(
-                `[SwipeCard] Response is not a PDF (${contentType}), trying next alternate URL`,
-              );
-              throw new Error(`Not a PDF: ${contentType}`);
-            }
-
-            console.log(`[SwipeCard] PDF fetched successfully via proxy`);
-            return await response.blob();
-          });
-
-          const pdfData = await blob.arrayBuffer();
-          const loadingTask = pdfjsLib.getDocument({ data: pdfData });
-          pdf = await loadingTask.promise;
           pdfDocRef.current = pdf;
           setTotalPages(pdf.numPages);
         }
@@ -318,6 +363,10 @@ export default function SwipeCard({
 
     return () => {
       cancelled = true;
+      if (loadingTaskRef.current) {
+        loadingTaskRef.current.destroy();
+        loadingTaskRef.current = null;
+      }
     };
   }, [
     paper.id,
@@ -327,7 +376,9 @@ export default function SwipeCard({
     pdfExpanded,
     retryCount,
     currentPdfUrl,
+    proxyUrl,
     hasPdfAvailable,
+    queueBackgroundCache,
   ]);
 
   const handleCardClick = () => {
@@ -616,13 +667,14 @@ export default function SwipeCard({
                   textAlign: "justify",
                   hyphens: "auto",
                 }}
-                dangerouslySetInnerHTML={{
-                  __html: marked.parse(paper.abstract, {
-                    breaks: true,
-                    gfm: true,
-                  }) as string,
-                }}
-              />
+              >
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm, remarkMath]}
+                  rehypePlugins={[rehypeKatex]}
+                >
+                  {paper.abstract}
+                </ReactMarkdown>
+              </div>
 
               {/* Links from abstract */}
               {abstractUrls.length > 0 && (
@@ -1384,13 +1436,14 @@ export default function SwipeCard({
                   textAlign: "justify",
                   hyphens: "auto",
                 }}
-                dangerouslySetInnerHTML={{
-                  __html: marked.parse(paper.abstract, {
-                    breaks: true,
-                    gfm: true,
-                  }) as string,
-                }}
-              />
+              >
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm, remarkMath]}
+                  rehypePlugins={[rehypeKatex]}
+                >
+                  {paper.abstract}
+                </ReactMarkdown>
+              </div>
 
               {/* Links from abstract */}
               {abstractUrls.length > 0 && (
