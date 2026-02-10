@@ -73,7 +73,7 @@ export default function SwipeCard({
   const [pdfExpanded, setPdfExpanded] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [fastFontEnabled, setFastFontEnabled] = useState(false);
+
   const pdfCache = usePDFCache();
   const [cacheReady, setCacheReady] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
@@ -606,47 +606,13 @@ export default function SwipeCard({
 
             {/* Abstract */}
             <div style={{ marginBottom: sp(16) }}>
-              <div
-                className="flex items-center justify-between"
-                style={{ marginBottom: sp(8) }}
-              >
-                <h3 className="font-semibold text-muted-foreground flex items-center gap-1 text-sm sm:text-base">
-                  {abstractLabel || "Abstract"}
-                </h3>
-                <label
-                  className="flex items-center gap-2 cursor-pointer select-none"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setFastFontEnabled(!fastFontEnabled);
-                  }}
-                >
-                  <span className="text-xs text-muted-foreground">
-                    Fast-Font
-                  </span>
-                  <div className="relative inline-block w-11 h-6">
-                    <div
-                      className={`w-full h-full rounded-full transition-colors ${
-                        fastFontEnabled
-                          ? "bg-slate-400 dark:bg-slate-500"
-                          : "bg-slate-200 dark:bg-slate-700"
-                      }`}
-                    ></div>
-                    <div
-                      className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-slate-100 rounded-full shadow-sm transition-transform ${
-                        fastFontEnabled ? "translate-x-5" : "translate-x-0"
-                      }`}
-                    ></div>
-                  </div>
-                </label>
-              </div>
+              <h3 className="font-semibold text-muted-foreground flex items-center gap-1 text-sm sm:text-base" style={{ marginBottom: sp(8) }}>
+                {abstractLabel || "Abstract"}
+              </h3>
               <div
                 className={`text-foreground leading-relaxed markdown-content text-justify ${loadPdf ? "text-sm sm:text-base md:text-lg" : "text-base sm:text-lg md:text-xl"}`}
                 style={{
                   lineHeight: 1.7,
-                  fontFamily: fastFontEnabled
-                    ? "'Fast-Font', sans-serif"
-                    : "inherit",
-                  fontFeatureSettings: fastFontEnabled ? "'calt' 1" : "normal",
                   textAlign: "justify",
                   hyphens: "auto",
                 }}
@@ -1408,47 +1374,13 @@ export default function SwipeCard({
 
             {/* Abstract */}
             <div className="flex-1" style={{ marginBottom: sp(16) }}>
-              <div
-                className="flex items-center justify-between"
-                style={{ marginBottom: sp(8) }}
-              >
-                <h3 className="font-semibold text-muted-foreground flex items-center gap-1 text-base">
-                  {abstractLabel || "Abstract"}
-                </h3>
-                <label
-                  className="flex items-center gap-2 cursor-pointer select-none"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setFastFontEnabled(!fastFontEnabled);
-                  }}
-                >
-                  <span className="text-xs text-muted-foreground">
-                    Fast-Font
-                  </span>
-                  <div className="relative inline-block w-11 h-6">
-                    <div
-                      className={`w-full h-full rounded-full transition-colors ${
-                        fastFontEnabled
-                          ? "bg-slate-400 dark:bg-slate-500"
-                          : "bg-slate-200 dark:bg-slate-700"
-                      }`}
-                    ></div>
-                    <div
-                      className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-slate-100 rounded-full shadow-sm transition-transform ${
-                        fastFontEnabled ? "translate-x-5" : "translate-x-0"
-                      }`}
-                    ></div>
-                  </div>
-                </label>
-              </div>
+              <h3 className="font-semibold text-muted-foreground flex items-center gap-1 text-base" style={{ marginBottom: sp(8) }}>
+                {abstractLabel || "Abstract"}
+              </h3>
               <div
                 className={`text-foreground leading-relaxed markdown-content text-justify ${loadPdf ? "text-base xl:text-lg" : "text-lg xl:text-xl 2xl:text-2xl"}`}
                 style={{
                   lineHeight: 1.7,
-                  fontFamily: fastFontEnabled
-                    ? "'Fast-Font', sans-serif"
-                    : "inherit",
-                  fontFeatureSettings: fastFontEnabled ? "'calt' 1" : "normal",
                   textAlign: "justify",
                   hyphens: "auto",
                 }}
