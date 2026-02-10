@@ -323,7 +323,7 @@ function buildOpenAlexUrl(endpoint: string, params: Record<string, string | numb
 
   // For /works queries, always include baseline quality filters
   if (endpoint === '/works') {
-    const baseFilters = 'type:article,is_retracted:false,has_orcid:true,has_abstract:true,language:en';
+    const baseFilters = 'is_retracted:false,has_abstract:true,language:en,type:article|types/preprint|book-chapter';
     const existingFilter = params.filter ? String(params.filter) : '';
     params = { ...params, filter: existingFilter ? `${existingFilter},${baseFilters}` : baseFilters };
   }
@@ -960,13 +960,19 @@ export async function advancedSearch(params: OpenAlexSearchParams): Promise<Open
   };
 
   if (keywords) {
-    urlParams.search = keywords;
+    // Use title_and_abstract.search filter — matches the OpenAlex web UI behavior.
+    // Combined with sort=relevance_score:desc this applies a relevance threshold.
+    filters.push(`title_and_abstract.search:${keywords}`);
   }
 
-  if (sortBy !== 'relevance') {
-    if (sortBy === 'publication_date') urlParams.sort = 'publication_date:desc';
-    else if (sortBy === 'cited_by_count') urlParams.sort = 'cited_by_count:desc';
-    else urlParams.sort = sortBy;
+  if (sortBy === 'relevance') {
+    urlParams.sort = 'relevance_score:desc';
+  } else if (sortBy === 'publication_date') {
+    urlParams.sort = 'publication_date:desc';
+  } else if (sortBy === 'cited_by_count') {
+    urlParams.sort = 'cited_by_count:desc';
+  } else {
+    urlParams.sort = sortBy;
   }
 
   if (filters.length > 0) {
