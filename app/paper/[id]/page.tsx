@@ -148,6 +148,7 @@ export async function generateMetadata({
     alternates: {
       canonical: `${baseUrl}/paper/${id}`,
     },
+    robots: { index: false, follow: false },
     other: {
       "article:author": authorsText,
       "article:published_time": paper.publication_date,

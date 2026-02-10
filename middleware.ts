@@ -102,9 +102,10 @@ export function middleware(request: NextRequest) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 
-  // 2. Block ALL bots from expensive entity pages (paper, author, topic, venue, source, works)
-  const BLOCKED_PATHS = ['/paper/', '/author/', '/venue/', '/source/', '/topic/', '/works/'];
-  if (isBot(ua) && BLOCKED_PATHS.some((p) => pathname.startsWith(p))) {
+  // 2. Block non-search-engine bots from expensive entity pages
+  //    Allow Googlebot/Bingbot through so they can see the noindex meta tag and de-index
+  const ENTITY_PATHS = ['/paper/', '/author/', '/venue/', '/source/', '/topic/', '/works/'];
+  if (isBot(ua) && !isAllowedBot(ua) && ENTITY_PATHS.some((p) => pathname.startsWith(p))) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 

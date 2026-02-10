@@ -79,6 +79,7 @@ export async function generateMetadata({
       description,
       images: [ogImageUrl.toString()],
     },
+    robots: { index: false, follow: false },
   };
 }
 

@@ -9,12 +9,6 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: '*',
         allow: '/',
         disallow: [
-          '/paper/',
-          '/author/',
-          '/venue/',
-          '/source/',
-          '/topic/',
-          '/works/',
           '/api/',
           '/admin/',
           '/me/',

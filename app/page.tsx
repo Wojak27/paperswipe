@@ -477,7 +477,7 @@ export default function LandingPage() {
             Simple, transparent pricing
           </h2>
           <p className="text-muted-foreground text-center mb-12 max-w-xl mx-auto">
-            Start free forever. Upgrade to Beta Lifetime for unlimited saves
+            Start free forever. Upgrade to Pro for unlimited saves
             and AI features.
           </p>
 
@@ -528,19 +528,19 @@ export default function LandingPage() {
             <div className="glow-card-intense p-8 flex flex-col relative overflow-hidden">
               {/* Badge */}
               <div className="absolute top-4 right-4 px-3 py-1 rounded-full bg-gradient-to-r from-teal-600 to-emerald-500 text-xs font-bold text-white">
-                Limited Time Beta Offer
+                Beta Price
               </div>
 
-              <h3 className="text-2xl font-bold mb-2">Beta Lifetime</h3>
+              <h3 className="text-2xl font-bold mb-2">Pro</h3>
               <p className="text-muted-foreground text-sm mb-6">
-                Everything, forever
+                Locked in forever at this price
               </p>
               <div className="mb-6">
                 <span className="text-4xl font-bold bg-gradient-to-r from-teal-400 to-emerald-400 bg-clip-text text-transparent">
-                  &euro;59
+                  &euro;4.99
                 </span>
                 <span className="text-base font-normal text-gray-500 ml-2">
-                  one-time
+                  / month
                 </span>
               </div>
               <ul className="space-y-3 flex-1 mb-8">
@@ -565,10 +565,10 @@ export default function LandingPage() {
                 href="/pricing"
                 className="block w-full text-center py-3 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold shadow-lg shadow-orange-500/20 hover:shadow-xl hover:scale-[1.02] transition-all"
               >
-                Get Beta Access — &euro;59
+                Start Pro — &euro;4.99/mo
               </Link>
               <p className="text-xs text-muted-foreground text-center mt-3">
-                After Beta: &euro;19/month subscription
+                After Beta: &euro;9.99/month
               </p>
             </div>
           </div>
