@@ -3,8 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import confetti from "canvas-confetti";
-import SimpleSwipeCard, { SimpleSwipeCardRef } from "./SimpleSwipeCard";
-import SwipeCard from "./SwipeCard";
+import VerticalReel, { VerticalReelRef } from "./VerticalReel";
 import AuthGateModal from "./AuthGateModal";
 import DetailSheet from "./DetailSheet";
 import PaywallCard from "./PaywallCard";
@@ -16,7 +15,7 @@ import { useToast } from "@/components/ui/toast";
 import { PDFCacheProvider } from "@/lib/pdfCache";
 import { useFeedMode, FeedMode } from "@/hooks/useFeedMode";
 import { Button } from "./ui/button";
-import { Filter, X, Bookmark, FileText, Info } from "lucide-react";
+import { X, Bookmark, FileText, Info } from "lucide-react";
 import { SwipeCardSkeleton } from "./ui/skeleton";
 import {
   Tooltip,
@@ -80,8 +79,8 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
   // On-demand enrichment: fetch full metadata when current/nearby papers are missing abstract or authorships
   const enrichingRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    // Enrich current paper + next 2 (prefetch)
-    const indicesToEnrich = [currentIndex, currentIndex + 1, currentIndex + 2];
+    // Enrich previous, current + next 2 (prefetch for reel navigation)
+    const indicesToEnrich = [currentIndex - 1, currentIndex, currentIndex + 1, currentIndex + 2];
     for (const idx of indicesToEnrich) {
       const paper = papers[idx];
       if (!paper) continue;
@@ -119,10 +118,9 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
   );
   const [isLoadingPapers, setIsLoadingPapers] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [scrollLocked, setScrollLocked] = useState(false);
   const [autoLoadPdf, setAutoLoadPdf] = useState(true);
   const [pendingNewDeckMode, setPendingNewDeckMode] = useState<FeedMode | null>(null);
-  const cardRef = useRef<SimpleSwipeCardRef>(null);
+  const reelRef = useRef<VerticalReelRef>(null);
 
   // Load autoLoadPdf preference from localStorage
   useEffect(() => {
@@ -228,11 +226,6 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     }
   }, [papers]);
 
-  // Reset scroll lock when card changes
-  useEffect(() => {
-    setScrollLocked(false);
-  }, [currentIndex]);
-
   const canInteract = currentIndex < papers.length && !showPaywall;
 
   // Keyboard shortcuts
@@ -262,12 +255,15 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
       switch (e.key.toLowerCase()) {
         case "x":
-        case "arrowleft":
+        case "arrowup":
           e.preventDefault();
           handleSkip();
           break;
-        case "s":
         case "arrowdown":
+          e.preventDefault();
+          reelRef.current?.goToPrev();
+          break;
+        case "s":
           e.preventDefault();
           handleBookmark();
           break;
@@ -405,17 +401,40 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
   const handleSkip = () => {
     if (currentIndex < papers.length) {
-      // Trigger animation - handleSwipe and setCurrentIndex will be called by the card's onSwipeLeft callback
-      cardRef.current?.swipeLeft();
+      handleSwipe(papers[currentIndex].id, "skip", papers[currentIndex]);
+      const newIndex = currentIndex + 1;
+      setCurrentIndex(newIndex);
+      reelRef.current?.skipToNext();
+      if (papers.length - newIndex <= 5 && onLowPapers) {
+        onLowPapers();
+      }
     }
   };
 
   const handleHot = () => {
     if (currentIndex < papers.length) {
-      // Trigger animation - handleSwipe and setCurrentIndex will be called by the card's onSwipeRight callback
-      cardRef.current?.swipeRight();
+      handleSwipe(papers[currentIndex].id, "hot", papers[currentIndex]);
+      const newIndex = currentIndex + 1;
+      setCurrentIndex(newIndex);
+      reelRef.current?.skipToNext();
+      if (papers.length - newIndex <= 5 && onLowPapers) {
+        onLowPapers();
+      }
     }
   };
+
+  // Called by VerticalReel when user scrolls to a different card
+  const handleReelIndexChange = useCallback((newIndex: number) => {
+    if (newIndex > currentIndex) {
+      // Moving forward = skip
+      handleSwipe(papers[currentIndex].id, "skip", papers[currentIndex]);
+      if (papers.length - newIndex <= 5 && onLowPapers) {
+        onLowPapers();
+      }
+    }
+    // Going back doesn't trigger any API action
+    setCurrentIndex(newIndex);
+  }, [currentIndex, papers, handleSwipe, onLowPapers]);
 
   const handleBookmark = () => {
     if (currentIndex < papers.length) {
@@ -795,24 +814,12 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
           </div>
         </div>
 
-        {/* Component B: Card Stack - Flexible height, scrollable */}
-        <div className="flex-1 overflow-hidden flex items-center justify-center px-2 sm:px-4 relative">
+        {/* Component B: Vertical Reel */}
+        <div className="flex-1 overflow-hidden relative">
           {isLoadingPapers && (
             <div className="absolute inset-0 z-50 flex items-center justify-center px-2 sm:px-4 py-4">
               <div className="relative w-full h-full max-w-3xl">
-                {/* Stack of shimmer skeletons mimicking card stack */}
-                {[2, 1, 0].map((offset) => (
-                  <div
-                    key={offset}
-                    className={offset === 0 ? "relative h-full" : "absolute top-0 left-0 right-0 h-full"}
-                    style={{
-                      zIndex: 30 - offset * 10,
-                      transform: offset > 0 ? `scale(${1 - offset * 0.03}) translateY(${offset * 12}px)` : undefined,
-                    }}
-                  >
-                    <SwipeCardSkeleton />
-                  </div>
-                ))}
+                <SwipeCardSkeleton />
               </div>
             </div>
           )}
@@ -820,174 +827,128 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
           {showPaywall && <PaywallCard />}
 
           {!showPaywall && currentIndex < papers.length ? (
-            <div
+            <VerticalReel
+              ref={reelRef}
               key={`deck-${feedMode}`}
-              className={`relative w-full h-full py-4 transition-all duration-300 ${autoLoadPdf ? 'max-w-5xl' : 'max-w-sm md:max-w-xl lg:max-w-3xl'}`}
-            >
-              {/* Render stack of 3 cards (current + 2 behind) */}
-              {[2, 1, 0].map((offset) => {
-                const index = currentIndex + offset;
-                if (index >= papers.length) return null;
-
-                const isTopCard = offset === 0;
-                const isNextCard = offset === 1; // The card directly behind the current one
-                const zIndex = 30 - offset * 10;
-                const scale = 1 - offset * 0.03;
-                const translateY = offset * 12;
-
-                return (
-                  <div
-                    key={papers[index].id}
-                    className={
-                      isTopCard
-                        ? "relative h-full"
-                        : "absolute top-0 left-0 right-0 h-full"
-                    }
-                    style={{
-                      zIndex,
-                      transform: !isTopCard
-                        ? `scale(${scale}) translateY(${translateY}px)`
-                        : undefined,
-                      pointerEvents: isTopCard ? "auto" : "none",
-                      transition: "transform 0.3s ease-out",
-                      overflow: !isTopCard ? "hidden" : "visible",
-                    }}
-                  >
-                    <SimpleSwipeCard
-                      ref={isTopCard ? cardRef : null}
-                      key={papers[index].id}
-                      onSwipeLeft={isTopCard ? () => {
-                        handleSwipe(papers[index].id, "skip", papers[index]);
-                        setCurrentIndex((prev) => {
-                          const newIndex = prev + 1;
-                          console.log(
-                            `[Deck] Swiped LEFT (skip) → index ${prev}→${newIndex}/${papers.length}, paper: "${papers[index]?.title?.substring(0, 60)}"`,
-                          );
-                          if (papers.length - newIndex <= 5 && onLowPapers) {
-                            onLowPapers();
-                          }
-                          return newIndex;
-                        });
-                      } : undefined}
-                      onSwipeRight={isTopCard ? () => {
-                        handleSwipe(papers[index].id, "hot", papers[index]);
-                        setCurrentIndex((prev) => {
-                          const newIndex = prev + 1;
-                          console.log(
-                            `[Deck] Swiped RIGHT (hot) → index ${prev}→${newIndex}/${papers.length}, paper: "${papers[index]?.title?.substring(0, 60)}"`,
-                          );
-                          if (papers.length - newIndex <= 5 && onLowPapers) {
-                            onLowPapers();
-                          }
-                          return newIndex;
-                        });
-                      } : undefined}
-                      scrollLocked={scrollLocked}
-                    >
-                      <SwipeCard
-                        paper={papers[index]}
-                        onDetail={isTopCard ? () => handleDetailOpen(papers[index]) : () => {}}
-                        loadPdf={(isTopCard || isNextCard) && autoLoadPdf} // Load PDF for current and next card if enabled
-                        onScrollLockChange={isTopCard ? setScrollLocked : undefined}
-                      />
-                    </SimpleSwipeCard>
-                  </div>
-                );
-              })}
-            </div>
+              papers={papers}
+              currentIndex={currentIndex}
+              onIndexChange={handleReelIndexChange}
+              onDetail={handleDetailOpen}
+              autoLoadPdf={autoLoadPdf}
+            />
           ) : !showPaywall ? (
-            <div className="text-center text-muted-foreground space-y-4">
-              {isExhausted ? (
-                <>
-                  <p className="text-lg font-medium">You've reached the end of this deck</p>
-                  <p className="text-sm">No more papers match your queries.</p>
-                  <div className="flex flex-col gap-3 mt-6 max-w-xs mx-auto">
-                    {onResetDeck && (
-                      <button
-                        onClick={onResetDeck}
-                        className="px-4 py-2.5 bg-purple-600 text-white rounded-lg font-medium hover:bg-purple-700 transition-colors"
-                      >
-                        Start from scratch
-                      </button>
-                    )}
-                    {onDeleteDeck && (
-                      <button
-                        onClick={onDeleteDeck}
-                        className="px-4 py-2.5 border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 rounded-lg font-medium hover:bg-red-50 dark:hover:bg-red-950 transition-colors"
-                      >
-                        Remove deck
-                      </button>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p className="text-lg">No more papers</p>
-                  <p className="text-sm mt-2">Come back tomorrow for fresh picks</p>
-                </>
-              )}
-            </div>
-          ) : null}
-        </div>
-
-        {/* Component C: Bottom Bar - Fixed height at bottom */}
-        <div className="flex-shrink-0 pb-4 px-4">
-          <div className="w-full max-w-2xl mx-auto">
-            <div className="bg-background/95 backdrop-blur-sm border border-border rounded-2xl shadow-2xl p-4">
-              <div className="flex items-stretch justify-center gap-3">
-                {/* Skip Button */}
-                <Button
-                  variant="outline"
-                  className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] border-2 hover:bg-red-50 hover:border-red-500 hover:text-red-500 dark:hover:bg-red-950/30 transition-all rounded-xl"
-                  onClick={handleSkip}
-                  disabled={!canInteract}
-                >
-                  <X className="h-8 w-8 transition-transform group-hover:rotate-90 group-hover:scale-110 group-active:scale-90 group-active:rotate-180" />
-                  <div className="md:flex hidden flex-col items-center gap-0.5">
-                    <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
-                      SKIP
-                    </span>
-                  </div>
-                </Button>
-
-                {/* Save Button */}
-                <Button
-                  variant="outline"
-                  className="flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] border-2 hover:bg-blue-50 hover:border-blue-500 hover:text-blue-600 dark:hover:bg-blue-950/30 transition-all rounded-xl"
-                  onClick={handleBookmark}
-                  disabled={!canInteract}
-                >
-                  <Bookmark className="h-8 w-8" />
-                  <div className="md:flex hidden flex-col items-center gap-0.5">
-                    <span className="font-bold  text-xs sm:text-sm uppercase tracking-wide">
-                      SAVE
-                    </span>
-                  </div>
-                </Button>
-
-                {/* Interested Button */}
-                <Button
-                  variant="default"
-                  className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 dark:from-orange-600 dark:to-red-600 dark:hover:from-orange-700 dark:hover:to-red-700 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
-                  onClick={handleHot}
-                  disabled={!canInteract}
-                >
-                  <Image
-                    src="/hot-paper-icon.ico"
-                    alt="Interested"
-                    width={32}
-                    height={32}
-                    className="brightness-0 invert transition-transform group-hover:scale-125 group-hover:rotate-12 group-active:scale-75 group-active:rotate-0"
-                  />
-                  <div className="flex-col items-center gap-0.5 hidden md:flex ">
-                    <span className="font-bold text-xs sm:text-sm uppercase tracking-wide">
-                      INTERESTED
-                    </span>
-                  </div>
-                </Button>
+            <div className="flex items-center justify-center h-full">
+              <div className="text-center text-muted-foreground space-y-4">
+                {isExhausted ? (
+                  <>
+                    <p className="text-lg font-medium">You've reached the end of this deck</p>
+                    <p className="text-sm">No more papers match your queries.</p>
+                    <div className="flex flex-col gap-3 mt-6 max-w-xs mx-auto">
+                      {onResetDeck && (
+                        <button
+                          onClick={onResetDeck}
+                          className="px-4 py-2.5 bg-purple-600 text-white rounded-lg font-medium hover:bg-purple-700 transition-colors"
+                        >
+                          Start from scratch
+                        </button>
+                      )}
+                      {onDeleteDeck && (
+                        <button
+                          onClick={onDeleteDeck}
+                          className="px-4 py-2.5 border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 rounded-lg font-medium hover:bg-red-50 dark:hover:bg-red-950 transition-colors"
+                        >
+                          Remove deck
+                        </button>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-lg">No more papers</p>
+                    <p className="text-sm mt-2">Come back tomorrow for fresh picks</p>
+                  </>
+                )}
               </div>
             </div>
-          </div>
+          ) : null}
+
+          {/* Floating action buttons - TikTok style */}
+          {canInteract && (
+            <>
+              {/* Mobile: vertical column on right side */}
+              <div className="absolute right-3 bottom-6 z-40 flex flex-col items-center gap-3 lg:hidden">
+                <button
+                  onClick={handleHot}
+                  className="flex flex-col items-center gap-1 group"
+                >
+                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-orange-500 to-red-500 flex items-center justify-center shadow-lg active:scale-90 transition-transform">
+                    <Image src="/hot-paper-icon.ico" alt="Interested" width={24} height={24} className="brightness-0 invert" />
+                  </div>
+                  <span className="text-[10px] font-bold text-foreground/70">HOT</span>
+                </button>
+
+                <button
+                  onClick={handleBookmark}
+                  className="flex flex-col items-center gap-1 group"
+                >
+                  <div className="w-12 h-12 rounded-full bg-background/90 border border-border flex items-center justify-center shadow-lg backdrop-blur-sm active:scale-90 transition-transform">
+                    <Bookmark className="h-6 w-6 text-blue-500" />
+                  </div>
+                  <span className="text-[10px] font-bold text-foreground/70">SAVE</span>
+                </button>
+
+                <button
+                  onClick={handleSkip}
+                  className="flex flex-col items-center gap-1 group"
+                >
+                  <div className="w-12 h-12 rounded-full bg-background/90 border border-border flex items-center justify-center shadow-lg backdrop-blur-sm active:scale-90 transition-transform">
+                    <X className="h-6 w-6 text-red-500" />
+                  </div>
+                  <span className="text-[10px] font-bold text-foreground/70">SKIP</span>
+                </button>
+              </div>
+
+              {/* Desktop: horizontal bar at bottom */}
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-40 hidden lg:block">
+                <div className="bg-background/95 backdrop-blur-sm border border-border rounded-2xl shadow-2xl p-3">
+                  <div className="flex items-stretch justify-center gap-3">
+                    <Button
+                      variant="outline"
+                      className="group flex flex-col items-center justify-center gap-1.5 h-16 w-24 border-2 hover:bg-red-50 hover:border-red-500 hover:text-red-500 dark:hover:bg-red-950/30 transition-all rounded-xl"
+                      onClick={handleSkip}
+                    >
+                      <X className="h-6 w-6 transition-transform group-hover:rotate-90 group-hover:scale-110" />
+                      <span className="font-bold text-[10px] uppercase tracking-wide">SKIP</span>
+                    </Button>
+
+                    <Button
+                      variant="outline"
+                      className="flex flex-col items-center justify-center gap-1.5 h-16 w-24 border-2 hover:bg-blue-50 hover:border-blue-500 hover:text-blue-600 dark:hover:bg-blue-950/30 transition-all rounded-xl"
+                      onClick={handleBookmark}
+                    >
+                      <Bookmark className="h-6 w-6" />
+                      <span className="font-bold text-[10px] uppercase tracking-wide">SAVE</span>
+                    </Button>
+
+                    <Button
+                      variant="default"
+                      className="group flex flex-col items-center justify-center gap-1.5 h-16 w-24 bg-gradient-to-br from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 dark:from-orange-600 dark:to-red-600 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
+                      onClick={handleHot}
+                    >
+                      <Image
+                        src="/hot-paper-icon.ico"
+                        alt="Interested"
+                        width={24}
+                        height={24}
+                        className="brightness-0 invert transition-transform group-hover:scale-125 group-hover:rotate-12"
+                      />
+                      <span className="font-bold text-[10px] uppercase tracking-wide">HOT</span>
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
 

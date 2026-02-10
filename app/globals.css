@@ -78,6 +78,23 @@ body {
   overscroll-behavior-y: contain;
 }
 
+/* Vertical Reel — TikTok-style scroll-snap container */
+.reel-container {
+  overflow-y: scroll;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.reel-container::-webkit-scrollbar {
+  display: none;
+}
+.reel-card {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
 /* Smooth theme transition — applied via class to avoid conflicting with Tailwind transitions */
 html.theme-transition,
 html.theme-transition *,

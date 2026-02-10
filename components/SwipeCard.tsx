@@ -34,6 +34,7 @@ interface SwipeCardProps {
   loadPdf?: boolean; // If false, skip PDF loading (for background cards)
   onScrollLockChange?: (locked: boolean) => void; // Callback when scroll lock state changes
   abstractLabel?: string; // Override "Abstract" header text
+  reelMode?: boolean; // When true, fills viewport edge-to-edge for reel view
 }
 
 export default function SwipeCard({
@@ -43,6 +44,7 @@ export default function SwipeCard({
   fontScale = 1,
   onScrollLockChange,
   abstractLabel,
+  reelMode,
 }: SwipeCardProps) {
   // Helper functions for scaling
   const fs = (remSize: number) => `${remSize * fontScale}rem`;
@@ -394,10 +396,14 @@ export default function SwipeCard({
   return (
     <>
       <div
-        className="w-full h-full bg-card border border-border shadow-xl overflow-hidden cursor-pointer transition-all duration-300"
-        onClick={handleCardClick}
+        className={`w-full h-full bg-card overflow-hidden transition-all duration-300 ${
+          reelMode
+            ? ''
+            : 'border border-border shadow-xl cursor-pointer'
+        }`}
+        onClick={reelMode ? undefined : handleCardClick}
         style={{
-          borderRadius: sp(16),
+          borderRadius: reelMode ? 0 : sp(16),
         }}
       >
         {/* Title First */}
