@@ -463,7 +463,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
                                 handleCreateDeck(venue.id, venue.name);
                               }}
                               disabled={creatingDeckId === venue.id}
-                              className="gap-1.5 h-7 text-xs rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/10 border-orange-200 dark:border-orange-800 hover:from-orange-500/20 hover:to-red-500/20 text-orange-700 dark:text-orange-300 flex-shrink-0"
+                              className="gap-1.5 h-7 text-xs rounded-full bg-gradient-to-r from-slate-800/10 to-slate-700/10 border-slate-200 dark:border-slate-700 hover:from-slate-800/20 hover:to-slate-700/20 text-slate-700 dark:text-slate-300 flex-shrink-0"
                             >
                               {creatingDeckId === venue.id ? (
                                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -493,7 +493,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
                           handleCreateDeck(`search:${query.trim()}`, query.trim());
                         }}
                         disabled={creatingDeckId === `search:${query.trim()}`}
-                        className="gap-1.5 h-7 text-xs rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/10 border-orange-200 dark:border-orange-800 hover:from-orange-500/20 hover:to-red-500/20 text-orange-700 dark:text-orange-300 flex-shrink-0"
+                        className="gap-1.5 h-7 text-xs rounded-full bg-gradient-to-r from-slate-800/10 to-slate-700/10 border-slate-200 dark:border-slate-700 hover:from-slate-800/20 hover:to-slate-700/20 text-slate-700 dark:text-slate-300 flex-shrink-0"
                       >
                         {creatingDeckId === `search:${query.trim()}` ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -528,7 +528,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
                             const lower = sourceName.toLowerCase();
                             let colorClasses = 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300';
                             if (lower.includes('arxiv')) colorClasses = 'bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300';
-                            else if (lower.includes('biorxiv')) colorClasses = 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300';
+                            else if (lower.includes('biorxiv')) colorClasses = 'bg-orange-100 text-blue-700 dark:bg-orange-900/50 dark:text-blue-300';
                             else if (lower.includes('medrxiv')) colorClasses = 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300';
                             else if (lower.includes('nature')) colorClasses = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300';
                             else if (lower.includes('science')) colorClasses = 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300';

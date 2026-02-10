@@ -182,7 +182,7 @@ export default function PaperPreviewCard({
                     variant="outline"
                     onClick={onCreateDeck}
                     disabled={isCreatingDeck}
-                    className="gap-1.5 h-7 text-xs rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/10 border-orange-200 dark:border-orange-800 hover:from-orange-500/20 hover:to-red-500/20 text-orange-700 dark:text-orange-300 flex-shrink-0"
+                    className="gap-1.5 h-7 text-xs rounded-full bg-gradient-to-r from-slate-800/10 to-slate-700/10 border-slate-200 dark:border-slate-700 hover:from-slate-800/20 hover:to-slate-700/20 text-slate-700 dark:text-slate-300 flex-shrink-0"
                   >
                     {isCreatingDeck ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
@@ -194,7 +194,7 @@ export default function PaperPreviewCard({
                 ) : deckUrl ? (
                   <Link
                     href={deckUrl}
-                    className="inline-flex items-center gap-1.5 h-7 px-3 text-xs rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/10 border border-orange-200 dark:border-orange-800 hover:from-orange-500/20 hover:to-red-500/20 text-orange-700 dark:text-orange-300 font-medium"
+                    className="inline-flex items-center gap-1.5 h-7 px-3 text-xs rounded-full bg-gradient-to-r from-slate-800/10 to-slate-700/10 border border-slate-200 dark:border-slate-700 hover:from-slate-800/20 hover:to-slate-700/20 text-slate-700 dark:text-slate-300 font-medium"
                   >
                     <Layers className="h-3 w-3" />
                     Create Deck

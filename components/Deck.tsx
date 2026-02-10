@@ -768,6 +768,21 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
                 {currentIndex + 1} / {papers.length}
               </span>
 
+              {/* Active query display */}
+              {(() => {
+                const queries = searchParams.get("queries");
+                const keywords = searchParams.get("keywords");
+                const mode = searchParams.get("mode");
+                const label = queries
+                  ? (() => { try { return JSON.parse(queries).join(", "); } catch { return queries; } })()
+                  : keywords || "";
+                return label ? (
+                  <span className="text-[10px] text-muted-foreground/60 truncate max-w-[120px] sm:max-w-[200px] hidden sm:inline" title={`Query: ${label} | Mode: ${mode || 'new'}`}>
+                    {label}
+                  </span>
+                ) : null;
+              })()}
+
               {/* Auto-load PDF Toggle */}
               <TooltipProvider delayDuration={300}>
                 <div className="flex items-center gap-1">
@@ -881,7 +896,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
                   onClick={handleHot}
                   className="flex flex-col items-center gap-1 group"
                 >
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-orange-500 to-red-500 flex items-center justify-center shadow-lg active:scale-90 transition-transform">
+                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-slate-800 to-slate-700 flex items-center justify-center shadow-lg active:scale-90 transition-transform">
                     <Image src="/hot-paper-icon.ico" alt="Interested" width={24} height={24} className="brightness-0 invert" />
                   </div>
                   <span className="text-[10px] font-bold text-foreground/70">HOT</span>
@@ -932,7 +947,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
                     <Button
                       variant="default"
-                      className="group flex flex-col items-center justify-center gap-1.5 h-16 w-24 bg-gradient-to-br from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 dark:from-orange-600 dark:to-red-600 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
+                      className="group flex flex-col items-center justify-center gap-1.5 h-16 w-24 bg-gradient-to-br from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 dark:from-slate-700 dark:to-slate-600 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
                       onClick={handleHot}
                     >
                       <Image

@@ -181,7 +181,7 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
                 variant="outline"
                 onClick={handleCreateDeck}
                 disabled={isCreatingDeck}
-                className="gap-1.5 h-8 text-xs rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/10 border-orange-200 dark:border-orange-800 hover:from-orange-500/20 hover:to-red-500/20 text-orange-700 dark:text-orange-300 flex-shrink-0"
+                className="gap-1.5 h-8 text-xs rounded-full bg-gradient-to-r from-slate-800/10 to-slate-700/10 border-slate-200 dark:border-slate-700 hover:from-slate-800/20 hover:to-slate-700/20 text-slate-700 dark:text-slate-300 flex-shrink-0"
               >
                 {isCreatingDeck ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Layers className="h-3.5 w-3.5" />}
                 Create Deck
@@ -189,7 +189,7 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
             ) : (
               <Link
                 href={browseUrl}
-                className="inline-flex items-center gap-1.5 h-8 px-3 text-xs rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/10 border border-orange-200 dark:border-orange-800 hover:from-orange-500/20 hover:to-red-500/20 text-orange-700 dark:text-orange-300 font-medium flex-shrink-0"
+                className="inline-flex items-center gap-1.5 h-8 px-3 text-xs rounded-full bg-gradient-to-r from-slate-800/10 to-slate-700/10 border border-slate-200 dark:border-slate-700 hover:from-slate-800/20 hover:to-slate-700/20 text-slate-700 dark:text-slate-300 font-medium flex-shrink-0"
               >
                 <Layers className="h-3.5 w-3.5" />
                 Create Deck
@@ -429,7 +429,7 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
               </p>
               <Link
                 href="/deck"
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold shadow-lg shadow-orange-500/20 transition-all"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 text-white font-semibold shadow-lg shadow-slate-800/20 transition-all"
               >
                 Start swiping — it&apos;s free
                 <ArrowRight className="w-4 h-4" />

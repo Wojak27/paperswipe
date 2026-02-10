@@ -192,7 +192,7 @@ function SortableTab({
                   if (e.key === 'Escape') cancelEditing();
                 }}
                 onBlur={() => saveRename(deck.id)}
-                className="px-2 py-1 text-sm border border-orange-300 dark:border-orange-600 rounded bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                className="px-2 py-1 text-sm border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 style={{ width: '120px' }}
               />
               <button
@@ -385,7 +385,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
       case 'topic': return 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300 border-purple-200 dark:border-purple-800';
       case 'source': return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
       case 'institution': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border-amber-200 dark:border-amber-800';
-      case 'work': return 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300 border-orange-200 dark:border-orange-800';
+      case 'work': return 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-blue-300 border-blue-200 dark:border-blue-800';
       default: return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300 border-gray-200 dark:border-gray-700';
     }
   };
@@ -1224,7 +1224,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                        <Button
                          onClick={createDeckWithPendingTag}
                          size="sm"
-                         className="h-8 gap-2 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white"
+                         className="h-8 gap-2 bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 text-white"
                        >
                          <Layers className="w-4 h-4" />
                          Create Deck
@@ -1262,7 +1262,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                              if (sourceName) {
                                const lower = sourceName.toLowerCase();
                                if (lower.includes('arxiv')) sourceColor = 'bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300';
-                               else if (lower.includes('biorxiv')) sourceColor = 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300';
+                               else if (lower.includes('biorxiv')) sourceColor = 'bg-orange-100 text-blue-700 dark:bg-orange-900/50 dark:text-blue-300';
                                else if (lower.includes('medrxiv')) sourceColor = 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300';
                                else if (lower.includes('nature')) sourceColor = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300';
                                else if (lower.includes('science')) sourceColor = 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300';

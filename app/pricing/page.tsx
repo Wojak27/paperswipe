@@ -132,7 +132,7 @@ export default function PricingPage() {
             </ul>
 
             <Link href="/pro" className="w-full">
-              <Button className="w-full bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600">
+              <Button className="w-full bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600">
                 Start Pro
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
@@ -249,7 +249,7 @@ export default function PricingPage() {
               </Button>
             </Link>
             <Link href="/pro">
-              <Button size="lg" className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600">
+              <Button size="lg" className="bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600">
                 Start Pro — €4.99/mo
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Button>

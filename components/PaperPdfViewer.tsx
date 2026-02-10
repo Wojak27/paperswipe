@@ -535,7 +535,7 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
                                   onClick={() => handleTrySource(url)}
                                   className={`inline-flex items-center gap-1 px-2 py-1 text-xs rounded ${
                                     isFailed
-                                      ? "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300 hover:bg-orange-200 dark:hover:bg-orange-800"
+                                      ? "bg-orange-100 text-blue-700 dark:bg-orange-900 dark:text-blue-300 hover:bg-orange-200 dark:hover:bg-orange-800"
                                       : "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-800"
                                   }`}
                                   title={

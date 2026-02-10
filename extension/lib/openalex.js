@@ -3,7 +3,7 @@
 const OPENALEX_API = 'https://api.openalex.org';
 
 // Polite pool email (optional but recommended)
-const MAILTO = 'tinder-arxiv-extension@example.com';
+const MAILTO = 'paperswipe-extension@example.com';
 
 /**
  * Lookup a paper by arXiv ID

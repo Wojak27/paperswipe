@@ -5,7 +5,7 @@ import { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Discover Research Papers",
-  description: "Swipe through curated research papers with AI-powered recommendations. Discover, save, and organize academic papers from arXiv in a Tinder-style interface.",
+  description: "Swipe through curated research papers with AI-powered recommendations. Discover, save, and organize academic papers from arXiv with an intuitive swipe interface.",
   keywords: [
     "research papers",
     "arxiv app",

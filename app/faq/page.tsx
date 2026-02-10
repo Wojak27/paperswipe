@@ -221,7 +221,7 @@ export default function FAQPage() {
                     href="https://www.reddit.com/r/PaperSwipe/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-sm font-medium text-orange-600 hover:text-orange-700"
+                    className="inline-flex items-center gap-2 text-sm font-medium text-blue-600 hover:text-blue-700"
                   >
                     <MessageCircle className="h-4 w-4" />
                     Ask on r/PaperSwipe
@@ -313,7 +313,7 @@ export default function FAQPage() {
             </p>
             <Link
               href="/deck"
-              className="inline-block bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white px-8 py-3 rounded-lg font-semibold transition-all shadow-lg shadow-orange-500/20"
+              className="inline-block bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 text-white px-8 py-3 rounded-lg font-semibold transition-all shadow-lg shadow-slate-800/20"
             >
               Start Swiping
             </Link>

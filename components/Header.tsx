@@ -162,7 +162,7 @@ export default function Header() {
                 <Button
                   asChild
                   size="sm"
-                  className={`bg-gradient-to-br from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 dark:from-orange-600 dark:to-red-600 dark:hover:from-orange-700 dark:hover:to-red-700 text-white shadow-md hover:shadow-lg transition-all ${
+                  className={`bg-gradient-to-br from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 dark:from-slate-700 dark:to-slate-600 dark:hover:from-slate-600 dark:hover:to-slate-500 text-white shadow-md hover:shadow-lg transition-all ${
                     pathname === "/deck"
                       ? "ring-2 ring-white ring-offset-2"
                       : ""
@@ -363,7 +363,7 @@ export default function Header() {
                     <Button
                       asChild
                       size="sm"
-                      className="bg-gradient-to-br from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 dark:from-orange-600 dark:to-red-600 dark:hover:from-orange-700 dark:hover:to-red-700 text-white shadow-md hover:shadow-lg transition-all w-full h-11"
+                      className="bg-gradient-to-br from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 dark:from-slate-700 dark:to-slate-600 dark:hover:from-slate-600 dark:hover:to-slate-500 text-white shadow-md hover:shadow-lg transition-all w-full h-11"
                       onClick={closeMobileMenu}
                     >
                       <Link href="/deck" className="flex items-center gap-2">

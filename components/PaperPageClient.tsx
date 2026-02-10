@@ -439,7 +439,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
                 h-[60px] px-8
                 ${interactionStatus !== 'none'
                   ? 'bg-green-500 hover:bg-green-600 text-white border-0'
-                  : 'bg-gradient-to-br from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 dark:from-orange-600 dark:to-red-600 dark:hover:from-orange-700 dark:hover:to-red-700 text-white shadow-lg hover:shadow-xl border-0'
+                  : 'bg-gradient-to-br from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 dark:from-slate-700 dark:to-slate-600 dark:hover:from-slate-600 dark:hover:to-slate-500 text-white shadow-lg hover:shadow-xl border-0'
                 }
                 transition-all rounded-xl
               `}
@@ -504,7 +504,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
       </div>
 
       {/* Discover More CTA */}
-      <div className="mt-8 text-center bg-gradient-to-r from-orange-500/10 to-red-500/10 dark:from-orange-500/5 dark:to-red-500/5 border border-orange-200/50 dark:border-orange-800/30 rounded-xl p-8">
+      <div className="mt-8 text-center bg-gradient-to-r from-slate-800/10 to-slate-700/10 dark:from-slate-700/10 dark:to-slate-600/10 border border-slate-200/50 dark:border-slate-700/30 rounded-xl p-8">
         <h3 className="text-xl font-bold text-foreground mb-2">Discover more papers like this</h3>
         <p className="text-muted-foreground mb-4 max-w-md mx-auto">
           {paper.primary_topic
@@ -513,7 +513,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
         </p>
         <Link
           href={discoverUrl}
-          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold shadow-lg shadow-orange-500/20 transition-all"
+          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 text-white font-semibold shadow-lg shadow-slate-800/20 transition-all"
         >
           Start swiping — it&apos;s free
           <ArrowRight className="w-4 h-4" />
@@ -549,7 +549,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
                 variant="outline"
                 onClick={handleCreateRefDeck}
                 disabled={isCreatingRefDeck}
-                className="gap-1.5 h-7 text-xs rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/10 border-orange-200 dark:border-orange-800 hover:from-orange-500/20 hover:to-red-500/20 text-orange-700 dark:text-orange-300"
+                className="gap-1.5 h-7 text-xs rounded-full bg-gradient-to-r from-slate-800/10 to-slate-700/10 border-slate-200 dark:border-slate-700 hover:from-slate-800/20 hover:to-slate-700/20 text-slate-700 dark:text-slate-300"
               >
                 {isCreatingRefDeck ? (
                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -561,7 +561,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
             ) : (
               <Link
                 href={refDeckUrl}
-                className="inline-flex items-center gap-1.5 h-7 px-3 text-xs rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/10 border border-orange-200 dark:border-orange-800 hover:from-orange-500/20 hover:to-red-500/20 text-orange-700 dark:text-orange-300 font-medium"
+                className="inline-flex items-center gap-1.5 h-7 px-3 text-xs rounded-full bg-gradient-to-r from-slate-800/10 to-slate-700/10 border border-slate-200 dark:border-slate-700 hover:from-slate-800/20 hover:to-slate-700/20 text-slate-700 dark:text-slate-300 font-medium"
               >
                 <Layers className="h-3 w-3" />
                 Create Deck

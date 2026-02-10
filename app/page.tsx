@@ -195,7 +195,7 @@ export default function LandingPage() {
           <div className="mt-8 sm:mt-12 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
             <Link
               href="/deck"
-              className="group inline-flex items-center gap-2 px-6 sm:px-8 py-3 sm:py-3.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold shadow-lg shadow-orange-500/20 hover:shadow-xl hover:shadow-orange-500/25 active:scale-95 sm:hover:scale-105 transition-all w-full sm:w-auto justify-center"
+              className="group inline-flex items-center gap-2 px-6 sm:px-8 py-3 sm:py-3.5 rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 text-white font-semibold shadow-lg shadow-slate-800/20 hover:shadow-xl hover:shadow-slate-800/25 active:scale-95 sm:hover:scale-105 transition-all w-full sm:w-auto justify-center"
             >
               <Flame className="h-5 w-5" />
               Start swiping — it&apos;s free
@@ -563,7 +563,7 @@ export default function LandingPage() {
               </ul>
               <Link
                 href="/pricing"
-                className="block w-full text-center py-3 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold shadow-lg shadow-orange-500/20 hover:shadow-xl hover:scale-[1.02] transition-all"
+                className="block w-full text-center py-3 rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 text-white font-semibold shadow-lg shadow-slate-800/20 hover:shadow-xl hover:scale-[1.02] transition-all"
               >
                 Start Pro — &euro;4.99/mo
               </Link>
@@ -589,7 +589,7 @@ export default function LandingPage() {
             </p>
             <Link
               href="/deck"
-              className="inline-flex items-center gap-2 px-10 py-4 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold text-lg shadow-lg shadow-orange-500/20 hover:shadow-xl hover:shadow-orange-500/25 hover:scale-105 transition-all"
+              className="inline-flex items-center gap-2 px-10 py-4 rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 text-white font-semibold text-lg shadow-lg shadow-slate-800/20 hover:shadow-xl hover:shadow-slate-800/25 hover:scale-105 transition-all"
             >
               Start swiping — it&apos;s free
             </Link>

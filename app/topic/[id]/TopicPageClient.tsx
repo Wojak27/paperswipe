@@ -188,7 +188,7 @@ export default function TopicPageClient({ initialData, topicId }: { initialData:
         </div>
 
         {/* Swipe CTA */}
-        <div className="bg-gradient-to-r from-orange-500/10 to-red-500/10 dark:from-orange-500/5 dark:to-red-500/5 border border-orange-200/50 dark:border-orange-800/30 rounded-xl p-6 mb-8">
+        <div className="bg-gradient-to-r from-slate-800/10 to-slate-700/10 dark:from-slate-700/10 dark:to-slate-600/10 border border-slate-200/50 dark:border-slate-700/30 rounded-xl p-6 mb-8">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
               <h2 className="text-lg font-bold text-foreground">
@@ -201,7 +201,7 @@ export default function TopicPageClient({ initialData, topicId }: { initialData:
             <div className="flex gap-3 flex-shrink-0">
               <Link
                 href={browseUrl}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold shadow-lg shadow-orange-500/20 transition-all text-sm"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 text-white font-semibold shadow-lg shadow-slate-800/20 transition-all text-sm"
               >
                 Start swiping
                 <ArrowRight className="w-4 h-4" />
@@ -337,7 +337,7 @@ export default function TopicPageClient({ initialData, topicId }: { initialData:
               </p>
               <Link
                 href="/deck"
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold shadow-lg shadow-orange-500/20 transition-all"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 text-white font-semibold shadow-lg shadow-slate-800/20 transition-all"
               >
                 Start swiping — it&apos;s free
                 <ArrowRight className="w-4 h-4" />

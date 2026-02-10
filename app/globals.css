@@ -2,15 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Fast-Font for enhanced readability with bold initial letters */
-@font-face {
-  font-family: 'Fast-Font';
-  src: url('/fonts/Fast_Sans.ttf') format('truetype');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
-
 @layer base {
   :root {
     --background: 40 20% 98.8%;

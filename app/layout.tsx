@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { DM_Sans, DM_Serif_Display } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -18,7 +18,16 @@ import {
 import MicrosoftClarity from "@/components/MicrosoftClarity";
 import { ThemeProvider } from "@/components/ThemeProvider";
 
-const inter = Inter({ subsets: ["latin"] });
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-dm-sans",
+});
+
+const dmSerif = DM_Serif_Display({
+  weight: "400",
+  subsets: ["latin"],
+  variable: "--font-dm-serif",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://paperswipe.co"),
@@ -27,7 +36,7 @@ export const metadata: Metadata = {
     template: "%s | PaperSwipe",
   },
   description:
-    "Discover research papers by swiping — like Tinder for academic papers. AI-powered recommendations from arXiv, bioRxiv & medRxiv. Save, annotate PDFs, and organize into projects. Free to use.",
+    "Discover research papers with AI-powered recommendations from arXiv, bioRxiv & medRxiv. Save, annotate PDFs, and organize into projects. Free to use.",
   keywords: [
     "research papers",
     "academic papers",
@@ -38,7 +47,6 @@ export const metadata: Metadata = {
     "paper feed",
     "scientific papers",
     "academic research",
-    "tinder for papers",
     "paper swipe",
     "research paper app",
     "discover papers",
@@ -76,7 +84,7 @@ export const metadata: Metadata = {
     siteName: "PaperSwipe",
     title: "PaperSwipe - AI-Powered Research Paper Discovery",
     description:
-      "Discover research papers by swiping — like Tinder for academic papers. AI recommendations from arXiv, bioRxiv & medRxiv. Free to use.",
+      "Discover research papers with AI-powered recommendations from arXiv, bioRxiv & medRxiv. Free to use.",
     images: [
       {
         url: "/api/og/default",
@@ -90,7 +98,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "PaperSwipe - AI-Powered Research Paper Discovery",
     description:
-      "Discover research papers by swiping — like Tinder for academic papers. AI recommendations from arXiv, bioRxiv & medRxiv. Free to use.",
+      "Discover research papers with AI-powered recommendations from arXiv, bioRxiv & medRxiv. Free to use.",
     images: ["/api/og/default"],
   },
   robots: {
@@ -118,7 +126,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: "#0D9488",
+  themeColor: "#1e293b",
   interactiveWidget: "resizes-content",
 };
 
@@ -142,7 +150,7 @@ export default function RootLayout({
         <WebApplicationJsonLd />
         <FAQPageJsonLd />
       </head>
-      <body className={inter.className}>
+      <body className={`${dmSans.variable} ${dmSerif.variable} font-sans`}>
         <ThemeProvider>
           <AuthProvider>
             <ToastProvider>

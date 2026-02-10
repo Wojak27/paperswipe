@@ -323,7 +323,7 @@ function buildOpenAlexUrl(endpoint: string, params: Record<string, string | numb
 
   // For /works queries, always include baseline quality filters
   if (endpoint === '/works') {
-    const baseFilters = 'type:article,is_retracted:false,has_orcid:true,language:en';
+    const baseFilters = 'type:article,is_retracted:false,has_orcid:true,has_abstract:true,language:en';
     const existingFilter = params.filter ? String(params.filter) : '';
     params = { ...params, filter: existingFilter ? `${existingFilter},${baseFilters}` : baseFilters };
   }

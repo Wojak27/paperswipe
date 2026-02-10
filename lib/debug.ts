@@ -7,7 +7,7 @@
 
 import { useState, useCallback } from 'react';
 
-const DEBUG_MODE_KEY = 'tinder_arxiv_debug_mode';
+const DEBUG_MODE_KEY = 'paperswipe_debug_mode';
 
 /**
  * Check if debug mode is currently enabled

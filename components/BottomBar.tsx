@@ -48,7 +48,7 @@ export default function BottomBar({ onSkip, onHot, onBookmark, disabled }: Botto
           {/* Interested Button */}
           <Button
             variant="default"
-            className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 dark:from-orange-600 dark:to-red-600 dark:hover:from-orange-700 dark:hover:to-red-700 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
+            className="group flex-1 flex flex-col items-center justify-center gap-2 h-[72px] sm:h-[80px] bg-gradient-to-br from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 dark:from-slate-700 dark:to-slate-600 dark:hover:from-slate-600 dark:hover:to-slate-500 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
             onClick={() => { hapticFeedback('medium'); onHot(); }}
             disabled={disabled}
           >

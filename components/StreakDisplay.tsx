@@ -85,7 +85,7 @@ export default function StreakDisplay() {
       onMouseLeave={() => setShowTooltip(false)}
     >
       <div className="flex items-center gap-2">
-        <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-gradient-to-r from-orange-100 to-red-100 text-orange-700 text-xs font-medium cursor-pointer">
+        <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-gradient-to-r from-slate-100 to-slate-200 text-slate-700 text-xs font-medium cursor-pointer">
           <Flame className="h-3 w-3" />
           <span>{streak.current}</span>
         </div>
