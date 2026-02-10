@@ -43,8 +43,7 @@ export default async function StripeSuccessPage({
     redirect('/me/settings?pending=true');
   }
 
-  // Update user profile to Pro tier using service role client (bypasses RLS)
-  console.log(`[Success Page] Updating user ${user.id} to Pro tier`);
+  console.log(`[Success Page] Updating user ${user.id} to pro tier`);
   console.log(`[Success Page] Subscription ID: ${session.subscription}`);
 
   const serviceSupabase = await createServiceClient();
@@ -52,7 +51,7 @@ export default async function StripeSuccessPage({
     .from('profiles')
     .update({
       subscription_tier: 'pro',
-      stripe_subscription_id: session.subscription as string,
+      stripe_subscription_id: session.subscription as string || null,
       subscription_status: 'active',
     })
     .eq('user_id', user.id)
@@ -69,7 +68,7 @@ export default async function StripeSuccessPage({
     redirect('/me/settings?pending=true');
   }
 
-  console.log(`[Success Page] User ${user.id} upgraded to Pro successfully`);
+  console.log(`[Success Page] User ${user.id} upgraded to pro successfully`);
   console.log(`[Success Page] Updated profile:`, JSON.stringify(updateData[0], null, 2));
 
   // Revalidate the settings page to show updated tier

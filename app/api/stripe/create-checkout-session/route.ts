@@ -99,15 +99,15 @@ export async function POST(request: Request) {
     // Get the app URL
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
-    // Create Checkout Session for one-time Beta Lifetime payment
-    const priceId = process.env.STRIPE_BETA_LIFETIME_PRICE_ID || process.env.STRIPE_ALPHA_LIFETIME_PRICE_ID!;
+    // Create Checkout Session for Beta Pro subscription
+    const priceId = process.env.STRIPE_BETA_LIFETIME_PRICE_ID!;
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
-      mode: 'payment', // One-time payment instead of subscription
+      mode: 'subscription',
       payment_method_types: ['card'],
       line_items: [
         {
-          price: priceId, // Beta Lifetime €59 price
+          price: priceId, // Beta Pro €4.99/mo price
           quantity: 1,
         },
       ],
@@ -115,7 +115,13 @@ export async function POST(request: Request) {
       cancel_url: `${appUrl}/me/settings?canceled=true`,
       metadata: {
         supabase_user_id: user.id,
-        purchase_type: 'lifetime', // Track this is a lifetime purchase
+        purchase_type: 'beta_pro',
+      },
+      subscription_data: {
+        metadata: {
+          supabase_user_id: user.id,
+          purchase_type: 'beta_pro',
+        },
       },
     });
 

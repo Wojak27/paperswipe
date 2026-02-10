@@ -46,11 +46,11 @@ export default function UpgradeToProSection({ currentTier }: UpgradeToProSection
     <div className="p-6 bg-card border border-border rounded-lg">
       <div className="flex items-center gap-2 mb-2">
         <Crown className="w-6 h-6 text-yellow-500" />
-        <h2 className="text-xl font-semibold">Upgrade to Beta Lifetime</h2>
+        <h2 className="text-xl font-semibold">Upgrade to Pro</h2>
       </div>
 
       <p className="text-sm text-muted-foreground mb-4">
-        Get lifetime access during our Beta phase at a special price
+        Lock in the Beta price — yours to keep forever
       </p>
 
       <div className="mb-6 space-y-3">
@@ -97,10 +97,11 @@ export default function UpgradeToProSection({ currentTier }: UpgradeToProSection
 
       <div className="mb-4 p-4 bg-gradient-to-r from-teal-500/10 to-emerald-500/10 border border-teal-500/20 rounded-md">
         <div className="flex items-baseline gap-2 mb-1">
-          <span className="text-3xl font-bold">€59</span>
+          <span className="text-3xl font-bold">€4.99</span>
+          <span className="text-muted-foreground">/month</span>
         </div>
-        <p className="text-sm font-medium text-teal-600 dark:text-teal-400">One-time • Lifetime access</p>
-        <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">After Beta: €19/month subscription</p>
+        <p className="text-sm font-medium text-teal-600 dark:text-teal-400">Locked in forever at this price</p>
+        <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">After Beta: €9.99/month</p>
       </div>
 
       {error && (
@@ -122,7 +123,7 @@ export default function UpgradeToProSection({ currentTier }: UpgradeToProSection
         ) : (
           <>
             <Crown className="w-4 h-4 mr-2" />
-            Grab Lifetime Access
+            Start Pro — €4.99/mo
           </>
         )}
       </Button>

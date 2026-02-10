@@ -52,16 +52,11 @@ export async function POST(request: NextRequest) {
         console.log(`[Webhook] Payment status: ${session.payment_status}`);
 
         if (userId && session.payment_status === 'paid') {
-          // Determine the tier based on purchase type
-          const isLifetime = purchaseType === 'lifetime' || purchaseType === 'alpha_lifetime' || session.mode === 'payment';
-          const tier = isLifetime ? 'lifetime' : 'pro';
-
-          // Update user profile
+          // Update user profile to pro
           const { data: updateData, error: updateError } = await supabase
             .from('profiles')
             .update({
-              subscription_tier: tier,
-              // For one-time payments, we don't have a subscription ID
+              subscription_tier: 'pro',
               stripe_subscription_id: session.subscription as string || null,
               subscription_status: 'active',
             })
@@ -74,7 +69,7 @@ export async function POST(request: NextRequest) {
           } else if (!updateData || updateData.length === 0) {
             console.error(`[Webhook] No rows updated - profile may not exist for user ${userId}`);
           } else {
-            console.log(`[Webhook] User ${userId} upgraded to ${tier} successfully`);
+            console.log(`[Webhook] User ${userId} upgraded to pro successfully`);
             console.log(`[Webhook] Updated profile:`, JSON.stringify(updateData[0], null, 2));
           }
         } else if (!userId) {

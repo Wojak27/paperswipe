@@ -11,13 +11,13 @@ export default function PricingPage() {
         {/* Header */}
         <div className="text-center mb-16">
           <div className="inline-block px-4 py-2 bg-gradient-to-r from-teal-100 to-emerald-100 dark:from-teal-900/30 dark:to-emerald-900/30 rounded-full text-teal-700 dark:text-teal-300 text-sm font-semibold mb-4">
-            🎉 Beta One-Time Offer
+            🎉 Beta Pricing
           </div>
           <h1 className="text-4xl sm:text-5xl font-bold mb-4 bg-gradient-to-r from-teal-500 to-emerald-500 bg-clip-text text-transparent">
             Choose Your Plan
           </h1>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Get lifetime access during our Beta phase at a special price
+            Lock in the Beta price — yours to keep forever
           </p>
         </div>
 
@@ -74,7 +74,7 @@ export default function PricingPage() {
             </Link>
           </div>
 
-          {/* Beta Lifetime License */}
+          {/* Beta Pro */}
           <div className="bg-card border-2 border-teal-400 dark:border-teal-500 rounded-2xl p-8 flex flex-col shadow-xl relative">
             <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-teal-600 to-emerald-500 text-white px-4 py-1 rounded-full text-sm font-semibold">
               🚀 Beta Special
@@ -83,19 +83,20 @@ export default function PricingPage() {
             <div className="mb-6">
               <div className="flex items-center gap-2 mb-2">
                 <Sparkles className="h-5 w-5 text-primary" />
-                <h2 className="text-2xl font-bold">Beta Lifetime</h2>
+                <h2 className="text-2xl font-bold">Pro</h2>
               </div>
               <div className="flex items-baseline gap-1 mb-2">
-                <span className="text-4xl font-bold">€59</span>
+                <span className="text-4xl font-bold">€4.99</span>
+                <span className="text-muted-foreground">/month</span>
               </div>
               <p className="text-sm font-semibold text-primary mb-1">
-                One-time payment • Lifetime access
+                Locked in forever at this price
               </p>
               <p className="text-sm text-muted-foreground">
                 Special price for early supporters during Beta
               </p>
               <p className="text-xs text-amber-600 dark:text-amber-400 mt-2 font-medium">
-                After Beta: €19/month subscription
+                After Beta: €9.99/month
               </p>
             </div>
 
@@ -132,7 +133,7 @@ export default function PricingPage() {
 
             <Link href="/pro" className="w-full">
               <Button className="w-full bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600">
-                Grab Lifetime Access
+                Start Pro
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </Link>
@@ -198,24 +199,24 @@ export default function PricingPage() {
           <h2 className="text-3xl font-bold text-center mb-12">Frequently Asked Questions</h2>
           <div className="space-y-8">
             <div>
-              <h3 className="text-lg font-semibold mb-2">What does "Lifetime Access" mean?</h3>
+              <h3 className="text-lg font-semibold mb-2">Will my price go up after Beta?</h3>
               <p className="text-muted-foreground">
-                Pay once, use forever! The Beta Lifetime License gives you permanent access to all current and future features
-                at this special introductory price. No recurring charges, no subscriptions.
+                No! If you subscribe during Beta at €4.99/month, that price is locked in for as long as you stay subscribed.
+                New subscribers after Beta will pay €9.99/month.
               </p>
             </div>
             <div>
               <h3 className="text-lg font-semibold mb-2">Why is the Beta price so low?</h3>
               <p className="text-muted-foreground">
                 We're offering this special price to early supporters who believe in our vision. Your feedback during the Beta phase
-                helps us build a better product. Once we exit Beta, the price will increase significantly.
+                helps us build a better product. Once we exit Beta, the price will increase to €9.99/month for new subscribers.
               </p>
             </div>
             <div>
               <h3 className="text-lg font-semibold mb-2">What happens if I exceed my daily limits on the free tier?</h3>
               <p className="text-muted-foreground">
                 You'll still be able to browse and swipe through papers, but you won't be able to save more until the next day.
-                Consider upgrading to the Beta Lifetime License for unlimited saves and bookmarks.
+                Consider upgrading to Pro for unlimited saves and bookmarks.
               </p>
             </div>
             <div>
@@ -226,10 +227,10 @@ export default function PricingPage() {
               </p>
             </div>
             <div>
-              <h3 className="text-lg font-semibold mb-2">When will the Pro tier be available?</h3>
+              <h3 className="text-lg font-semibold mb-2">Can I cancel anytime?</h3>
               <p className="text-muted-foreground">
-                We're actively working on the advanced AI features for the Pro tier. Beta Lifetime License holders will get
-                special pricing on Pro features when they launch!
+                Yes! You can cancel your subscription at any time. If you cancel, you'll keep access until the end of your
+                current billing period. If you re-subscribe during Beta, you'll get the Beta price again.
               </p>
             </div>
           </div>
@@ -249,7 +250,7 @@ export default function PricingPage() {
             </Link>
             <Link href="/pro">
               <Button size="lg" className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600">
-                Get Lifetime Access - €59
+                Start Pro — €4.99/mo
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Button>
             </Link>

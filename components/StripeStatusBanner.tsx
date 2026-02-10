@@ -56,10 +56,10 @@ export default function StripeStatusBanner() {
             <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
             <div>
               <h3 className="font-semibold text-green-600 mb-1">
-                Welcome to PaperSwipe Beta Lifetime!
+                Welcome to PaperSwipe Pro!
               </h3>
               <p className="text-sm text-green-700">
-                Your payment was successful. You now have lifetime access to all premium features including Smart Mode,
+                Your subscription is active. You now have access to all premium features including Smart Mode,
                 unlimited projects, priority support, and early access to new features.
               </p>
               <p className="text-sm text-green-700 mt-2">

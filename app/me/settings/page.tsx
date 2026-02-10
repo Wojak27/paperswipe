@@ -69,26 +69,16 @@ export default async function SettingsPage() {
           <div>
             <label className="text-sm text-muted-foreground">Subscription Tier</label>
             <div className="flex items-center gap-2 mt-1">
-              {(tier === 'pro' || tier === 'lifetime') && <Crown className="w-4 h-4 text-yellow-500" />}
+              {tier === 'pro' && <Crown className="w-4 h-4 text-yellow-500" />}
               <span className="text-base font-medium capitalize">
-                {tier === 'lifetime' ? 'Lifetime' : tier}
+                {tier}
               </span>
-              {tier === 'lifetime' && (
-                <span className="px-2 py-0.5 bg-gradient-to-r from-teal-500/20 to-emerald-500/20 text-teal-600 dark:text-teal-400 text-xs rounded-full font-semibold">
-                  Forever Yours
-                </span>
-              )}
               {tier === 'pro' && (
                 <span className="px-2 py-0.5 bg-yellow-500/10 text-yellow-500 text-xs rounded-full">
                   Premium
                 </span>
               )}
             </div>
-            {tier === 'lifetime' && (
-              <p className="text-xs text-muted-foreground mt-1">
-                Thank you for being an early supporter! You have lifetime access to all premium features.
-              </p>
-            )}
           </div>
         </div>
       </div>

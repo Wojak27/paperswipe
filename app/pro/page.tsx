@@ -39,29 +39,30 @@ export default function ProPage() {
         {/* Hero */}
         <div className="space-y-4">
           <div className="inline-block px-4 py-2 bg-gradient-to-r from-teal-100 to-emerald-100 dark:from-teal-900/30 dark:to-emerald-900/30 rounded-full text-teal-700 dark:text-teal-300 text-sm font-semibold">
-            🚀 Beta Special
+            🚀 Beta Pricing
           </div>
-          <h1 className="text-4xl font-bold">Beta Lifetime Access</h1>
+          <h1 className="text-4xl font-bold">Upgrade to Pro</h1>
           <p className="text-xl text-muted-foreground">
-            Pay once, use forever. Special price for early supporters.
+            Lock in the Beta price — yours to keep forever.
           </p>
         </div>
 
         {/* Pricing card */}
         <div className="border-2 border-primary rounded-2xl p-8 space-y-6 bg-card shadow-xl relative">
           <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-teal-600 to-emerald-500 text-white px-4 py-1 rounded-full text-sm font-semibold">
-            🎉 Limited Time Offer
+            🎉 Beta Price
           </div>
 
           <div className="space-y-2 pt-2">
             <div className="flex items-baseline justify-center gap-2">
-              <h2 className="text-4xl font-bold">€59</h2>
+              <h2 className="text-4xl font-bold">€4.99</h2>
+              <span className="text-muted-foreground">/month</span>
             </div>
             <p className="text-sm font-semibold text-primary">
-              One-time payment • Lifetime access
+              Locked in forever at this price
             </p>
             <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">
-              After Beta: €19/month subscription
+              After Beta: €9.99/month
             </p>
           </div>
 
@@ -119,7 +120,7 @@ export default function ProPage() {
               ) : (
                 <>
                   <Sparkles className="w-4 h-4 mr-2" />
-                  Grab Lifetime Access
+                  Start Pro — €4.99/mo
                   <ArrowRight className="w-4 h-4 ml-2" />
                 </>
               )}
