@@ -102,7 +102,13 @@ export function middleware(request: NextRequest) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 
-  // 2. For API routes - rate limit all requests
+  // 2. Block ALL bots from expensive entity pages (paper, author, topic, venue, source, works)
+  const BLOCKED_PATHS = ['/paper/', '/author/', '/venue/', '/source/', '/topic/', '/works/'];
+  if (isBot(ua) && BLOCKED_PATHS.some((p) => pathname.startsWith(p))) {
+    return new NextResponse('Forbidden', { status: 403 });
+  }
+
+  // 3. For API routes - rate limit all requests
   if (pathname.startsWith('/api/')) {
     // Block bots from API routes entirely (except allowed search engines for OG images)
     if (isBot(ua) && !isAllowedBot(ua)) {

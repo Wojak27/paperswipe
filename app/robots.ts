@@ -9,27 +9,12 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: '*',
         allow: '/',
         disallow: [
-          '/api/',
-          '/admin/',
-          '/me/',
-        ],
-      },
-      {
-        // Special rule for Googlebot to ensure it indexes our valuable content
-        userAgent: 'Googlebot',
-        allow: [
           '/paper/',
           '/author/',
+          '/venue/',
           '/source/',
           '/topic/',
-          '/reading-list/',
-          '/blog/',
-          '/about',
-          '/pricing',
-          '/faq',
-          '/leaderboard',
-        ],
-        disallow: [
+          '/works/',
           '/api/',
           '/admin/',
           '/me/',
