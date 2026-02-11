@@ -13,6 +13,7 @@ import { DBPaper } from "@/lib/papers";
 import { useAuthStore, useQuotaStore } from "@/lib/store";
 import { useToast } from "@/components/ui/toast";
 import { PDFCacheProvider } from "@/lib/pdfCache";
+import PdfPrefetcher from "./PdfPrefetcher";
 import { useFeedMode, FeedMode } from "@/hooks/useFeedMode";
 import { Button } from "./ui/button";
 import { X, Bookmark, FileText, Info } from "lucide-react";
@@ -720,6 +721,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
   return (
     <PDFCacheProvider>
+      <PdfPrefetcher papers={papers} currentIndex={currentIndex} enabled={autoLoadPdf} />
 
       {/* Main Flex Column Layout - A, B, C stacked vertically */}
       <div className="flex flex-col h-full overflow-hidden">

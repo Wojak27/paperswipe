@@ -72,10 +72,33 @@ export default function PaperListItem({
     ? Math.round((readingProgress.maxPageReached / readingProgress.totalPages) * 100)
     : 0;
 
+  // Collapsed = not selected; show compact single-line summary
+  const isExpanded = isSelected;
+
+  // Venue info (used in both compact and expanded views)
+  const loc = paper.primary_location || paper.locations?.[0];
+  const venue = loc?.source?.display_name || loc?.raw_source_name;
+  const venueColorClasses = (() => {
+    if (!venue) return '';
+    const lower = venue.toLowerCase();
+    if (lower.includes('arxiv')) return 'bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300';
+    if (lower.includes('biorxiv')) return 'bg-orange-100 text-blue-700 dark:bg-orange-900/50 dark:text-blue-300';
+    if (lower.includes('medrxiv')) return 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300';
+    if (lower.includes('nature')) return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300';
+    if (lower.includes('science')) return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300';
+    if (lower.includes('ieee') || lower.includes('cvpr') || lower.includes('iccv') || lower.includes('eccv') || lower.includes('icml') || lower.includes('neurips') || lower.includes('nips') || lower.includes('iclr') || lower.includes('aaai') || lower.includes('acl')) return 'bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300';
+    if (lower.includes('plos')) return 'bg-teal-100 text-teal-700 dark:bg-teal-900/50 dark:text-teal-300';
+    if (lower.includes('cell')) return 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/50 dark:text-cyan-300';
+    if (lower.includes('lancet') || lower.includes('bmj') || lower.includes('jama')) return 'bg-pink-100 text-pink-700 dark:bg-pink-900/50 dark:text-pink-300';
+    return 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300';
+  })();
+
+  const visibleTags = paperTags?.filter(t => t.name !== '__show__') || [];
+
   return (
     <div
-      className={`relative overflow-hidden border rounded-lg p-3 space-y-2 transition-colors ${
-        isSelected ? 'border-primary bg-primary/5' : 'border-border hover:bg-accent'
+      className={`relative overflow-hidden border rounded-lg transition-colors ${
+        isExpanded ? 'border-primary bg-primary/5 p-3 space-y-2' : 'border-border hover:bg-accent p-2'
       }`}
     >
       {/* Reading progress underlay */}
@@ -85,195 +108,223 @@ export default function PaperListItem({
           style={{ width: `${progressPercent}%` }}
         />
       )}
-      <div onClick={onClick} className="cursor-pointer relative">
-        {onTogglePin && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onTogglePin(paper.id);
-            }}
-            className={`absolute -top-1 -right-1 p-1 rounded-full transition-colors ${
-              isPinned
-                ? 'text-primary bg-primary/10'
-                : 'text-muted-foreground/40 hover:text-muted-foreground hover:bg-muted/50'
-            }`}
-            title={isPinned ? "Unpin from notes" : "Pin to notes"}
-          >
-            <Pin className={`h-3.5 w-3.5 ${isPinned ? 'fill-current' : ''}`} />
-          </button>
-        )}
-        <h3 className="font-semibold text-sm line-clamp-2 pr-6">{paper.title}</h3>
-        <p className="text-xs text-muted-foreground">
-          {(paper.authorships || [])
-            .map((authorship) => authorship?.author?.display_name)
-            .filter(Boolean)
-            .slice(0, 2)
-            .join(', ')}
-          {(paper.authorships?.length || 0) > 2 && ` +${paper.authorships.length - 2}`}
-        </p>
 
-        {/* Year, citations, venue */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-          {paper.publication_year && (
-            <span>{paper.publication_year}</span>
-          )}
-          {paper.cited_by_count > 0 && (
-            <span className="flex items-center gap-0.5">
-              <Quote className="h-3 w-3" />
-              {paper.cited_by_count >= 1000
-                ? `${(paper.cited_by_count / 1000).toFixed(1).replace(/\.0$/, '')}k`
-                : paper.cited_by_count}
-            </span>
-          )}
-        </div>
-        {(() => {
-          // Check all locations for a venue/source name
-          const loc = paper.primary_location || paper.locations?.[0];
-          const venue = loc?.source?.display_name || loc?.raw_source_name;
-          if (!venue) return null;
-          const lower = venue.toLowerCase();
-          let colorClasses = 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300';
-          if (lower.includes('arxiv')) colorClasses = 'bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300';
-          else if (lower.includes('biorxiv')) colorClasses = 'bg-orange-100 text-blue-700 dark:bg-orange-900/50 dark:text-blue-300';
-          else if (lower.includes('medrxiv')) colorClasses = 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300';
-          else if (lower.includes('nature')) colorClasses = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300';
-          else if (lower.includes('science')) colorClasses = 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300';
-          else if (lower.includes('ieee') || lower.includes('cvpr') || lower.includes('iccv') || lower.includes('eccv') || lower.includes('icml') || lower.includes('neurips') || lower.includes('nips') || lower.includes('iclr') || lower.includes('aaai') || lower.includes('acl')) colorClasses = 'bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300';
-          else if (lower.includes('plos')) colorClasses = 'bg-teal-100 text-teal-700 dark:bg-teal-900/50 dark:text-teal-300';
-          else if (lower.includes('cell')) colorClasses = 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/50 dark:text-cyan-300';
-          else if (lower.includes('lancet') || lower.includes('bmj') || lower.includes('jama')) colorClasses = 'bg-pink-100 text-pink-700 dark:bg-pink-900/50 dark:text-pink-300';
-          return (
-            <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium truncate max-w-full ${colorClasses}`}>
-              {venue}
-            </span>
-          );
-        })()}
-
-        {/* Tag pills */}
-        {paperTags && paperTags.filter(t => t.name !== '__show__').length > 0 && (
-          <div className="flex flex-wrap gap-1 mt-1">
-            {paperTags.filter(t => t.name !== '__show__').map(tag => (
-              <span
-                key={tag.id}
-                className="px-1.5 py-0.5 rounded text-[10px] font-medium text-white"
-                style={{ backgroundColor: tag.color }}
-              >
-                {tag.name}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {/* Badges */}
-        {badges.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {badges.map((badge, idx) => (
-              <span key={idx} className={getBadgeClasses(badge.variant) + ' text-xs'}>
-                {badge.text}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {/* Time remaining - only show if saved_at exists and not hidden */}
-        {paper.saved_at && !hideTimeRemaining && (
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-muted-foreground">Saved {timeAgo(paper.saved_at)}</span>
-            <span>•</span>
-            <span className={getTimeRemainingColor(paper.saved_at)}>
-              {timeRemaining(paper.saved_at)}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Action buttons */}
-      <div className="relative flex flex-wrap gap-1.5 pt-1" onClick={(e) => e.stopPropagation()}>
-        {!hideProjectActions && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => onAddToProject(paper)}
-            className="h-7 px-2 gap-1"
-            title="Add to Project"
-          >
-            <FolderPlus className="h-3 w-3" />
-            <span className="text-xs">Project</span>
-          </Button>
-        )}
-        {!hideProjectActions && onAddToBookmarks && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => onAddToBookmarks(paper)}
-            className="h-7 px-2 gap-1"
-            title="Add to Bookmarks"
-          >
-            <Bookmark className="h-3 w-3" />
-            <span className="text-xs">Bookmark</span>
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => onShare(paper)}
-          className="h-7 px-2 gap-1"
-          title="Share"
-        >
-          <Share2 className="h-3 w-3" />
-          <span className="text-xs">Share</span>
-        </Button>
-        {allTags && allTags.filter(t => t.name !== '__show__').length > 0 && onToggleTag && (
-          <div className="relative" ref={tagDropdownRef}>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setShowTagDropdown(!showTagDropdown)}
-              className="h-7 px-2 gap-1"
-              title="Assign tags"
-            >
-              <Tag className="h-3 w-3" />
-              <span className="text-xs">Tag</span>
-            </Button>
-            {showTagDropdown && (
-              <div className="absolute bottom-full mb-1 left-0 z-50 bg-background border rounded-lg p-1.5 shadow-lg min-w-[160px]">
-                {allTags.filter(t => t.name !== '__show__').map(tag => {
-                  const assigned = paperTags?.some(t => t.id === tag.id) ?? false;
-                  return (
-                    <label
-                      key={tag.id}
-                      className="flex items-center gap-2 py-1 px-1.5 rounded hover:bg-accent cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={assigned}
-                        onChange={() => onToggleTag(tag.id, paper.id, assigned)}
-                        className="rounded border-border"
-                      />
-                      <div
-                        className="w-3 h-3 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: tag.color }}
-                      />
-                      <span className="text-xs truncate">{tag.name}</span>
-                    </label>
-                  );
-                })}
+      {/* Collapsed (compact) view */}
+      {!isExpanded && (
+        <div onClick={onClick} className="cursor-pointer relative">
+          <div className="flex items-start gap-2">
+            <div className="flex-1 min-w-0">
+              <h3 className="font-semibold text-sm line-clamp-1">{paper.title}</h3>
+              <div className="flex items-center gap-x-2 text-xs text-muted-foreground mt-0.5">
+                {paper.publication_year && <span>{paper.publication_year}</span>}
+                {paper.cited_by_count > 0 && (
+                  <span className="flex items-center gap-0.5">
+                    <Quote className="h-3 w-3" />
+                    {paper.cited_by_count >= 1000
+                      ? `${(paper.cited_by_count / 1000).toFixed(1).replace(/\.0$/, '')}k`
+                      : paper.cited_by_count}
+                  </span>
+                )}
+                {venue && (
+                  <span className={`px-1.5 py-0 rounded-full text-[10px] font-medium truncate ${venueColorClasses}`}>
+                    {venue}
+                  </span>
+                )}
+              </div>
+            </div>
+            {visibleTags.length > 0 && (
+              <div className="flex gap-0.5 flex-shrink-0">
+                {visibleTags.slice(0, 3).map(tag => (
+                  <div
+                    key={tag.id}
+                    className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                    style={{ backgroundColor: tag.color }}
+                    title={tag.name}
+                  />
+                ))}
               </div>
             )}
           </div>
-        )}
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => onDelete(paper)}
-          disabled={deletingPaper === paper.id}
-          className="h-7 px-2 gap-1 text-red-600 hover:text-red-700 hover:bg-red-50"
-          title="Delete"
-        >
-          <Trash2 className="h-3 w-3" />
-          <span className="text-xs">Delete</span>
-        </Button>
-      </div>
+        </div>
+      )}
+
+      {/* Expanded (selected) view */}
+      {isExpanded && (
+        <>
+          <div onClick={onClick} className="cursor-pointer relative">
+            {onTogglePin && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTogglePin(paper.id);
+                }}
+                className={`absolute -top-1 -right-1 p-1 rounded-full transition-colors ${
+                  isPinned
+                    ? 'text-primary bg-primary/10'
+                    : 'text-muted-foreground/40 hover:text-muted-foreground hover:bg-muted/50'
+                }`}
+                title={isPinned ? "Unpin from notes" : "Pin to notes"}
+              >
+                <Pin className={`h-3.5 w-3.5 ${isPinned ? 'fill-current' : ''}`} />
+              </button>
+            )}
+            <h3 className="font-semibold text-sm line-clamp-2 pr-6">{paper.title}</h3>
+            <p className="text-xs text-muted-foreground">
+              {(paper.authorships || [])
+                .map((authorship) => authorship?.author?.display_name)
+                .filter(Boolean)
+                .slice(0, 2)
+                .join(', ')}
+              {(paper.authorships?.length || 0) > 2 && ` +${paper.authorships.length - 2}`}
+            </p>
+
+            {/* Year, citations */}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+              {paper.publication_year && (
+                <span>{paper.publication_year}</span>
+              )}
+              {paper.cited_by_count > 0 && (
+                <span className="flex items-center gap-0.5">
+                  <Quote className="h-3 w-3" />
+                  {paper.cited_by_count >= 1000
+                    ? `${(paper.cited_by_count / 1000).toFixed(1).replace(/\.0$/, '')}k`
+                    : paper.cited_by_count}
+                </span>
+              )}
+            </div>
+            {venue && (
+              <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium truncate max-w-full ${venueColorClasses}`}>
+                {venue}
+              </span>
+            )}
+
+            {/* Tag pills */}
+            {visibleTags.length > 0 && (
+              <div className="flex flex-wrap gap-1 mt-1">
+                {visibleTags.map(tag => (
+                  <span
+                    key={tag.id}
+                    className="px-1.5 py-0.5 rounded text-[10px] font-medium text-white"
+                    style={{ backgroundColor: tag.color }}
+                  >
+                    {tag.name}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* Badges */}
+            {badges.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {badges.map((badge, idx) => (
+                  <span key={idx} className={getBadgeClasses(badge.variant) + ' text-xs'}>
+                    {badge.text}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* Time remaining - only show if saved_at exists and not hidden */}
+            {paper.saved_at && !hideTimeRemaining && (
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-muted-foreground">Saved {timeAgo(paper.saved_at)}</span>
+                <span>•</span>
+                <span className={getTimeRemainingColor(paper.saved_at)}>
+                  {timeRemaining(paper.saved_at)}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Action buttons */}
+          <div className="relative flex flex-wrap gap-1.5 pt-1" onClick={(e) => e.stopPropagation()}>
+            {!hideProjectActions && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => onAddToProject(paper)}
+                className="h-7 px-2 gap-1"
+                title="Add to Project"
+              >
+                <FolderPlus className="h-3 w-3" />
+                <span className="text-xs">Project</span>
+              </Button>
+            )}
+            {!hideProjectActions && onAddToBookmarks && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => onAddToBookmarks(paper)}
+                className="h-7 px-2 gap-1"
+                title="Add to Bookmarks"
+              >
+                <Bookmark className="h-3 w-3" />
+                <span className="text-xs">Bookmark</span>
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => onShare(paper)}
+              className="h-7 px-2 gap-1"
+              title="Share"
+            >
+              <Share2 className="h-3 w-3" />
+              <span className="text-xs">Share</span>
+            </Button>
+            {allTags && allTags.filter(t => t.name !== '__show__').length > 0 && onToggleTag && (
+              <div className="relative" ref={tagDropdownRef}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowTagDropdown(!showTagDropdown)}
+                  className="h-7 px-2 gap-1"
+                  title="Assign tags"
+                >
+                  <Tag className="h-3 w-3" />
+                  <span className="text-xs">Tag</span>
+                </Button>
+                {showTagDropdown && (
+                  <div className="absolute bottom-full mb-1 left-0 z-50 bg-background border rounded-lg p-1.5 shadow-lg min-w-[160px]">
+                    {allTags.filter(t => t.name !== '__show__').map(tag => {
+                      const assigned = paperTags?.some(t => t.id === tag.id) ?? false;
+                      return (
+                        <label
+                          key={tag.id}
+                          className="flex items-center gap-2 py-1 px-1.5 rounded hover:bg-accent cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={assigned}
+                            onChange={() => onToggleTag(tag.id, paper.id, assigned)}
+                            className="rounded border-border"
+                          />
+                          <div
+                            className="w-3 h-3 rounded-full flex-shrink-0"
+                            style={{ backgroundColor: tag.color }}
+                          />
+                          <span className="text-xs truncate">{tag.name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onDelete(paper)}
+              disabled={deletingPaper === paper.id}
+              className="h-7 px-2 gap-1 text-red-600 hover:text-red-700 hover:bg-red-50"
+              title="Delete"
+            >
+              <Trash2 className="h-3 w-3" />
+              <span className="text-xs">Delete</span>
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

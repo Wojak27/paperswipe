@@ -41,15 +41,11 @@ export function normalizePdfUrl(url: string | null | undefined): string {
 
         // arXiv
         // Example: https://arxiv.org/abs/2312.12345
-        // Target:  https://arxiv.org/pdf/2312.12345.pdf
+        // Target:  https://arxiv.org/pdf/2312.12345
         if (urlObj.hostname.includes('arxiv.org')) {
             // Replace /abs/ with /pdf/
             urlObj.pathname = urlObj.pathname.replace('/abs/', '/pdf/');
 
-            // Ensure it ends with .pdf
-            if (!urlObj.pathname.endsWith('.pdf')) {
-                urlObj.pathname += '.pdf';
-            }
             return urlObj.toString();
         }
 

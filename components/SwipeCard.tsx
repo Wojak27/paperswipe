@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { timeAgo } from "@/lib/time";
 import { DBPaper } from "@/lib/papers";
 import { usePDFCache } from "@/lib/pdfCache";
@@ -41,7 +41,7 @@ interface SwipeCardProps {
   reelMode?: boolean; // When true, fills viewport edge-to-edge for reel view
 }
 
-export default function SwipeCard({
+function SwipeCard({
   paper,
   onDetail,
   loadPdf = true,
@@ -79,6 +79,8 @@ export default function SwipeCard({
   const [totalPages, setTotalPages] = useState(1);
 
   const pdfCache = usePDFCache();
+  const pdfCacheRef = useRef(pdfCache);
+  pdfCacheRef.current = pdfCache;
   const [cacheReady, setCacheReady] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfError, setPdfError] = useState(false);
@@ -89,6 +91,7 @@ export default function SwipeCard({
   const pdfDocRef = useRef<any>(null);
   const loadingTaskRef = useRef<any>(null);
   const backgroundCacheRef = useRef<Set<string>>(new Set());
+  const renderedPageRef = useRef<string>("");  // tracks "paperId-page" to skip duplicate renders
   const [retryCount, setRetryCount] = useState(0);
   const [authorsExpanded, setAuthorsExpanded] = useState(false);
 
@@ -104,6 +107,7 @@ export default function SwipeCard({
     setCurrentPage(1);
     setTotalPages(1);
     pdfDocRef.current = null;
+    renderedPageRef.current = "";
     setPdfError(false);
     setRetryCount(0);
     setAuthorsExpanded(false);
@@ -142,36 +146,25 @@ export default function SwipeCard({
   }, [paper.id, cacheReady, loadPdf]);
 
   // Collect all available PDF URLs from various sources
+  // Depend on specific fields to avoid re-running when unrelated paper fields change
+  const bestOaPdf = paper.best_oa_location?.pdf_url;
+  const oaUrl = paper.open_access?.oa_url;
+  const primaryPdf = paper.primary_location?.pdf_url;
+  const locationsKey = paper.locations?.map(l => l.pdf_url).filter(Boolean).join('|') ?? '';
+
   const allPdfUrls = useMemo(() => {
     const urls: string[] = [];
 
-    // Best OA location
-    if (paper.best_oa_location?.pdf_url) {
-      urls.push(paper.best_oa_location.pdf_url);
-    }
+    if (bestOaPdf) urls.push(bestOaPdf);
+    if (oaUrl && !urls.includes(oaUrl)) urls.push(oaUrl);
+    if (primaryPdf && !urls.includes(primaryPdf)) urls.push(primaryPdf);
 
-    // Open access URL
-    if (paper.open_access?.oa_url && !urls.includes(paper.open_access.oa_url)) {
-      urls.push(paper.open_access.oa_url);
-    }
-
-    // Primary location PDF
-    if (
-      paper.primary_location?.pdf_url &&
-      !urls.includes(paper.primary_location.pdf_url)
-    ) {
-      urls.push(paper.primary_location.pdf_url);
-    }
-
-    // All other locations
-    paper.locations?.forEach((loc) => {
-      if (loc.pdf_url && !urls.includes(loc.pdf_url)) {
-        urls.push(loc.pdf_url);
-      }
+    locationsKey.split('|').forEach((url) => {
+      if (url && !urls.includes(url)) urls.push(url);
     });
 
     return urls;
-  }, [paper]);
+  }, [bestOaPdf, oaUrl, primaryPdf, locationsKey]);
 
   // Check if any PDF is available
   const hasPdfAvailable = allPdfUrls.length > 0;
@@ -195,60 +188,59 @@ export default function SwipeCard({
   }, [paper.id, paper.doi, currentPdfUrl]);
 
   // Background cache: fetch full PDF for IndexedDB after page 1 renders via Range mode
+  // Uses refs to avoid recreating this callback and re-triggering the PDF effect
   const queueBackgroundCache = useCallback((cacheKey: string, url: string) => {
     if (backgroundCacheRef.current.has(cacheKey)) return;
     backgroundCacheRef.current.add(cacheKey);
 
     setTimeout(async () => {
       try {
-        if (cacheReady) {
-          const alreadyCached = await pdfCache.hasCache(cacheKey);
-          if (alreadyCached) return;
-        }
+        const cache = pdfCacheRef.current;
+        const alreadyCached = await cache.hasCache(cacheKey);
+        if (alreadyCached) return;
         console.log(`[SwipeCard] Background caching full PDF: ${cacheKey}`);
         const response = await fetch(url);
         if (response.ok) {
           const contentType = response.headers.get("content-type");
           if (contentType && !contentType.includes("application/pdf")) return;
           const blob = await response.blob();
-          await pdfCache.setCache(cacheKey, blob);
+          await cache.setCache(cacheKey, blob);
           console.log(`[SwipeCard] Background cached: ${cacheKey} (${blob.size} bytes)`);
         }
       } catch (err) {
         console.warn(`[SwipeCard] Background cache failed for ${cacheKey}:`, err);
       }
     }, 3000);
-  }, [cacheReady, pdfCache]);
+  }, []);
 
-  // Render PDF page to canvas
+  // Render PDF page to canvas — runs once per paper+page combination
   useEffect(() => {
     let cancelled = false;
 
-    const renderPDF = async (
-      targetCanvas: HTMLCanvasElement | null,
-      pageNum: number,
-    ) => {
-      if (!targetCanvas) return;
+    // Skip PDF loading if loadPdf is false (background cards) or no PDF available
+    if (!loadPdf || !hasPdfAvailable) {
+      if (pdfLoadingRef.current) {
+        pdfLoadingRef.current = false;
+        setPdfLoading(false);
+      }
+      return;
+    }
 
+    // Wait for cache to be ready
+    if (!cacheReady) return;
+
+    // Skip if we already rendered this exact paper+page
+    const renderKey = `${paper.id}-${currentPage}-${retryCount}`;
+    if (renderedPageRef.current === renderKey && pdfDocRef.current) return;
+
+    const renderPDF = async () => {
+      // Pick the right canvas (mobile or desktop)
+      const targetCanvas = mobileCanvasRef.current || canvasRef.current;
+      if (!targetCanvas) return;
       const context = targetCanvas.getContext("2d");
       if (!context) return;
 
-      // Skip PDF loading if loadPdf is false (background cards) or no PDF available
-      if (!loadPdf || !hasPdfAvailable) {
-        if (pdfLoadingRef.current) {
-          pdfLoadingRef.current = false;
-          setPdfLoading(false);
-        }
-        return;
-      }
-
-      // Wait for cache to be ready
-      if (!cacheReady) {
-        return;
-      }
-
       try {
-        // Only update loading state if not already loading
         if (!pdfLoadingRef.current) {
           pdfLoadingRef.current = true;
           setPdfLoading(true);
@@ -264,20 +256,19 @@ export default function SwipeCard({
             return;
           }
 
+          const cache = pdfCacheRef.current;
           const urlIndex = retryCount % allPdfUrls.length;
           const cacheKey = `${paper.id}-source-${urlIndex}`;
 
           // Check IndexedDB cache first for instant loading
-          const cachedBlob = await pdfCache.getCache(cacheKey);
+          const cachedBlob = await cache.getCache(cacheKey);
 
           if (cachedBlob) {
-            // Path A: Load from cached blob (instant)
             console.log(`[SwipeCard] Loading PDF from cache: ${cacheKey}`);
             const pdfData = await cachedBlob.arrayBuffer();
-            const loadingTask = pdfjsLib.getDocument({ data: pdfData });
-            pdf = await loadingTask.promise;
+            pdf = await pdfjsLib.getDocument({ data: pdfData }).promise;
           } else {
-            // Path B: Load via URL with Range requests (page-by-page)
+            // Load via URL with Range requests (page-by-page)
             console.log(`[SwipeCard] Loading PDF via Range mode from source ${urlIndex + 1}/${allPdfUrls.length}`);
 
             try {
@@ -291,15 +282,13 @@ export default function SwipeCard({
               pdf = await loadingTask.promise;
               loadingTaskRef.current = null;
 
-              // Queue background fetch of full PDF for IndexedDB caching
               queueBackgroundCache(cacheKey, proxyUrl);
             } catch (urlError) {
-              // Fallback: fetch entire PDF as blob (if Range requests not supported)
               console.warn(`[SwipeCard] Range loading failed, falling back to blob:`, urlError);
               loadingTaskRef.current = null;
 
-              const blob = await pdfCache.getOrFetch(cacheKey, async () => {
-                const response = await fetch(proxyUrl);
+              const blob = await cache.getOrFetch(cacheKey, async () => {
+                const response = await fetch(proxyUrl!);
                 if (!response.ok) {
                   const errorText = await response.text().catch(() => "Unknown error");
                   throw new Error(`Failed to fetch PDF: ${response.status} ${errorText}`);
@@ -317,27 +306,31 @@ export default function SwipeCard({
 
         if (cancelled) return;
 
-        // Get requested page
-        const page = await pdf.getPage(pageNum);
-
-        // Set canvas size for rendering with higher quality
-        const scale = 1.5; // Higher scale for better quality
+        const page = await pdf.getPage(currentPage);
+        const scale = 1.5;
         const viewport = page.getViewport({ scale });
 
         targetCanvas.height = viewport.height;
         targetCanvas.width = viewport.width;
 
-        // Render PDF page to canvas
-        const renderContext = {
-          canvasContext: context,
-          viewport: viewport,
-        };
+        await page.render({ canvasContext: context, viewport }).promise;
 
-        await page.render(renderContext).promise;
-
-        if (!cancelled && pdfLoadingRef.current) {
-          pdfLoadingRef.current = false;
-          setPdfLoading(false);
+        if (!cancelled) {
+          renderedPageRef.current = renderKey;
+          // Also render to the other canvas if it exists
+          const otherCanvas = targetCanvas === mobileCanvasRef.current ? canvasRef.current : mobileCanvasRef.current;
+          if (otherCanvas) {
+            const otherCtx = otherCanvas.getContext("2d");
+            if (otherCtx) {
+              otherCanvas.height = viewport.height;
+              otherCanvas.width = viewport.width;
+              await page.render({ canvasContext: otherCtx, viewport: page.getViewport({ scale }) }).promise;
+            }
+          }
+          if (pdfLoadingRef.current) {
+            pdfLoadingRef.current = false;
+            setPdfLoading(false);
+          }
         }
       } catch (error) {
         if (!cancelled) {
@@ -351,15 +344,7 @@ export default function SwipeCard({
       }
     };
 
-    // Render to desktop canvas
-    if (canvasRef.current) {
-      renderPDF(canvasRef.current, currentPage);
-    }
-
-    // Render to mobile preview canvas
-    if (mobileCanvasRef.current) {
-      renderPDF(mobileCanvasRef.current, currentPage);
-    }
+    renderPDF();
 
     return () => {
       cancelled = true;
@@ -373,11 +358,11 @@ export default function SwipeCard({
     cacheReady,
     currentPage,
     loadPdf,
-    pdfExpanded,
     retryCount,
     currentPdfUrl,
     proxyUrl,
     hasPdfAvailable,
+    allPdfUrls.length,
     queueBackgroundCache,
   ]);
 
@@ -473,7 +458,7 @@ export default function SwipeCard({
         >
           {/* Content section with padding */}
           <div
-            className={loadPdf ? "p-4 md:px-6 md:py-5" : "p-6 md:px-8 md:py-7"}
+            className={loadPdf ? "p-4 md:px-6 md:py-5" : "px-8 py-7 md:px-12 md:py-8 max-w-2xl mx-auto"}
             style={{ position: "relative" }}
           >
             {/* Top Category - on its own line */}
@@ -847,25 +832,38 @@ export default function SwipeCard({
                   }}
                 >
                   {pdfLoading && (
-                    <div className="absolute inset-0 bg-gradient-to-br from-slate-100 via-slate-50 to-slate-100 dark:from-slate-800 dark:via-slate-900 dark:to-slate-800 animate-pulse min-h-[300px]">
-                      {/* Dark overlay to reduce focus */}
-                      <div className="absolute inset-0 bg-black/20 dark:bg-black/40"></div>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 z-10">
-                        <div className="w-10 h-10 border-4 border-slate-300 dark:border-slate-600 border-t-indigo-600 rounded-full animate-spin"></div>
-                        <p
-                          className="text-slate-600 dark:text-slate-400 text-center font-medium"
-                          style={{ fontSize: fs(0.875) }}
-                        >
-                          Loading preview...
-                        </p>
-                      </div>
-                      {/* Skeleton pattern */}
-                      <div className="absolute inset-0 p-6 flex flex-col gap-2 opacity-10">
-                        <div className="h-3 bg-slate-300 dark:bg-slate-600 rounded w-3/4"></div>
-                        <div className="h-3 bg-slate-300 dark:bg-slate-600 rounded w-full"></div>
-                        <div className="h-3 bg-slate-300 dark:bg-slate-600 rounded w-5/6"></div>
-                        <div className="h-3 bg-slate-300 dark:bg-slate-600 rounded w-full"></div>
-                        <div className="h-3 bg-slate-300 dark:bg-slate-600 rounded w-2/3"></div>
+                    <div className="w-full bg-white dark:bg-slate-900 overflow-hidden" style={{ aspectRatio: "8.5/11" }}>
+                      {/* Shimmer overlay */}
+                      <div
+                        className="absolute inset-0 z-10 pointer-events-none"
+                        style={{
+                          background: "linear-gradient(90deg, transparent 0%, rgba(148,163,184,0.1) 50%, transparent 100%)",
+                          backgroundSize: "200% 100%",
+                          animation: "shimmer 1.8s ease-in-out infinite",
+                        }}
+                      />
+                      {/* Paper skeleton - mimics a real PDF page */}
+                      <div className="p-6 flex flex-col gap-3">
+                        <div className="flex flex-col gap-2 items-center mt-4">
+                          <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-3/4"></div>
+                          <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-1/2"></div>
+                        </div>
+                        <div className="h-2.5 bg-slate-200/60 dark:bg-slate-700/60 rounded w-2/5 mx-auto mt-1"></div>
+                        <div className="flex flex-col gap-[6px] mt-4">
+                          <div className="h-2 bg-slate-200 dark:bg-slate-700 rounded w-full"></div>
+                          <div className="h-2 bg-slate-200 dark:bg-slate-700 rounded w-full"></div>
+                          <div className="h-2 bg-slate-200 dark:bg-slate-700 rounded w-11/12"></div>
+                          <div className="h-2 bg-slate-200 dark:bg-slate-700 rounded w-full"></div>
+                          <div className="h-2 bg-slate-200 dark:bg-slate-700 rounded w-4/5"></div>
+                          <div className="h-2 bg-slate-200 dark:bg-slate-700 rounded w-full"></div>
+                          <div className="h-2 bg-slate-200 dark:bg-slate-700 rounded w-3/4"></div>
+                        </div>
+                        <div className="flex flex-col gap-[6px] mt-2">
+                          <div className="h-2 bg-slate-200 dark:bg-slate-700 rounded w-full"></div>
+                          <div className="h-2 bg-slate-200 dark:bg-slate-700 rounded w-5/6"></div>
+                          <div className="h-2 bg-slate-200 dark:bg-slate-700 rounded w-full"></div>
+                          <div className="h-2 bg-slate-200 dark:bg-slate-700 rounded w-2/3"></div>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1195,25 +1193,39 @@ export default function SwipeCard({
                   }}
                 >
                   {pdfLoading && (
-                    <div className="absolute inset-0 bg-gradient-to-br from-slate-100 via-slate-50 to-slate-100 dark:from-slate-800 dark:via-slate-900 dark:to-slate-800 animate-pulse">
-                      {/* Dark overlay to reduce focus */}
-                      <div className="absolute inset-0 bg-black/20 dark:bg-black/40"></div>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 z-10">
-                        <div className="w-12 h-12 border-4 border-slate-300 dark:border-slate-600 border-t-indigo-600 rounded-full animate-spin"></div>
-                        <p
-                          className="text-slate-600 dark:text-slate-400 text-center font-medium"
-                          style={{ fontSize: fs(0.875) }}
-                        >
-                          Loading paper preview...
-                        </p>
-                      </div>
-                      {/* Skeleton lines */}
-                      <div className="absolute inset-0 p-8 flex flex-col gap-3 opacity-10">
-                        <div className="h-4 bg-slate-300 dark:bg-slate-600 rounded w-3/4"></div>
-                        <div className="h-4 bg-slate-300 dark:bg-slate-600 rounded w-full"></div>
-                        <div className="h-4 bg-slate-300 dark:bg-slate-600 rounded w-5/6"></div>
-                        <div className="h-4 bg-slate-300 dark:bg-slate-600 rounded w-full"></div>
-                        <div className="h-4 bg-slate-300 dark:bg-slate-600 rounded w-2/3"></div>
+                    <div className="absolute inset-0 bg-white dark:bg-slate-900 overflow-hidden">
+                      {/* Shimmer overlay */}
+                      <div
+                        className="absolute inset-0 z-10 pointer-events-none"
+                        style={{
+                          background: "linear-gradient(90deg, transparent 0%, rgba(148,163,184,0.1) 50%, transparent 100%)",
+                          backgroundSize: "200% 100%",
+                          animation: "shimmer 1.8s ease-in-out infinite",
+                        }}
+                      />
+                      {/* Paper skeleton - mimics a real PDF page */}
+                      <div className="p-8 flex flex-col gap-4">
+                        <div className="flex flex-col gap-2.5 items-center mt-4">
+                          <div className="h-5 bg-slate-200 dark:bg-slate-700 rounded w-3/4"></div>
+                          <div className="h-5 bg-slate-200 dark:bg-slate-700 rounded w-1/2"></div>
+                        </div>
+                        <div className="h-3 bg-slate-200/60 dark:bg-slate-700/60 rounded w-2/5 mx-auto mt-1"></div>
+                        <div className="flex flex-col gap-2 mt-5">
+                          <div className="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-full"></div>
+                          <div className="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-full"></div>
+                          <div className="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-11/12"></div>
+                          <div className="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-full"></div>
+                          <div className="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-4/5"></div>
+                          <div className="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-full"></div>
+                          <div className="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-3/4"></div>
+                        </div>
+                        <div className="flex flex-col gap-2 mt-3">
+                          <div className="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-full"></div>
+                          <div className="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-5/6"></div>
+                          <div className="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-full"></div>
+                          <div className="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-2/3"></div>
+                        </div>
+                        <div className="h-40 bg-slate-100 dark:bg-slate-800 rounded-lg mt-3"></div>
                       </div>
                     </div>
                   )}
@@ -1267,7 +1279,7 @@ export default function SwipeCard({
 
           {/* Right Side - Metadata Content */}
           <div
-            className={`overflow-y-auto flex flex-col hover:bg-muted/30 transition-colors rounded-lg ${loadPdf ? "w-1/2 p-4 xl:p-6" : "flex-1 p-6"}`}
+            className={`overflow-y-auto flex flex-col hover:bg-muted/30 transition-colors rounded-lg ${loadPdf ? "w-1/2 p-4 xl:p-6" : "flex-1 p-8 xl:p-10 max-w-3xl mx-auto"}`}
           >
             {/* Title First */}
             <h2
@@ -1600,3 +1612,11 @@ export default function SwipeCard({
     </>
   );
 }
+
+export default React.memo(SwipeCard, (prev, next) =>
+  prev.paper.id === next.paper.id &&
+  prev.loadPdf === next.loadPdf &&
+  prev.fontScale === next.fontScale &&
+  prev.reelMode === next.reelMode &&
+  prev.abstractLabel === next.abstractLabel
+);

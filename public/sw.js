@@ -1,8 +1,8 @@
 // Auto-generated service worker - do not edit directly
-// Generated at: 2026-02-10T12:48:15.595Z
-// Version: 4a18dd6
+// Generated at: 2026-02-11T23:12:35.404Z
+// Version: af724ee
 
-const CACHE_NAME = 'arxiv-swipe-4a18dd6';
+const CACHE_NAME = 'arxiv-swipe-af724ee';
 const urlsToCache = [
   '/',
   '/try',
@@ -20,9 +20,24 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  // Navigation requests (HTML pages): network-first so auth state is always fresh
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          // Cache the fresh response for offline fallback
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          return response;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Static assets: cache-first
   event.respondWith(
     caches.match(event.request).then((response) => {
-      // Return cached version or fetch new
       return response || fetch(event.request);
     })
   );

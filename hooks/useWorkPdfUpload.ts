@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { processPDF } from '@/lib/pdf-utils';
 import { createClient } from '@/lib/supabase/client';
+import { getWorkCache, setWorkCache, clearWorkCache } from '@/lib/workCache';
 
 export type UploadStatus =
   | 'idle'
@@ -56,6 +57,8 @@ const initialCredits: UploadCredits = {
   isPro: false,
 };
 
+const UPLOAD_CACHE_KEY = 'uploaded-pdf';
+
 /**
  * Hook for uploading PDFs for a specific work
  * Handles compression, hashing, deduplication, and upload credits
@@ -76,6 +79,10 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
   const checkCanUpload = useCallback(async () => {
     try {
       const response = await fetch(`/api/works/${shortId}/can-upload`);
+      if (!response.ok) {
+        console.warn(`[useWorkPdfUpload] can-upload returned ${response.status}`);
+        return;
+      }
       const data = await response.json();
 
       setCanUpload(data.canUpload);
@@ -91,16 +98,34 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
     }
   }, [shortId]);
 
-  // Check if user has their own upload
+  // Check if user has their own upload (with persistent sessionStorage cache)
   const checkOwnUpload = useCallback(async () => {
+    // Check persistent cache first
+    const cached = getWorkCache<{ pdfUrl?: string; hasUpload: boolean }>(shortId, UPLOAD_CACHE_KEY);
+    if (cached) {
+      setHasOwnUpload(cached.hasUpload);
+      if (cached.pdfUrl) setExistingPdfUrl(cached.pdfUrl);
+      setIsCheckingUpload(false);
+      return;
+    }
+
     setIsCheckingUpload(true);
     try {
       const response = await fetch(`/api/works/${shortId}/uploaded-pdf`);
+      if (!response.ok) {
+        console.warn(`[useWorkPdfUpload] uploaded-pdf returned ${response.status}`);
+        return;
+      }
       const data = await response.json();
       setHasOwnUpload(data.hasUpload || false);
       if (data.pdfUrl) {
         setExistingPdfUrl(data.pdfUrl);
       }
+      // Cache the result persistently
+      setWorkCache(shortId, UPLOAD_CACHE_KEY, {
+        hasUpload: data.hasUpload || false,
+        pdfUrl: data.pdfUrl,
+      });
     } catch (error) {
       console.error('Error checking own upload:', error);
       setHasOwnUpload(false);
@@ -120,10 +145,11 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
         return false;
       }
 
-      // Reset states
+      // Reset states and invalidate cache
       setHasOwnUpload(false);
       setExistingPdfUrl(undefined);
       setState(initialState);
+      clearWorkCache(shortId, UPLOAD_CACHE_KEY);
 
       // Refresh upload eligibility
       await checkCanUpload();
@@ -216,13 +242,15 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
         }),
       });
 
-      const result = await response.json();
-
       if (!response.ok) {
-        throw new Error(result.error || 'Upload failed');
+        const errorText = await response.text().catch(() => 'Upload failed');
+        throw new Error(errorText);
       }
 
-      // Success!
+      const result = await response.json();
+
+      // Success! Invalidate cache so next check fetches fresh data
+      clearWorkCache(shortId, UPLOAD_CACHE_KEY);
       setState({
         status: 'success',
         progress: 100,

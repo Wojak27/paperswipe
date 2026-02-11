@@ -204,7 +204,7 @@ async function fetchPDFWithRetry(
   fullPdfUrl?: string,
   attempt: number = 1
 ): Promise<ArrayBuffer> {
-  const maxAttempts = 3;
+  const maxAttempts = 1;
 
   // STRICT CHECK: We must have a PDF URL.
   if (!fullPdfUrl) {
@@ -302,8 +302,24 @@ async function fetchPDFWithRetry(
         if (response.status === 429) {
           throw new Error('Rate limit exceeded (429)');
         }
-        // If generic HTML, treat as failure (likely a landing page or paywall)
-        throw new Error('Received HTML content instead of PDF');
+
+        const hostname = new URL(pdfUrl).hostname;
+        const isCoreService = hostname.includes('arxiv.org') ||
+          hostname.includes('biorxiv.org') ||
+          hostname.includes('medrxiv.org');
+
+        if (!isCoreService) {
+          // Record non-core domains as blocked — they serve HTML, not PDFs
+          await recordBlockedDomain(pdfUrl, 200);
+          const htmlError = new Error(`Received HTML content instead of PDF (Known Blocked Domain: ${hostname})`);
+          // @ts-expect-error - Custom property
+          htmlError.noRetry = true;
+          throw htmlError;
+        }
+
+        // Core services (arXiv etc.) may return HTML temporarily (rate limiting)
+        // Don't block them permanently, just fail this request
+        throw new Error(`Received HTML content instead of PDF from ${hostname}`);
       }
 
       const blob = await response.arrayBuffer();

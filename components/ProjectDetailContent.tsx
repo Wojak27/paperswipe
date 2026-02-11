@@ -65,6 +65,7 @@ import { DropdownMenuSeparator } from "./ui/dropdown-menu";
 import { DBPaper } from "@/lib/papers";
 import { UserSavedDBPaper } from "./HotPapersList";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
+import ZoteroImportDialog from "./ZoteroImportDialog";
 
 interface ProjectPaper extends DBPaper {
   added_at?: string;
@@ -905,6 +906,7 @@ export default function ProjectDetailContent({
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [showZoteroImport, setShowZoteroImport] = useState(false);
   const [paperToDelete, setPaperToDelete] = useState<UserSavedDBPaper | null>(
     null,
   );
@@ -1412,6 +1414,15 @@ export default function ProjectDetailContent({
                   {filteredPapers.length} of {papers.length} papers
                 </span>
               )}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 text-xs gap-1"
+                onClick={() => setShowZoteroImport(true)}
+              >
+                <Upload className="h-3 w-3" />
+                Import
+              </Button>
               {papers.length > 0 && (
                 <ExportDropdown
                   projectId={projectId}
@@ -2387,6 +2398,13 @@ export default function ProjectDetailContent({
           onUpdateTag={updateTag}
           onDeleteTag={deleteTag}
           onReorder={reorderTags}
+        />
+
+        <ZoteroImportDialog
+          open={showZoteroImport}
+          onOpenChange={setShowZoteroImport}
+          projectId={projectId}
+          onImportComplete={() => window.location.reload()}
         />
       </div>
     </>

@@ -91,7 +91,14 @@ function detectPaperFromPdfUrl(url) {
     }
   }
 
-  // 5. Generic: extract a meaningful title from the PDF filename
+  // 5. IEEE Xplore PDF URLs: ieeexplore.ieee.org/ielx7/{pub}/{issue}/{article}.pdf
+  const ieeeMatch = url.match(/ieeexplore\.ieee\.org\/.*?\/(\d{7,})\.pdf/i);
+  if (ieeeMatch) {
+    const articleNumber = ieeeMatch[1].replace(/^0+/, ''); // strip leading zeros
+    return { type: 'ieee_article', id: articleNumber, source: 'pdf_url' };
+  }
+
+  // 6. Generic: extract a meaningful title from the PDF filename
   try {
     const pathname = new URL(url).pathname;
     const filename = pathname.split('/').pop()?.replace(/\.pdf$/i, '');
@@ -189,6 +196,34 @@ async function init() {
       // Load projects for search results
       await loadProjects();
       return;
+    }
+
+    // IEEE article: fetch the document page to resolve DOI, then look up normally
+    if (state.paperInfo.type === 'ieee_article') {
+      try {
+        const docUrl = `https://ieeexplore.ieee.org/document/${state.paperInfo.id}`;
+        const res = await fetch(docUrl);
+        if (res.ok) {
+          const html = await res.text();
+          const doiMatch = html.match(/<meta\s+name="citation_doi"\s+content="([^"]+)"/i)
+            || html.match(/"doi":"(10\.[^"]+)"/);
+          if (doiMatch) {
+            const doi = doiMatch[1].replace(/^https?:\/\/doi\.org\//, '');
+            if (doi.startsWith('10.')) {
+              state.paperInfo = { type: 'doi', id: doi, source: 'ieee', url: docUrl };
+            }
+          }
+          if (state.paperInfo.type === 'ieee_article') {
+            // DOI not found, try title
+            const titleMatch = html.match(/<meta\s+name="citation_title"\s+content="([^"]+)"/i);
+            if (titleMatch && titleMatch[1].length > 10) {
+              state.paperInfo = { type: 'title_search', id: titleMatch[1], source: 'ieee', url: docUrl, metadata: { title: titleMatch[1] } };
+            }
+          }
+        }
+      } catch (e) {
+        console.error('[Paperswipe] IEEE document page fetch failed:', e);
+      }
     }
 
     // Title-only detection: show search results for user to confirm

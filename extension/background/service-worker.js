@@ -166,7 +166,11 @@ async function checkAuth() {
     return { authenticated: true, user };
   } catch (error) {
     console.error('Auth check failed:', error);
-    return { authenticated: false, user: null };
+    // Network error (e.g. Failed to fetch) — tokens may still be valid.
+    // Return cached user and let apiRequest() handle 401s if token is actually expired.
+    const cached = await chrome.storage.local.get(STORAGE_KEYS.USER);
+    const cachedUser = cached[STORAGE_KEYS.USER] || { id: 'unknown' };
+    return { authenticated: true, user: cachedUser };
   }
 }
 

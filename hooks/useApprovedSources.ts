@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { getWorkCache, setWorkCache, clearWorkCache } from '@/lib/workCache';
 
 export interface ApprovedSource {
   id: string;
@@ -24,6 +25,8 @@ interface UseApprovedSourcesResult {
   refresh: () => Promise<void>;
 }
 
+const SOURCES_CACHE_KEY = 'approved-sources';
+
 /**
  * Hook for fetching and managing approved PDF sources for a work
  */
@@ -42,9 +45,18 @@ export function useApprovedSources(workId: string): UseApprovedSourcesResult {
     setTestStats({});
   }, [shortId]);
 
-  // Fetch approved sources
+  // Fetch approved sources (with in-memory cache)
   const fetchSources = useCallback(async () => {
     if (!shortId) {
+      setIsLoading(false);
+      return;
+    }
+
+    // Check persistent cache first
+    const cached = getWorkCache<{ sources: ApprovedSource[]; stats: Record<string, SourceTestStats> }>(shortId, SOURCES_CACHE_KEY);
+    if (cached) {
+      setSources(cached.sources);
+      setTestStats(cached.stats);
       setIsLoading(false);
       return;
     }
@@ -56,11 +68,22 @@ export function useApprovedSources(workId: string): UseApprovedSourcesResult {
         fetch(`/api/works/${shortId}/source-tests`),
       ]);
 
+      if (!sourcesRes.ok || !statsRes.ok) {
+        console.warn(`[useApprovedSources] Non-OK response: sources=${sourcesRes.status}, stats=${statsRes.status}`);
+        return;
+      }
+
       const sourcesData = await sourcesRes.json();
       const statsData = await statsRes.json();
 
-      setSources(sourcesData.sources || []);
-      setTestStats(statsData.stats || {});
+      const resolvedSources = sourcesData.sources || [];
+      const resolvedStats = statsData.stats || {};
+
+      setSources(resolvedSources);
+      setTestStats(resolvedStats);
+
+      // Cache the result persistently
+      setWorkCache(shortId, SOURCES_CACHE_KEY, { sources: resolvedSources, stats: resolvedStats });
     } catch (error) {
       console.error('Error fetching approved sources:', error);
       setSources([]);
@@ -125,7 +148,8 @@ export function useApprovedSources(workId: string): UseApprovedSourcesResult {
         return false;
       }
 
-      // Refresh the list
+      // Invalidate cache and refresh
+      clearWorkCache(shortId, SOURCES_CACHE_KEY);
       await fetchSources();
       return true;
     } catch (error) {

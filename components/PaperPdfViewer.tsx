@@ -21,6 +21,7 @@ import { PdfUploadPrompt } from "./PdfUploadPrompt";
 import PaperReferencesSection from "./PaperReferencesSection";
 import { useWorkPdfUpload } from "@/hooks/useWorkPdfUpload";
 import { useApprovedSources } from "@/hooks/useApprovedSources";
+import { usePDFCache } from "@/lib/pdfCache";
 
 function extractDomain(url?: string | null): string | null {
   if (!url) return null;
@@ -92,9 +93,14 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
   const [isLoading, setIsLoading] = useState(false);
   // Track if we've completed checking sources for the current paper
   const [hasCheckedSources, setHasCheckedSources] = useState(false);
+  // Resolved PDF URL (blob URL from cache or proxy URL)
+  const [resolvedPdfUrl, setResolvedPdfUrl] = useState<string | null>(null);
 
   // Get the work ID
   const workId = paper.id?.replace(/^https:\/\/openalex\.org\//, "") || "";
+
+  // PDF cache (IndexedDB)
+  const pdfCache = usePDFCache();
 
   // Check for existing uploaded PDF (also provides upload actions for PdfUploadPrompt)
   const pdfUpload = useWorkPdfUpload(workId);
@@ -178,14 +184,70 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
 
   // Reset states when paper changes
   useEffect(() => {
+    // Revoke previous blob URL to avoid memory leaks
+    if (resolvedPdfUrl?.startsWith('blob:')) {
+      URL.revokeObjectURL(resolvedPdfUrl);
+    }
     setUploadedPdfUrl(null);
     setActivePdfUrl(null);
+    setResolvedPdfUrl(null);
     setSourceStatuses({});
     setTestingUrl(null);
     setIsLoading(false);
     setRetryCount(0);
     setHasCheckedSources(false);
   }, [paper.id]);
+
+  // Resolve PDF: check IndexedDB cache first, then fetch from proxy and cache
+  useEffect(() => {
+    if (!activePdfUrl || !showPdf) {
+      setResolvedPdfUrl(null);
+      return;
+    }
+
+    let cancelled = false;
+    const paperId = paper.id;
+    const proxyUrl = getProxiedPdfUrl(paperId, activePdfUrl, paper.doi);
+
+    (async () => {
+      // Check IndexedDB cache first
+      if (pdfCache.isReady) {
+        const cached = await pdfCache.getCache(paperId);
+        if (cached && !cancelled) {
+          const blobUrl = URL.createObjectURL(cached);
+          setResolvedPdfUrl(blobUrl);
+          return;
+        }
+      }
+
+      if (cancelled) return;
+
+      // Not cached — fetch from proxy, cache the blob, serve as blob URL
+      try {
+        const response = await fetch(proxyUrl);
+        if (!response.ok || cancelled) {
+          if (!cancelled) setResolvedPdfUrl(proxyUrl); // fallback to proxy URL
+          return;
+        }
+        const blob = await response.blob();
+        if (cancelled) return;
+
+        // Cache in IndexedDB
+        if (pdfCache.isReady) {
+          pdfCache.setCache(paperId, blob).catch(() => {});
+        }
+
+        const blobUrl = URL.createObjectURL(blob);
+        setResolvedPdfUrl(blobUrl);
+      } catch {
+        if (!cancelled) setResolvedPdfUrl(proxyUrl); // fallback to proxy URL
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activePdfUrl, paper.id, paper.doi, showPdf, pdfCache.isReady]);
 
   // Mark that we've completed checking sources for this paper
   useEffect(() => {
@@ -707,11 +769,11 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
           </div>
           )}
 
-          {/* PDF Viewer - only show if showPdf is true and we have a PDF to display */}
-          {showPdf && hasPdfToShow && activePdfUrl && (
+          {/* PDF Viewer - only show if showPdf is true and we have a resolved PDF URL */}
+          {showPdf && resolvedPdfUrl && (
             <AnnotatedPdfViewer
               key={`${paper.id}-${retryCount}`}
-              pdfUrl={getProxiedPdfUrl(paper.id, activePdfUrl, paper.doi)}
+              pdfUrl={resolvedPdfUrl}
               workId={workId}
               projectId={projectId}
               onLoadSuccess={() => {
