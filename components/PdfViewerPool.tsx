@@ -30,6 +30,10 @@ interface PdfViewerPoolProps {
   maxCached?: number;
   /** Eviction timeout in ms for idle instances (default 5 minutes) */
   evictionMs?: number;
+  /** All papers in the project (for project-aware chat context) */
+  projectPapers?: DBPaper[];
+  /** Project name (for project-aware chat context) */
+  projectName?: string;
 }
 
 const DEFAULT_MAX_CACHED = 3;
@@ -48,6 +52,8 @@ export default function PdfViewerPool({
   onActivePaperStatus,
   maxCached = DEFAULT_MAX_CACHED,
   evictionMs = DEFAULT_EVICTION_MS,
+  projectPapers,
+  projectName,
 }: PdfViewerPoolProps) {
   const [pool, setPool] = useState<Map<string, PoolEntry>>(new Map());
   const activePaperIdRef = useRef<string | null>(null);
@@ -199,6 +205,8 @@ export default function PdfViewerPool({
               onNoPdf={(info) => handleInstanceNoPdf(paperId, info)}
               onPageChange={isActive ? onPageChange : undefined}
               initialPage={initialPageMap?.[paperId]}
+              projectPapers={projectPapers}
+              projectName={projectName}
             />
           </div>
         );

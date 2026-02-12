@@ -1292,6 +1292,8 @@ export default function ProjectDetailContent({
           initialPageMap={Object.fromEntries(
             Object.entries(readingProgressMap).map(([id, p]) => [id, p?.currentPage])
           )}
+          projectPapers={papers}
+          projectName={displayName}
         />
       </div>
     );
@@ -2319,6 +2321,8 @@ export default function ProjectDetailContent({
                         initialPageMap={Object.fromEntries(
                           Object.entries(readingProgressMap).map(([id, p]) => [id, p?.currentPage])
                         )}
+                        projectPapers={papers}
+                        projectName={displayName}
                       />
                     </div>
                   )}

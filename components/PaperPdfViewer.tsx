@@ -54,6 +54,8 @@ interface PaperPdfViewerProps {
   onNoPdf?: (info: NoPdfInfo) => void;
   onPageChange?: (currentPage: number, totalPages: number) => void;
   initialPage?: number;
+  projectPapers?: DBPaper[];
+  projectName?: string;
 }
 
 // Track PDF source testing status
@@ -78,7 +80,7 @@ function getProxiedPdfUrl(paperId: string, pdfUrl: string, doi?: string | null):
   return `/api/pdf-proxy?${proxyParams.toString()}`;
 }
 
-export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdfLoaded, onNoPdf, onPageChange, initialPage }: PaperPdfViewerProps) {
+export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdfLoaded, onNoPdf, onPageChange, initialPage, projectPapers, projectName }: PaperPdfViewerProps) {
   const [uploadedPdfUrl, setUploadedPdfUrl] = useState<string | null>(null);
 
   // Track which PDF URL is currently active in the viewer
@@ -785,6 +787,8 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
               }}
               onPageChange={onPageChange}
               initialPage={initialPage}
+              projectPapers={projectPapers}
+              projectName={projectName}
             />
           )}
         </div>

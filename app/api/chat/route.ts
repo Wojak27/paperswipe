@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getGeminiLLM, ChatMessage } from '@/lib/llm/gemini';
+import { getGeminiLLM, ChatMessage, ProjectContext } from '@/lib/llm/gemini';
 
 export async function POST(req: NextRequest) {
   try {
-    const { messages, pdfText } = await req.json();
+    const { messages, pdfText, projectContext } = await req.json() as {
+      messages: { role: string; content: string }[];
+      pdfText?: string;
+      projectContext?: ProjectContext;
+    };
 
     if (!messages || !Array.isArray(messages)) {
       return NextResponse.json(
@@ -33,7 +37,7 @@ export async function POST(req: NextRequest) {
       async start(controller) {
         const encoder = new TextEncoder();
         try {
-          const generator = llm.chatStream(history, prompt, pdfText);
+          const generator = llm.chatStream(history, prompt, pdfText, projectContext);
           for await (const chunk of generator) {
             controller.enqueue(encoder.encode(chunk));
           }

@@ -46,6 +46,8 @@ interface PdfOutlineNode {
   items?: PdfOutlineNode[];
 }
 import { getWorkCache, setWorkCache } from "@/lib/workCache";
+import { DBPaper } from "@/lib/papers";
+import type { ProjectContext } from "@/lib/llm/gemini";
 import "pdfjs-dist/web/pdf_viewer.css";
 import "react-pdf-highlighter-plus/style/style.css";
 
@@ -148,6 +150,8 @@ interface AnnotatedPdfViewerProps {
   onHighlightsChange?: (highlights: ExtendedHighlight[]) => void;
   onPageChange?: (currentPage: number, totalPages: number) => void;
   initialPage?: number;
+  projectPapers?: DBPaper[];
+  projectName?: string;
 }
 
 // Generate unique ID for highlights
@@ -163,6 +167,25 @@ interface PdfViewState {
   zoom: number | "page-fit" | "page-width";
 }
 
+// Global sidebar layout state (persisted across paper switches)
+const SIDEBAR_STATE_KEY = "reader:sidebar";
+
+interface SidebarState {
+  showSidebar: boolean;
+  sidebarTab: "pages" | "outline" | "annotations" | "chat";
+  sidebarWidth: number;
+}
+
+function getSavedSidebarState(): SidebarState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(SIDEBAR_STATE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function AnnotatedPdfViewer({
   pdfUrl,
   workId,
@@ -172,6 +195,8 @@ export function AnnotatedPdfViewer({
   onHighlightsChange,
   onPageChange,
   initialPage,
+  projectPapers,
+  projectName,
 }: AnnotatedPdfViewerProps) {
   // Theme
   const { resolvedTheme } = useTheme();
@@ -194,8 +219,9 @@ export function AnnotatedPdfViewer({
   const [hasLoadedFromDb, setHasLoadedFromDb] = useState(false);
   const [mode, setMode] = useState<AnnotationMode>("select");
   const [selectedColor, setSelectedColor] = useState(HIGHLIGHT_COLORS[0]);
-  const [showSidebar, setShowSidebar] = useState(false);
-  const [sidebarWidth, setSidebarWidth] = useState(288); // default w-72
+  const savedSidebar = useMemo(() => getSavedSidebarState(), []);
+  const [showSidebar, setShowSidebar] = useState(savedSidebar?.showSidebar ?? false);
+  const [sidebarWidth, setSidebarWidth] = useState(savedSidebar?.sidebarWidth ?? 288);
   const isResizing = useRef(false);
   const [isExporting, setIsExporting] = useState(false);
   const [scrolledToHighlightId, setScrolledToHighlightId] = useState<
@@ -212,7 +238,7 @@ export function AnnotatedPdfViewer({
   const hasScrolledToInitialPage = useRef(false);
   const [totalPages, setTotalPages] = useState(0);
   const [pdfScaleValue, setPdfScaleValue] = useState<number | "page-fit" | "page-width">(savedViewState?.zoom ?? "page-width");
-  const [sidebarTab, setSidebarTab] = useState<"pages" | "outline" | "annotations" | "chat">("outline");
+  const [sidebarTab, setSidebarTab] = useState<"pages" | "outline" | "annotations" | "chat">(savedSidebar?.sidebarTab ?? "outline");
   const [thumbnails, setThumbnails] = useState<string[]>([]);
   const [outline, setOutline] = useState<Array<{ title: string; pageNumber: number; level: number }>>([]);
   const [loadingThumbnails, setLoadingThumbnails] = useState(false);
@@ -319,6 +345,15 @@ export function AnnotatedPdfViewer({
       }
     };
   }, [workId]);
+
+  // Persist sidebar layout state (global, not per-work)
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(SIDEBAR_STATE_KEY, JSON.stringify({
+        showSidebar, sidebarTab, sidebarWidth,
+      } satisfies SidebarState));
+    } catch { /* ignore */ }
+  }, [showSidebar, sidebarTab, sidebarWidth]);
 
   // Sidebar resize via drag handle
   const handleResizeStart = useCallback((e: React.MouseEvent) => {
@@ -1060,12 +1095,36 @@ export function AnnotatedPdfViewer({
     setChatStatus(null);
 
     try {
+      // Build compact project context for cross-paper awareness
+      let projectContext: ProjectContext | undefined;
+      if (projectId && projectPapers && projectPapers.length > 0) {
+        projectContext = {
+          projectName: projectName || "Untitled Project",
+          papers: projectPapers.map(p => {
+            const authors = (p.authorships || [])
+              .slice(0, 3)
+              .map(a => a?.author?.display_name)
+              .filter(Boolean)
+              .join(", ");
+            const hasMore = (p.authorships?.length || 0) > 3;
+            return {
+              title: p.title || p.display_name || "",
+              authors: authors + (hasMore ? " et al." : ""),
+              abstract: (p.abstract || "").slice(0, 200) + ((p.abstract?.length || 0) > 200 ? "..." : ""),
+              topics: (p.topics || []).slice(0, 3).map(t => t.display_name),
+              isCurrent: p.id === workId || p.id?.endsWith(workId || "__none__"),
+            };
+          }),
+        };
+      }
+
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: [...chatMessages, { role: 'user', content: userMessage }],
-          pdfText: pdfText // Send context
+          pdfText: pdfText,
+          projectContext,
         })
       });
 
@@ -1140,7 +1199,7 @@ export function AnnotatedPdfViewer({
       setIsChatLoading(false);
       setChatStatus(null);
     }
-  }, [chatInput, chatMessages, isChatLoading, pdfText, saveChatSession]);
+  }, [chatInput, chatMessages, isChatLoading, pdfText, saveChatSession, projectId, projectPapers, projectName, workId]);
 
   // Suppress native context menu on touch so our annotation tip shows instead
   useEffect(() => {
@@ -1398,12 +1457,27 @@ export function AnnotatedPdfViewer({
                                  ul: ({children}) => <ul className="list-disc pl-4 mb-2">{children}</ul>,
                                  ol: ({children}) => <ol className="list-decimal pl-4 mb-2">{children}</ol>,
                                  li: ({children}) => <li className="mb-0.5">{children}</li>,
+                                 pre: ({children}: any) => (
+                                    <pre className="bg-zinc-900 dark:bg-zinc-950 text-zinc-100 rounded-md p-3 my-2 overflow-x-auto text-[11px] leading-relaxed">
+                                      {children}
+                                    </pre>
+                                 ),
                                  code: ({className, children, ...props}: any) => {
+                                    // Fenced code blocks get a language-* className from ReactMarkdown
+                                    const isBlock = className?.startsWith("language-");
+                                    if (isBlock) {
+                                      return (
+                                        <code className={`${className || ""} font-mono`} {...props}>
+                                          {children}
+                                        </code>
+                                      );
+                                    }
+                                    // Inline code
                                     return (
-                                      <code className={`${className} bg-black/10 dark:bg-white/10 rounded px-1 py-0.5`} {...props}>
+                                      <code className="bg-black/10 dark:bg-white/10 rounded px-1 py-0.5 font-mono" {...props}>
                                         {children}
                                       </code>
-                                    )
+                                    );
                                  },
                                  a: ({href, children, ...props}: any) => {
                                     const pageMatch = href?.match(/^#page-(\d+)$/);

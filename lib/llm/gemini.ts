@@ -15,6 +15,19 @@ export interface ChatResponse {
   };
 }
 
+export interface ProjectContextPaper {
+  title: string;
+  authors: string;
+  abstract: string;
+  topics: string[];
+  isCurrent: boolean;
+}
+
+export interface ProjectContext {
+  projectName: string;
+  papers: ProjectContextPaper[];
+}
+
 // Status message prefix used to send agent step updates to the frontend
 export const STATUS_PREFIX = "<<STATUS:";
 export const STATUS_SUFFIX = ">>";
@@ -36,6 +49,27 @@ Examples of good responses:
 - "Results show 15% improvement over the baseline on ImageNet [Page 7](#page-7), with ablation studies confirming the attention module is the key contributor [Page 8](#page-8)."
 
 Always cite the specific page(s) so the reader can navigate directly to the relevant section.`;
+
+function buildSystemInstruction(projectContext?: ProjectContext): string {
+  let instruction = SYSTEM_INSTRUCTION;
+
+  if (projectContext && projectContext.papers.length > 0) {
+    instruction += `\n\n## Project Context\nThis paper is part of a research project called "${projectContext.projectName}" containing ${projectContext.papers.length} papers:\n`;
+
+    for (const paper of projectContext.papers) {
+      const marker = paper.isCurrent ? " (CURRENT PAPER)" : "";
+      instruction += `\n- **${paper.title}**${marker}`;
+      if (paper.authors) instruction += `\n  Authors: ${paper.authors}`;
+      if (paper.topics.length > 0) instruction += `\n  Topics: ${paper.topics.join(", ")}`;
+      if (paper.abstract) instruction += `\n  Abstract: ${paper.abstract}`;
+      instruction += "\n";
+    }
+
+    instruction += `\nWhen relevant, reference other papers in the project by title to help the user make connections across their research collection. However, you can only search the CURRENT paper's full text using the search_paper tool.`;
+  }
+
+  return instruction;
+}
 
 const SEARCH_PAPER_TOOL = {
   functionDeclarations: [
@@ -98,7 +132,8 @@ export class GeminiLLM {
   async chat(
     history: ChatMessage[],
     newMessage: string,
-    context?: string
+    context?: string,
+    projectContext?: ProjectContext
   ): Promise<ChatResponse> {
     try {
       const tools = [SEARCH_PAPER_TOOL];
@@ -106,7 +141,7 @@ export class GeminiLLM {
       const modelWithTools = this.genAI.getGenerativeModel({
         model: this.modelName,
         tools: tools as any,
-        systemInstruction: SYSTEM_INSTRUCTION,
+        systemInstruction: buildSystemInstruction(projectContext),
       });
 
       const chat = modelWithTools.startChat({
@@ -153,7 +188,8 @@ export class GeminiLLM {
   async *chatStream(
     history: ChatMessage[],
     newMessage: string,
-    context?: string
+    context?: string,
+    projectContext?: ProjectContext
   ): AsyncGenerator<string, void, unknown> {
     try {
       const tools = [SEARCH_PAPER_TOOL];
@@ -161,7 +197,7 @@ export class GeminiLLM {
       const modelWithTools = this.genAI.getGenerativeModel({
         model: this.modelName,
         tools: tools as any,
-        systemInstruction: SYSTEM_INSTRUCTION,
+        systemInstruction: buildSystemInstruction(projectContext),
       });
 
       const chat = modelWithTools.startChat({
