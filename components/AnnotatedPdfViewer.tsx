@@ -85,6 +85,9 @@ import {
   Lock,
   Copy,
   Check,
+  Mic,
+  MicOff,
+  Volume2,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "./ui/button";
@@ -186,6 +189,20 @@ function getSavedSidebarState(): SidebarState | null {
   }
 }
 
+function stripMarkdown(text: string): string {
+  return text
+    .replace(/#{1,6}\s/g, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/\*(.*?)\*/g, '$1')
+    .replace(/`{1,3}[^`]*`{1,3}/g, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[*_~`>]/g, '')
+    .replace(/\n{2,}/g, '. ')
+    .replace(/\n/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function AnnotatedPdfViewer({
   pdfUrl,
   workId,
@@ -259,6 +276,14 @@ export function AnnotatedPdfViewer({
   const chatSessionLoaded = useRef(false);
   const [pdfText, setPdfText] = useState<string | null>(null);
 
+  // Voice input + TTS state
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<any>(null);
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const [playingMessageIndex, setPlayingMessageIndex] = useState<number | null>(null);
+  const [ttsLoading, setTtsLoading] = useState<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
   // Load saved chat session on mount (with sessionStorage cache)
   const chatCacheKey = projectId ? `chat:${projectId}` : 'chat';
   useEffect(() => {
@@ -288,6 +313,21 @@ export function AnnotatedPdfViewer({
       }
     })();
   }, [workId, projectId, user, isPro, chatCacheKey]);
+
+  // Detect SpeechRecognition support
+  useEffect(() => {
+    setSpeechSupported(!!(
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    ));
+  }, []);
+
+  // Cleanup audio on unmount
+  useEffect(() => {
+    return () => {
+      audioRef.current?.pause();
+      audioRef.current = null;
+    };
+  }, []);
 
   // Save chat session after assistant reply completes
   const saveChatSession = useCallback(async (messages: Array<{ role: string; content: string }>) => {
@@ -1084,11 +1124,10 @@ export function AnnotatedPdfViewer({
   }, [pdfText, workId]);
 
   // Handle chat submission
-  const handleChatSubmit = useCallback(async (e?: React.FormEvent) => {
+  const handleChatSubmit = useCallback(async (e?: React.FormEvent, overrideText?: string) => {
     e?.preventDefault();
-    if (!chatInput.trim() || isChatLoading) return;
-
-    const userMessage = chatInput.trim();
+    const userMessage = (overrideText || chatInput).trim();
+    if (!userMessage || isChatLoading) return;
     setChatInput("");
     setChatMessages(prev => [...prev, { role: 'user', content: userMessage }]);
     setIsChatLoading(true);
@@ -1201,6 +1240,92 @@ export function AnnotatedPdfViewer({
     }
   }, [chatInput, chatMessages, isChatLoading, pdfText, saveChatSession, projectId, projectPapers, projectName, workId]);
 
+  // Voice input: toggle microphone
+  const handleMicToggle = useCallback(() => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = 'en-US';
+
+    recognition.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript;
+      setIsListening(false);
+      handleChatSubmit(undefined, transcript);
+    };
+
+    recognition.onerror = () => setIsListening(false);
+    recognition.onend = () => setIsListening(false);
+
+    recognitionRef.current = recognition;
+    recognition.start();
+    setIsListening(true);
+  }, [isListening, handleChatSubmit]);
+
+  // TTS: play/stop assistant message
+  const handleTtsPlay = useCallback(async (messageIndex: number, text: string) => {
+    if (playingMessageIndex === messageIndex) {
+      audioRef.current?.pause();
+      audioRef.current = null;
+      setPlayingMessageIndex(null);
+      return;
+    }
+
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+      setPlayingMessageIndex(null);
+    }
+
+    const plainText = stripMarkdown(text);
+    if (!plainText) return;
+
+    setTtsLoading(messageIndex);
+
+    try {
+      const response = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: plainText }),
+      });
+
+      if (!response.ok) throw new Error('TTS failed');
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+
+      audio.onended = () => {
+        setPlayingMessageIndex(null);
+        URL.revokeObjectURL(url);
+        audioRef.current = null;
+      };
+
+      audio.onerror = () => {
+        setPlayingMessageIndex(null);
+        URL.revokeObjectURL(url);
+        audioRef.current = null;
+      };
+
+      audioRef.current = audio;
+      setPlayingMessageIndex(messageIndex);
+      setTtsLoading(null);
+      await audio.play();
+    } catch (error) {
+      console.error('TTS error:', error);
+      setTtsLoading(null);
+      setPlayingMessageIndex(null);
+    }
+  }, [playingMessageIndex]);
+
   // Suppress native context menu on touch so our annotation tip shows instead
   useEffect(() => {
     if (!containerRef.current) return;
@@ -1278,10 +1403,10 @@ export function AnnotatedPdfViewer({
     >
       {/* Sidebar - Uses transform for smooth animation without causing layout shifts */}
       <div
-        className={`h-full flex-shrink-0 transition-[margin] duration-300 ease-in-out`}
+        className="h-full flex-shrink-0 overflow-hidden transition-[margin] duration-300 ease-in-out"
         style={{ width: sidebarWidth, marginLeft: showSidebar ? 0 : -sidebarWidth }}
       >
-        <div className="h-full border-r border-border bg-background flex flex-col">
+        <div className="h-full border-r border-border bg-background flex flex-col overflow-hidden">
           {/* Sidebar Header with Tabs */}
           <div className="border-b border-border">
             <div className="flex items-center justify-between p-2">
@@ -1345,8 +1470,8 @@ export function AnnotatedPdfViewer({
             </div>
           </div>
 
-          {/* Sidebar Content */}
-          <div className="flex-1 overflow-y-auto">
+          {/* Sidebar Content — chat tab manages its own scroll, others use overflow-y-auto */}
+          <div className={`flex-1 min-h-0 ${sidebarTab === "chat" ? "flex flex-col overflow-hidden" : "overflow-y-auto"}`}>
             {/* Pages Tab */}
             {sidebarTab === "pages" && (
               <div className="p-2">
@@ -1429,8 +1554,8 @@ export function AnnotatedPdfViewer({
 
             {/* Chat Tab - ultra only */}
             {sidebarTab === "chat" && isUltra && (
-              <div className="flex flex-col h-full">
-                <div className="flex-1 overflow-y-auto p-3 space-y-4">
+              <div className="flex flex-col flex-1 min-h-0">
+                <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-4">
                   {chatMessages.map((msg, i) => (
                     <div
                       key={i}
@@ -1513,6 +1638,19 @@ export function AnnotatedPdfViewer({
                            </div>
                          )}
                       </div>
+                      {msg.role === 'assistant' && msg.content && (
+                        <button
+                          onClick={() => handleTtsPlay(i, msg.content)}
+                          className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                          title={playingMessageIndex === i ? "Stop" : "Listen"}
+                        >
+                          {ttsLoading === i ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Volume2 className={`h-3 w-3 ${playingMessageIndex === i ? 'animate-pulse' : ''}`} />
+                          )}
+                        </button>
+                      )}
                     </div>
                   ))}
                   {isChatLoading && (!chatMessages.length || chatMessages[chatMessages.length - 1].role !== 'assistant' || !chatMessages[chatMessages.length - 1].content) && (
@@ -1538,6 +1676,19 @@ export function AnnotatedPdfViewer({
                       onChange={(e) => setChatInput(e.target.value)}
                       disabled={isChatLoading || !pdfText}
                     />
+                    {speechSupported && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className={`h-8 w-8 p-0 flex-shrink-0 ${isListening ? 'text-red-500 animate-pulse' : ''}`}
+                        onClick={handleMicToggle}
+                        disabled={isChatLoading || !pdfText}
+                        title={isListening ? "Stop listening" : "Voice input"}
+                      >
+                        {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                      </Button>
+                    )}
                     <Button
                       type="submit"
                       size="sm"

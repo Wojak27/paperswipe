@@ -358,7 +358,7 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
   return (
     <div className="h-full flex flex-col overflow-hidden">
       {/* PDF viewer */}
-      <div className={`flex-1 overflow-y-auto bg-muted/20 ${showPdf ? 'p-0' : 'p-4'}`}>
+      <div className={`flex-1 min-h-0 bg-muted/20 ${showPdf ? 'overflow-hidden p-0' : 'overflow-y-auto p-4'}`}>
         <div className={`flex flex-col h-full ${showPdf ? 'w-full' : 'items-center max-w-4xl mx-auto'}`}>
           
           {/* Show metadata only when showPdf is false */}
