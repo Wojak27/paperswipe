@@ -469,7 +469,7 @@ export default function SavedPapersView({
         });
 
         showToast({
-          message: type === "hot" ? "Removed from Hot" : "Bookmark removed",
+          message: type === "hot" ? "Removed from Review" : "Bookmark removed",
           type: "success",
         });
       } else {
@@ -590,7 +590,7 @@ export default function SavedPapersView({
           </h3>
           <p className="text-muted-foreground">
             {type === "hot"
-              ? "You've reviewed all your hot papers"
+              ? "You've reviewed all your papers"
               : "Start bookmarking papers you want to save for later"}
           </p>
         </div>
@@ -689,10 +689,10 @@ export default function SavedPapersView({
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         onConfirm={confirmDelete}
-        title={type === "hot" ? "Remove from Hot?" : "Remove bookmark?"}
+        title={type === "hot" ? "Remove from Review?" : "Remove bookmark?"}
         description={
           type === "hot"
-            ? "This paper will be removed from your Hot list. This action cannot be undone."
+            ? "This paper will be removed from your Review list. This action cannot be undone."
             : "This paper will be removed from your bookmarks. This action cannot be undone."
         }
         confirmText="Remove"

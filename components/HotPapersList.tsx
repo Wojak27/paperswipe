@@ -66,7 +66,7 @@ export default function HotPapersList({ papers: initialPapers }: HotPapersListPr
   };
 
   const handleDelete = async (paper: UserSavedDBPaper) => {
-    if (!confirm('Remove this paper from Hot? This cannot be undone.')) {
+    if (!confirm('Remove this paper from Review? This cannot be undone.')) {
       return;
     }
 
@@ -89,7 +89,7 @@ export default function HotPapersList({ papers: initialPapers }: HotPapersListPr
         setPapers(prev => prev.filter(p => p.id !== paper.id));
 
         showToast({
-          message: 'Removed from Hot',
+          message: 'Removed from Review',
           type: 'success',
         });
       } else {
@@ -108,7 +108,7 @@ export default function HotPapersList({ papers: initialPapers }: HotPapersListPr
   };
 
   if (papers.length === 0) {
-    return <p className="text-muted-foreground">No hot papers yet</p>;
+    return <p className="text-muted-foreground">No review papers yet</p>;
   }
 
   return (

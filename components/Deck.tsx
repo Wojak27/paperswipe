@@ -125,7 +125,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
       particleCount: 100,
       spread: 70,
       origin: { y: 0.9 }, // From bottom of screen
-      colors: ["#FF6B35", "#FF8C42", "#FFA64D", "#FFB84D"], // Flame colors (orange/red gradient)
+      colors: ["#FF6B35", "#FF8C42", "#FFA64D", "#FFB84D"], // Warm colors (orange gradient)
       ticks: 200,
       gravity: 1,
       decay: 0.94,
@@ -318,7 +318,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
             setShowPaywall(true);
             showToast({
               message: `You've hit your ${
-                action === "hot" ? "hot" : "bookmark"
+                action === "hot" ? "review" : "bookmark"
               } limit for today`,
               type: "error",
             });
@@ -363,7 +363,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
           if (action !== "skip") {
             showToast({
-              message: action === "hot" ? "Added to Hot" : "Bookmarked",
+              message: action === "hot" ? "Added to Review" : "Bookmarked",
               type: "success",
             });
           }
@@ -885,7 +885,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
                   <div className="w-12 h-12 rounded-full bg-gradient-to-br from-slate-800 to-slate-700 flex items-center justify-center shadow-lg active:scale-90 transition-transform">
                     <Image src="/hot-paper-icon.ico" alt="Interested" width={24} height={24} className="brightness-0 invert" />
                   </div>
-                  <span className="text-[10px] font-bold text-foreground/70">HOT</span>
+                  <span className="text-[10px] font-bold text-foreground/70">REVIEW</span>
                 </button>
 
                 <button
@@ -943,7 +943,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
                         height={24}
                         className="brightness-0 invert transition-transform group-hover:scale-125 group-hover:rotate-12"
                       />
-                      <span className="font-bold text-[10px] uppercase tracking-wide">HOT</span>
+                      <span className="font-bold text-[10px] uppercase tracking-wide">REVIEW</span>
                     </Button>
                   </div>
                 </div>

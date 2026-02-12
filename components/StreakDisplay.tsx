@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Flame, Sparkles } from 'lucide-react';
+import { Hourglass, Sparkles } from 'lucide-react';
 import { isDebugMode } from '@/lib/debug';
 
 interface StreakData {
@@ -86,7 +86,7 @@ export default function StreakDisplay() {
     >
       <div className="flex items-center gap-2">
         <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-gradient-to-r from-slate-100 to-slate-200 text-slate-700 text-xs font-medium cursor-pointer">
-          <Flame className="h-3 w-3" />
+          <Hourglass className="h-3 w-3" />
           <span>{streak.current}</span>
         </div>
 

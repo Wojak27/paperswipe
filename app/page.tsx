@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState, useRef, useEffect } from "react";
 import {
-  Flame,
+  Hourglass,
   CheckCircle,
   X,
   ChevronRight,
@@ -197,7 +197,7 @@ export default function LandingPage() {
               href="/deck"
               className="group inline-flex items-center gap-2 px-6 sm:px-8 py-3 sm:py-3.5 rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 text-white font-semibold shadow-lg shadow-slate-800/20 hover:shadow-xl hover:shadow-slate-800/25 active:scale-95 sm:hover:scale-105 transition-all w-full sm:w-auto justify-center"
             >
-              <Flame className="h-5 w-5" />
+              <Hourglass className="h-5 w-5" />
               Start swiping — it&apos;s free
               <ChevronRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
             </Link>
@@ -280,7 +280,7 @@ export default function LandingPage() {
                     alt={
                       [
                         "PaperSwipe swipe interface for discovering research papers from arXiv and bioRxiv",
-                        "Review saved papers in Hot queue with PDF preview",
+                        "Review saved papers in Review queue with PDF preview",
                         "Deep dive into papers with PDF annotations and project organization",
                       ][i]
                     }
@@ -418,10 +418,10 @@ export default function LandingPage() {
                 Search by topic, author, or journal to build a custom deck — or
                 browse our library of over <strong>474 million</strong> papers.
                 Read abstracts and swipe right to add interesting papers to your
-                Hot list, or left to skip.
+                Review list, or left to skip.
               </p>
               <p className="text-sm text-muted-foreground">
-                Hot is your 24-hour reading queue — a shortlist of papers worth
+                Review is your 24-hour reading queue — a shortlist of papers worth
                 a closer look. Quick triage means you spend less time searching
                 and more time reading.
               </p>
@@ -433,7 +433,7 @@ export default function LandingPage() {
                 <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-emerald-400">
                   2
                 </div>
-                <h3 className="text-lg font-semibold">Review in Hot</h3>
+                <h3 className="text-lg font-semibold">Review papers</h3>
               </div>
               <p className="text-sm text-muted-foreground mb-3">
                 Open the full PDF, skim the introduction, and decide if a paper
@@ -441,7 +441,7 @@ export default function LandingPage() {
                 instantly in the app.
               </p>
               <p className="text-sm text-muted-foreground">
-                Papers expire from Hot after 24 hours. This gentle urgency keeps
+                Papers expire from Review after 24 hours. This gentle urgency keeps
                 your queue fresh and prevents the endless &quot;I&apos;ll read
                 it later&quot; backlog.
               </p>

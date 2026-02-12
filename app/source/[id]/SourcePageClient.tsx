@@ -105,17 +105,17 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
       if (response.status === 402) {
         const data = await response.json();
         if (data.reason === 'quota') {
-          showToast({ message: "You've hit your hot limit for today", type: 'error' });
+          showToast({ message: "You've hit your review limit for today", type: 'error' });
         }
         return;
       }
 
       if (response.ok) {
-        showToast({ message: 'Added to Hot', type: 'success' });
+        showToast({ message: 'Added to Review', type: 'success' });
       }
     } catch (error) {
       console.error('Error adding to hot:', error);
-      showToast({ message: 'Failed to add to hot', type: 'error' });
+      showToast({ message: 'Failed to add to review', type: 'error' });
     }
   };
 
@@ -620,7 +620,7 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
                             className="gap-1.5 h-8 text-xs"
                           >
                             <Heart className="h-3 w-3" />
-                            Add to Hot
+                            Review
                           </Button>
                           <Button
                             size="sm"

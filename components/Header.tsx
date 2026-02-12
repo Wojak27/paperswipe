@@ -12,7 +12,7 @@ import {
   Menu,
   X,
   Layers,
-  Flame,
+  Hourglass,
   ChevronDown,
   Settings,
   Trophy,
@@ -204,10 +204,10 @@ export default function Header() {
                   className={`text-sm hover:underline flex items-center gap-1.5 ${
                     pathname === "/me/saved" ? "underline font-semibold" : ""
                   }`}
-                  title="Hot"
+                  title="Review"
                 >
-                  <Flame className="h-4 w-4" />
-                  <span className={`${pathname === "/me/saved" ? "" : "hidden lg:inline"}`}>Hot</span>
+                  <Hourglass className="h-4 w-4" />
+                  <span className={`${pathname === "/me/saved" ? "" : "hidden lg:inline"}`}>Review</span>
                   {hotCount > 0 && (
                     <span className="bg-red-500 text-white text-xs font-medium px-1.5 py-0.5 rounded-full">
                       {hotCount}
@@ -379,8 +379,8 @@ export default function Header() {
                       }`}
                       onClick={closeMobileMenu}
                     >
-                      <Flame className="h-4 w-4" />
-                      Hot
+                      <Hourglass className="h-4 w-4" />
+                      Review
                       {hotCount > 0 && (
                         <span className="bg-red-500 text-white text-xs font-medium px-1.5 py-0.5 rounded-full ml-auto">
                           {hotCount}

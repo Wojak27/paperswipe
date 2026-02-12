@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Search, X, Flame, FolderPlus, Loader2, Library, Layers, Calendar, Quote } from 'lucide-react';
+import { Search, X, Hourglass, FolderPlus, Loader2, Library, Layers, Calendar, Quote } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { useToast } from './ui/toast';
@@ -141,20 +141,20 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
       if (response.status === 402) {
         const data = await response.json();
         if (data.reason === 'quota') {
-          showToast({ message: "You've hit your hot limit for today", type: 'error' });
+          showToast({ message: "You've hit your review limit for today", type: 'error' });
         }
         return;
       }
 
       if (response.ok) {
         showToast({
-          message: 'Added to Hot',
+          message: 'Added to Review',
           type: 'success',
         });
       }
     } catch (error) {
       console.error('Error adding to hot:', error);
-      showToast({ message: 'Failed to add to hot', type: 'error' });
+      showToast({ message: 'Failed to add to review', type: 'error' });
     }
   };
 
@@ -613,9 +613,9 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
                                 }}
                                 className="group/hot inline-flex items-center h-8 text-xs rounded-full border border-border bg-background hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-200 px-2.5 gap-1.5 md:px-2 md:gap-0"
                               >
-                                <Flame className="h-3.5 w-3.5 flex-shrink-0" />
+                                <Hourglass className="h-3.5 w-3.5 flex-shrink-0" />
                                 <span className="whitespace-nowrap md:w-0 md:overflow-hidden md:opacity-0 md:group-hover/hot:w-[60px] md:group-hover/hot:opacity-100 md:group-hover/hot:ml-1 transition-all duration-300 ease-out">
-                                  Add to Hot
+                                  Review
                                 </span>
                               </button>
                               <button

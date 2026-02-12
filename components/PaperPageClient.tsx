@@ -328,7 +328,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
         setInteractionStatus('hot');
       } else {
         const errorData = await response.json();
-        alert(errorData.error || 'Failed to add to Today\'s Hot');
+        alert(errorData.error || 'Failed to add to Review');
       }
     } catch (error) {
       console.error('Error adding to hot:', error);
@@ -384,7 +384,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
       return (
         <div className="flex flex-col items-center gap-2">
           <Check className="w-8 h-8" />
-          <span className="font-bold text-sm uppercase tracking-wide">Added to Hot</span>
+          <span className="font-bold text-sm uppercase tracking-wide">Added to Review</span>
         </div>
       );
     }
@@ -471,7 +471,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
 
           {interactionStatus === 'hot' && (
             <p className="text-sm text-muted-foreground mt-2">
-              This paper has been added to your Hot list. Visit{' '}
+              This paper has been added to your Review list. Visit{' '}
               <a href="/me/saved" className="underline hover:text-foreground">
                 your saved papers
               </a>{' '}

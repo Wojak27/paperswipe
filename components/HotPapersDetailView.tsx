@@ -117,7 +117,7 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
         });
 
         showToast({
-          message: 'Removed from Hot',
+          message: 'Removed from Review',
           type: 'success',
         });
       } else {
@@ -158,7 +158,7 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
           setQuota(data.quota.rights_used, data.quota.bookmarks_used, data.quota.subscription_tier);
         }
 
-        // Remove paper from Hot list
+        // Remove paper from Review list
         setPapers(prev => {
           const updated = prev.filter(p => p.id !== paper.id);
           // If deleted paper was selected, select the first paper
@@ -226,7 +226,7 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
         <div className="text-center space-y-2">
           <h3 className="text-2xl font-semibold">🎉 Great job!</h3>
           <p className="text-muted-foreground">
-            You've reviewed all your hot papers
+            You've reviewed all your papers
           </p>
         </div>
         <Button
@@ -310,8 +310,8 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         onConfirm={confirmDelete}
-        title="Remove from Hot?"
-        description="This paper will be removed from your Hot list. This action cannot be undone."
+        title="Remove from Review?"
+        description="This paper will be removed from your Review list. This action cannot be undone."
         confirmText="Remove"
       />
     </>
