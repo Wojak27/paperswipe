@@ -45,6 +45,7 @@ interface PdfOutlineNode {
   dest: string | unknown[] | null;
   items?: PdfOutlineNode[];
 }
+import { getWorkCache, setWorkCache } from "@/lib/workCache";
 import "pdfjs-dist/web/pdf_viewer.css";
 import "react-pdf-highlighter-plus/style/style.css";
 
@@ -153,6 +154,15 @@ interface AnnotatedPdfViewerProps {
 const generateId = () =>
   `highlight-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
 
+// Cache key for PDF view state (page + zoom)
+const PDF_VIEW_STATE_KEY = 'pdf-view-state';
+const VIEW_STATE_TTL = 60 * 60 * 1000; // 1 hour
+
+interface PdfViewState {
+  page: number;
+  zoom: number | "page-fit";
+}
+
 export function AnnotatedPdfViewer({
   pdfUrl,
   workId,
@@ -190,10 +200,16 @@ export function AnnotatedPdfViewer({
     string | null
   >(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
-  const [currentPage, setCurrentPage] = useState(initialPage || 1);
+  // Restore saved view state (page + zoom) for this work
+  const savedViewState = useMemo(() => {
+    if (!workId) return null;
+    return getWorkCache<PdfViewState>(workId, PDF_VIEW_STATE_KEY, VIEW_STATE_TTL);
+  }, [workId]);
+
+  const [currentPage, setCurrentPage] = useState(savedViewState?.page || initialPage || 1);
   const hasScrolledToInitialPage = useRef(false);
   const [totalPages, setTotalPages] = useState(0);
-  const [pdfScaleValue, setPdfScaleValue] = useState<number | "page-fit">("page-fit");
+  const [pdfScaleValue, setPdfScaleValue] = useState<number | "page-fit">(savedViewState?.zoom ?? "page-fit");
   const [sidebarTab, setSidebarTab] = useState<"pages" | "outline" | "annotations" | "chat">("outline");
   const [thumbnails, setThumbnails] = useState<string[]>([]);
   const [outline, setOutline] = useState<Array<{ title: string; pageNumber: number; level: number }>>([]);
@@ -215,10 +231,19 @@ export function AnnotatedPdfViewer({
   const chatSessionLoaded = useRef(false);
   const [pdfText, setPdfText] = useState<string | null>(null);
 
-  // Load saved chat session on mount
+  // Load saved chat session on mount (with sessionStorage cache)
+  const chatCacheKey = projectId ? `chat:${projectId}` : 'chat';
   useEffect(() => {
     if (chatSessionLoaded.current || !workId || !user || !isPro) return;
     chatSessionLoaded.current = true;
+
+    // Check persistent cache first
+    const cached = getWorkCache<Array<{ role: 'user' | 'assistant'; content: string }>>(workId, chatCacheKey);
+    if (cached && cached.length > 0) {
+      setChatMessages(cached);
+      return;
+    }
+
     (async () => {
       try {
         const params = new URLSearchParams({ workId });
@@ -228,12 +253,13 @@ export function AnnotatedPdfViewer({
         const { messages } = await res.json();
         if (Array.isArray(messages) && messages.length > 0) {
           setChatMessages(messages);
+          setWorkCache(workId, chatCacheKey, messages);
         }
       } catch (e) {
         console.warn('Failed to load chat session:', e);
       }
     })();
-  }, [workId, projectId, user, isPro]);
+  }, [workId, projectId, user, isPro, chatCacheKey]);
 
   // Save chat session after assistant reply completes
   const saveChatSession = useCallback(async (messages: Array<{ role: string; content: string }>) => {
@@ -246,10 +272,12 @@ export function AnnotatedPdfViewer({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ workId, projectId: projectId || null, messages }),
       });
+      // Update cache
+      setWorkCache(workId, chatCacheKey, messages);
     } catch (e) {
       console.warn('Failed to save chat session:', e);
     }
-  }, [workId, projectId, user, isPro]);
+  }, [workId, projectId, user, isPro, chatCacheKey]);
 
   // Annotation section collapse state
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
@@ -269,20 +297,47 @@ export function AnnotatedPdfViewer({
   const lastSavedHighlightsRef = useRef<string>("");
   const isMountedRef = useRef(true);
 
+  // Refs for saving view state on unmount (must use refs to avoid stale closures)
+  const currentPageRef = useRef(currentPage);
+  const pdfScaleValueRef = useRef(pdfScaleValue);
+  useEffect(() => { currentPageRef.current = currentPage; }, [currentPage]);
+  useEffect(() => { pdfScaleValueRef.current = pdfScaleValue; }, [pdfScaleValue]);
+
   // Track component mount state to cancel async operations on unmount
+  // Also save PDF view state (page + zoom) on unmount
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      if (workId) {
+        setWorkCache(workId, PDF_VIEW_STATE_KEY, {
+          page: currentPageRef.current,
+          zoom: pdfScaleValueRef.current,
+        });
+      }
     };
-  }, []);
+  }, [workId]);
 
-  // Load annotations from database on mount
+  // Cache key includes projectId so project-scoped annotations stay separate
+  const annotationsCacheKey = projectId ? `annotations:${projectId}` : 'annotations';
+
+  // Load annotations from cache first, then database on mount
   useEffect(() => {
     if (!workId) return;
 
     const loadAnnotations = async () => {
       setIsLoadingAnnotations(true);
+
+      // Check persistent cache first
+      const cached = getWorkCache<ExtendedHighlight[]>(workId, annotationsCacheKey);
+      if (cached) {
+        setHighlights(cached);
+        lastSavedHighlightsRef.current = JSON.stringify(cached);
+        setIsLoadingAnnotations(false);
+        setHasLoadedFromDb(true);
+        return;
+      }
+
       try {
         const url = projectId
           ? `/api/works/${workId}/annotations?projectId=${projectId}`
@@ -302,6 +357,11 @@ export function AnnotatedPdfViewer({
 
             setHighlights(highlightAnns);
             lastSavedHighlightsRef.current = JSON.stringify(highlightAnns);
+            // Cache the loaded annotations
+            setWorkCache(workId, annotationsCacheKey, highlightAnns);
+          } else {
+            // Cache empty result too so we don't re-fetch
+            setWorkCache(workId, annotationsCacheKey, []);
           }
         }
       } catch (error) {
@@ -313,7 +373,7 @@ export function AnnotatedPdfViewer({
     };
 
     loadAnnotations();
-  }, [workId, projectId]);
+  }, [workId, projectId, annotationsCacheKey]);
 
   // Auto-save annotations with debounce
   useEffect(() => {
@@ -350,6 +410,8 @@ export function AnnotatedPdfViewer({
 
         if (response.ok) {
           lastSavedHighlightsRef.current = currentHighlightsJson;
+          // Update cache with saved annotations
+          setWorkCache(workId, annotationsCacheKey, highlights);
         } else {
           console.error("Failed to save annotations:", await response.text());
         }
@@ -509,7 +571,7 @@ export function AnnotatedPdfViewer({
 
   // Navigate to a specific page
   const goToPage = useCallback(
-    (pageNumber: number) => {
+    (pageNumber: number, instant = false) => {
       if (pageNumber < 1 || pageNumber > totalPages) return;
       setCurrentPage(pageNumber);
 
@@ -519,7 +581,7 @@ export function AnnotatedPdfViewer({
           `[data-page-number="${pageNumber}"], .page[data-page-number="${pageNumber}"]`,
         ) as HTMLElement;
         if (pageElement) {
-          pageElement.scrollIntoView({ behavior: "smooth", block: "start" });
+          pageElement.scrollIntoView({ behavior: instant ? "instant" : "smooth", block: "start" });
         }
       }
     },
@@ -605,22 +667,23 @@ export function AnnotatedPdfViewer({
     [],
   );
 
-  // Scroll to initial page after PDF loads
+  // Scroll to saved/initial page after PDF loads (instant, no animation)
+  const restorePage = savedViewState?.page || initialPage;
   useEffect(() => {
     if (
       !hasScrolledToInitialPage.current &&
-      initialPage &&
-      initialPage > 1 &&
+      restorePage &&
+      restorePage > 1 &&
       totalPages > 0 &&
       containerRef.current
     ) {
       const timer = setTimeout(() => {
-        goToPage(initialPage);
+        goToPage(restorePage, true);
         hasScrolledToInitialPage.current = true;
       }, 500);
       return () => clearTimeout(timer);
     }
-  }, [initialPage, totalPages, goToPage]);
+  }, [restorePage, totalPages, goToPage]);
 
   // Zoom handlers
   const handleZoomIn = useCallback(() => {

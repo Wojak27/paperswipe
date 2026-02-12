@@ -199,30 +199,33 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
   }, [paper.id]);
 
   // Resolve PDF: check IndexedDB cache first, then fetch from proxy and cache
+  // IMPORTANT: wait for pdfCache.isReady before doing anything, otherwise we
+  // skip the cache check and fetch from the server unnecessarily.
   useEffect(() => {
     if (!activePdfUrl || !showPdf) {
       setResolvedPdfUrl(null);
       return;
     }
 
+    // Wait for IndexedDB cache to be ready before checking/fetching
+    if (!pdfCache.isReady) return;
+
     let cancelled = false;
     const paperId = paper.id;
-    const proxyUrl = getProxiedPdfUrl(paperId, activePdfUrl, paper.doi);
 
     (async () => {
       // Check IndexedDB cache first
-      if (pdfCache.isReady) {
-        const cached = await pdfCache.getCache(paperId);
-        if (cached && !cancelled) {
-          const blobUrl = URL.createObjectURL(cached);
-          setResolvedPdfUrl(blobUrl);
-          return;
-        }
+      const cached = await pdfCache.getCache(paperId);
+      if (cached && !cancelled) {
+        const blobUrl = URL.createObjectURL(cached);
+        setResolvedPdfUrl(blobUrl);
+        return;
       }
 
       if (cancelled) return;
 
       // Not cached — fetch from proxy, cache the blob, serve as blob URL
+      const proxyUrl = getProxiedPdfUrl(paperId, activePdfUrl, paper.doi);
       try {
         const response = await fetch(proxyUrl);
         if (!response.ok || cancelled) {
@@ -233,9 +236,7 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
         if (cancelled) return;
 
         // Cache in IndexedDB
-        if (pdfCache.isReady) {
-          pdfCache.setCache(paperId, blob).catch(() => {});
-        }
+        pdfCache.setCache(paperId, blob).catch(() => {});
 
         const blobUrl = URL.createObjectURL(blob);
         setResolvedPdfUrl(blobUrl);

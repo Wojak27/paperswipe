@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import MarkdownRenderer from './MarkdownRenderer';
 import SketchPad from './SketchPad';
 import { type Stroke } from '@/lib/drawing';
+import { getWorkCache, setWorkCache } from '@/lib/workCache';
 
 const EXAMPLE_PAPER_NOTE = `## Key Findings
 -
@@ -56,11 +57,33 @@ export default function PaperNotes({
   const sketchSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastSavedSketchRef = useRef<string>("");
 
+  const notesCacheKey = `notes:${projectId}`;
+  const sketchCacheKey = `sketch:${projectId}`;
+
   // Fetch note on mount
   useEffect(() => {
     const fetchNote = async () => {
       setIsLoading(true);
       setError(null);
+
+      // Check persistent cache first
+      const cached = getWorkCache<{ note: unknown; content: string; updated_at: string } | null>(paperId, notesCacheKey);
+      if (cached !== null) {
+        if (cached.note) {
+          setNote(cached.note);
+          setContent(cached.content);
+          setLastSaved(new Date(cached.updated_at));
+          setIsExampleNote(false);
+        } else {
+          setNote(null);
+          setContent(EXAMPLE_PAPER_NOTE);
+          setLastSaved(null);
+          setIsExampleNote(true);
+          setIsReadOnly(true);
+        }
+        setIsLoading(false);
+        return;
+      }
 
       try {
         const response = await fetch(
@@ -77,12 +100,14 @@ export default function PaperNotes({
           setContent(data.note.content || '');
           setLastSaved(new Date(data.note.updated_at));
           setIsExampleNote(false);
+          setWorkCache(paperId, notesCacheKey, { note: data.note, content: data.note.content || '', updated_at: data.note.updated_at });
         } else {
           setNote(null);
           setContent(EXAMPLE_PAPER_NOTE);
           setLastSaved(null);
           setIsExampleNote(true);
           setIsReadOnly(true);
+          setWorkCache(paperId, notesCacheKey, { note: null, content: '', updated_at: '' });
         }
       } catch (err) {
         console.error('Error fetching paper note:', err);
@@ -93,7 +118,7 @@ export default function PaperNotes({
     };
 
     fetchNote();
-  }, [projectId, paperId]);
+  }, [projectId, paperId, notesCacheKey]);
 
   // Save note function
   const saveNote = useCallback(async (contentToSave: string) => {
@@ -118,13 +143,15 @@ export default function PaperNotes({
       setNote(data.note);
       setLastSaved(new Date());
       setHasUnsavedChanges(false);
+      // Update cache with saved note
+      setWorkCache(paperId, notesCacheKey, { note: data.note, content: data.note.content || '', updated_at: data.note.updated_at });
     } catch (err) {
       console.error('Error saving paper note:', err);
       setError('Failed to save note');
     } finally {
       setIsSaving(false);
     }
-  }, [projectId, paperId]);
+  }, [projectId, paperId, notesCacheKey]);
 
   // Auto-save with debounce
   const handleContentChange = (newContent: string) => {
@@ -165,20 +192,33 @@ export default function PaperNotes({
   // Load sketch data from annotations API
   useEffect(() => {
     const loadSketch = async () => {
+      // Check persistent cache first
+      const cached = getWorkCache<Stroke[]>(paperId, sketchCacheKey);
+      if (cached !== null) {
+        setSketchStrokes(cached);
+        lastSavedSketchRef.current = JSON.stringify(cached);
+        setHasLoadedSketch(true);
+        return;
+      }
+
       try {
         const url = `/api/works/${paperId}/annotations?projectId=${projectId}`;
         const response = await fetch(url);
         if (response.ok) {
           const data = await response.json();
+          let foundStrokes: Stroke[] = [];
           if (data.annotations) {
             for (const ann of data.annotations) {
               if (ann.annotation_type === 'sketch' && ann.annotation_data?.strokes) {
-                setSketchStrokes(ann.annotation_data.strokes);
-                lastSavedSketchRef.current = JSON.stringify(ann.annotation_data.strokes);
+                foundStrokes = ann.annotation_data.strokes;
+                setSketchStrokes(foundStrokes);
+                lastSavedSketchRef.current = JSON.stringify(foundStrokes);
                 break;
               }
             }
           }
+          // Cache result (empty array if no sketch found)
+          setWorkCache(paperId, sketchCacheKey, foundStrokes);
         }
       } catch (err) {
         console.error('Failed to load sketch:', err);
@@ -187,7 +227,7 @@ export default function PaperNotes({
       }
     };
     loadSketch();
-  }, [paperId, projectId]);
+  }, [paperId, projectId, sketchCacheKey]);
 
   // Auto-save sketch strokes with debounce
   useEffect(() => {
@@ -212,6 +252,8 @@ export default function PaperNotes({
           }),
         });
         lastSavedSketchRef.current = currentJson;
+        // Update sketch cache
+        setWorkCache(paperId, sketchCacheKey, sketchStrokes);
       } catch (err) {
         console.error('Failed to save sketch:', err);
       }
