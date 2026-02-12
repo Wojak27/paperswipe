@@ -198,11 +198,13 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
     setHasCheckedSources(false);
   }, [paper.id]);
 
-  // Resolve PDF: check IndexedDB cache first, then fetch from proxy and cache
+  // Resolve PDF: check IndexedDB cache first, then fetch from proxy and cache.
   // IMPORTANT: wait for pdfCache.isReady before doing anything, otherwise we
   // skip the cache check and fetch from the server unnecessarily.
+  // NOTE: showPdf is intentionally NOT a dependency here — the resolved URL
+  // persists across show/hide toggles so we never re-fetch from the proxy.
   useEffect(() => {
-    if (!activePdfUrl || !showPdf) {
+    if (!activePdfUrl) {
       setResolvedPdfUrl(null);
       return;
     }
@@ -248,7 +250,7 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
     return () => {
       cancelled = true;
     };
-  }, [activePdfUrl, paper.id, paper.doi, showPdf, pdfCache.isReady]);
+  }, [activePdfUrl, paper.id, paper.doi, pdfCache.isReady]);
 
   // Mark that we've completed checking sources for this paper
   useEffect(() => {
