@@ -195,6 +195,8 @@ export function AnnotatedPdfViewer({
   const [mode, setMode] = useState<AnnotationMode>("select");
   const [selectedColor, setSelectedColor] = useState(HIGHLIGHT_COLORS[0]);
   const [showSidebar, setShowSidebar] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(288); // default w-72
+  const isResizing = useRef(false);
   const [isExporting, setIsExporting] = useState(false);
   const [scrolledToHighlightId, setScrolledToHighlightId] = useState<
     string | null
@@ -317,6 +319,30 @@ export function AnnotatedPdfViewer({
       }
     };
   }, [workId]);
+
+  // Sidebar resize via drag handle
+  const handleResizeStart = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    isResizing.current = true;
+    const startX = e.clientX;
+    const startWidth = sidebarWidth;
+
+    const onMouseMove = (ev: MouseEvent) => {
+      const newWidth = Math.min(Math.max(startWidth + (ev.clientX - startX), 200), 600);
+      setSidebarWidth(newWidth);
+    };
+    const onMouseUp = () => {
+      isResizing.current = false;
+      document.removeEventListener("mousemove", onMouseMove);
+      document.removeEventListener("mouseup", onMouseUp);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+    document.addEventListener("mousemove", onMouseMove);
+    document.addEventListener("mouseup", onMouseUp);
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+  }, [sidebarWidth]);
 
   // Cache key includes projectId so project-scoped annotations stay separate
   const annotationsCacheKey = projectId ? `annotations:${projectId}` : 'annotations';
@@ -1193,11 +1219,10 @@ export function AnnotatedPdfViewer({
     >
       {/* Sidebar - Uses transform for smooth animation without causing layout shifts */}
       <div
-        className={`h-full w-72 flex-shrink-0 transition-[margin] duration-300 ease-in-out ${
-          showSidebar ? "ml-0" : "-ml-72"
-        }`}
+        className={`h-full flex-shrink-0 transition-[margin] duration-300 ease-in-out`}
+        style={{ width: sidebarWidth, marginLeft: showSidebar ? 0 : -sidebarWidth }}
       >
-        <div className="w-72 h-full border-r border-border bg-background flex flex-col">
+        <div className="h-full border-r border-border bg-background flex flex-col">
           {/* Sidebar Header with Tabs */}
           <div className="border-b border-border">
             <div className="flex items-center justify-between p-2">
@@ -1583,6 +1608,14 @@ export function AnnotatedPdfViewer({
           )}
         </div>
       </div>
+
+      {/* Resize handle */}
+      {showSidebar && (
+        <div
+          onMouseDown={handleResizeStart}
+          className="h-full w-1.5 flex-shrink-0 cursor-col-resize bg-transparent hover:bg-primary/20 active:bg-primary/30 transition-colors"
+        />
+      )}
 
       {/* Main Content */}
       <div className="flex-1 h-full flex flex-col overflow-hidden min-h-0">
