@@ -101,12 +101,26 @@ export default function PaperListItem({
         isExpanded ? 'border-primary bg-primary/5 p-3 space-y-2' : 'border-border hover:bg-accent p-2'
       }`}
     >
-      {/* Reading progress underlay */}
+      {/* Reading progress underlay — layered: darker toward the current position */}
       {progressPercent > 0 && (
-        <div
-          className="absolute inset-y-0 left-0 bg-primary/[0.07] dark:bg-primary/[0.12] transition-all duration-500 rounded-l-lg"
-          style={{ width: `${progressPercent}%` }}
-        />
+        <>
+          <div
+            className="absolute inset-y-0 left-0 bg-foreground/[0.02] dark:bg-foreground/[0.03] transition-all duration-500 rounded-l-lg"
+            style={{ width: `${progressPercent}%` }}
+          />
+          <div
+            className="absolute inset-y-0 bg-foreground/[0.02] dark:bg-foreground/[0.03] transition-all duration-500"
+            style={{ left: `${progressPercent * 0.25}%`, width: `${progressPercent * 0.75}%` }}
+          />
+          <div
+            className="absolute inset-y-0 bg-foreground/[0.02] dark:bg-foreground/[0.03] transition-all duration-500"
+            style={{ left: `${progressPercent * 0.5}%`, width: `${progressPercent * 0.5}%` }}
+          />
+          <div
+            className="absolute inset-y-0 bg-foreground/[0.025] dark:bg-foreground/[0.035] transition-all duration-500"
+            style={{ left: `${progressPercent * 0.75}%`, width: `${progressPercent * 0.25}%` }}
+          />
+        </>
       )}
 
       {/* Collapsed (compact) view */}

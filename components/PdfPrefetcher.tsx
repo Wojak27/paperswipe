@@ -57,7 +57,7 @@ export default function PdfPrefetcher({ papers, currentIndex, enabled }: PdfPref
         const pdfUrl = getPdfUrl(paper);
         if (!pdfUrl) continue;
 
-        const cacheKey = `${paper.id}-source-0`;
+        const cacheKey = paper.id;
         if (prefetchingRef.current.has(cacheKey)) continue;
 
         const cached = await cache.hasCache(cacheKey);

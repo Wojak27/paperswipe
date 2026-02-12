@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import confetti from "canvas-confetti";
 import VerticalReel, { VerticalReelRef } from "./VerticalReel";
@@ -14,6 +14,7 @@ import { useAuthStore, useQuotaStore } from "@/lib/store";
 import { useToast } from "@/components/ui/toast";
 import { PDFCacheProvider } from "@/lib/pdfCache";
 import PdfPrefetcher from "./PdfPrefetcher";
+import SourceFilter, { getPaperSource } from "./SourceFilter";
 import { useFeedMode, FeedMode } from "@/hooks/useFeedMode";
 import { Button } from "./ui/button";
 import { X, Bookmark, FileText, Info } from "lucide-react";
@@ -90,6 +91,13 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
   const [autoLoadPdf, setAutoLoadPdf] = useState(true);
   const [pendingNewDeckMode, setPendingNewDeckMode] = useState<FeedMode | null>(null);
   const reelRef = useRef<VerticalReelRef>(null);
+  const [sourceFilter, setSourceFilter] = useState<Set<string>>(new Set());
+
+  // Filter papers by selected sources (empty set = show all)
+  const filteredPapers = useMemo(() => {
+    if (sourceFilter.size === 0) return papers;
+    return papers.filter(p => sourceFilter.has(getPaperSource(p)));
+  }, [papers, sourceFilter]);
 
   // Load autoLoadPdf preference from localStorage
   useEffect(() => {
@@ -176,11 +184,11 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
   // Notify parent when running low on papers (DeckLoader handles fetching)
   useEffect(() => {
-    const remainingPapers = papers.length - currentIndex;
+    const remainingPapers = filteredPapers.length - currentIndex;
     if (remainingPapers < 3 && !isLoadingPapers && !showPaywall && onLowPapers) {
       onLowPapers();
     }
-  }, [currentIndex, papers.length, isLoadingPapers, showPaywall, onLowPapers]);
+  }, [currentIndex, filteredPapers.length, isLoadingPapers, showPaywall, onLowPapers]);
 
   // Debug: Log papers changes
   useEffect(() => {
@@ -190,12 +198,12 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     if (papers.length > 0) {
       console.log(`[Papers State Changed] First paper: ${papers[0]?.title}`);
       console.log(
-        `[Papers State Changed] Current paper: ${papers[currentIndex]?.title}`
+        `[Papers State Changed] Current paper: ${filteredPapers[currentIndex]?.title}`
       );
     }
   }, [papers]);
 
-  const canInteract = currentIndex < papers.length && !showPaywall;
+  const canInteract = currentIndex < filteredPapers.length && !showPaywall;
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -219,7 +227,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
         return;
       }
 
-      const currentPaper = papers[currentIndex];
+      const currentPaper = filteredPapers[currentIndex];
       if (!currentPaper || !canInteract) return;
 
       switch (e.key.toLowerCase()) {
@@ -253,7 +261,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
     currentIndex,
-    papers,
+    filteredPapers,
     canInteract,
     showAuthModal,
     showDetail,
@@ -369,24 +377,24 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
   );
 
   const handleSkip = () => {
-    if (currentIndex < papers.length) {
-      handleSwipe(papers[currentIndex].id, "skip", papers[currentIndex]);
+    if (currentIndex < filteredPapers.length) {
+      handleSwipe(filteredPapers[currentIndex].id, "skip", filteredPapers[currentIndex]);
       const newIndex = currentIndex + 1;
       setCurrentIndex(newIndex);
       reelRef.current?.skipToNext();
-      if (papers.length - newIndex <= 5 && onLowPapers) {
+      if (filteredPapers.length - newIndex <= 5 && onLowPapers) {
         onLowPapers();
       }
     }
   };
 
   const handleHot = () => {
-    if (currentIndex < papers.length) {
-      handleSwipe(papers[currentIndex].id, "hot", papers[currentIndex]);
+    if (currentIndex < filteredPapers.length) {
+      handleSwipe(filteredPapers[currentIndex].id, "hot", filteredPapers[currentIndex]);
       const newIndex = currentIndex + 1;
       setCurrentIndex(newIndex);
       reelRef.current?.skipToNext();
-      if (papers.length - newIndex <= 5 && onLowPapers) {
+      if (filteredPapers.length - newIndex <= 5 && onLowPapers) {
         onLowPapers();
       }
     }
@@ -396,18 +404,18 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
   const handleReelIndexChange = useCallback((newIndex: number) => {
     if (newIndex > currentIndex) {
       // Moving forward = skip
-      handleSwipe(papers[currentIndex].id, "skip", papers[currentIndex]);
-      if (papers.length - newIndex <= 5 && onLowPapers) {
+      handleSwipe(filteredPapers[currentIndex].id, "skip", filteredPapers[currentIndex]);
+      if (filteredPapers.length - newIndex <= 5 && onLowPapers) {
         onLowPapers();
       }
     }
     // Going back doesn't trigger any API action
     setCurrentIndex(newIndex);
-  }, [currentIndex, papers, handleSwipe, onLowPapers]);
+  }, [currentIndex, filteredPapers, handleSwipe, onLowPapers]);
 
   const handleBookmark = () => {
-    if (currentIndex < papers.length) {
-      const paper = papers[currentIndex];
+    if (currentIndex < filteredPapers.length) {
+      const paper = filteredPapers[currentIndex];
 
       // Check if authenticated
       if (!isAuthenticated) {
@@ -525,9 +533,9 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
     // If switching to related/references, add seed param
     if (newMode === 'related' || newMode === 'references') {
-       if (papers[currentIndex]) {
-         params.set("seed", papers[currentIndex].id);
-         console.log(`[Deck] Setting seed to ${papers[currentIndex].id} for ${newMode} mode`);
+       if (filteredPapers[currentIndex]) {
+         params.set("seed", filteredPapers[currentIndex].id);
+         console.log(`[Deck] Setting seed to ${filteredPapers[currentIndex].id} for ${newMode} mode`);
        }
     } else {
        // Clear seed if switching back to normal modes
@@ -555,7 +563,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
   const handleCreateNewDeck = async (newMode: FeedMode) => {
     // For paper-relative modes, show confirmation modal first
     if (newMode === 'related' || newMode === 'references' || newMode === 'relevant') {
-      if (!papers[currentIndex]) {
+      if (!filteredPapers[currentIndex]) {
         showToast({ message: "No paper selected", type: "error" });
         return;
       }
@@ -584,8 +592,8 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
     // For related/references/relevant modes, use the current paper as the seed
     if (newMode === 'related' || newMode === 'references' || newMode === 'relevant') {
-      if (papers[currentIndex]) {
-        const seedPaperId = toShortId(papers[currentIndex].id);
+      if (filteredPapers[currentIndex]) {
+        const seedPaperId = toShortId(filteredPapers[currentIndex].id);
         // Create query based on the current paper
         // related_to: finds similar papers (used for both 'related' and 'relevant')
         // cited_by: finds papers that this paper references (its citations)
@@ -634,7 +642,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
     // Generate deck name based on mode and context
     let deckName = "New Deck";
-    const currentPaper = papers[currentIndex];
+    const currentPaper = filteredPapers[currentIndex];
 
     if (newMode === 'related' || newMode === 'references' || newMode === 'relevant') {
       // For related/references/relevant, use the seed paper's title (truncated)
@@ -693,8 +701,8 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
         params.set('mode', newMode);
 
         // Add seed if needed for related/references/relevant
-        if ((newMode === 'related' || newMode === 'references' || newMode === 'relevant') && papers[currentIndex]) {
-          params.set('seed', papers[currentIndex].id);
+        if ((newMode === 'related' || newMode === 'references' || newMode === 'relevant') && filteredPapers[currentIndex]) {
+          params.set('seed', filteredPapers[currentIndex].id);
         }
 
         router.push(`/deck?${params.toString()}`);
@@ -721,7 +729,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
   return (
     <PDFCacheProvider>
-      <PdfPrefetcher papers={papers} currentIndex={currentIndex} enabled={autoLoadPdf} />
+      <PdfPrefetcher papers={filteredPapers} currentIndex={currentIndex} enabled={autoLoadPdf} />
 
       {/* Main Flex Column Layout - A, B, C stacked vertically */}
       <div className="flex flex-col h-full overflow-hidden">
@@ -732,10 +740,18 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
               <FeedModeToggle
                 onModeChange={handleFeedModeChange}
                 onCreateNewDeck={handleCreateNewDeck}
-                currentPaperId={papers[currentIndex]?.id}
+                currentPaperId={filteredPapers[currentIndex]?.id}
+              />
+              <SourceFilter
+                papers={papers}
+                selectedSources={sourceFilter}
+                onSourcesChange={(sources) => {
+                  setSourceFilter(sources);
+                  setCurrentIndex(0);
+                }}
               />
               <span className="text-xs font-medium text-muted-foreground tabular-nums whitespace-nowrap">
-                {currentIndex + 1} / {totalCount || papers.length}
+                {currentIndex + 1} / {sourceFilter.size > 0 ? filteredPapers.length : (totalCount || papers.length)}
               </span>
 
               {/* Active query display */}
@@ -811,11 +827,11 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
           {showPaywall && <PaywallCard />}
 
-          {!showPaywall && currentIndex < papers.length ? (
+          {!showPaywall && currentIndex < filteredPapers.length ? (
             <VerticalReel
               ref={reelRef}
               key={`deck-${feedMode}`}
-              papers={papers}
+              papers={filteredPapers}
               currentIndex={currentIndex}
               onIndexChange={handleReelIndexChange}
               onDetail={handleDetailOpen}
@@ -969,10 +985,10 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
                 ? 'This will create a new deck with papers referenced by:'
                 : 'This will create a new deck with papers related to:'}
               <span className="block mt-2 font-medium text-foreground">
-                {papers[currentIndex]?.title
-                  ? `"${papers[currentIndex].title.length > 80
-                      ? papers[currentIndex].title.substring(0, 80) + '...'
-                      : papers[currentIndex].title}"`
+                {filteredPapers[currentIndex]?.title
+                  ? `"${filteredPapers[currentIndex].title.length > 80
+                      ? filteredPapers[currentIndex].title.substring(0, 80) + '...'
+                      : filteredPapers[currentIndex].title}"`
                   : 'the current paper'}
               </span>
             </AlertDialogDescription>

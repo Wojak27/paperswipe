@@ -6,7 +6,7 @@ import React, { createContext, useContext, useEffect, useState, useRef, ReactNod
 const DB_NAME = 'paperswipe-pdf-cache';
 const DB_VERSION = 1;
 const STORE_NAME = 'pdfs';
-const MAX_CACHE_SIZE = 100 * 1024 * 1024; // 100MB limit
+const MAX_CACHE_SIZE = 500 * 1024 * 1024; // 500MB limit
 
 interface CacheEntry {
   paperId: string;
@@ -47,6 +47,11 @@ export function PDFCacheProvider({ children }: { children: ReactNode }) {
           const database = request.result;
           setDb(database);
           setIsReady(true);
+
+          // Request persistent storage so the browser won't evict our cached PDFs
+          if (navigator.storage?.persist) {
+            navigator.storage.persist().catch(() => {});
+          }
         };
 
         request.onupgradeneeded = (event) => {

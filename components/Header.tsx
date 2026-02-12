@@ -360,17 +360,14 @@ export default function Header() {
 
                   {/* Primary Nav */}
                   <div className="flex flex-col p-2">
-                    <Button
-                      asChild
-                      size="sm"
-                      className="bg-gradient-to-br from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 dark:from-slate-700 dark:to-slate-600 dark:hover:from-slate-600 dark:hover:to-slate-500 text-white shadow-md hover:shadow-lg transition-all w-full h-11"
+                    <Link
+                      href="/deck"
+                      className="flex items-center justify-center gap-2 bg-gradient-to-br from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 dark:from-slate-700 dark:to-slate-600 dark:hover:from-slate-600 dark:hover:to-slate-500 text-white shadow-md hover:shadow-lg transition-all w-full h-11 rounded-md text-sm font-medium"
                       onClick={closeMobileMenu}
                     >
-                      <Link href="/deck" className="flex items-center gap-2">
-                        <Layers className="h-4 w-4" />
-                        Decks
-                      </Link>
-                    </Button>
+                      <Layers className="h-4 w-4" />
+                      Decks
+                    </Link>
                   </div>
                   <div className="flex flex-col">
                     <Link
