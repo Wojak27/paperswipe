@@ -6,9 +6,9 @@ import { Button } from "./ui/button";
 import BookmarkDialog from "./BookmarkDialog";
 import { useToast } from "./ui/toast";
 import { useQuotaStore } from "@/lib/store";
-import PaperPdfViewer, { NoPdfInfo } from "./PaperPdfViewer";
+import { NoPdfInfo } from "./PaperPdfViewer";
+import PdfViewerPool, { ActivePaperStatus } from "./PdfViewerPool";
 import { useLayoutPreference } from "@/hooks/useLayoutPreference";
-import { PDFCacheProvider } from "@/lib/pdfCache";
 import PaperList from "./PaperList";
 import SwappableResizableLayout from "./SwappableResizableLayout";
 import { UserSavedDBPaper } from "./HotPapersList";
@@ -321,19 +321,29 @@ export default function SavedPapersView({
   const { setQuota } = useQuotaStore();
   const { layout, swapLayout } = useLayoutPreference();
 
-  // Handle paper selection with loading state
+  // Handle paper selection — skeleton is controlled by pool status callback
   const handleSelectPaper = useCallback(
     (paper: UserSavedDBPaper) => {
       if (paper.id !== selectedPaper?.id) {
-        setIsPdfLoading(true);
-        setIsSkeletonHiding(false);
-        setShowSkeleton(true);
-        setNoPdfInfo(null); // Reset no PDF state for new paper
+        setNoPdfInfo(null);
       }
       setSelectedPaper(paper);
     },
     [selectedPaper?.id],
   );
+
+  // Pool tells us whether the newly selected paper is already loaded
+  const handleActivePaperStatus = useCallback((status: ActivePaperStatus) => {
+    if (status === "already-loaded") {
+      setIsPdfLoading(false);
+      setShowSkeleton(false);
+      setIsSkeletonHiding(false);
+    } else if (status === "loading") {
+      setIsPdfLoading(true);
+      setShowSkeleton(true);
+      setIsSkeletonHiding(false);
+    }
+  }, []);
 
   // Handle PDF load complete - trigger fadeout animation
   const handlePdfLoaded = useCallback(() => {
@@ -629,15 +639,13 @@ export default function SavedPapersView({
                   noPdfInfo={noPdfInfo}
                 />
               )}
-              <PDFCacheProvider>
-                <PaperPdfViewer
-                  key={selectedPaper.id}
-                  paper={selectedPaper}
-                  showPdf={showPdf}
-                  onPdfLoaded={handlePdfLoaded}
-                  onNoPdf={handleNoPdf}
-                />
-              </PDFCacheProvider>
+              <PdfViewerPool
+                activePaper={selectedPaper}
+                showPdf={showPdf}
+                onPdfLoaded={handlePdfLoaded}
+                onNoPdf={handleNoPdf}
+                onActivePaperStatus={handleActivePaperStatus}
+              />
             </div>
           ) : (
             <div className="flex items-center justify-center h-full text-muted-foreground">

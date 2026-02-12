@@ -45,13 +45,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
-import PaperPdfViewer, { NoPdfInfo } from "./PaperPdfViewer";
+import { NoPdfInfo } from "./PaperPdfViewer";
+import PdfViewerPool, { ActivePaperStatus } from "./PdfViewerPool";
 import PaperMetadataView from "./PaperMetadataView";
 import PaperReferencesSection from "./PaperReferencesSection";
 import { useLayoutPreference } from "@/hooks/useLayoutPreference";
 import { usePdfVisibility } from "@/hooks/usePdfVisibility";
 import { useProjectSelection } from "@/hooks/useProjectSelection";
-import { PDFCacheProvider } from "@/lib/pdfCache";
 import PaperList from "./PaperList";
 import BookmarkDialog from "./BookmarkDialog";
 import { useToast } from "./ui/toast";
@@ -686,16 +686,12 @@ export default function ProjectDetailContent({
   const [selectedPaper, setSelectedPaperState] =
     useState<UserSavedDBPaper | null>(papersWithSavedAt[0] || null);
 
-  // Memoized wrapper to save selection when paper changes - also triggers loading state
+  // Memoized wrapper to save selection when paper changes — skeleton controlled by pool status
   const setSelectedPaper = useCallback(
     (paper: UserSavedDBPaper | null) => {
       setSelectedPaperState((prev) => {
-        // Only trigger loading if changing to a different paper
         if (paper && paper.id !== prev?.id) {
-          setIsPdfLoading(true);
-          setIsSkeletonHiding(false);
-          setShowSkeleton(true);
-          setNoPdfInfo(null); // Reset no PDF state for new paper
+          setNoPdfInfo(null);
         }
         return paper;
       });
@@ -703,6 +699,19 @@ export default function ProjectDetailContent({
     },
     [saveSelection],
   );
+
+  // Pool tells us whether the newly selected paper is already loaded
+  const handleActivePaperStatus = useCallback((status: ActivePaperStatus) => {
+    if (status === "already-loaded") {
+      setIsPdfLoading(false);
+      setShowSkeleton(false);
+      setIsSkeletonHiding(false);
+    } else if (status === "loading") {
+      setIsPdfLoading(true);
+      setShowSkeleton(true);
+      setIsSkeletonHiding(false);
+    }
+  }, []);
 
   // Debounced page change handler for reading progress
   const handlePageChange = useCallback(
@@ -1271,19 +1280,19 @@ export default function ProjectDetailContent({
             onUploadPdf={handleUploadPdf}
           />
         )}
-        <PDFCacheProvider>
-          <PaperPdfViewer
-            key={selectedPaper.id}
-            paper={selectedPaper}
-            projectId={projectId}
-            enableAnnotations
-            showPdf={showPdf}
-            onPdfLoaded={handlePdfLoaded}
-            onNoPdf={handleNoPdf}
-            onPageChange={handlePageChange}
-            initialPage={readingProgressMap[selectedPaper.id]?.currentPage}
-          />
-        </PDFCacheProvider>
+        <PdfViewerPool
+          activePaper={selectedPaper}
+          projectId={projectId}
+          enableAnnotations
+          showPdf={showPdf}
+          onPdfLoaded={handlePdfLoaded}
+          onNoPdf={handleNoPdf}
+          onPageChange={handlePageChange}
+          onActivePaperStatus={handleActivePaperStatus}
+          initialPageMap={Object.fromEntries(
+            Object.entries(readingProgressMap).map(([id, p]) => [id, p?.currentPage])
+          )}
+        />
       </div>
     );
   }, [
@@ -1301,6 +1310,8 @@ export default function ProjectDetailContent({
     handleNoPdf,
     handleUploadPdf,
     handlePageChange,
+    handleActivePaperStatus,
+    readingProgressMap,
   ]);
 
   const initialNoteId = selectedNoteId;
@@ -2296,19 +2307,19 @@ export default function ProjectDetailContent({
                           noPdfInfo={noPdfInfo}
                         />
                       )}
-                      <PDFCacheProvider>
-                        <PaperPdfViewer
-                          key={selectedPaper!.id}
-                          paper={selectedPaper!}
-                          projectId={projectId}
-                          enableAnnotations
-                          showPdf={showPdf}
-                          onPdfLoaded={handlePdfLoaded}
-                          onNoPdf={handleNoPdf}
-                          onPageChange={handlePageChange}
-                          initialPage={readingProgressMap[selectedPaper!.id]?.currentPage}
-                        />
-                      </PDFCacheProvider>
+                      <PdfViewerPool
+                        activePaper={selectedPaper}
+                        projectId={projectId}
+                        enableAnnotations
+                        showPdf={showPdf}
+                        onPdfLoaded={handlePdfLoaded}
+                        onNoPdf={handleNoPdf}
+                        onPageChange={handlePageChange}
+                        onActivePaperStatus={handleActivePaperStatus}
+                        initialPageMap={Object.fromEntries(
+                          Object.entries(readingProgressMap).map(([id, p]) => [id, p?.currentPage])
+                        )}
+                      />
                     </div>
                   )}
                 </div>

@@ -160,7 +160,7 @@ const VIEW_STATE_TTL = 60 * 60 * 1000; // 1 hour
 
 interface PdfViewState {
   page: number;
-  zoom: number | "page-fit";
+  zoom: number | "page-fit" | "page-width";
 }
 
 export function AnnotatedPdfViewer({
@@ -209,7 +209,7 @@ export function AnnotatedPdfViewer({
   const [currentPage, setCurrentPage] = useState(savedViewState?.page || initialPage || 1);
   const hasScrolledToInitialPage = useRef(false);
   const [totalPages, setTotalPages] = useState(0);
-  const [pdfScaleValue, setPdfScaleValue] = useState<number | "page-fit">(savedViewState?.zoom ?? "page-fit");
+  const [pdfScaleValue, setPdfScaleValue] = useState<number | "page-fit" | "page-width">(savedViewState?.zoom ?? "page-width");
   const [sidebarTab, setSidebarTab] = useState<"pages" | "outline" | "annotations" | "chat">("outline");
   const [thumbnails, setThumbnails] = useState<string[]>([]);
   const [outline, setOutline] = useState<Array<{ title: string; pageNumber: number; level: number }>>([]);
@@ -688,21 +688,24 @@ export function AnnotatedPdfViewer({
   // Zoom handlers
   const handleZoomIn = useCallback(() => {
     setPdfScaleValue((prev) => {
-      const currentScale = prev === "page-fit" ? 1 : prev;
+      const currentScale = typeof prev === "string" ? 1 : prev;
       return Math.min(currentScale + 0.25, 3);
     });
   }, []);
 
   const handleZoomOut = useCallback(() => {
     setPdfScaleValue((prev) => {
-      const currentScale = prev === "page-fit" ? 1 : prev;
+      const currentScale = typeof prev === "string" ? 1 : prev;
       const newScale = currentScale - 0.25;
       return newScale <= 0.25 ? 0.25 : newScale;
     });
   }, []);
 
+  // Toggle between Cover (page-width) and Fit (page-fit)
   const handleZoomReset = useCallback(() => {
-    setPdfScaleValue("page-fit");
+    setPdfScaleValue((prev) =>
+      prev === "page-width" ? "page-fit" : "page-width"
+    );
   }, []);
 
   // Fullscreen toggle
@@ -738,8 +741,8 @@ export function AnnotatedPdfViewer({
   useEffect(() => {
     const handleFullscreenChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
-      // Reset to page-fit so the PDF fills the new viewport.
-      setPdfScaleValue("page-fit");
+      // Reset to page-width (Cover) so the PDF fills the new viewport.
+      setPdfScaleValue("page-width");
 
       // The library's highlight layer only re-renders when the
       // `highlights` prop reference changes or `textlayerrendered`
@@ -782,7 +785,7 @@ export function AnnotatedPdfViewer({
       const ratio = dist / lastPinchDist;
       lastPinchDist = dist;
       setPdfScaleValue((prev) => {
-        const current = prev === "page-fit" ? 1 : prev;
+        const current = typeof prev === "string" ? 1 : prev;
         return clampScale(current * ratio);
       });
     };
@@ -792,7 +795,7 @@ export function AnnotatedPdfViewer({
       e.preventDefault(); // prevent native browser zoom
       const delta = -e.deltaY * 0.01;
       setPdfScaleValue((prev) => {
-        const current = prev === "page-fit" ? 1 : prev;
+        const current = typeof prev === "string" ? 1 : prev;
         return clampScale(current + delta);
       });
     };
@@ -1743,9 +1746,9 @@ export function AnnotatedPdfViewer({
               onClick={handleZoomReset}
               disabled={mode === "ink"}
               className="h-8 px-2 text-xs min-w-[50px]"
-              title={mode === "ink" ? "Zoom disabled while drawing" : "Fit to page"}
+              title={mode === "ink" ? "Zoom disabled while drawing" : "Toggle Cover / Fit"}
             >
-              {pdfScaleValue === "page-fit" ? "Fit" : `${Math.round(pdfScaleValue * 100)}%`}
+              {pdfScaleValue === "page-width" ? "Cover" : pdfScaleValue === "page-fit" ? "Fit" : `${Math.round(pdfScaleValue * 100)}%`}
             </Button>
             <Button
               variant="ghost"

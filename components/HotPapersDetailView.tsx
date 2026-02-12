@@ -5,9 +5,8 @@ import { Button } from './ui/button';
 import BookmarkDialog from './BookmarkDialog';
 import { useToast } from './ui/toast';
 import { useQuotaStore } from '@/lib/store';
-import PaperPdfViewer from './PaperPdfViewer';
+import PdfViewerPool from './PdfViewerPool';
 import { useLayoutPreference } from '@/hooks/useLayoutPreference';
-import { PDFCacheProvider } from '@/lib/pdfCache';
 import PaperList from './PaperList';
 import SwappableResizableLayout from './SwappableResizableLayout';
 import { UserSavedDBPaper } from './HotPapersList';
@@ -268,9 +267,7 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
         }
         rightContent={
           selectedPaper ? (
-            <PDFCacheProvider key={selectedPaper.id}>
-              <PaperPdfViewer key={selectedPaper.id} paper={selectedPaper}  />
-            </PDFCacheProvider>
+            <PdfViewerPool activePaper={selectedPaper} />
           ) : (
             <div className="flex items-center justify-center h-full text-muted-foreground">
               Select a paper to view PDF

@@ -67,7 +67,7 @@ export default function PaperNotes({
       setError(null);
 
       // Check persistent cache first
-      const cached = getWorkCache<{ note: unknown; content: string; updated_at: string } | null>(paperId, notesCacheKey);
+      const cached = getWorkCache<{ note: PaperNote | null; content: string; updated_at: string } | null>(paperId, notesCacheKey);
       if (cached !== null) {
         if (cached.note) {
           setNote(cached.note);
