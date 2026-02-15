@@ -17,6 +17,50 @@ function generateSlug(name: string): string {
   return `${baseSlug || 'reading-list'}-${randomSuffix}`;
 }
 
+// DELETE /api/projects/[id] - Delete a project (non-default only)
+export async function DELETE(
+  _request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  const supabase = await createClient();
+
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  try {
+    // Verify project belongs to user and is not the default project
+    const { data: project, error: projectError } = await supabase
+      .from('projects')
+      .select('id, is_default')
+      .eq('id', params.id)
+      .eq('user_id', user.id)
+      .single();
+
+    if (projectError || !project) {
+      return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+    }
+
+    if (project.is_default) {
+      return NextResponse.json({ error: 'Cannot delete the default project' }, { status: 400 });
+    }
+
+    const { error } = await supabase
+      .from('projects')
+      .delete()
+      .eq('id', params.id);
+
+    if (error) throw error;
+
+    return NextResponse.json({ success: true });
+  } catch (error: unknown) {
+    console.error('Error deleting project:', error);
+    const errorMessage = error instanceof Error ? error.message : 'Failed to delete project';
+    return NextResponse.json({ error: errorMessage }, { status: 500 });
+  }
+}
+
 // PATCH /api/projects/[id] - Update project settings (is_public, slug, name)
 export async function PATCH(
   request: NextRequest,

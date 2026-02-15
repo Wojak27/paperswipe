@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Folder, Plus } from 'lucide-react';
+import { Folder, MoreVertical, Plus, Trash2 } from 'lucide-react';
 import { Button } from './ui/button';
 import {
   Dialog,
@@ -12,6 +12,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from './ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
+import ConfirmDeleteDialog from './ConfirmDeleteDialog';
 import { useToast } from './ui/toast';
 
 interface Project {
@@ -34,6 +41,8 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
   const [projectName, setProjectName] = useState('');
   const [creating, setCreating] = useState(false);
   const [loadingProjectId, setLoadingProjectId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const { showToast } = useToast();
 
   // Redirect to last visited project if one exists
@@ -76,6 +85,35 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
       showToast({ message: 'Failed to create project', type: 'error' });
     } finally {
       setCreating(false);
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/projects/${deleteTarget.id}`, {
+        method: 'DELETE',
+      });
+      if (response.ok) {
+        setProjects(prev => prev.filter(p => p.id !== deleteTarget.id));
+        showToast({ message: 'Project deleted', type: 'success' });
+        try {
+          const lastProjectId = localStorage.getItem('paperswipe-last-visited-project');
+          if (lastProjectId === deleteTarget.id) {
+            localStorage.removeItem('paperswipe-last-visited-project');
+          }
+        } catch {}
+      } else {
+        const data = await response.json();
+        showToast({ message: data.error || 'Failed to delete project', type: 'error' });
+      }
+    } catch (error) {
+      console.error('Error deleting project:', error);
+      showToast({ message: 'Failed to delete project', type: 'error' });
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
     }
   };
 
@@ -152,6 +190,33 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
                     {project.paperCount} {project.paperCount === 1 ? 'paper' : 'papers'}
                   </p>
                 </div>
+                {!project.is_default && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        className="p-1 rounded-md hover:bg-muted flex-shrink-0"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                      >
+                        <MoreVertical className="w-5 h-5 text-muted-foreground" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}>
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        onClick={() => setDeleteTarget({ id: project.id, name: project.name })}
+                      >
+                        <Trash2 className="w-4 h-4 mr-2" />
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
               </div>
             </Link>
           ))
@@ -201,6 +266,14 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDeleteDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        onConfirm={handleDeleteProject}
+        title={`Delete "${deleteTarget?.name}"?`}
+        description="This will permanently delete this project and all its saved papers, annotations, and files. This action cannot be undone."
+      />
     </>
   );
 }
