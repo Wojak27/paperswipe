@@ -67,15 +67,32 @@
         <p id="paper-meta" class="meta">—</p>
       </div>
 
+      <div id="citation-export" class="citation-export hidden">
+        <div class="citation-buttons">
+          <button id="copy-bibtex-btn" class="btn btn-sm btn-secondary" title="Copy BibTeX to clipboard">
+            <span class="label">BibTeX</span>
+          </button>
+          <button id="copy-ris-btn" class="btn btn-sm btn-secondary" title="Copy RIS to clipboard">
+            <span class="label">RIS</span>
+          </button>
+        </div>
+      </div>
+
       <div id="current-status" class="status-bar hidden">
         <span id="status-text"></span>
       </div>
 
       <div class="actions">
-        <button id="hot-btn" class="btn btn-hot">
-          <span class="icon">🔥</span>
-          <span class="label">Add to Hot</span>
-        </button>
+        <div class="action-buttons">
+          <button id="hot-btn" class="btn btn-hot">
+            <span class="icon">📝</span>
+            <span class="label">Review</span>
+          </button>
+          <button id="bookmark-btn" class="btn btn-bookmark">
+            <span class="icon">🔖</span>
+            <span class="label">Bookmark</span>
+          </button>
+        </div>
 
         <div class="project-section">
           <div class="project-header">

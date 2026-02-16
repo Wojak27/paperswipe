@@ -171,10 +171,16 @@ body {
   background: var(--primary-hover);
 }
 
+/* Action Buttons Row */
+.action-buttons {
+  display: flex;
+  gap: 8px;
+}
+
 .btn-hot {
   background: var(--hot);
   color: white;
-  width: 100%;
+  flex: 1;
 }
 
 .btn-hot:hover:not(:disabled) {
@@ -626,4 +632,47 @@ body {
 .autosave-project-select:focus {
   outline: 2px solid var(--primary);
   outline-offset: -2px;
+}
+
+/* Bookmark Button */
+.btn-bookmark {
+  background: var(--muted);
+  color: var(--foreground);
+  flex: 1;
+}
+
+.btn-bookmark:hover:not(:disabled) {
+  background: var(--border);
+}
+
+.btn-bookmark.saved {
+  background: var(--primary);
+  color: white;
+}
+
+.btn-bookmark.saved:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+/* Citation Export */
+.citation-export {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.citation-export.hidden {
+  display: none;
+}
+
+.citation-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.citation-buttons .btn {
+  flex: 1;
+}
+
+.citation-buttons .btn.success .label {
+  color: var(--success);
 }

@@ -2,6 +2,7 @@
 
 import { lookupPaper, lookupByDoi, getShortId, formatAuthors, formatPublicationInfo, searchOpenAlex } from '../lib/openalex.js';
 import { CONFIG } from '../lib/config.js';
+import { generateBibTeX, generateRIS } from '../lib/citation-export.js';
 
 // State
 let state = {
@@ -31,6 +32,10 @@ const elements = {
   currentStatus: document.getElementById('current-status'),
   statusText: document.getElementById('status-text'),
   hotBtn: document.getElementById('hot-btn'),
+  bookmarkBtn: document.getElementById('bookmark-btn'),
+  citationExport: document.getElementById('citation-export'),
+  copyBibtexBtn: document.getElementById('copy-bibtex-btn'),
+  copyRisBtn: document.getElementById('copy-ris-btn'),
   newProjectBtn: document.getElementById('new-project-btn'),
   newProjectForm: document.getElementById('new-project-form'),
   newProjectName: document.getElementById('new-project-name'),
@@ -305,6 +310,11 @@ function displayPaperFromOpenAlex() {
 
   const pubInfo = formatPublicationInfo(work);
   elements.paperMeta.textContent = pubInfo || `${state.paperInfo?.source || 'Unknown'} • ${meta.publicationDate || 'Unknown date'}`;
+
+  // Show citation export buttons
+  if (elements.citationExport) {
+    elements.citationExport.classList.remove('hidden');
+  }
 }
 
 /**
@@ -492,16 +502,32 @@ function getPaperId() {
 function updateStatusDisplay() {
   if (state.currentAction) {
     elements.currentStatus.classList.remove('hidden');
-    const actionLabel = state.currentAction === 'hot' ? 'In Today\'s Hot' : 'Bookmarked';
+    const actionLabel = state.currentAction === 'hot' ? 'In Review' : 'Bookmarked';
     elements.statusText.textContent = `✓ ${actionLabel}`;
 
-    // Update hot button to show "Remove" state
-    elements.hotBtn.classList.add('saved');
-    elements.hotBtn.querySelector('.label').textContent = 'Remove from Hot';
+    // Update hot button
+    if (state.currentAction === 'hot') {
+      elements.hotBtn.classList.add('saved');
+      elements.hotBtn.querySelector('.label').textContent = 'Remove';
+    } else {
+      elements.hotBtn.classList.remove('saved');
+      elements.hotBtn.querySelector('.label').textContent = 'Review';
+    }
+
+    // Update bookmark button
+    if (state.currentAction === 'bookmark') {
+      elements.bookmarkBtn.classList.add('saved');
+      elements.bookmarkBtn.querySelector('.label').textContent = 'Unbookmark';
+    } else {
+      elements.bookmarkBtn.classList.remove('saved');
+      elements.bookmarkBtn.querySelector('.label').textContent = 'Bookmark';
+    }
   } else {
     elements.currentStatus.classList.add('hidden');
     elements.hotBtn.classList.remove('saved');
-    elements.hotBtn.querySelector('.label').textContent = 'Add to Hot';
+    elements.hotBtn.querySelector('.label').textContent = 'Review';
+    elements.bookmarkBtn.classList.remove('saved');
+    elements.bookmarkBtn.querySelector('.label').textContent = 'Bookmark';
   }
 }
 
@@ -545,6 +571,59 @@ async function handleHotClick() {
     elements.hotBtn.classList.remove('loading');
     elements.hotBtn.disabled = false;
   }
+}
+
+/**
+ * Handle bookmark button click
+ */
+async function handleBookmarkClick() {
+  const paperId = getPaperId();
+  if (!paperId) return;
+
+  elements.bookmarkBtn.classList.add('loading');
+  elements.bookmarkBtn.disabled = true;
+
+  try {
+    if (state.currentAction === 'bookmark') {
+      await chrome.runtime.sendMessage({
+        action: 'removeInteraction',
+        paperId,
+      });
+      state.currentAction = null;
+    } else {
+      await chrome.runtime.sendMessage({
+        action: 'saveInteraction',
+        paperId,
+        interactionAction: 'bookmark',
+        paper: state.openalexData,
+      });
+      state.currentAction = 'bookmark';
+
+      await tryAutoUploadPdf();
+    }
+    updateStatusDisplay();
+    await loadQuota();
+  } catch (error) {
+    console.error('Failed to bookmark:', error);
+    alert(error.message);
+  } finally {
+    elements.bookmarkBtn.classList.remove('loading');
+    elements.bookmarkBtn.disabled = false;
+  }
+}
+
+/**
+ * Show brief copy feedback on a button
+ */
+function showCopyFeedback(button, message) {
+  const label = button.querySelector('.label');
+  const originalText = label.textContent;
+  label.textContent = message;
+  button.classList.add('success');
+  setTimeout(() => {
+    label.textContent = originalText;
+    button.classList.remove('success');
+  }, 1500);
 }
 
 /**
@@ -841,6 +920,26 @@ function updateUploadProgress(percent, status) {
 elements.loginBtn.addEventListener('click', handleLogin);
 elements.retryBtn.addEventListener('click', handleRetry);
 elements.hotBtn.addEventListener('click', handleHotClick);
+elements.bookmarkBtn.addEventListener('click', handleBookmarkClick);
+
+// Citation export handlers
+if (elements.copyBibtexBtn) {
+  elements.copyBibtexBtn.addEventListener('click', async () => {
+    if (!state.openalexData) return;
+    const bibtex = generateBibTeX(state.openalexData);
+    await navigator.clipboard.writeText(bibtex);
+    showCopyFeedback(elements.copyBibtexBtn, 'Copied!');
+  });
+}
+if (elements.copyRisBtn) {
+  elements.copyRisBtn.addEventListener('click', async () => {
+    if (!state.openalexData) return;
+    const ris = generateRIS(state.openalexData);
+    await navigator.clipboard.writeText(ris);
+    showCopyFeedback(elements.copyRisBtn, 'Copied!');
+  });
+}
+
 // Project creation
 elements.newProjectBtn.addEventListener('click', () => {
   elements.newProjectForm.classList.toggle('hidden');

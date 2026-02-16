@@ -125,6 +125,18 @@ function extractFromMetadata(metadata, url) {
     }
   }
 
+  // Fallback: use PDF's Title metadata field if it looks like a real paper title
+  const pdfTitle = info.Title;
+  if (pdfTitle && pdfTitle.length > 10 && pdfTitle.length < 300) {
+    if (!pdfTitle.match(/\.pdf$/i) &&
+        !pdfTitle.match(/^untitled$/i) &&
+        !pdfTitle.match(/^Microsoft Word/i) &&
+        !pdfTitle.match(/^\d+$/) &&
+        !pdfTitle.match(/^slide/i)) {
+      return { type: 'title_search', id: pdfTitle, source: 'pdf_metadata', url, metadata: { title: pdfTitle } };
+    }
+  }
+
   return null;
 }
 

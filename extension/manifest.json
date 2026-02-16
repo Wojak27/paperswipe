@@ -14,7 +14,6 @@
     "https://api.openalex.org/*",
     "https://paperswipe.co/*",
     "https://*.paperswipe.co/*",
-    "http://localhost:3000/*",
     "<all_urls>"
   ],
   "action": {
@@ -38,8 +37,7 @@
     {
       "matches": [
         "https://paperswipe.co/extension-auth*",
-        "https://*.paperswipe.co/extension-auth*",
-        "http://localhost:3000/extension-auth*"
+        "https://*.paperswipe.co/extension-auth*"
       ],
       "js": ["content-scripts/auth-listener.js"],
       "run_at": "document_end"

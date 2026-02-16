@@ -92,7 +92,6 @@ async function apiRequest(endpoint, options = {}) {
 async function refreshAccessToken() {
   const { refreshToken } = await getAuthTokens();
   if (!refreshToken) {
-    await clearAuth();
     return false;
   }
 
@@ -107,7 +106,7 @@ async function refreshAccessToken() {
     });
 
     if (!response.ok) {
-      await clearAuth();
+      console.warn('Token refresh returned:', response.status);
       return false;
     }
 
@@ -116,19 +115,25 @@ async function refreshAccessToken() {
     return true;
   } catch (error) {
     console.error('Token refresh failed:', error);
-    await clearAuth();
     return false;
   }
 }
 
 /**
  * Check if user is authenticated
+ * Optimistic: if tokens exist in storage, return authenticated immediately.
+ * Tries to refresh expired tokens in the background but never clears auth
+ * — only explicit logout clears tokens.
  */
 async function checkAuth() {
-  const { accessToken } = await getAuthTokens();
+  const { accessToken, refreshToken } = await getAuthTokens();
   if (!accessToken) {
     return { authenticated: false, user: null };
   }
+
+  // Get cached user (always available after first successful auth)
+  const cached = await chrome.storage.local.get(STORAGE_KEYS.USER);
+  const cachedUser = cached[STORAGE_KEYS.USER] || null;
 
   try {
     // Verify token with Supabase
@@ -139,13 +144,15 @@ async function checkAuth() {
       },
     });
 
-    if (!response.ok) {
-      // Try to refresh
-      const refreshed = await refreshAccessToken();
-      if (!refreshed) {
-        return { authenticated: false, user: null };
-      }
-      // Check again with new token
+    if (response.ok) {
+      const user = await response.json();
+      await chrome.storage.local.set({ [STORAGE_KEYS.USER]: user });
+      return { authenticated: true, user };
+    }
+
+    // Token expired — try to refresh
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
       const { accessToken: newToken } = await getAuthTokens();
       const retryResponse = await fetch(`${CONFIG.SUPABASE_URL}/auth/v1/user`, {
         headers: {
@@ -153,24 +160,27 @@ async function checkAuth() {
           apikey: CONFIG.SUPABASE_ANON_KEY,
         },
       });
-      if (!retryResponse.ok) {
-        return { authenticated: false, user: null };
+      if (retryResponse.ok) {
+        const user = await retryResponse.json();
+        await chrome.storage.local.set({ [STORAGE_KEYS.USER]: user });
+        return { authenticated: true, user };
       }
-      const user = await retryResponse.json();
-      await chrome.storage.local.set({ [STORAGE_KEYS.USER]: user });
-      return { authenticated: true, user };
     }
 
-    const user = await response.json();
-    await chrome.storage.local.set({ [STORAGE_KEYS.USER]: user });
-    return { authenticated: true, user };
+    // Refresh failed but we still have tokens — return cached user
+    // and let apiRequest() handle 401s on actual API calls
+    if (cachedUser) {
+      return { authenticated: true, user: cachedUser };
+    }
+
+    return { authenticated: false, user: null };
   } catch (error) {
     console.error('Auth check failed:', error);
-    // Network error (e.g. Failed to fetch) — tokens may still be valid.
-    // Return cached user and let apiRequest() handle 401s if token is actually expired.
-    const cached = await chrome.storage.local.get(STORAGE_KEYS.USER);
-    const cachedUser = cached[STORAGE_KEYS.USER] || { id: 'unknown' };
-    return { authenticated: true, user: cachedUser };
+    // Network error — tokens may still be valid
+    if (cachedUser) {
+      return { authenticated: true, user: cachedUser };
+    }
+    return { authenticated: true, user: { id: 'unknown' } };
   }
 }
 

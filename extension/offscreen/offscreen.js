@@ -81,6 +81,12 @@ async function extractPdfMetadata(url) {
       }
     }
 
+    // Last resort: extract title from PDF text using font-size heuristics
+    const titleResult = await extractTitleFromPdf(pdf, url);
+    if (titleResult) {
+      return titleResult;
+    }
+
     return null;
   } catch (error) {
     console.error('PDF parsing error:', error);
@@ -136,6 +142,18 @@ function extractFromMetadata(metadata, url) {
       }
     } catch (e) {
       // XMP parsing failed, continue
+    }
+  }
+
+  // Fallback: use PDF's Title metadata field if it looks like a real paper title
+  const pdfTitle = info.Title;
+  if (pdfTitle && pdfTitle.length > 10 && pdfTitle.length < 300) {
+    if (!pdfTitle.match(/\.pdf$/i) &&
+        !pdfTitle.match(/^untitled$/i) &&
+        !pdfTitle.match(/^Microsoft Word/i) &&
+        !pdfTitle.match(/^\d+$/) &&
+        !pdfTitle.match(/^slide/i)) {
+      return { type: 'title_search', id: pdfTitle, source: 'pdf_metadata', url, metadata: { title: pdfTitle } };
     }
   }
 
@@ -222,6 +240,182 @@ function cleanDoi(doi) {
     .replace(/[.,;:\s]+$/, '')
     .replace(/[)\]}>]+$/, '')
     .replace(/^["'<\[({]+/, '');
+}
+
+/**
+ * Extract title (and optionally authors) from a PDF's first page using font-size heuristics.
+ * This is the last-resort fallback when no DOI or arXiv ID is found.
+ */
+async function extractTitleFromPdf(pdf, url) {
+  try {
+    const page = await pdf.getPage(1);
+    const textContent = await page.getTextContent();
+
+    const items = textContent.items.filter(item => item.str && item.str.trim().length > 0);
+    if (items.length === 0) return null;
+
+    // Group items into lines by Y coordinate
+    const lines = [];
+    let currentLine = { items: [], y: null, maxFontSize: 0, text: '' };
+
+    for (const item of items) {
+      const y = Math.round(item.transform[5]);
+      const fontSize = Math.abs(item.transform[3]);
+
+      if (currentLine.y === null || Math.abs(y - currentLine.y) < 3) {
+        currentLine.items.push(item);
+        if (currentLine.y === null) currentLine.y = y;
+        currentLine.maxFontSize = Math.max(currentLine.maxFontSize, fontSize);
+      } else {
+        currentLine.text = currentLine.items.map(i => i.str).join(' ').trim();
+        if (currentLine.text) lines.push({ ...currentLine });
+        currentLine = { items: [item], y, maxFontSize: fontSize, text: '' };
+      }
+    }
+    // Last line
+    currentLine.text = currentLine.items.map(i => i.str).join(' ').trim();
+    if (currentLine.text) lines.push({ ...currentLine });
+
+    // Filter significant lines (>5 chars)
+    const significantLines = lines.filter(l => l.text.length > 5);
+    if (significantLines.length === 0) return null;
+
+    // Find body font size (most common) and max font size
+    const bodyFontSize = findBodyFontSize(lines);
+    const maxFontSize = Math.max(...significantLines.map(l => l.maxFontSize));
+
+    // Title must be noticeably larger than body text
+    if (maxFontSize <= bodyFontSize * 1.2) return null;
+
+    // Collect title lines: contiguous lines at the largest font size
+    const titleLines = [];
+    let foundTitle = false;
+    for (const line of significantLines) {
+      if (line.maxFontSize >= maxFontSize * 0.9) {
+        if (isHeaderLine(line.text)) continue;
+        titleLines.push(line.text);
+        foundTitle = true;
+      } else if (foundTitle) {
+        break;
+      }
+    }
+
+    const title = titleLines.join(' ').trim();
+    if (!title || title.length < 10 || title.length > 300) return null;
+
+    // Extract authors from lines immediately after the title
+    const authors = extractAuthorsFromLines(lines, titleLines, bodyFontSize, maxFontSize);
+
+    return {
+      type: 'title_search',
+      id: title,
+      source: 'pdf_text',
+      url,
+      metadata: { title, authors },
+    };
+  } catch (error) {
+    console.warn('Title extraction from PDF failed:', error);
+    return null;
+  }
+}
+
+/**
+ * Find the most common font size (body text) across all lines
+ */
+function findBodyFontSize(lines) {
+  const fontSizeCounts = {};
+  for (const line of lines) {
+    // Round to nearest 0.5 to group similar sizes
+    const rounded = Math.round(line.maxFontSize * 2) / 2;
+    fontSizeCounts[rounded] = (fontSizeCounts[rounded] || 0) + 1;
+  }
+  let maxCount = 0;
+  let bodySize = 10;
+  for (const [size, count] of Object.entries(fontSizeCounts)) {
+    if (count > maxCount) {
+      maxCount = count;
+      bodySize = parseFloat(size);
+    }
+  }
+  return bodySize;
+}
+
+/**
+ * Check if a line looks like a header/footer rather than a paper title
+ */
+function isHeaderLine(text) {
+  const headerPatterns = [
+    /^proceedings\s+of/i,
+    /^conference\s+on/i,
+    /^workshop\s+on/i,
+    /^journal\s+of/i,
+    /^transactions\s+on/i,
+    /^accepted\s+(at|to|by|for)/i,
+    /^published\s+(in|at|by)/i,
+    /^preprint/i,
+    /^under\s+review/i,
+    /^draft/i,
+    /^\d{1,2}\s+(january|february|march|april|may|june|july|august|september|october|november|december)/i,
+    /^(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d/i,
+    /^\d+\s*$/,  // page numbers
+    /^vol\.\s*\d/i,
+    /^ieee\b/i,
+    /^acm\b/i,
+    /^springer\b/i,
+    /^elsevier\b/i,
+  ];
+  return headerPatterns.some(p => p.test(text.trim()));
+}
+
+/**
+ * Extract author names from lines between the title and abstract/body text
+ */
+function extractAuthorsFromLines(allLines, titleLines, bodyFontSize, maxFontSize) {
+  if (titleLines.length === 0) return null;
+
+  // Find the index of the last title line
+  const lastTitleText = titleLines[titleLines.length - 1];
+  let lastTitleIdx = -1;
+  for (let i = 0; i < allLines.length; i++) {
+    if (allLines[i].text === lastTitleText) {
+      lastTitleIdx = i;
+    }
+  }
+  if (lastTitleIdx < 0) return null;
+
+  // Look at lines after the title, before the abstract/body
+  const candidateLines = [];
+  for (let i = lastTitleIdx + 1; i < allLines.length && i < lastTitleIdx + 8; i++) {
+    const line = allLines[i];
+    // Stop at abstract or body text
+    if (line.text.match(/^abstract/i)) break;
+    // Stop at lines that are clearly body text (small font, long text)
+    if (line.maxFontSize <= bodyFontSize && line.text.length > 100) break;
+    // Author lines are typically between title and body font size
+    if (line.maxFontSize < maxFontSize * 0.9 && line.text.length > 3) {
+      candidateLines.push(line.text);
+    }
+  }
+
+  if (candidateLines.length === 0) return null;
+
+  // Try to parse author names from candidate lines
+  const authorText = candidateLines.join(', ');
+  // Split by common delimiters
+  const authors = authorText
+    .split(/[,;]\s*|\s+and\s+/i)
+    .map(a => a.replace(/\d+/g, '').replace(/[*†‡§∥⊥#]/g, '').trim())
+    .filter(a => {
+      // Filter out non-name strings
+      if (a.length < 2 || a.length > 50) return false;
+      if (a.match(/university|institute|department|school|lab|center|college/i)) return false;
+      if (a.match(/@/)) return false;  // email addresses
+      if (a.match(/^\d/)) return false;
+      // Must contain at least one letter
+      return /[a-zA-Z]/.test(a);
+    });
+
+  return authors.length > 0 ? authors : null;
 }
 
 /**
