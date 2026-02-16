@@ -72,6 +72,12 @@ function styleInline(escaped: string): string {
     '<span class="sme-strike"><span class="sme-dim">~~</span>$1<span class="sme-dim">~~</span></span>',
   );
 
+  // Paper references: [[Title|ID]]
+  result = result.replace(
+    /\[\[([^\]|]+)\|([^\]]+)\]\]/g,
+    '<span class="sme-paper-ref"><span class="sme-dim">[[</span>$1<span class="sme-dim">|$2]]</span></span>',
+  );
+
   // Links: [text](url)
   result = result.replace(
     /\[([^\]]+)\]\(([^)]+)\)/g,
@@ -258,6 +264,10 @@ const editorStyles = `
 /* Links */
 .sme-link { color: hsl(var(--primary)); }
 .sme-url { opacity: 0.5; text-decoration: underline; }
+
+/* Paper references */
+.sme-paper-ref { color: #8b5cf6; font-weight: 500; }
+.dark .sme-paper-ref { color: #a78bfa; }
 
 /* Strikethrough */
 .sme-strike { text-decoration: line-through; opacity: 0.6; }

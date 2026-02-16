@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Button } from "./ui/button";
 import { useToast } from "./ui/toast";
 import {
@@ -38,6 +38,8 @@ import {
 } from "lucide-react";
 import MarkdownRenderer from "./MarkdownRenderer";
 import StyledMarkdownEditor from "./StyledMarkdownEditor";
+import { usePaperAutocomplete, type PaperSuggestion } from "@/hooks/usePaperAutocomplete";
+import { cn } from "@/lib/utils";
 
 const NOTE_ADJECTIVES = [
   "fabulous", "brilliant", "legendary", "magnificent", "glorious",
@@ -125,6 +127,78 @@ interface ProjectNotesProps {
   allPapers?: PinnedPaper[];
 }
 
+function PaperAutocompleteDropdown({
+  suggestions,
+  selectedIndex,
+  position,
+  query,
+  onSelect,
+  onClose,
+}: {
+  suggestions: PaperSuggestion[];
+  selectedIndex: number;
+  position: { top: number; left: number };
+  query: string;
+  onSelect: (s: PaperSuggestion) => void;
+  onClose: () => void;
+}) {
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target as Node)
+      ) {
+        onClose();
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [onClose]);
+
+  // Scroll selected item into view
+  useEffect(() => {
+    const el = dropdownRef.current?.children[selectedIndex] as HTMLElement;
+    el?.scrollIntoView({ block: "nearest" });
+  }, [selectedIndex]);
+
+  return (
+    <div
+      ref={dropdownRef}
+      className="absolute z-50 w-80 max-h-64 overflow-y-auto bg-popover border border-border rounded-md shadow-lg"
+      style={{
+        top: position.top,
+        left: Math.max(0, Math.min(position.left, 200)),
+      }}
+    >
+      {suggestions.length === 0 ? (
+        <div className="px-3 py-2 text-sm text-muted-foreground">
+          {query.length < 1 ? "Type to search papers..." : "No papers found"}
+        </div>
+      ) : (
+        suggestions.map((s, i) => (
+          <button
+            key={s.id}
+            className={cn(
+              "w-full text-left px-3 py-2 text-sm transition-colors",
+              i === selectedIndex
+                ? "bg-accent text-accent-foreground"
+                : "hover:bg-muted",
+            )}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              onSelect(s);
+            }}
+          >
+            <span className="line-clamp-2">{s.title}</span>
+          </button>
+        ))
+      )}
+    </div>
+  );
+}
+
 export default function ProjectNotes({
   projectId,
   userTier,
@@ -153,6 +227,19 @@ export default function ProjectNotes({
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  // Stable paper list for autocomplete
+  const paperSuggestions = useMemo<PaperSuggestion[]>(
+    () => (allPapers || []).map((p) => ({ id: p.id, title: p.title })),
+    [allPapers],
+  );
+
+  const autocomplete = usePaperAutocomplete(
+    textareaRef,
+    paperSuggestions,
+    editContent,
+    setEditContent,
+  );
+
   // Detect indent mode based on cursor position (used by keyboard handler)
   const detectIndentMode = useCallback((_el: HTMLTextAreaElement) => {
     // Styling is now handled by StyledMarkdownEditor
@@ -161,6 +248,9 @@ export default function ProjectNotes({
   // Obsidian-style key bindings for the markdown editor
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      // Let autocomplete handle keyboard events first
+      if (autocomplete.handleKeyDown(e)) return;
+
       const ta = e.currentTarget;
       const { selectionStart, selectionEnd, value } = ta;
       const mod = e.metaKey || e.ctrlKey;
@@ -376,7 +466,7 @@ export default function ProjectNotes({
         }
       }
     },
-    [],
+    [autocomplete.handleKeyDown],
   );
 
   // Toolbar action helper — applies formatting via the textarea ref
@@ -1004,24 +1094,40 @@ export default function ProjectNotes({
             )}
 
             {/* Editor or preview */}
-            <div className="flex-1 overflow-hidden">
+            <div className="flex-1 overflow-hidden relative">
               {showPreview ? (
                 <div className="h-full overflow-y-auto p-4">
-                  <MarkdownRenderer content={editContent} />
+                  <MarkdownRenderer
+                    content={editContent}
+                    onPaperClick={(paperId) => onSelectPaper?.(paperId)}
+                  />
                 </div>
               ) : (
-                <StyledMarkdownEditor
-                  ref={textareaRef}
-                  value={editContent}
-                  onChange={(e) => {
-                    setEditContent(e.target.value);
-                    detectIndentMode(e.target);
-                  }}
-                  onKeyDown={handleEditorKeyDown}
-                  onSelect={(e) => detectIndentMode(e.currentTarget)}
-                  onClick={(e) => detectIndentMode(e.currentTarget)}
-                  placeholder="Write your notes here... Supports full markdown formatting."
-                />
+                <>
+                  <StyledMarkdownEditor
+                    ref={textareaRef}
+                    value={editContent}
+                    onChange={(e) => {
+                      setEditContent(e.target.value);
+                      detectIndentMode(e.target);
+                      requestAnimationFrame(() => autocomplete.checkForTrigger());
+                    }}
+                    onKeyDown={handleEditorKeyDown}
+                    onSelect={(e) => detectIndentMode(e.currentTarget)}
+                    onClick={(e) => detectIndentMode(e.currentTarget)}
+                    placeholder="Write your notes here... Supports full markdown formatting. Type [[ to reference papers."
+                  />
+                  {autocomplete.isOpen && (
+                    <PaperAutocompleteDropdown
+                      suggestions={autocomplete.suggestions}
+                      selectedIndex={autocomplete.selectedIndex}
+                      position={autocomplete.position}
+                      query={autocomplete.query}
+                      onSelect={autocomplete.select}
+                      onClose={autocomplete.close}
+                    />
+                  )}
+                </>
               )}
             </div>
 
