@@ -92,7 +92,7 @@ export async function PATCH(
 
     const updateData: { is_public?: boolean; slug?: string | null; name?: string; sort_preference?: string } = {};
 
-    if (sort_preference && ['newest', 'oldest', 'most_cited', 'least_cited'].includes(sort_preference)) {
+    if (sort_preference && ['newest', 'oldest', 'most_cited', 'least_cited', 'reading_progress'].includes(sort_preference)) {
       updateData.sort_preference = sort_preference;
     }
 

@@ -331,10 +331,10 @@ export default function PaperListItem({
               onClick={() => onDelete(paper)}
               disabled={deletingPaper === paper.id}
               className="h-7 px-2 gap-1 text-red-600 hover:text-red-700 hover:bg-red-50"
-              title="Delete"
+              title="Remove"
             >
               <Trash2 className="h-3 w-3" />
-              <span className="text-xs">Delete</span>
+              <span className="text-xs">Remove</span>
             </Button>
           </div>
         </>

@@ -181,7 +181,7 @@ export default function HotPapersList({ papers: initialPapers }: HotPapersListPr
                   className="gap-1.5 text-red-600 hover:text-red-700 hover:bg-red-50"
                 >
                   <Trash2 className="w-3 h-3" />
-                  Delete
+                  Remove
                 </Button>
                 <span className="text-xs text-muted-foreground ml-auto flex items-center gap-2">
                   <span>Saved {timeAgo(paper.saved_at)}</span>

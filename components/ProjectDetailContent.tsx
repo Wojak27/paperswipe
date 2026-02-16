@@ -414,7 +414,7 @@ function PdfLoadingSkeleton({
   );
 }
 
-type SortPreference = "newest" | "oldest" | "most_cited" | "least_cited";
+type SortPreference = "newest" | "oldest" | "most_cited" | "least_cited" | "reading_progress";
 
 interface ProjectDetailContentProps {
   projectId: string;
@@ -433,7 +433,7 @@ export default function ProjectDetailContent({
   isDefault,
   isPublic,
   slug,
-  initialSortPreference = "newest",
+  initialSortPreference = "reading_progress",
 }: ProjectDetailContentProps) {
   // Transform papers to match PaperListPaper format
   // Use added_at (when paper was added to project) as saved_at
@@ -508,17 +508,24 @@ export default function ProjectDetailContent({
             return (b.cited_by_count || 0) - (a.cited_by_count || 0);
           case "least_cited":
             return (a.cited_by_count || 0) - (b.cited_by_count || 0);
+          case "reading_progress": {
+            const progA = readingProgressMap[a.id];
+            const progB = readingProgressMap[b.id];
+            const pctA = progA ? progA.maxPageReached / progA.totalPages : 0;
+            const pctB = progB ? progB.maxPageReached / progB.totalPages : 0;
+            return pctA - pctB;
+          }
           default:
             return 0;
         }
       });
     },
-    [],
+    [readingProgressMap],
   );
 
   const sortedPapers = useMemo(
     () => sortPapers(papers, sortPreference),
-    [papers, sortPreference, sortPapers],
+    [papers, sortPreference, sortPapers, readingProgressMap],
   );
 
   const handleSortChange = useCallback(
@@ -1452,16 +1459,23 @@ export default function ProjectDetailContent({
                       className="h-8 text-xs gap-1"
                     >
                       <ArrowUpDown className="h-3 w-3" />
-                      {sortPreference === "newest"
-                        ? "Newest"
-                        : sortPreference === "oldest"
-                          ? "Oldest"
-                          : sortPreference === "most_cited"
-                            ? "Most cited"
-                            : "Least cited"}
+                      {sortPreference === "reading_progress"
+                        ? "Reading progress"
+                        : sortPreference === "newest"
+                          ? "Newest"
+                          : sortPreference === "oldest"
+                            ? "Oldest"
+                            : sortPreference === "most_cited"
+                              ? "Most cited"
+                              : "Least cited"}
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
+                    <DropdownMenuItem
+                      onClick={() => handleSortChange("reading_progress")}
+                    >
+                      {sortPreference === "reading_progress" && "✓ "}Reading progress
+                    </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => handleSortChange("newest")}
                     >
