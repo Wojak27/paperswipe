@@ -28,6 +28,10 @@ export interface ProjectContext {
   papers: ProjectContextPaper[];
 }
 
+export interface ToolHandlers {
+  saveNote?: (title: string, content: string) => Promise<{ success: boolean; error?: string }>;
+}
+
 // Status message prefix used to send agent step updates to the frontend
 export const STATUS_PREFIX = "<<STATUS:";
 export const STATUS_SUFFIX = ">>";
@@ -50,7 +54,7 @@ Examples of good responses:
 
 Always cite the specific page(s) so the reader can navigate directly to the relevant section.`;
 
-function buildSystemInstruction(projectContext?: ProjectContext): string {
+function buildSystemInstruction(projectContext?: ProjectContext, hasNotesTool?: boolean): string {
   let instruction = SYSTEM_INSTRUCTION;
 
   if (projectContext && projectContext.papers.length > 0) {
@@ -66,6 +70,10 @@ function buildSystemInstruction(projectContext?: ProjectContext): string {
     }
 
     instruction += `\nWhen relevant, reference other papers in the project by title to help the user make connections across their research collection. However, you can only search the CURRENT paper's full text using the search_paper tool.`;
+  }
+
+  if (hasNotesTool) {
+    instruction += `\n\n## Notes Tool\nYou also have a "save_note" tool that saves a note to the user's project notes. Use it when the user asks you to make a note, save something, jot something down, or remember something.\n- Generate a short, descriptive title (e.g. "Methodology - Transformer Architecture")\n- Write well-formatted markdown content with key points\n- You can use search_paper first to find relevant content, then save_note to persist it`;
   }
 
   return instruction;
@@ -90,6 +98,29 @@ const SEARCH_PAPER_TOOL = {
           },
         },
         required: ["query"],
+      },
+    },
+  ],
+};
+
+const SAVE_NOTE_TOOL = {
+  functionDeclarations: [
+    {
+      name: "save_note",
+      description: "Save a note to the user's project notes. Use when the user asks you to make, create, or save a note, jot something down, or remember something for later. Generate a concise title and well-formatted markdown content.",
+      parameters: {
+        type: "OBJECT" as const,
+        properties: {
+          title: {
+            type: "STRING" as const,
+            description: "Short descriptive title for the note (e.g. 'Methodology - Transformer Architecture')",
+          },
+          content: {
+            type: "STRING" as const,
+            description: "Markdown-formatted note content with key points, findings, or summaries",
+          },
+        },
+        required: ["title", "content"],
       },
     },
   ],
@@ -189,15 +220,19 @@ export class GeminiLLM {
     history: ChatMessage[],
     newMessage: string,
     context?: string,
-    projectContext?: ProjectContext
+    projectContext?: ProjectContext,
+    toolHandlers?: ToolHandlers
   ): AsyncGenerator<string, void, unknown> {
     try {
-      const tools = [SEARCH_PAPER_TOOL];
+      const hasSaveNote = !!toolHandlers?.saveNote;
+      const tools = hasSaveNote
+        ? [{ functionDeclarations: [...SEARCH_PAPER_TOOL.functionDeclarations, ...SAVE_NOTE_TOOL.functionDeclarations] }]
+        : [SEARCH_PAPER_TOOL];
 
       const modelWithTools = this.genAI.getGenerativeModel({
         model: this.modelName,
         tools: tools as any,
-        systemInstruction: buildSystemInstruction(projectContext),
+        systemInstruction: buildSystemInstruction(projectContext, hasSaveNote),
       });
 
       const chat = modelWithTools.startChat({
@@ -214,19 +249,22 @@ export class GeminiLLM {
       // Use non-streaming sendMessage to handle function calls reliably.
       let result = await chat.sendMessage(newMessage);
       let response = await result.response;
-      const functionCalls = response.functionCalls();
       let searched = false;
+      let pendingNote: { title: string; content: string } | null = null;
 
-      // Handle single function call (capped at 1 for speed)
-      if (functionCalls && functionCalls.length > 0) {
+      // Handle up to 2 sequential function calls (e.g. search_paper → save_note)
+      for (let i = 0; i < 2; i++) {
+        const functionCalls = response.functionCalls();
+        if (!functionCalls || functionCalls.length === 0) break;
+
         const call = functionCalls[0];
+
         if (call.name === "search_paper" && context) {
           const args = (call.args as Record<string, unknown>) || {};
           const query = (args.query as string) || "";
           const pages = args.pages as number[] | undefined;
           searched = true;
 
-          // Yield status about what we're searching for
           if (pages && pages.length > 0) {
             yield `${STATUS_PREFIX}Reading page${pages.length > 1 ? "s" : ""} ${pages.join(", ")}...${STATUS_SUFFIX}`;
           } else if (query) {
@@ -235,7 +273,6 @@ export class GeminiLLM {
 
           const searchResult = handleSearchPaper(args, context);
 
-          // Yield status about results found
           const pageMatches = searchResult.match(/\[Page \d+\]/g);
           if (pageMatches) {
             yield `${STATUS_PREFIX}Found relevant content on ${pageMatches.length} page${pageMatches.length > 1 ? "s" : ""}${STATUS_SUFFIX}`;
@@ -250,6 +287,26 @@ export class GeminiLLM {
             },
           ]);
           response = await result.response;
+        } else if (call.name === "save_note" && toolHandlers?.saveNote) {
+          const args = (call.args as Record<string, unknown>) || {};
+          const title = (args.title as string) || "Untitled Note";
+          const content = (args.content as string) || "";
+
+          // Store the note for confirmation instead of saving immediately
+          pendingNote = { title, content };
+
+          // Tell the LLM the note is pending confirmation
+          result = await chat.sendMessage([
+            {
+              functionResponse: {
+                name: "save_note",
+                response: { content: "Note is ready. Ask the user to confirm." },
+              },
+            },
+          ]);
+          response = await result.response;
+        } else {
+          break;
         }
       }
 
@@ -260,20 +317,22 @@ export class GeminiLLM {
       // Yield the final text response progressively (simulated streaming)
       const text = response.text();
       if (text) {
-        // Split into small chunks at word boundaries for progressive rendering
         const words = text.split(/(\s+)/);
         let buffer = "";
         for (const word of words) {
           buffer += word;
-          // Flush every ~3-6 words for natural reading pace
           if (buffer.length >= 20) {
             yield buffer;
             buffer = "";
-            // Small delay between chunks for visual streaming effect
             await new Promise((r) => setTimeout(r, 15));
           }
         }
         if (buffer) yield buffer;
+      }
+
+      // If there's a pending note, yield the data for the frontend to show a confirmation
+      if (pendingNote) {
+        yield `<<PENDING_NOTE:${JSON.stringify(pendingNote)}>>`;
       }
     } catch (error) {
       console.error("Gemini Stream error:", error);

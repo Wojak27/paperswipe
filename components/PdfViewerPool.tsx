@@ -34,6 +34,8 @@ interface PdfViewerPoolProps {
   projectPapers?: DBPaper[];
   /** Project name (for project-aware chat context) */
   projectName?: string;
+  /** Called when a note is saved via the chatbot */
+  onNoteSaved?: () => void;
 }
 
 const DEFAULT_MAX_CACHED = 3;
@@ -54,6 +56,7 @@ export default function PdfViewerPool({
   evictionMs = DEFAULT_EVICTION_MS,
   projectPapers,
   projectName,
+  onNoteSaved,
 }: PdfViewerPoolProps) {
   const [pool, setPool] = useState<Map<string, PoolEntry>>(new Map());
   const activePaperIdRef = useRef<string | null>(null);
@@ -207,6 +210,7 @@ export default function PdfViewerPool({
               initialPage={initialPageMap?.[paperId]}
               projectPapers={projectPapers}
               projectName={projectName}
+              onNoteSaved={onNoteSaved}
             />
           </div>
         );

@@ -125,6 +125,7 @@ interface ProjectNotesProps {
   onUnpinPaper?: (paperId: string) => void;
   onPinPaper?: (paperId: string) => void;
   allPapers?: PinnedPaper[];
+  refreshTrigger?: number;
 }
 
 function PaperAutocompleteDropdown({
@@ -210,6 +211,7 @@ export default function ProjectNotes({
   onUnpinPaper,
   onPinPaper,
   allPapers,
+  refreshTrigger,
 }: ProjectNotesProps) {
   const [notes, setNotes] = useState<ProjectNote[]>([]);
   const [selectedNote, setSelectedNote] = useState<ProjectNote | null>(null);
@@ -589,6 +591,13 @@ export default function ProjectNotes({
   useEffect(() => {
     fetchNotes();
   }, [projectId]);
+
+  // Re-fetch notes when refreshTrigger changes (e.g. chatbot saved a note)
+  useEffect(() => {
+    if (refreshTrigger && refreshTrigger > 0) {
+      fetchNotes();
+    }
+  }, [refreshTrigger]);
 
   // Update local state when selected note changes, and notify parent
   useEffect(() => {

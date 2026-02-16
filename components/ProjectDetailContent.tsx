@@ -414,7 +414,7 @@ function PdfLoadingSkeleton({
   );
 }
 
-type SortPreference = "newest" | "oldest" | "most_cited" | "least_cited" | "reading_progress";
+type SortPreference = "newest" | "oldest" | "most_cited" | "least_cited" | "most_read" | "least_read";
 
 interface ProjectDetailContentProps {
   projectId: string;
@@ -433,7 +433,7 @@ export default function ProjectDetailContent({
   isDefault,
   isPublic,
   slug,
-  initialSortPreference = "reading_progress",
+  initialSortPreference = "least_read",
 }: ProjectDetailContentProps) {
   // Transform papers to match PaperListPaper format
   // Use added_at (when paper was added to project) as saved_at
@@ -508,12 +508,19 @@ export default function ProjectDetailContent({
             return (b.cited_by_count || 0) - (a.cited_by_count || 0);
           case "least_cited":
             return (a.cited_by_count || 0) - (b.cited_by_count || 0);
-          case "reading_progress": {
+          case "least_read": {
             const progA = readingProgressMap[a.id];
             const progB = readingProgressMap[b.id];
             const pctA = progA ? progA.maxPageReached / progA.totalPages : 0;
             const pctB = progB ? progB.maxPageReached / progB.totalPages : 0;
             return pctA - pctB;
+          }
+          case "most_read": {
+            const progA2 = readingProgressMap[a.id];
+            const progB2 = readingProgressMap[b.id];
+            const pctA2 = progA2 ? progA2.maxPageReached / progA2.totalPages : 0;
+            const pctB2 = progB2 ? progB2.maxPageReached / progB2.totalPages : 0;
+            return pctB2 - pctA2;
           }
           default:
             return 0;
@@ -720,6 +727,10 @@ export default function ProjectDetailContent({
     }
   }, []);
 
+  const handleNoteSaved = useCallback(() => {
+    setNotesVersion((v) => v + 1);
+  }, []);
+
   // Debounced page change handler for reading progress
   const handlePageChange = useCallback(
     (currentPage: number, totalPages: number) => {
@@ -870,6 +881,7 @@ export default function ProjectDetailContent({
   });
   const [userTier, setUserTier] = useState<"free" | "pro" | "lifetime">("free");
   const [loadingTier, setLoadingTier] = useState(true);
+  const [notesVersion, setNotesVersion] = useState(0);
 
   // Initialize showGraph from URL query parameter
   const [showGraph, setShowGraph] = useState(
@@ -1301,6 +1313,7 @@ export default function ProjectDetailContent({
           )}
           projectPapers={papers}
           projectName={displayName}
+          onNoteSaved={handleNoteSaved}
         />
       </div>
     );
@@ -1321,6 +1334,7 @@ export default function ProjectDetailContent({
     handlePageChange,
     handleActivePaperStatus,
     readingProgressMap,
+    handleNoteSaved,
   ]);
 
   const initialNoteId = selectedNoteId;
@@ -1408,6 +1422,7 @@ export default function ProjectDetailContent({
               onUnpinPaper={(id) => handleTogglePin(id)}
               onPinPaper={(id) => handleTogglePin(id)}
               allPapers={papers.map((p) => ({ id: p.id, title: p.title }))}
+              refreshTrigger={notesVersion}
             />
           )}
         </div>
@@ -1459,22 +1474,29 @@ export default function ProjectDetailContent({
                       className="h-8 text-xs gap-1"
                     >
                       <ArrowUpDown className="h-3 w-3" />
-                      {sortPreference === "reading_progress"
-                        ? "Reading progress"
-                        : sortPreference === "newest"
-                          ? "Newest"
-                          : sortPreference === "oldest"
-                            ? "Oldest"
-                            : sortPreference === "most_cited"
-                              ? "Most cited"
-                              : "Least cited"}
+                      {sortPreference === "least_read"
+                        ? "Least read"
+                        : sortPreference === "most_read"
+                          ? "Most read"
+                          : sortPreference === "newest"
+                            ? "Newest"
+                            : sortPreference === "oldest"
+                              ? "Oldest"
+                              : sortPreference === "most_cited"
+                                ? "Most cited"
+                                : "Least cited"}
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
                     <DropdownMenuItem
-                      onClick={() => handleSortChange("reading_progress")}
+                      onClick={() => handleSortChange("least_read")}
                     >
-                      {sortPreference === "reading_progress" && "✓ "}Reading progress
+                      {sortPreference === "least_read" && "✓ "}Least read
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => handleSortChange("most_read")}
+                    >
+                      {sortPreference === "most_read" && "✓ "}Most read
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => handleSortChange("newest")}
@@ -2337,6 +2359,7 @@ export default function ProjectDetailContent({
                         )}
                         projectPapers={papers}
                         projectName={displayName}
+                        onNoteSaved={handleNoteSaved}
                       />
                     </div>
                   )}

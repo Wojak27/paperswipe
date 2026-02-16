@@ -91,6 +91,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "./ui/button";
+import { useToast } from "./ui/toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -155,6 +156,7 @@ interface AnnotatedPdfViewerProps {
   initialPage?: number;
   projectPapers?: DBPaper[];
   projectName?: string;
+  onNoteSaved?: () => void;
 }
 
 // Generate unique ID for highlights
@@ -214,6 +216,7 @@ export function AnnotatedPdfViewer({
   initialPage,
   projectPapers,
   projectName,
+  onNoteSaved,
 }: AnnotatedPdfViewerProps) {
   // Theme
   const { resolvedTheme } = useTheme();
@@ -266,6 +269,7 @@ export function AnnotatedPdfViewer({
   const isPro = subscriptionTier === 'pro' || subscriptionTier === 'lifetime' || subscriptionTier === 'ultra';
   const isUltra = subscriptionTier === 'ultra';
   const user = useAuthStore((s) => s.user);
+  const { showToast } = useToast();
 
   // Chat state
   const DEFAULT_WELCOME = { role: 'assistant' as const, content: "Hello! I'm your research assistant. I can read this paper and answer your questions. What would you like to know?" };
@@ -273,6 +277,8 @@ export function AnnotatedPdfViewer({
   const [chatInput, setChatInput] = useState("");
   const [isChatLoading, setIsChatLoading] = useState(false);
   const [chatStatus, setChatStatus] = useState<string | null>(null);
+  const [pendingNote, setPendingNote] = useState<{ title: string; content: string } | null>(null);
+  const [savingNote, setSavingNote] = useState(false);
   const chatSessionLoaded = useRef(false);
   const [pdfText, setPdfText] = useState<string | null>(null);
 
@@ -1164,6 +1170,7 @@ export function AnnotatedPdfViewer({
           messages: [...chatMessages, { role: 'user', content: userMessage }],
           pdfText: pdfText,
           projectContext,
+          projectId: projectId || undefined,
         })
       });
 
@@ -1208,7 +1215,17 @@ export function AnnotatedPdfViewer({
           setChatStatus(lastStatus);
         }
         // Strip all status messages from the displayed content
-        displayContent = displayContent.replace(/<<STATUS:.*?>>/g, "").trim();
+        displayContent = displayContent.replace(/<<STATUS:.*?>>/g, "");
+
+        // Extract pending note data if present
+        const pendingNoteMatch = displayContent.match(/<<PENDING_NOTE:(.*?)>>/);
+        if (pendingNoteMatch) {
+          try {
+            const noteData = JSON.parse(pendingNoteMatch[1]);
+            setPendingNote(noteData);
+          } catch {}
+        }
+        displayContent = displayContent.replace(/<<PENDING_NOTE:.*?>>/g, "").trim();
 
         // Update the last message with content (sans status messages)
         if (displayContent) {
@@ -1239,6 +1256,35 @@ export function AnnotatedPdfViewer({
       setChatStatus(null);
     }
   }, [chatInput, chatMessages, isChatLoading, pdfText, saveChatSession, projectId, projectPapers, projectName, workId]);
+
+  // Save note confirmation handlers
+  const handleConfirmSaveNote = useCallback(async () => {
+    if (!pendingNote || !projectId) return;
+    setSavingNote(true);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/notes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: pendingNote.title, content: pendingNote.content }),
+      });
+      if (res.ok) {
+        showToast({ message: 'Note saved to project', type: 'success' });
+        onNoteSaved?.();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showToast({ message: data.error || 'Failed to save note', type: 'error' });
+      }
+    } catch {
+      showToast({ message: 'Failed to save note', type: 'error' });
+    } finally {
+      setSavingNote(false);
+      setPendingNote(null);
+    }
+  }, [pendingNote, projectId, showToast, onNoteSaved]);
+
+  const handleDismissNote = useCallback(() => {
+    setPendingNote(null);
+  }, []);
 
   // Voice input: toggle microphone
   const handleMicToggle = useCallback(() => {
@@ -1663,6 +1709,52 @@ export function AnnotatedPdfViewer({
                   )}
                   <div ref={el => el?.scrollIntoView()} />
                 </div>
+
+                {/* Note save confirmation card */}
+                {pendingNote && (
+                  <div className="mx-2 mb-2 rounded-lg border border-primary/30 bg-primary/5 overflow-hidden">
+                    <div className="flex items-center justify-between px-3 pt-3 pb-1">
+                      <span className="text-xs font-semibold text-primary">Save note to project?</span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 w-6 p-0"
+                        onClick={handleDismissNote}
+                        disabled={savingNote}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                    <div className="px-3 pb-2">
+                      <p className="text-xs font-medium mb-2">{pendingNote.title}</p>
+                      <div className="max-h-48 overflow-y-auto rounded border border-border bg-background p-2">
+                        <div className="prose prose-sm dark:prose-invert max-w-none text-[11px] leading-relaxed [&_p]:my-1 [&_ul]:my-1 [&_ol]:my-1 [&_li]:my-0.5 [&_h1]:text-xs [&_h2]:text-xs [&_h3]:text-[11px]">
+                          <ReactMarkdown>{pendingNote.content}</ReactMarkdown>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex gap-2 px-3 pb-3">
+                      <Button
+                        size="sm"
+                        className="h-7 text-xs flex-1"
+                        onClick={handleConfirmSaveNote}
+                        disabled={savingNote}
+                      >
+                        {savingNote ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Check className="h-3 w-3 mr-1" />}
+                        Save
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={handleDismissNote}
+                        disabled={savingNote}
+                      >
+                        Dismiss
+                      </Button>
+                    </div>
+                  </div>
+                )}
 
                 <form
                   onSubmit={handleChatSubmit}

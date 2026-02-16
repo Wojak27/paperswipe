@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getGeminiLLM, ChatMessage, ProjectContext } from '@/lib/llm/gemini';
+import { getGeminiLLM, ChatMessage, ProjectContext, ToolHandlers } from '@/lib/llm/gemini';
+import { createClient } from '@/lib/supabase/server';
 
 export async function POST(req: NextRequest) {
   try {
-    const { messages, pdfText, projectContext } = await req.json() as {
+    const { messages, pdfText, projectContext, projectId } = await req.json() as {
       messages: { role: string; content: string }[];
       pdfText?: string;
       projectContext?: ProjectContext;
+      projectId?: string;
     };
 
     if (!messages || !Array.isArray(messages)) {
@@ -31,13 +33,46 @@ export async function POST(req: NextRequest) {
     const lastMessage = messages[messages.length - 1];
     const prompt = lastMessage.content;
 
+    // Build tool handlers if we have a project context
+    let toolHandlers: ToolHandlers | undefined;
+    if (projectId) {
+      const supabase = await createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+
+      if (user) {
+        toolHandlers = {
+          saveNote: async (title: string, content: string) => {
+            try {
+              const { error } = await supabase
+                .from('project_notes')
+                .insert({
+                  project_id: projectId,
+                  user_id: user.id,
+                  title,
+                  content,
+                });
+
+              if (error) {
+                console.error('[Chat] Error saving note:', error);
+                return { success: false, error: error.message };
+              }
+              return { success: true };
+            } catch (err) {
+              console.error('[Chat] Error saving note:', err);
+              return { success: false, error: 'Failed to save note' };
+            }
+          },
+        };
+      }
+    }
+
     const llm = getGeminiLLM();
     // Return a streaming response
     const stream = new ReadableStream({
       async start(controller) {
         const encoder = new TextEncoder();
         try {
-          const generator = llm.chatStream(history, prompt, pdfText, projectContext);
+          const generator = llm.chatStream(history, prompt, pdfText, projectContext, toolHandlers);
           for await (const chunk of generator) {
             controller.enqueue(encoder.encode(chunk));
           }
