@@ -27,12 +27,14 @@ export default function ExtensionAuthPage() {
           type: 'PAPERSWIPE_AUTH',
           accessToken: session.access_token,
           refreshToken: session.refresh_token,
+          expiresAt: session.expires_at,
         }, '*');
 
         // Also store in localStorage as backup
         localStorage.setItem('paperswipe_extension_auth', JSON.stringify({
           accessToken: session.access_token,
           refreshToken: session.refresh_token,
+          expiresAt: session.expires_at,
           timestamp: Date.now(),
         }));
 

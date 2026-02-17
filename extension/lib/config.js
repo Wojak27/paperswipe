@@ -10,14 +10,12 @@ export const CONFIG = {
   // API endpoints (relative to APP_URL)
   API: {
     AUTH_STATUS: '/api/auth/status',
+    AUTH_REFRESH: '/api/auth/refresh',
+    AUTH_VERIFY: '/api/auth/verify',
     INTERACTIONS: '/api/interactions',
     PROJECTS: '/api/projects',
     QUOTA: '/api/quota',
   },
-
-  // Supabase config (must match main app)
-  SUPABASE_URL: 'https://nsxfpxsdqvkiwjlxosti.supabase.co',
-  SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5zeGZweHNkcXZraXdqbHhvc3RpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjIxMTc5MTksImV4cCI6MjA3NzY5MzkxOX0.S0cZHEZ-R4CNuje8gEFsywsRTZfklAC42HCafjKs210',
 };
 
 /**

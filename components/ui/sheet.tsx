@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 
 interface SheetProps {
@@ -23,14 +24,15 @@ const Sheet = ({ open, onOpenChange, children }: SheetProps) => {
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50">
       <div
         className="fixed inset-0 bg-black/80"
         onClick={() => onOpenChange?.(false)}
       />
       {children}
-    </div>
+    </div>,
+    document.body
   );
 };
 

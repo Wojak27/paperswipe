@@ -184,19 +184,15 @@ export default function BetaWelcomePopup() {
               height={40}
               className="rounded-lg dark:invert"
             />
-            <div>
-              <h2 className="text-lg sm:text-xl font-bold tracking-tight">PaperSwipe</h2>
-              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-gradient-to-r from-teal-600 to-emerald-500 text-[10px] font-bold text-white">
-                Beta Pricing
-              </div>
-            </div>
+            <h2 className="text-lg sm:text-xl font-bold tracking-tight">PaperSwipe</h2>
           </div>
           <p className="text-sm sm:text-base font-semibold mb-1">
             Replace your entire research stack.
           </p>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-            Stop juggling Google Scholar, browser tabs, and Zotero.
-            Discover, read, annotate, and organize &mdash; all in one place.
+            We're building the all-in-one research tool and you have a unique
+            chance to be part of our Beta. Join now and lock in Pro
+            at &euro;4.99/month forever &mdash; before the price doubles.
           </p>
         </div>
 
@@ -218,7 +214,7 @@ export default function BetaWelcomePopup() {
             </div>
           )}
 
-          {/* Beta pricing callout */}
+          {/* Beta callout */}
           {!emailSent && (
             <div className="flex items-center gap-3 p-3 rounded-lg bg-gradient-to-r from-teal-600/5 to-emerald-500/5 border border-teal-600/15">
               <div className="flex-shrink-0">
@@ -226,10 +222,10 @@ export default function BetaWelcomePopup() {
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold">
-                  Pro at &euro;4.99/month &mdash; locked in forever
+                  Join the Beta &mdash; lock in Pro at &euro;4.99/month forever
                 </p>
                 <p className="text-[11px] text-muted-foreground">
-                  After Beta: &euro;9.99/month. Free tier available with no credit card.
+                  Free tier available. No credit card required.
                 </p>
               </div>
             </div>

@@ -305,6 +305,14 @@ export default function Header() {
                 >
                   About
                 </Link>
+                <Link
+                  href="/contact"
+                  className={`text-sm hover:underline ${
+                    pathname === "/contact" ? "underline font-semibold" : ""
+                  }`}
+                >
+                  Contact
+                </Link>
                 <ThemeToggle />
                 <Button
                   variant="default"
@@ -511,6 +519,17 @@ export default function Header() {
                       onClick={closeMobileMenu}
                     >
                       About
+                    </Link>
+                    <Link
+                      href="/contact"
+                      className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
+                        pathname === "/contact"
+                          ? "font-semibold text-primary bg-primary/5"
+                          : ""
+                      }`}
+                      onClick={closeMobileMenu}
+                    >
+                      Contact
                     </Link>
                   </div>
 

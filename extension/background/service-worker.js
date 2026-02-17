@@ -7,6 +7,7 @@ import { lookupPaper as lookupPaperOA, getShortId as getShortIdFromOA } from '..
 const STORAGE_KEYS = {
   ACCESS_TOKEN: 'accessToken',
   REFRESH_TOKEN: 'refreshToken',
+  EXPIRES_AT: 'expiresAt',
   USER: 'user',
 };
 
@@ -17,21 +18,27 @@ async function getAuthTokens() {
   const result = await chrome.storage.local.get([
     STORAGE_KEYS.ACCESS_TOKEN,
     STORAGE_KEYS.REFRESH_TOKEN,
+    STORAGE_KEYS.EXPIRES_AT,
   ]);
   return {
     accessToken: result[STORAGE_KEYS.ACCESS_TOKEN],
     refreshToken: result[STORAGE_KEYS.REFRESH_TOKEN],
+    expiresAt: result[STORAGE_KEYS.EXPIRES_AT] || 0,
   };
 }
 
 /**
  * Store auth tokens
  */
-async function setAuthTokens(accessToken, refreshToken) {
-  await chrome.storage.local.set({
+async function setAuthTokens(accessToken, refreshToken, expiresAt) {
+  const data = {
     [STORAGE_KEYS.ACCESS_TOKEN]: accessToken,
     [STORAGE_KEYS.REFRESH_TOKEN]: refreshToken,
-  });
+  };
+  if (expiresAt) {
+    data[STORAGE_KEYS.EXPIRES_AT] = expiresAt;
+  }
+  await chrome.storage.local.set(data);
 }
 
 /**
@@ -41,18 +48,32 @@ async function clearAuth() {
   await chrome.storage.local.remove([
     STORAGE_KEYS.ACCESS_TOKEN,
     STORAGE_KEYS.REFRESH_TOKEN,
+    STORAGE_KEYS.EXPIRES_AT,
     STORAGE_KEYS.USER,
   ]);
+  chrome.alarms.clear('token-refresh');
 }
 
 /**
- * Make authenticated API request
+ * Make authenticated API request.
+ * Proactively refreshes token if near-expiry, and opens re-auth page on failure.
  */
 async function apiRequest(endpoint, options = {}) {
-  const { accessToken } = await getAuthTokens();
+  const { accessToken, expiresAt } = await getAuthTokens();
 
   if (!accessToken) {
     throw new Error('Not authenticated');
+  }
+
+  // Proactively refresh if token is expired or near-expiry (< 60s)
+  const now = Math.floor(Date.now() / 1000);
+  let currentToken = accessToken;
+  if (expiresAt > 0 && now >= expiresAt - 60) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      const updated = await getAuthTokens();
+      currentToken = updated.accessToken;
+    }
   }
 
   const url = getApiUrl(endpoint);
@@ -60,16 +81,15 @@ async function apiRequest(endpoint, options = {}) {
     ...options,
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `Bearer ${currentToken}`,
       ...options.headers,
     },
   });
 
   if (response.status === 401) {
-    // Token expired, try to refresh
+    // Token rejected by server, try to refresh
     const refreshed = await refreshAccessToken();
     if (refreshed) {
-      // Retry with new token
       const { accessToken: newToken } = await getAuthTokens();
       return fetch(url, {
         ...options,
@@ -80,6 +100,8 @@ async function apiRequest(endpoint, options = {}) {
         },
       });
     }
+    // Refresh failed — trigger re-auth
+    triggerReAuth();
     throw new Error('Authentication expired');
   }
 
@@ -87,20 +109,45 @@ async function apiRequest(endpoint, options = {}) {
 }
 
 /**
- * Refresh access token using refresh token
+ * Open the extension-auth page so the user can re-authenticate.
+ * Debounced to avoid opening multiple tabs.
  */
+let reAuthPending = false;
+function triggerReAuth() {
+  if (reAuthPending) return;
+  reAuthPending = true;
+  chrome.tabs.create({ url: `${CONFIG.APP_URL}/extension-auth` });
+  setTimeout(() => { reAuthPending = false; }, 30000);
+}
+
+/**
+ * Refresh access token via the app's /api/auth/refresh endpoint.
+ * This avoids calling supabase.co directly (which may be blocked by firewalls).
+ * Uses a mutex to prevent concurrent refreshes (Supabase rolling tokens are single-use).
+ */
+let refreshPromise = null;
 async function refreshAccessToken() {
+  if (refreshPromise) return refreshPromise;
+  refreshPromise = _doRefreshAccessToken();
+  try {
+    return await refreshPromise;
+  } finally {
+    refreshPromise = null;
+  }
+}
+
+async function _doRefreshAccessToken() {
   const { refreshToken } = await getAuthTokens();
   if (!refreshToken) {
     return false;
   }
 
   try {
-    const response = await fetch(`${CONFIG.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+    const url = getApiUrl('/api/auth/refresh');
+    const response = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        apikey: CONFIG.SUPABASE_ANON_KEY,
       },
       body: JSON.stringify({ refresh_token: refreshToken }),
     });
@@ -111,7 +158,18 @@ async function refreshAccessToken() {
     }
 
     const data = await response.json();
-    await setAuthTokens(data.access_token, data.refresh_token);
+    await setAuthTokens(data.access_token, data.refresh_token, data.expires_at);
+
+    // Update cached user if provided
+    if (data.user) {
+      await chrome.storage.local.set({ [STORAGE_KEYS.USER]: data.user });
+    }
+
+    // Schedule proactive refresh
+    if (data.expires_in) {
+      scheduleTokenRefresh(data.expires_in);
+    }
+
     return true;
   } catch (error) {
     console.error('Token refresh failed:', error);
@@ -120,68 +178,98 @@ async function refreshAccessToken() {
 }
 
 /**
- * Check if user is authenticated
- * Optimistic: if tokens exist in storage, return authenticated immediately.
- * Tries to refresh expired tokens in the background but never clears auth
- * — only explicit logout clears tokens.
+ * Schedule a proactive token refresh before expiry.
+ * Uses chrome.alarms which persist across service worker restarts.
+ * @param {number} expiresIn - Seconds until token expires
+ */
+function scheduleTokenRefresh(expiresIn) {
+  // Refresh 5 minutes before expiry, but at least 30 seconds from now
+  const refreshInMinutes = Math.max(0.5, (expiresIn - 300) / 60);
+  chrome.alarms.create('token-refresh', {
+    delayInMinutes: refreshInMinutes,
+  });
+}
+
+// Listen for alarm events (proactive token refresh)
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name === 'token-refresh') {
+    console.log('[Paperswipe] Proactive token refresh triggered');
+    const refreshed = await refreshAccessToken();
+    if (!refreshed) {
+      console.warn('[Paperswipe] Proactive token refresh failed, will retry on next API call');
+    }
+  }
+});
+
+/**
+ * Check if user is authenticated.
+ * Optimistic: if tokens exist and haven't expired, return cached user immediately.
+ * If token is expired or near-expiry, try to refresh via the app API.
+ * Never clears auth — only explicit logout clears tokens.
  */
 async function checkAuth() {
-  const { accessToken, refreshToken } = await getAuthTokens();
+  const { accessToken, refreshToken, expiresAt } = await getAuthTokens();
   if (!accessToken) {
     return { authenticated: false, user: null };
   }
 
-  // Get cached user (always available after first successful auth)
+  // Get cached user
   const cached = await chrome.storage.local.get(STORAGE_KEYS.USER);
   const cachedUser = cached[STORAGE_KEYS.USER] || null;
 
-  try {
-    // Verify token with Supabase
-    const response = await fetch(`${CONFIG.SUPABASE_URL}/auth/v1/user`, {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        apikey: CONFIG.SUPABASE_ANON_KEY,
-      },
-    });
+  const now = Math.floor(Date.now() / 1000);
+  const tokenExpired = expiresAt > 0 && now >= expiresAt;
+  const tokenNearExpiry = expiresAt > 0 && (expiresAt - now) < 300;
 
-    if (response.ok) {
-      const user = await response.json();
-      await chrome.storage.local.set({ [STORAGE_KEYS.USER]: user });
-      return { authenticated: true, user };
+  // Fast path: token is not expired and we have a cached user
+  if (!tokenExpired && cachedUser && expiresAt > 0) {
+    // If near expiry, trigger background refresh (don't await)
+    if (tokenNearExpiry) {
+      refreshAccessToken().catch(err => console.warn('Background refresh failed:', err));
     }
+    return { authenticated: true, user: cachedUser };
+  }
 
-    // Token expired — try to refresh
-    const refreshed = await refreshAccessToken();
-    if (refreshed) {
-      const { accessToken: newToken } = await getAuthTokens();
-      const retryResponse = await fetch(`${CONFIG.SUPABASE_URL}/auth/v1/user`, {
+  // Token is expired or we have no expiry info — try to verify via app API
+  if (!tokenExpired) {
+    try {
+      const url = getApiUrl('/api/auth/verify');
+      const response = await fetch(url, {
         headers: {
-          Authorization: `Bearer ${newToken}`,
-          apikey: CONFIG.SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${accessToken}`,
         },
       });
-      if (retryResponse.ok) {
-        const user = await retryResponse.json();
-        await chrome.storage.local.set({ [STORAGE_KEYS.USER]: user });
-        return { authenticated: true, user };
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.valid && data.user) {
+          await chrome.storage.local.set({ [STORAGE_KEYS.USER]: data.user });
+          return { authenticated: true, user: data.user };
+        }
       }
+    } catch (error) {
+      console.warn('Auth verify failed:', error);
     }
-
-    // Refresh failed but we still have tokens — return cached user
-    // and let apiRequest() handle 401s on actual API calls
-    if (cachedUser) {
-      return { authenticated: true, user: cachedUser };
-    }
-
-    return { authenticated: false, user: null };
-  } catch (error) {
-    console.error('Auth check failed:', error);
-    // Network error — tokens may still be valid
-    if (cachedUser) {
-      return { authenticated: true, user: cachedUser };
-    }
-    return { authenticated: true, user: { id: 'unknown' } };
   }
+
+  // Token expired or verify failed — try to refresh
+  if (refreshToken) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      const updatedCached = await chrome.storage.local.get(STORAGE_KEYS.USER);
+      return {
+        authenticated: true,
+        user: updatedCached[STORAGE_KEYS.USER] || cachedUser,
+      };
+    }
+  }
+
+  // All else failed but we still have tokens — trust cached user
+  if (cachedUser) {
+    return { authenticated: true, user: cachedUser };
+  }
+
+  return { authenticated: false, user: null };
 }
 
 /**
@@ -269,6 +357,7 @@ async function uploadPdfToServer(workId, pdfData) {
         body: formData,
       });
     }
+    triggerReAuth();
     throw new Error('Authentication expired');
   }
 
@@ -294,7 +383,14 @@ async function handleMessage(request) {
       return checkAuth();
 
     case 'setAuth':
-      await setAuthTokens(request.accessToken, request.refreshToken);
+      await setAuthTokens(request.accessToken, request.refreshToken, request.expiresAt);
+      // Schedule proactive refresh if we have expiry info
+      if (request.expiresAt) {
+        const expiresIn = request.expiresAt - Math.floor(Date.now() / 1000);
+        if (expiresIn > 0) {
+          scheduleTokenRefresh(expiresIn);
+        }
+      }
       return { success: true };
 
     case 'logout':

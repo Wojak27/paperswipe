@@ -10,7 +10,7 @@
     if (event.source !== window) return;
 
     if (event.data?.type === 'PAPERSWIPE_AUTH') {
-      const { accessToken, refreshToken } = event.data;
+      const { accessToken, refreshToken, expiresAt } = event.data;
 
       if (accessToken && refreshToken) {
         // Send tokens to the service worker
@@ -18,6 +18,7 @@
           action: 'setAuth',
           accessToken,
           refreshToken,
+          expiresAt: expiresAt || null,
         }).then(() => {
           console.log('Auth tokens saved to extension');
         }).catch((error) => {
@@ -32,7 +33,7 @@
     try {
       const authData = localStorage.getItem('paperswipe_extension_auth');
       if (authData) {
-        const { accessToken, refreshToken, timestamp } = JSON.parse(authData);
+        const { accessToken, refreshToken, expiresAt, timestamp } = JSON.parse(authData);
 
         // Only use if recent (within last 30 seconds)
         if (Date.now() - timestamp < 30000) {
@@ -40,6 +41,7 @@
             action: 'setAuth',
             accessToken,
             refreshToken,
+            expiresAt: expiresAt || null,
           }).then(() => {
             console.log('Auth tokens saved from localStorage');
             // Clean up
