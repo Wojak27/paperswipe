@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { stripOpenAlexData } from '@/lib/openalex';
 
 export async function POST(request: NextRequest) {
   try {
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
           oa_status: paper.open_access?.oa_status || null,
           oa_url: paper.open_access?.oa_url || null,
           pdf_url: paper.primary_location?.pdf_url || paper.open_access?.oa_url || null,
-          openalex_data: paper,
+          openalex_data: stripOpenAlexData(paper),
           last_updated_at: now,
         };
       });

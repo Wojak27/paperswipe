@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClientFromRequest } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/server';
+import { stripOpenAlexData } from '@/lib/openalex';
 import { incrementRightQuota, incrementBookmarkQuota, getUserQuota } from '@/lib/quota';
 import { updateStreak, getUserStreak } from '@/lib/streaks';
 
@@ -79,7 +80,7 @@ export async function POST(request: NextRequest) {
           oa_status: paper.open_access?.oa_status || null,
           oa_url: paper.open_access?.oa_url || null,
           pdf_url: paper.primary_location?.pdf_url || paper.open_access?.oa_url || null,
-          openalex_data: paper,
+          openalex_data: stripOpenAlexData(paper),
           last_updated_at: new Date().toISOString(),
         }, {
           onConflict: 'id',

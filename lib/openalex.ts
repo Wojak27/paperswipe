@@ -1017,4 +1017,69 @@ export function getTotalCount(papers: OpenAlexPaper[]): number {
   return (papers as any)._totalCount || 0;
 }
 
+/**
+ * Fields to strip from OpenAlex data before storing in works.openalex_data.
+ * These are either never read at runtime, already in dedicated columns,
+ * or extracted to normalized tables via RPC functions.
+ */
+const OPENALEX_FIELDS_TO_STRIP = [
+  // Phase 1: Never used or extracted to normalized tables
+  'abstract_inverted_index',
+  'counts_by_year',
+  'mesh',
+  'sustainable_development_goals',
+  'fwci',
+  'citation_normalized_percentile',
+  'corresponding_author_ids',
+  'corresponding_institution_ids',
+  'countries_distinct_count',
+  'institutions_distinct_count',
+  'is_paratext',
+  'is_xpac',
+  'type_crossref',
+  'indexed_in',
+  'has_content',
+  'updated_date',
+  'created_date',
+  'funders',
+  'awards',
+  'keywords',
+  'locations_count',
+  'referenced_works_count',
+  'primary_topic',
+  // Phase 2: Duplicated in dedicated works columns
+  'id',
+  'doi',
+  'title',
+  'display_name',
+  'abstract',
+  'publication_date',
+  'publication_year',
+  'type',
+  'language',
+  'cited_by_count',
+  'is_retracted',
+  'open_access',
+  // Phase 2: Not used by any read path
+  'cited_by_percentile_year',
+  'content_urls',
+  'has_fulltext',
+  'apc_list',
+  'apc_paid',
+  'institutions',
+] as const;
+
+/**
+ * Strip unnecessary fields from an OpenAlex paper object before storing
+ * in works.openalex_data. Pass the FULL object to RPC extraction functions
+ * before calling this.
+ */
+export function stripOpenAlexData<T extends Record<string, any>>(paper: T): Partial<T> {
+  const stripped = { ...paper };
+  for (const field of OPENALEX_FIELDS_TO_STRIP) {
+    delete (stripped as any)[field];
+  }
+  return stripped;
+}
+
 

@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
     // First try to find in our local works table
     const { data: localWork } = await supabase
       .from('works')
-      .select('id, title, publication_date, openalex_data')
+      .select('id, title, abstract, publication_date, openalex_data')
       .eq('id', query)
       .single();
 
@@ -36,18 +36,7 @@ export async function GET(request: NextRequest) {
         .map((t: any) => t?.display_name)
         .filter(Boolean);
 
-      // Extract abstract from inverted index if available
-      let abstract = '';
-      if (oaData.abstract_inverted_index) {
-        const abstractArray: string[] = [];
-        for (const word in oaData.abstract_inverted_index) {
-          const positions = oaData.abstract_inverted_index[word];
-          positions.forEach((pos: number) => {
-            abstractArray[pos] = word;
-          });
-        }
-        abstract = abstractArray.join(' ');
-      }
+      const abstract = localWork.abstract || '';
 
       // Build arXiv URL from locations or ID
       let absUrl = '';

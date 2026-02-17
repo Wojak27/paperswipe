@@ -59,11 +59,7 @@ export function transformWorkToDBPaper(work: any): DBPaper {
 
   const openalexData = work.openalex_data || {};
 
-  // Reconstruct abstract if needed
-  const abstract = work.abstract ||
-    (openalexData.abstract_inverted_index
-      ? reconstructAbstractFromInvertedIndex(openalexData.abstract_inverted_index)
-      : '');
+  const abstract = work.abstract || '';
 
   // Start with openalex_data as base, then override with explicit fields
   return {
@@ -77,12 +73,12 @@ export function transformWorkToDBPaper(work: any): DBPaper {
     abstract,
     publication_date: work.publication_date,
     publication_year: work.publication_year,
-    type: work.type || openalexData.type,
-    language: work.language || openalexData.language,
-    cited_by_count: work.cited_by_count ?? openalexData.cited_by_count ?? 0,
-    is_retracted: work.is_retracted ?? openalexData.is_retracted ?? false,
-    is_oa: work.is_oa ?? openalexData.is_oa ?? false,
-    oa_status: work.oa_status || openalexData.oa_status,
+    type: work.type || null,
+    language: work.language || null,
+    cited_by_count: work.cited_by_count ?? 0,
+    is_retracted: work.is_retracted ?? false,
+    is_oa: work.is_oa ?? false,
+    oa_status: work.oa_status || null,
     pdf_url: work.pdf_url || openalexData.best_oa_location?.pdf_url,
 
     // Flatten from openalex_data - these are critical for component rendering
@@ -96,10 +92,14 @@ export function transformWorkToDBPaper(work: any): DBPaper {
     related_works: openalexData.related_works || [],
 
     // Additional OpenAlex fields that components may use
-    display_name: openalexData.display_name || work.title,
+    display_name: work.title,
     ids: openalexData.ids || {},
     biblio: openalexData.biblio || {},
-    open_access: openalexData.open_access || {},
+    open_access: openalexData.open_access || {
+      is_oa: work.is_oa ?? false,
+      oa_status: work.oa_status || 'closed',
+      oa_url: work.oa_url || null,
+    },
   } as DBPaper;
 }
 

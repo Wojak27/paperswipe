@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClientFromRequest, getAdminClient } from '@/lib/supabase/server';
-import { fetchByDoi, searchByKeyword } from '@/lib/openalex';
+import { fetchByDoi, searchByKeyword, stripOpenAlexData } from '@/lib/openalex';
 import type { BibEntry } from '@/lib/bibtex-parser';
 
 export const runtime = 'nodejs';
@@ -168,7 +168,7 @@ export async function POST(
               oa_status: paper.open_access?.oa_status || null,
               oa_url: paper.open_access?.oa_url || null,
               pdf_url: paper.primary_location?.pdf_url || paper.open_access?.oa_url || null,
-              openalex_data: paper,
+              openalex_data: stripOpenAlexData(paper),
               last_updated_at: new Date().toISOString(),
             }, { onConflict: 'id' });
 

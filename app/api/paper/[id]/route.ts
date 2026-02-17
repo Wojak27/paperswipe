@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DBPaper, fetchById, fetchByArxivId } from '@/lib/papers';
+import { stripOpenAlexData } from '@/lib/openalex';
 import { createClient, getAdminClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -37,7 +38,7 @@ async function upsertWork(paper: DBPaper) {
     oa_status: paper.open_access?.oa_status || null,
     oa_url: paper.open_access?.oa_url || null,
     pdf_url: paper.primary_location?.pdf_url || paper.open_access?.oa_url || null,
-    openalex_data: paper,
+    openalex_data: stripOpenAlexData(paper),
     last_updated_at: new Date().toISOString(),
   });
 
