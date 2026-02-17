@@ -4,6 +4,7 @@ import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AlphaBanner from "@/components/AlphaBanner";
+import BetaWelcomePopup from "@/components/BetaWelcomePopup";
 import { ToastProvider } from "@/components/ui/toast";
 import AuthProvider from "@/components/AuthProvider";
 import CookieConsent from "@/components/CookieConsent";
@@ -156,6 +157,7 @@ export default function RootLayout({
             <ToastProvider>
               <Header />
               <AlphaBanner />
+              <BetaWelcomePopup />
               <main
                 className="pt-14 min-h-screen"
                 style={{ paddingTop: "var(--header-offset, 3.5rem)" }}
