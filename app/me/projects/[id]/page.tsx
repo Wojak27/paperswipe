@@ -2,7 +2,7 @@ import { redirect, notFound } from 'next/navigation';
 import { createClient, getAdminClient } from '@/lib/supabase/server';
 import ProjectDetailContent from '@/components/ProjectDetailContent';
 import { DBPaper, transformWorkToDBPaper, fetchById } from '@/lib/papers';
-import { stripOpenAlexData } from '@/lib/openalex';
+
 
 interface ProjectWork {
   work_id: string;
@@ -63,31 +63,26 @@ export default async function ProjectDetailPage({
     })
     .filter(Boolean) as ProjectPaper[] || [];
 
-  // Check for papers with missing authorships or abstracts and refetch them
+  // Check for papers with missing authorships and refetch them
   const supabaseAdmin = getAdminClient();
   const papers: ProjectPaper[] = await Promise.all(
     transformedPapers.map(async (paper) => {
-      const missingAuthorships = !paper.authorships || paper.authorships.length === 0;
       const missingAbstract = !paper.abstract || paper.abstract.trim().length === 0;
 
-      if (missingAuthorships || missingAbstract) {
+      // Only refetch from OpenAlex if the abstract is missing
+      if (missingAbstract) {
         try {
           const freshPaper = await fetchById(paper.id);
-          if (freshPaper) {
+          if (freshPaper && freshPaper.abstract) {
             // Write the abstract back to DB so this is a one-time fix
-            if (missingAbstract && freshPaper.abstract) {
-              const shortId = paper.id.replace(/^https:\/\/openalex\.org\//, '');
-              supabaseAdmin
-                .from('works')
-                .update({
-                  abstract: freshPaper.abstract,
-                  openalex_data: stripOpenAlexData(freshPaper),
-                })
-                .eq('id', shortId)
-                .then(({ error }) => {
-                  if (error) console.error(`Failed to backfill abstract for ${shortId}:`, error.message);
-                });
-            }
+            const shortId = paper.id.replace(/^https:\/\/openalex\.org\//, '');
+            supabaseAdmin
+              .from('works')
+              .update({ abstract: freshPaper.abstract })
+              .eq('id', shortId)
+              .then(({ error }) => {
+                if (error) console.error(`Failed to backfill abstract for ${shortId}:`, error.message);
+              });
             return { ...freshPaper, added_at: paper.added_at } as ProjectPaper;
           }
         } catch (error) {

@@ -91,7 +91,7 @@ export async function GET(
 
       // If openalex_data is missing, no authorships, or no abstract, refetch from OpenAlex
       const missingAbstract = !dbWork.abstract || dbWork.abstract.trim().length === 0;
-      if (!openalexData || !authorships || authorships.length === 0 || missingAbstract) {
+      if (missingAbstract || !openalexData || !authorships || authorships.length === 0) {
         const freshPaper = isArxivId
           ? await fetchByArxivId(id)
           : await fetchById(`https://openalex.org/${shortId}`);
