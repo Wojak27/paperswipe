@@ -89,8 +89,9 @@ export async function GET(
       const openalexData = dbWork.openalex_data as Record<string, unknown> | null;
       const authorships = openalexData?.authorships as any[] | undefined;
 
-      // If openalex_data is missing or has no authorships, refetch from OpenAlex to get complete data
-      if (!openalexData || !authorships || authorships.length === 0) {
+      // If openalex_data is missing, no authorships, or no abstract, refetch from OpenAlex
+      const missingAbstract = !dbWork.abstract || dbWork.abstract.trim().length === 0;
+      if (!openalexData || !authorships || authorships.length === 0 || missingAbstract) {
         const freshPaper = isArxivId
           ? await fetchByArxivId(id)
           : await fetchById(`https://openalex.org/${shortId}`);

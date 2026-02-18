@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClientFromRequest, getAdminClient } from '@/lib/supabase/server';
 import { fetchByDoi, searchByKeyword, stripOpenAlexData } from '@/lib/openalex';
+import { convertOpenAlexToPaper } from '@/lib/papers';
 import type { BibEntry } from '@/lib/bibtex-parser';
 
 export const runtime = 'nodejs';
@@ -157,7 +158,7 @@ export async function POST(
               id: shortId,
               doi: paper.doi || null,
               title: paper.title || 'Untitled',
-              abstract: null,
+              abstract: convertOpenAlexToPaper(paper).abstract || null,
               publication_date: paper.publication_date || null,
               publication_year: paper.publication_year || null,
               type: paper.type || null,
