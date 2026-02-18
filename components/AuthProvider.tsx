@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuthStore } from '@/lib/store';
+import { identifyUser } from '@/lib/clarity';
 
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
   const { setUser } = useAuthStore();
@@ -16,6 +17,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user) {
         setUser({ id: session.user.id, email: session.user.email });
+        identifyUser(session.user.id);
       } else {
         setUser(null);
       }

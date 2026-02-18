@@ -11,6 +11,7 @@ import BookmarkDialog from './BookmarkDialog';
 import DeckLimitModal from './DeckLimitModal';
 import { DBPaper } from '@/lib/papers';
 import { MovingBorder } from './ui/moving-border';
+import { trackEvent } from '@/lib/clarity';
 
 interface SearchBarProps {
   isExpanded?: boolean;
@@ -103,6 +104,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
   }, [query]);
 
   const handleSearch = async () => {
+    trackEvent('search_executed');
     try {
       setLoading(true);
       const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);

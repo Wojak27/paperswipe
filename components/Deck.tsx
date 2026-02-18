@@ -26,6 +26,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import Image from "next/image";
+import { trackEvent, setTag } from "@/lib/clarity";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -203,6 +204,13 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     }
   }, [papers]);
 
+  // Track when deck is exhausted
+  useEffect(() => {
+    if (!showPaywall && currentIndex >= filteredPapers.length && filteredPapers.length > 0) {
+      trackEvent('deck_exhausted');
+    }
+  }, [currentIndex, filteredPapers.length, showPaywall]);
+
   const canInteract = currentIndex < filteredPapers.length && !showPaywall;
 
   // Keyboard shortcuts
@@ -275,6 +283,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
       if (signal?.aborted) return;
       const data = await response.json();
       setQuota(data.rights_used, data.bookmarks_used, data.subscription_tier);
+      setTag('subscription_tier', data.subscription_tier || 'free');
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") return;
       console.error("Error fetching quota:", error);
@@ -299,6 +308,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
             type: "info",
           });
           setShowAuthModal(true);
+          trackEvent('auth_modal_opened');
         }
         return;
       }
@@ -315,7 +325,9 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
           // Quota exceeded
           const data = await response.json();
           if (data.reason === "quota") {
+            trackEvent('quota_exceeded');
             setShowPaywall(true);
+            trackEvent('paywall_shown');
             showToast({
               message: `You've hit your ${
                 action === "hot" ? "review" : "bookmark"
@@ -344,6 +356,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
             if (newStreak > previousStreak && previousStreak > 0) {
               // Streak increased! Trigger confetti
               triggerStreakConfetti();
+              trackEvent('streak_milestone');
             }
 
             // Update previous streak
@@ -358,6 +371,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
           // Dispatch hot-count increment event for Header
           if (action === "hot") {
+            trackEvent('swipe_hot');
             window.dispatchEvent(new Event("hot-interaction-success"));
           }
 
@@ -378,6 +392,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
 
   const handleSkip = () => {
     if (currentIndex < filteredPapers.length) {
+      trackEvent('swipe_skip');
       handleSwipe(filteredPapers[currentIndex].id, "skip", filteredPapers[currentIndex]);
       const newIndex = currentIndex + 1;
       setCurrentIndex(newIndex);
@@ -420,6 +435,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
       // Check if authenticated
       if (!isAuthenticated) {
         setShowAuthModal(true);
+        trackEvent('auth_modal_opened');
         return;
       }
 
@@ -448,6 +464,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
         });
 
         if (response.ok) {
+          trackEvent('swipe_bookmark');
           // Advance to next card
           setCurrentIndex((prev) => prev + 1);
 
@@ -486,6 +503,8 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
   };
 
   const handleFeedModeChange = async (newMode: FeedMode) => {
+    trackEvent('feed_mode_changed');
+    setTag('feed_mode', newMode);
     console.log(`[Deck] Switching feed mode to: ${newMode}`);
 
     // Get current URL parameters

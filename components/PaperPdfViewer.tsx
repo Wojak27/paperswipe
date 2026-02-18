@@ -22,6 +22,7 @@ import PaperReferencesSection from "./PaperReferencesSection";
 import { useWorkPdfUpload } from "@/hooks/useWorkPdfUpload";
 import { useApprovedSources } from "@/hooks/useApprovedSources";
 import { usePDFCache } from "@/lib/pdfCache";
+import { trackEvent } from "@/lib/clarity";
 
 function extractDomain(url?: string | null): string | null {
   if (!url) return null;
@@ -293,6 +294,7 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
 
   const handleLoadSuccess = useCallback(() => {
     setIsLoading(false);
+    trackEvent('pdf_loaded');
     // If we were testing a URL, mark it as working
     if (testingUrl) {
       setSourceStatuses((prev) => ({ ...prev, [testingUrl]: "working" }));

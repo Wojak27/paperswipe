@@ -11,6 +11,7 @@ import PaperList from './PaperList';
 import SwappableResizableLayout from './SwappableResizableLayout';
 import { UserSavedDBPaper } from './HotPapersList';
 import ConfirmDeleteDialog from './ConfirmDeleteDialog';
+import { trackEvent } from '@/lib/clarity';
 
 interface HotPapersDetailViewProps {
   papers: UserSavedDBPaper[];
@@ -186,6 +187,7 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
   };
 
   const handleShare = async (paper: UserSavedDBPaper) => {
+    trackEvent('paper_shared');
     // Use our own URL if available
     const paperUrl = `${process.env.NEXT_PUBLIC_APP_URL}/paper/${paper.id}`
 

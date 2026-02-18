@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Button } from './ui/button';
 import { Crown, Check, Loader2 } from 'lucide-react';
+import { trackEvent } from '@/lib/clarity';
 
 interface UpgradeToProSectionProps {
   currentTier: string;
@@ -13,6 +14,7 @@ export default function UpgradeToProSection({ currentTier }: UpgradeToProSection
   const [error, setError] = useState<string | null>(null);
 
   const handleUpgrade = async () => {
+    trackEvent('upgrade_clicked');
     setLoading(true);
     setError(null);
     try {

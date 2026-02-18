@@ -15,6 +15,7 @@ import AuthGateModal from './AuthGateModal';
 import PaperPreviewCard from './PaperPreviewCard';
 import { createClient } from '@/lib/supabase/client';
 import { useAuthStore } from '@/lib/store';
+import { trackEvent } from '@/lib/clarity';
 
 interface PaperPageClientProps {
   paper: DBPaper;
@@ -53,6 +54,11 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
   const [loadingReferences, setLoadingReferences] = useState(false);
   const [referencesLoaded, setReferencesLoaded] = useState(0);
   const [referencesExpanded, setReferencesExpanded] = useState(true);
+
+  // Track paper detail page view
+  useEffect(() => {
+    trackEvent('paper_detail_viewed');
+  }, [paper.id]);
 
   // Extract repository links
   const repositoryLinks = extractRepositoryLinks(paper.abstract);

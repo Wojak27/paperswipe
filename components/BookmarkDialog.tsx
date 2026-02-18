@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from './ui/dialog';
 import { Bookmark } from 'lucide-react';
+import { trackEvent } from '@/lib/clarity';
 
 interface BookmarkDialogProps {
   open: boolean;
@@ -33,6 +34,7 @@ export default function BookmarkDialog({ open, onClose, onConfirm, paperTitle }:
   const handleSaveToProject = async () => {
     if (!selectedProjectId) return;
 
+    trackEvent('paper_added_to_project');
     setSaving(true);
     await onConfirm(selectedProjectId);
     try {

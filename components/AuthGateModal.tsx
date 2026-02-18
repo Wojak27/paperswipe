@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/components/ui/toast';
 import { Mail } from 'lucide-react';
+import { trackEvent } from '@/lib/clarity';
 
 interface AuthGateModalProps {
   open: boolean;
@@ -68,6 +69,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
       } else {
         setEmailSent(true);
         startResendTimer();
+        trackEvent('auth_email_sent');
         showToast({ message: 'Check your email for sign-in options', type: 'success' });
       }
     } catch (error) {
@@ -91,8 +93,10 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
       });
 
       if (error) {
+        trackEvent('auth_otp_failed');
         showToast({ message: 'Invalid or expired code. Please try again.', type: 'error' });
       } else {
+        trackEvent('auth_otp_verified');
         showToast({ message: 'Successfully signed in!', type: 'success' });
 
         handleClose();
@@ -113,6 +117,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
   };
 
   const handleGoogleLogin = async () => {
+    trackEvent('auth_google_started');
     setGoogleLoading(true);
     try {
       const supabase = createClient();

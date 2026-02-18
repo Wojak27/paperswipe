@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Plus } from 'lucide-react';
 import { Button } from './ui/button';
+import { trackEvent } from '@/lib/clarity';
 
 interface Project {
   id: string;
@@ -90,6 +91,7 @@ export default function ProjectPicker({ onSelectProject, selectedProjectId }: Pr
 
       if (response.ok) {
         const data = await response.json();
+        trackEvent('project_created');
         setProjects(prev => [...prev, data.project]);
         setNewProjectName('');
         setShowCreateDialog(false);

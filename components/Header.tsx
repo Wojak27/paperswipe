@@ -24,6 +24,7 @@ import StreakDisplay from "./StreakDisplay";
 import SearchBar from "./SearchBar";
 import ThemeToggle from "./ThemeToggle";
 import { Sheet, SheetContent } from "./ui/sheet";
+import { setTag } from "@/lib/clarity";
 
 export default function Header() {
   const { isAuthenticated, user, setUser } = useAuthStore();
@@ -110,6 +111,7 @@ export default function Header() {
       if (signal?.aborted) return;
 
       const tier = profile?.subscription_tier || "free";
+      setTag('subscription_tier', tier);
       setQuota(0, 0, tier as "free" | "pro" | "lifetime");
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") return;

@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
 import { Download, FileText, Loader2 } from 'lucide-react';
+import { trackEvent } from '@/lib/clarity';
 
 interface ExportDropdownProps {
   projectId: string;
@@ -30,6 +31,7 @@ export default function ExportDropdown({
   const [loading, setLoading] = useState<'bibtex' | 'ris' | null>(null);
 
   const handleExport = async (format: 'bibtex' | 'ris') => {
+    trackEvent('export_started');
     setLoading(format);
     try {
       let url: string;
