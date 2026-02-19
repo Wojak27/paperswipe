@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 // Next.js 14.2+ patches history.replaceState and syncs URL changes with the router,
 // which re-fetches the server component and causes infinite loops.
 // We use History.prototype.replaceState to bypass this.
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "./ui/button";
 import {
@@ -32,6 +33,7 @@ import {
   ChevronUp,
   Tag,
   Filter,
+  Search,
   Pencil,
   Check,
   Info,
@@ -444,9 +446,31 @@ export default function ProjectDetailContent({
 
   // Project selection persistence
   const { saveSelection, getSavedPaperId } = useProjectSelection(projectId);
-
+  const router = useRouter();
 
   const [papers, setPapers] = useState<UserSavedDBPaper[]>(papersWithSavedAt);
+
+  // Sync papers when server re-renders with fresh data (e.g. after router.refresh())
+  const initialPaperIds = initialPapers.map((p) => p.id).sort().join(",");
+  useEffect(() => {
+    setPapers(
+      initialPapers.map((p) => ({
+        ...p,
+        saved_at: p.added_at || new Date().toISOString(),
+      })),
+    );
+  }, [initialPaperIds]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Refetch when navigating back to this tab
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        router.refresh();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, [router]);
   const [sortPreference, setSortPreference] = useState<SortPreference>(
     initialSortPreference,
   );
@@ -635,6 +659,7 @@ export default function ProjectDetailContent({
     [showTag, workTagMap, createTag, assignTag, removeTag],
   );
   const [filterVenues, setFilterVenues] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Extract unique venues from papers
   const uniqueVenues = useMemo(() => {
@@ -662,6 +687,21 @@ export default function ProjectDetailContent({
       return tagMatch && venueMatch;
     });
   }, [sortedPapers, filterTagIds, filterVenues, workTagMap]);
+
+  const searchFilteredPapers = useMemo(() => {
+    if (!searchQuery.trim()) return filteredPapers;
+    const q = searchQuery.toLowerCase();
+    return filteredPapers.filter((p) => {
+      if (p.title?.toLowerCase().includes(q)) return true;
+      if (
+        p.authorships?.some((a: any) =>
+          a.author?.display_name?.toLowerCase().includes(q),
+        )
+      )
+        return true;
+      return false;
+    });
+  }, [filteredPapers, searchQuery]);
 
   const hasActiveFilters = filterTagIds.length > 0 || filterVenues.length > 0;
   const activeFilterCount = filterTagIds.length + filterVenues.length;
@@ -1444,9 +1484,9 @@ export default function ProjectDetailContent({
                     ? "Papers"
                     : "Graph"}
               </Button>
-              {hasActiveFilters && (
+              {(hasActiveFilters || searchQuery.trim()) && (
                 <span className="text-xs text-muted-foreground">
-                  {filteredPapers.length} of {papers.length} papers
+                  {searchFilteredPapers.length} of {papers.length} papers
                 </span>
               )}
               <Button
@@ -1702,6 +1742,28 @@ export default function ProjectDetailContent({
             </div>
           </div>
 
+          {/* Search bar */}
+          {!showGraph && papers.length > 0 && (
+            <div className="relative mb-3">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder="Search papers..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full h-8 pl-8 pr-8 text-xs rounded-md border border-input bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Content area */}
           <div className="flex-1 overflow-hidden">
             {extractingCitations ? (
@@ -1748,7 +1810,7 @@ export default function ProjectDetailContent({
               />
             ) : (
               <PaperList
-                papers={filteredPapers}
+                papers={searchFilteredPapers}
                 selectedPaperId={selectedPaper?.id || null}
                 onSelectPaper={setSelectedPaper}
                 onAddToProject={handleAddToProject}
@@ -2400,7 +2462,7 @@ export default function ProjectDetailContent({
           onMobileSheetChange={setShowMobilePaperList}
           mobileSheetContent={
             <PaperList
-              papers={filteredPapers}
+              papers={searchFilteredPapers}
               selectedPaperId={selectedPaper?.id || null}
               onSelectPaper={(paper) => {
                 setSelectedPaper(paper);

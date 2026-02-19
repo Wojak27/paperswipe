@@ -45,6 +45,22 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
   const [deleting, setDeleting] = useState(false);
   const { showToast } = useToast();
 
+  // Sync state when server re-renders with fresh data
+  useEffect(() => {
+    setProjects(initialProjects);
+  }, [initialProjects]);
+
+  // Refetch when navigating back to this tab
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        router.refresh();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [router]);
+
   // Redirect to last visited project if one exists
   useEffect(() => {
     try {

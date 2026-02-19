@@ -79,34 +79,35 @@ export default function PdfViewerPool({
     const paperId = activePaper.id;
     activePaperIdRef.current = paperId;
 
+    // Track what status to report — will be called after setPool completes
+    let pendingStatus: ActivePaperStatus | null = null;
+    let pendingNoPdfInfo: NoPdfInfo | null = null;
+    let shouldFirePdfLoaded = false;
+
     setPool((prev) => {
       const existing = prev.get(paperId);
 
       if (existing) {
-        // Paper already in pool — update lastActiveAt, notify parent it's cached
+        // Paper already in pool — update lastActiveAt
         const next = new Map(prev);
         next.set(paperId, { ...existing, lastActiveAt: Date.now() });
 
-        // Notify consumer synchronously about cached status
+        // Determine cached status (callbacks deferred to after setPool)
         if (existing.isLoaded) {
-          onActivePaperStatusRef.current?.("already-loaded");
-          // Fire onPdfLoaded in microtask so parent state updates cleanly
-          Promise.resolve().then(() => onPdfLoadedRef.current?.());
+          pendingStatus = "already-loaded";
+          shouldFirePdfLoaded = true;
         } else if (existing.isNoPdf) {
-          onActivePaperStatusRef.current?.("no-pdf");
-          if (existing.noPdfInfo) {
-            Promise.resolve().then(() => onNoPdfRef.current?.(existing.noPdfInfo!));
-          }
+          pendingStatus = "no-pdf";
+          pendingNoPdfInfo = existing.noPdfInfo;
         } else {
-          // Still loading from a previous activation
-          onActivePaperStatusRef.current?.("loading");
+          pendingStatus = "loading";
         }
 
         return next;
       }
 
       // New paper — add to pool
-      onActivePaperStatusRef.current?.("loading");
+      pendingStatus = "loading";
       const next = new Map(prev);
       next.set(paperId, {
         paper: activePaper,
@@ -135,6 +136,17 @@ export default function PdfViewerPool({
 
       return next;
     });
+
+    // Notify parent after setPool — avoids setState-during-render warning
+    if (pendingStatus) {
+      onActivePaperStatusRef.current?.(pendingStatus);
+    }
+    if (shouldFirePdfLoaded) {
+      Promise.resolve().then(() => onPdfLoadedRef.current?.());
+    }
+    if (pendingNoPdfInfo) {
+      Promise.resolve().then(() => onNoPdfRef.current?.(pendingNoPdfInfo!));
+    }
   }, [activePaper?.id, maxCached]);
 
   // Periodic eviction of stale instances

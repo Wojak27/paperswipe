@@ -666,9 +666,11 @@ export async function GET(request: NextRequest) {
           },
         });
       } catch (error) {
+        const msg = error instanceof Error ? error.message : 'Failed to proxy PDF';
+        const expected = msg.includes('DOI Resolver') || msg.includes('Known Blocked Domain') || msg.includes('Not a PDF');
         return NextResponse.json(
-          { error: error instanceof Error ? error.message : 'Failed to proxy PDF' },
-          { status: 500 }
+          { error: msg },
+          { status: expected ? 400 : 500 }
         );
       }
     }
@@ -709,10 +711,13 @@ export async function GET(request: NextRequest) {
         },
       });
     } catch (error: any) {
-      const status = error.status || 500;
+      const message = error instanceof Error ? error.message : 'Failed to proxy PDF';
+      const isExpectedError = message.includes('DOI Resolver') ||
+                              message.includes('Known Blocked Domain') ||
+                              message.includes('Not a PDF');
       return NextResponse.json(
-        { error: error instanceof Error ? error.message : 'Failed to proxy PDF' },
-        { status }
+        { error: message },
+        { status: isExpectedError ? 400 : (error.status || 500) }
       );
     }
   } catch (error: any) {

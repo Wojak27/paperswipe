@@ -132,6 +132,23 @@ export default function SavedPage() {
     fetchPapers();
   }, [fetchPapers]);
 
+  // Refetch when navigating back to this tab or when new papers are added
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchPapers();
+      }
+    };
+    const handleHotAdded = () => fetchPapers();
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('hot-interaction-success', handleHotAdded);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('hot-interaction-success', handleHotAdded);
+    };
+  }, [fetchPapers]);
+
   if (loading) {
     return (
       <div

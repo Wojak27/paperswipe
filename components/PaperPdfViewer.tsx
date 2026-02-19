@@ -179,12 +179,12 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
       return;
     }
 
-    // Priority 3: Any available open source PDF from paper locations
-    if (firstAvailablePdfUrl) {
+    // Priority 3: Any available open source PDF from paper locations (skip already-failed URLs)
+    if (firstAvailablePdfUrl && sourceStatuses[firstAvailablePdfUrl] !== "failed") {
       setActivePdfUrl(firstAvailablePdfUrl);
       setIsLoading(true);
     }
-  }, [isCheckingUpload, loadingApproved, primarySource, activePdfUrl, uploadedPdfUrl, firstAvailablePdfUrl]);
+  }, [isCheckingUpload, loadingApproved, primarySource, activePdfUrl, uploadedPdfUrl, firstAvailablePdfUrl, sourceStatuses]);
 
   // Reset states when paper changes
   useEffect(() => {
@@ -234,8 +234,17 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
       const proxyUrl = getProxiedPdfUrl(paperId, activePdfUrl, paper.doi);
       try {
         const response = await fetch(proxyUrl);
-        if (!response.ok || cancelled) {
-          if (!cancelled) setResolvedPdfUrl(proxyUrl); // fallback to proxy URL
+        if (cancelled) return;
+        if (!response.ok) {
+          // Check if this is an expected/permanent failure (blocked domain, DOI resolver, etc.)
+          // In that case, don't retry — mark as failed and clear activePdfUrl so the noPdf UI shows
+          if (response.status === 400 || response.status === 403) {
+            setSourceStatuses((prev) => ({ ...prev, [activePdfUrl]: "failed" }));
+            setActivePdfUrl(null);
+            setIsLoading(false);
+          } else {
+            setResolvedPdfUrl(proxyUrl); // transient error — let pdf.js retry
+          }
           return;
         }
         const blob = await response.blob();
@@ -247,7 +256,7 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
         const blobUrl = URL.createObjectURL(blob);
         setResolvedPdfUrl(blobUrl);
       } catch {
-        if (!cancelled) setResolvedPdfUrl(proxyUrl); // fallback to proxy URL
+        if (!cancelled) setResolvedPdfUrl(proxyUrl); // network error — let pdf.js retry
       }
     })();
 
@@ -278,7 +287,9 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
     if (isCheckingUpload || loadingApproved || !hasCheckedSources) return;
 
     // Check if there's truly no PDF from any source
-    const hasNoPdf = !activePdfUrl && !uploadedPdfUrl && !primarySource && !firstAvailablePdfUrl;
+    // Also treat a firstAvailablePdfUrl that has been marked "failed" as no PDF
+    const hasNoPdf = !activePdfUrl && !uploadedPdfUrl && !primarySource &&
+      (!firstAvailablePdfUrl || sourceStatuses[firstAvailablePdfUrl] === "failed");
 
     if (showPdf && hasNoPdf) {
       const timeoutId = setTimeout(() => {
@@ -290,7 +301,7 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
       }, 100);
       return () => clearTimeout(timeoutId);
     }
-  }, [showPdf, hasCheckedSources, isCheckingUpload, loadingApproved, activePdfUrl, uploadedPdfUrl, primarySource, firstAvailablePdfUrl, paper.title, paper.locations, paper.id, onNoPdf]);
+  }, [showPdf, hasCheckedSources, isCheckingUpload, loadingApproved, activePdfUrl, uploadedPdfUrl, primarySource, firstAvailablePdfUrl, sourceStatuses, paper.title, paper.locations, paper.id, onNoPdf]);
 
   const handleLoadSuccess = useCallback(() => {
     setIsLoading(false);

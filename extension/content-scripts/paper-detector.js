@@ -95,6 +95,14 @@
     const contentDoi = detectDoiFromContent();
     if (contentDoi) return contentDoi;
 
+    // Try JSON-LD / schema.org structured data (ScholarlyArticle etc.)
+    const jsonLd = detectFromJsonLd();
+    if (jsonLd) return jsonLd;
+
+    // Try COinS (OpenURL bibliographic data in <span class="Z3988">)
+    const coins = detectFromCOinS();
+    if (coins) return coins;
+
     // Try comprehensive citation meta-tag scraper (covers most academic sites)
     const citationMeta = detectFromCitationMeta();
     if (citationMeta) return citationMeta;
@@ -624,6 +632,204 @@
   }
 
   /**
+   * Detect paper from JSON-LD / schema.org structured data.
+   * Many modern academic publishers embed ScholarlyArticle data in <script type="application/ld+json">.
+   * @returns {Object|null}
+   */
+  function detectFromJsonLd() {
+    const scripts = document.querySelectorAll('script[type="application/ld+json"]');
+    for (const script of scripts) {
+      try {
+        let data = JSON.parse(script.textContent);
+
+        // Handle @graph arrays (some sites wrap items in a graph)
+        if (data['@graph'] && Array.isArray(data['@graph'])) {
+          data = data['@graph'];
+        }
+
+        // Normalize to array
+        const items = Array.isArray(data) ? data : [data];
+
+        for (const item of items) {
+          const type = item['@type'];
+          const types = Array.isArray(type) ? type : [type];
+          const scholarlyTypes = [
+            'ScholarlyArticle', 'Article', 'TechArticle',
+            'MedicalScholarlyArticle', 'Report', 'Thesis',
+          ];
+
+          if (!types.some(t => scholarlyTypes.includes(t))) continue;
+
+          // Extract DOI from various locations
+          let doi = null;
+
+          // From @id or identifier
+          const idField = item['@id'] || '';
+          if (idField.includes('doi.org/')) {
+            doi = idField.replace(/^https?:\/\/doi\.org\//, '');
+          }
+
+          // From identifier field (can be string, object, or array)
+          if (!doi && item.identifier) {
+            const ids = Array.isArray(item.identifier) ? item.identifier : [item.identifier];
+            for (const id of ids) {
+              const val = typeof id === 'string' ? id : (id.value || id['@value'] || '');
+              if (val.startsWith('10.')) {
+                doi = val;
+                break;
+              }
+              const doiMatch = val.match(/doi\.org\/(10\.\d{4,}\/[^\s]+)/);
+              if (doiMatch) {
+                doi = doiMatch[1];
+                break;
+              }
+            }
+          }
+
+          // From sameAs (often contains doi.org URL)
+          if (!doi && item.sameAs) {
+            const links = Array.isArray(item.sameAs) ? item.sameAs : [item.sameAs];
+            for (const link of links) {
+              const doiMatch = link.match?.(/doi\.org\/(10\.\d{4,}\/[^\s]+)/);
+              if (doiMatch) {
+                doi = doiMatch[1];
+                break;
+              }
+            }
+          }
+
+          // Extract metadata
+          const title = item.name || item.headline;
+          let authors = null;
+          if (item.author) {
+            const authorList = Array.isArray(item.author) ? item.author : [item.author];
+            authors = authorList
+              .map(a => typeof a === 'string' ? a : (a.name || a.givenName && a.familyName ? `${a.givenName} ${a.familyName}` : null))
+              .filter(Boolean);
+            if (authors.length === 0) authors = null;
+          }
+
+          const metadata = {
+            title: title || null,
+            authors,
+            publicationDate: item.datePublished || item.dateCreated || null,
+            journal: item.isPartOf?.name || null,
+            abstract: item.description?.slice(0, 1000) || null,
+            pdfUrl: null,
+          };
+
+          if (doi) {
+            return {
+              type: 'doi', id: doi, source: 'json_ld',
+              url: window.location.href, metadata,
+            };
+          }
+
+          if (title && title.length > 10) {
+            return {
+              type: 'title_search', id: title, source: 'json_ld',
+              url: window.location.href, metadata,
+            };
+          }
+        }
+      } catch {
+        // Invalid JSON, skip this script block
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Detect paper from COinS (ContextObjects in Spans).
+   * COinS embeds OpenURL bibliographic data in <span class="Z3988"> elements.
+   * Found on library catalogs, Google Scholar, and many academic databases.
+   * @returns {Object|null}
+   */
+  function detectFromCOinS() {
+    const spans = document.querySelectorAll('span.Z3988');
+    for (const span of spans) {
+      const raw = span.getAttribute('title');
+      if (!raw) continue;
+
+      // Parse URL-encoded OpenURL key-value pairs
+      const params = {};
+      for (const part of raw.split('&')) {
+        const [key, ...rest] = part.split('=');
+        if (key) {
+          const val = decodeURIComponent(rest.join('=') || '');
+          // Collect multiple values for authors
+          if (params[key] && key.startsWith('rft.au')) {
+            if (!Array.isArray(params[key])) params[key] = [params[key]];
+            params[key].push(val);
+          } else {
+            params[key] = val;
+          }
+        }
+      }
+
+      // Only process journal articles and similar types
+      const genre = params['rft.genre'] || '';
+      if (genre && !['article', 'proceeding', 'conference', 'preprint', 'bookitem', 'book'].includes(genre.toLowerCase())) {
+        continue;
+      }
+
+      // Extract DOI from rft_id (format: info:doi/10.xxx or https://doi.org/10.xxx)
+      let doi = null;
+      const rftId = params['rft_id'] || '';
+      const doiMatch = rftId.match(/(?:info:doi\/|doi\.org\/)(10\.\d{4,}\/[^\s&]+)/);
+      if (doiMatch) {
+        doi = doiMatch[1];
+      }
+      // Also check rft.doi
+      if (!doi && params['rft.doi']) {
+        const cleanDoi = params['rft.doi'].replace(/^https?:\/\/doi\.org\//, '');
+        if (cleanDoi.startsWith('10.')) doi = cleanDoi;
+      }
+
+      // Extract metadata
+      const title = params['rft.atitle'] || params['rft.btitle'] || params['rft.title'] || null;
+      let authors = null;
+      if (params['rft.aulast']) {
+        const lastNames = Array.isArray(params['rft.aulast']) ? params['rft.aulast'] : [params['rft.aulast']];
+        const firstNames = Array.isArray(params['rft.aufirst']) ? params['rft.aufirst'] : [params['rft.aufirst'] || ''];
+        authors = lastNames.map((last, i) => {
+          const first = firstNames[i] || '';
+          return first ? `${first} ${last}` : last;
+        });
+      } else if (params['rft.au']) {
+        authors = Array.isArray(params['rft.au']) ? params['rft.au'] : [params['rft.au']];
+      }
+
+      const metadata = {
+        title,
+        authors,
+        publicationDate: params['rft.date'] || null,
+        journal: params['rft.jtitle'] || params['rft.stitle'] || null,
+        volume: params['rft.volume'] || null,
+        issue: params['rft.issue'] || null,
+        pages: params['rft.spage'] ? `${params['rft.spage']}${params['rft.epage'] ? '-' + params['rft.epage'] : ''}` : null,
+        isbn: params['rft.isbn'] || null,
+        issn: params['rft.issn'] || params['rft.eissn'] || null,
+      };
+
+      if (doi) {
+        return {
+          type: 'doi', id: doi, source: 'coins',
+          url: window.location.href, metadata,
+        };
+      }
+
+      if (title && title.length > 10) {
+        return {
+          type: 'title_search', id: title, source: 'coins',
+          url: window.location.href, metadata,
+        };
+      }
+    }
+    return null;
+  }
+
+  /**
    * Detect paper from generic citation meta tags (Highwire, Dublin Core, PRISM, etc.)
    * This is a broad fallback that works on most academic publisher sites.
    * @returns {Object|null}
@@ -655,10 +861,28 @@
       'citation_publication_date', 'citation_date', 'citation_online_date',
       'DC.Date', 'DC.date', 'prism.publicationDate',
     ]);
-    const journal = getMetaContent(['citation_journal_title', 'prism.publicationName', 'DC.Source']);
+    const journal = getMetaContent(['citation_journal_title', 'citation_conference_title', 'prism.publicationName', 'DC.Source']);
     const pdfUrl = getMetaContent(['citation_pdf_url']);
 
-    const metadata = { title, authors, publicationDate: date, journal, pdfUrl };
+    // Extended metadata fields (Zotero-inspired)
+    const volume = getMetaContent(['citation_volume', 'prism.volume']);
+    const issue = getMetaContent(['citation_issue', 'prism.number']);
+    const firstPage = getMetaContent(['citation_firstpage', 'prism.startingPage']);
+    const lastPage = getMetaContent(['citation_lastpage', 'prism.endingPage']);
+    const pages = firstPage ? `${firstPage}${lastPage ? '-' + lastPage : ''}` : null;
+    const isbn = getMetaContent(['citation_isbn']);
+    const issn = getMetaContent(['citation_issn', 'prism.issn', 'prism.eIssn']);
+    const abstract = getMetaContent(['citation_abstract', 'DC.Description', 'DC.description', 'description']);
+    const keywords = getAllMetaContent(['citation_keywords', 'DC.Subject', 'DC.subject']);
+    const conference = getMetaContent(['citation_conference_title']);
+    const language = getMetaContent(['citation_language', 'DC.Language', 'DC.language']);
+
+    const metadata = {
+      title, authors, publicationDate: date, journal, pdfUrl,
+      volume, issue, pages, isbn, issn,
+      abstract: abstract?.slice(0, 1000) || null,
+      keywords, conference, language,
+    };
 
     // Return based on priority: DOI > arXiv > PMID > title-only
     if (rawDoi) {
@@ -779,7 +1003,8 @@
   }
 
   /**
-   * Get additional metadata from the page
+   * Get additional metadata from the page.
+   * Collects from Highwire meta tags, Dublin Core, page structure, and DOM elements.
    */
   function getPageMetadata() {
     const metadata = {};
@@ -836,13 +1061,64 @@
       }
     }
 
-    // Abstract
-    const abstractEl = document.querySelector('.abstract, blockquote.abstract, #abs, [class*="abstract"]');
-    if (abstractEl) {
-      metadata.abstract = abstractEl.textContent.replace(/^Abstract[:\s]*/i, '').trim().slice(0, 1000);
+    // Journal / venue
+    const journalMeta = document.querySelector('meta[name="citation_journal_title"], meta[name="citation_conference_title"], meta[name="prism.publicationName"]');
+    if (journalMeta && journalMeta.getAttribute('content')) {
+      metadata.journal = journalMeta.getAttribute('content');
     }
 
-    console.log('Extracted metadata:', metadata);
+    // PDF URL
+    const pdfMeta = document.querySelector('meta[name="citation_pdf_url"]');
+    if (pdfMeta && pdfMeta.getAttribute('content')) {
+      metadata.pdfUrl = pdfMeta.getAttribute('content');
+    }
+
+    // Volume / Issue / Pages
+    const volMeta = document.querySelector('meta[name="citation_volume"], meta[name="prism.volume"]');
+    if (volMeta && volMeta.getAttribute('content')) metadata.volume = volMeta.getAttribute('content');
+    const issueMeta = document.querySelector('meta[name="citation_issue"], meta[name="prism.number"]');
+    if (issueMeta && issueMeta.getAttribute('content')) metadata.issue = issueMeta.getAttribute('content');
+    const fpMeta = document.querySelector('meta[name="citation_firstpage"], meta[name="prism.startingPage"]');
+    const lpMeta = document.querySelector('meta[name="citation_lastpage"], meta[name="prism.endingPage"]');
+    if (fpMeta && fpMeta.getAttribute('content')) {
+      metadata.pages = fpMeta.getAttribute('content') + (lpMeta?.getAttribute('content') ? '-' + lpMeta.getAttribute('content') : '');
+    }
+
+    // Abstract - try meta tags first, then page structure
+    const abstractMeta = document.querySelector('meta[name="citation_abstract"], meta[name="DC.Description"], meta[name="DC.description"]');
+    if (abstractMeta && abstractMeta.getAttribute('content')) {
+      metadata.abstract = abstractMeta.getAttribute('content').slice(0, 1000);
+    } else {
+      const abstractEl = document.querySelector('.abstract, blockquote.abstract, #abs, [class*="abstract"]');
+      if (abstractEl) {
+        metadata.abstract = abstractEl.textContent.replace(/^Abstract[:\s]*/i, '').trim().slice(0, 1000);
+      } else {
+        // Fallback: og:description on academic sites often contains the abstract
+        const ogDesc = document.querySelector('meta[property="og:description"]');
+        const desc = ogDesc?.getAttribute('content')?.trim();
+        if (desc && desc.length > 50) {
+          metadata.abstract = desc.slice(0, 1000);
+        }
+      }
+    }
+
+    // Keywords
+    const kwMetas = document.querySelectorAll('meta[name="citation_keywords"], meta[name="DC.Subject"], meta[name="DC.subject"]');
+    if (kwMetas.length > 0) {
+      const kw = [];
+      kwMetas.forEach(m => {
+        const content = m.getAttribute('content')?.trim();
+        if (content) {
+          // Keywords may be semicolon or comma separated in a single tag
+          content.split(/[;,]/).forEach(k => {
+            const trimmed = k.trim();
+            if (trimmed) kw.push(trimmed);
+          });
+        }
+      });
+      if (kw.length > 0) metadata.keywords = kw;
+    }
+
     return metadata;
   }
 
