@@ -6,255 +6,18 @@ import { Button } from "./ui/button";
 import BookmarkDialog from "./BookmarkDialog";
 import { useToast } from "./ui/toast";
 import { useQuotaStore } from "@/lib/store";
-import { NoPdfInfo } from "./PaperPdfViewer";
-import PdfViewerPool, { ActivePaperStatus } from "./PdfViewerPool";
+import { NoPdfInfo, isCachedNoPdf } from "./PaperPdfViewer";
+import PdfViewerPool, { ActivePaperStatus, PdfViewerPoolHandle } from "./PdfViewerPool";
+import PdfLoadingSkeleton from "./PdfLoadingSkeleton";
 import { useLayoutPreference } from "@/hooks/useLayoutPreference";
 import PaperList from "./PaperList";
 import SwappableResizableLayout from "./SwappableResizableLayout";
 import { UserSavedDBPaper } from "./HotPapersList";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
-import {
-  PanelLeftOpen,
-  MousePointer2,
-  Square,
-  ChevronLeft,
-  ChevronRight,
-  ZoomOut,
-  ZoomIn,
-  Maximize2,
-  FileText,
-  ExternalLink,
-} from "lucide-react";
-
 interface SavedPapersViewProps {
   papers: UserSavedDBPaper[];
   type: "hot" | "bookmark";
   showPdf?: boolean;
-}
-
-// Shimmer animation styles
-const shimmerStyle = `
-  @keyframes shimmer {
-    0% {
-      background-position: -200% 0;
-    }
-    100% {
-      background-position: 200% 0;
-    }
-  }
-  @keyframes fadeOut {
-    from {
-      opacity: 1;
-    }
-    to {
-      opacity: 0;
-    }
-  }
-`;
-
-// Loading skeleton for PDF viewer
-function PdfLoadingSkeleton({
-  isHiding,
-  noPdfInfo,
-}: {
-  isHiding: boolean;
-  noPdfInfo?: NoPdfInfo | null;
-}) {
-  // Get unique sources with PDF URLs or landing pages
-  const sources =
-    noPdfInfo?.locations?.filter(
-      (loc) => loc.pdf_url || loc.landing_page_url,
-    ) || [];
-
-  return (
-    <>
-      <style>{shimmerStyle}</style>
-      <div
-        className="absolute inset-0 z-10 bg-background flex flex-col"
-        style={{
-          animation: isHiding ? "fadeOut 0.3s ease-out forwards" : "none",
-        }}
-      >
-        {/* Toolbar - only show when loading (not for "No PDF" state) */}
-        {!noPdfInfo && (
-          <div className="border-b border-border bg-muted/30 p-2 flex items-center gap-2 flex-wrap">
-            {/* Sidebar Toggle */}
-            <div className="h-10 w-10 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-              <PanelLeftOpen className="h-5 w-5" />
-            </div>
-
-            <div className="w-px h-6 bg-border" />
-
-            {/* Mode Selection */}
-            <div className="flex items-center gap-1">
-              <div className="h-8 gap-1.5 px-3 flex items-center rounded-md bg-primary/10 text-muted-foreground/50">
-                <MousePointer2 className="h-4 w-4" />
-                <span className="hidden sm:inline text-xs">Select</span>
-              </div>
-              <div className="h-8 gap-1.5 px-3 flex items-center rounded-md text-muted-foreground/50">
-                <Square className="h-4 w-4" />
-                <span className="hidden sm:inline text-xs">Area</span>
-              </div>
-            </div>
-
-            {/* Spacer */}
-            <div className="flex-1" />
-
-            {/* Page Navigation */}
-            <div className="flex items-center gap-1">
-              <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-                <ChevronLeft className="h-4 w-4" />
-              </div>
-              <span className="text-xs text-muted-foreground/50 min-w-[60px] text-center">
-                1 / 1
-              </span>
-              <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-                <ChevronRight className="h-4 w-4" />
-              </div>
-            </div>
-
-            {/* Spacer */}
-            <div className="flex-1" />
-
-            {/* Zoom Controls */}
-            <div className="flex items-center gap-1">
-              <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-                <ZoomOut className="h-4 w-4" />
-              </div>
-              <div className="h-8 px-2 flex items-center justify-center rounded-md text-xs text-muted-foreground/50 min-w-[50px]">
-                Fit
-              </div>
-              <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-                <ZoomIn className="h-4 w-4" />
-              </div>
-            </div>
-
-            <div className="w-px h-6 bg-border" />
-
-            {/* Fullscreen Button */}
-            <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-              <Maximize2 className="h-4 w-4" />
-            </div>
-          </div>
-        )}
-
-        {/* Content area - either shimmer or "No PDF" message */}
-        <div className="flex-1 flex items-center justify-center overflow-hidden p-4">
-          {noPdfInfo ? (
-            // No PDF available - show message with source buttons
-            <div className="bg-card border border-border shadow-lg rounded-sm flex flex-col items-center justify-center p-8 gap-6 w-full h-full max-w-3xl">
-              <FileText className="h-16 w-16 text-muted-foreground/50" />
-              <div className="text-center">
-                <h3 className="text-lg font-semibold text-foreground mb-2">
-                  No PDF Available
-                </h3>
-                <p className="text-sm text-muted-foreground max-w-md">
-                  We couldn&apos;t find an open access PDF for this paper. You
-                  can try one of the sources below or upload your own PDF.
-                </p>
-              </div>
-
-              {/* Source buttons */}
-              {sources.length > 0 && (
-                <div className="flex flex-col gap-2 w-full max-w-sm">
-                  <p className="text-xs text-muted-foreground text-center mb-1">
-                    Available sources:
-                  </p>
-                  {sources.slice(0, 4).map((loc, i) => (
-                    <a
-                      key={i}
-                      href={loc.pdf_url || loc.landing_page_url || "#"}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between gap-2 px-4 py-2 bg-muted/50 hover:bg-muted rounded-md text-sm transition-colors"
-                    >
-                      <span className="truncate font-medium">
-                        {loc.source?.display_name || "Unknown Source"}
-                      </span>
-                      <ExternalLink className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
-                    </a>
-                  ))}
-                </div>
-              )}
-
-              {/* OpenAlex link */}
-              {noPdfInfo.id && (
-                <a
-                  href={
-                    noPdfInfo.id.startsWith("http")
-                      ? noPdfInfo.id
-                      : `https://openalex.org/${noPdfInfo.id}`
-                  }
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-muted-foreground hover:text-foreground underline"
-                >
-                  View on OpenAlex
-                </a>
-              )}
-            </div>
-          ) : (
-            // Loading - show shimmer
-            <div className="bg-card border border-border shadow-lg rounded-sm flex flex-col p-8 gap-4 w-full h-full max-w-3xl">
-              {/* Paper header skeleton */}
-              <div
-                className="h-6 w-3/4 rounded"
-                style={{
-                  background:
-                    "linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)",
-                  backgroundSize: "200% 100%",
-                  animation: "shimmer 2.5s infinite",
-                }}
-              />
-              <div
-                className="h-4 w-1/2 rounded"
-                style={{
-                  background:
-                    "linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)",
-                  backgroundSize: "200% 100%",
-                  animation: "shimmer 2.5s infinite",
-                }}
-              />
-              {/* Abstract skeleton */}
-              <div className="mt-4 space-y-2">
-                {[...Array(6)].map((_, i) => (
-                  <div
-                    key={i}
-                    className="h-3 rounded"
-                    style={{
-                      width: i === 5 ? "60%" : "100%",
-                      background:
-                        "linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)",
-                      backgroundSize: "200% 100%",
-                      animation: "shimmer 2.5s infinite",
-                      animationDelay: `${i * 0.1}s`,
-                    }}
-                  />
-                ))}
-              </div>
-              {/* Content skeleton */}
-              <div className="mt-6 space-y-2 flex-1">
-                {[...Array(12)].map((_, i) => (
-                  <div
-                    key={i}
-                    className="h-2.5 rounded"
-                    style={{
-                      width: i % 4 === 3 ? "75%" : "100%",
-                      background:
-                        "linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)",
-                      backgroundSize: "200% 100%",
-                      animation: "shimmer 2.5s infinite",
-                      animationDelay: `${i * 0.05}s`,
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </>
-  );
 }
 
 export default function SavedPapersView({
@@ -325,7 +88,14 @@ export default function SavedPapersView({
   const handleSelectPaper = useCallback(
     (paper: UserSavedDBPaper) => {
       if (paper.id !== selectedPaper?.id) {
-        setNoPdfInfo(null);
+        if (isCachedNoPdf(paper.id)) {
+          // Paper is known to have no PDF — pre-set noPdfInfo to skip shimmer
+          setNoPdfInfo({ title: paper.title, locations: paper.locations, id: paper.id });
+          setShowSkeleton(true);
+          setIsSkeletonHiding(false);
+        } else {
+          setNoPdfInfo(null);
+        }
       }
       setSelectedPaper(paper);
     },
@@ -337,6 +107,11 @@ export default function SavedPapersView({
     if (status === "already-loaded") {
       setIsPdfLoading(false);
       setShowSkeleton(false);
+      setIsSkeletonHiding(false);
+    } else if (status === "no-pdf") {
+      // Cached paper with no PDF — show skeleton (for the noPdf message overlay)
+      setIsPdfLoading(false);
+      setShowSkeleton(true);
       setIsSkeletonHiding(false);
     } else if (status === "loading") {
       setIsPdfLoading(true);
@@ -362,10 +137,19 @@ export default function SavedPapersView({
     if (selectedPaper && selectedPaper.id === info.id) {
       setIsPdfLoading(false);
       setNoPdfInfo(info);
-      // Keep skeleton visible but stop hiding animation
+      setShowSkeleton(true);
       setIsSkeletonHiding(false);
     }
   }, [selectedPaper]);
+
+  const pdfPoolRef = useRef<PdfViewerPoolHandle>(null);
+
+  const handleRetryPdf = useCallback(() => {
+    setNoPdfInfo(null);
+    setShowSkeleton(true);
+    setIsPdfLoading(true);
+    pdfPoolRef.current?.retryActivePaper();
+  }, []);
 
   const handleAddToProject = (paper: UserSavedDBPaper) => {
     setSelectedPaper(paper);
@@ -637,9 +421,11 @@ export default function SavedPapersView({
                 <PdfLoadingSkeleton
                   isHiding={isSkeletonHiding}
                   noPdfInfo={noPdfInfo}
+                  onRetry={handleRetryPdf}
                 />
               )}
               <PdfViewerPool
+                ref={pdfPoolRef}
                 activePaper={selectedPaper}
                 showPdf={showPdf}
                 onPdfLoaded={handlePdfLoaded}

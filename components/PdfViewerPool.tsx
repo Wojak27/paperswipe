@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useCallback, useRef, useEffect } from "react";
-import PaperPdfViewer, { NoPdfInfo } from "./PaperPdfViewer";
+import { useState, useCallback, useRef, useEffect, useImperativeHandle, forwardRef } from "react";
+import PaperPdfViewer, { NoPdfInfo, clearNoPdfCache, isCachedNoPdf, PaperPdfViewerHandle } from "./PaperPdfViewer";
 import { PDFCacheProvider } from "@/lib/pdfCache";
 import { DBPaper } from "@/lib/papers";
 
@@ -14,6 +14,11 @@ interface PoolEntry {
 }
 
 export type ActivePaperStatus = "loading" | "already-loaded" | "no-pdf";
+
+export interface PdfViewerPoolHandle {
+  retryActivePaper: () => void;
+  uploadPdf: (file: File) => Promise<void>;
+}
 
 interface PdfViewerPoolProps {
   activePaper: DBPaper | null;
@@ -42,7 +47,7 @@ const DEFAULT_MAX_CACHED = 3;
 const DEFAULT_EVICTION_MS = 5 * 60 * 1000;
 const EVICTION_CHECK_INTERVAL = 30_000;
 
-export default function PdfViewerPool({
+const PdfViewerPool = forwardRef<PdfViewerPoolHandle, PdfViewerPoolProps>(function PdfViewerPool({
   activePaper,
   projectId,
   enableAnnotations,
@@ -57,9 +62,11 @@ export default function PdfViewerPool({
   projectPapers,
   projectName,
   onNoteSaved,
-}: PdfViewerPoolProps) {
+}, ref) {
   const [pool, setPool] = useState<Map<string, PoolEntry>>(new Map());
+  const [retryCounter, setRetryCounter] = useState(0);
   const activePaperIdRef = useRef<string | null>(null);
+  const viewerRefs = useRef<Map<string, PaperPdfViewerHandle>>(new Map());
   const onPdfLoadedRef = useRef(onPdfLoaded);
   const onNoPdfRef = useRef(onNoPdf);
   const onActivePaperStatusRef = useRef(onActivePaperStatus);
@@ -107,14 +114,22 @@ export default function PdfViewerPool({
       }
 
       // New paper — add to pool
-      pendingStatus = "loading";
+      // Check localStorage cache: if this paper previously had no PDF,
+      // skip "loading" and go straight to "no-pdf" to avoid shimmer flash
+      const cachedAsNoPdf = isCachedNoPdf(paperId);
+      const noPdf: NoPdfInfo | null = cachedAsNoPdf
+        ? { title: activePaper.title, locations: activePaper.locations, id: activePaper.id }
+        : null;
+      pendingStatus = cachedAsNoPdf ? "no-pdf" : "loading";
+      if (cachedAsNoPdf) pendingNoPdfInfo = noPdf;
+
       const next = new Map(prev);
       next.set(paperId, {
         paper: activePaper,
         lastActiveAt: Date.now(),
         isLoaded: false,
-        isNoPdf: false,
-        noPdfInfo: null,
+        isNoPdf: cachedAsNoPdf,
+        noPdfInfo: noPdf,
       });
 
       // Evict oldest if over max
@@ -137,17 +152,18 @@ export default function PdfViewerPool({
       return next;
     });
 
-    // Notify parent after setPool — avoids setState-during-render warning
+    // Notify parent after setPool — all calls are synchronous within this
+    // useEffect so React batches the resulting setState updates into one render.
     if (pendingStatus) {
       onActivePaperStatusRef.current?.(pendingStatus);
     }
-    if (shouldFirePdfLoaded) {
-      Promise.resolve().then(() => onPdfLoadedRef.current?.());
-    }
     if (pendingNoPdfInfo) {
-      Promise.resolve().then(() => onNoPdfRef.current?.(pendingNoPdfInfo!));
+      onNoPdfRef.current?.(pendingNoPdfInfo!);
     }
-  }, [activePaper?.id, maxCached]);
+    if (shouldFirePdfLoaded) {
+      onPdfLoadedRef.current?.();
+    }
+  }, [activePaper?.id, maxCached, retryCounter]);
 
   // Periodic eviction of stale instances
   useEffect(() => {
@@ -197,6 +213,31 @@ export default function PdfViewerPool({
     }
   }, []);
 
+  // Expose retryActivePaper and uploadPdf to parent via ref
+  useImperativeHandle(ref, () => ({
+    retryActivePaper() {
+      const id = activePaperIdRef.current;
+      if (!id) return;
+      // Clear the "no PDF" cache so the fresh instance retries fetching
+      clearNoPdfCache(id);
+      // Remove the entry and bump retryCounter so the useEffect re-creates it fresh
+      setPool((prev) => {
+        if (!prev.has(id)) return prev;
+        const next = new Map(prev);
+        next.delete(id);
+        return next;
+      });
+      setRetryCounter((c) => c + 1);
+    },
+    async uploadPdf(file: File) {
+      const id = activePaperIdRef.current;
+      if (!id) return;
+      const viewer = viewerRefs.current.get(id);
+      if (!viewer) return;
+      await viewer.uploadPdf(file);
+    },
+  }), []);
+
   if (!activePaper) return null;
 
   return (
@@ -212,6 +253,10 @@ export default function PdfViewerPool({
             }}
           >
             <PaperPdfViewer
+              ref={(handle) => {
+                if (handle) viewerRefs.current.set(paperId, handle);
+                else viewerRefs.current.delete(paperId);
+              }}
               paper={entry.paper}
               projectId={projectId}
               enableAnnotations={enableAnnotations}
@@ -229,4 +274,6 @@ export default function PdfViewerPool({
       })}
     </PDFCacheProvider>
   );
-}
+});
+
+export default PdfViewerPool;

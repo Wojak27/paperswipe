@@ -18,19 +18,9 @@ import {
   Download,
   Notebook,
   ArrowLeft,
-  PanelLeftOpen,
   PanelLeftClose,
-  MousePointer2,
-  Square,
-  ChevronLeft,
-  ChevronRight,
-  ZoomOut,
-  ZoomIn,
-  Maximize2,
-  ExternalLink,
   Upload,
   ChevronDown,
-  ChevronUp,
   Tag,
   Filter,
   Search,
@@ -38,6 +28,7 @@ import {
   Check,
   Info,
   Plus,
+  Network,
 } from "lucide-react";
 import PublishButton from "./PublishButton";
 import ProjectGraphView from "./ProjectGraphView";
@@ -47,8 +38,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
-import { NoPdfInfo } from "./PaperPdfViewer";
-import PdfViewerPool, { ActivePaperStatus } from "./PdfViewerPool";
+import { NoPdfInfo, isCachedNoPdf } from "./PaperPdfViewer";
+import PdfViewerPool, {
+  ActivePaperStatus,
+  PdfViewerPoolHandle,
+} from "./PdfViewerPool";
+import PdfLoadingSkeleton from "./PdfLoadingSkeleton";
 import PaperMetadataView from "./PaperMetadataView";
 import PaperReferencesSection from "./PaperReferencesSection";
 import { useLayoutPreference } from "@/hooks/useLayoutPreference";
@@ -58,7 +53,9 @@ import PaperList from "./PaperList";
 import BookmarkDialog from "./BookmarkDialog";
 import { useToast } from "./ui/toast";
 import { useQuotaStore } from "@/lib/store";
-import SwappableResizableLayout, { type SwappableResizableLayoutHandle } from "./SwappableResizableLayout";
+import SwappableResizableLayout, {
+  type SwappableResizableLayoutHandle,
+} from "./SwappableResizableLayout";
 import ProjectNotes from "./ProjectNotes";
 import ExportDropdown from "./ExportDropdown";
 import TagManagementDialog from "./TagManagementDialog";
@@ -73,350 +70,17 @@ interface ProjectPaper extends DBPaper {
   added_at?: string;
 }
 
-function extractDomain(url?: string | null): string | null {
-  if (!url) return null;
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return null;
-  }
-}
-
 // Special tag for "pinned" papers shown as tabs in the notes view
 const SHOW_TAG_NAME = "__show__";
 const SHOW_TAG_COLOR = "#6366f1";
 
-// Shimmer animation styles
-const shimmerStyle = `
-  @keyframes shimmer {
-    0% {
-      background-position: -200% 0;
-    }
-    100% {
-      background-position: 200% 0;
-    }
-  }
-  @keyframes fadeOut {
-    from {
-      opacity: 1;
-    }
-    to {
-      opacity: 0;
-    }
-  }
-`;
-
-// Loading skeleton for PDF viewer
-function PdfLoadingSkeleton({
-  isHiding,
-  noPdfInfo,
-  onUploadPdf,
-}: {
-  isHiding: boolean;
-  noPdfInfo?: NoPdfInfo | null;
-  onUploadPdf?: (file: File) => Promise<void>;
-}) {
-  const [showAllSources, setShowAllSources] = useState(false);
-  const [uploadState, setUploadState] = useState<
-    "idle" | "uploading" | "success" | "error"
-  >("idle");
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Get unique sources with PDF URLs or landing pages
-  const sources =
-    noPdfInfo?.locations?.filter(
-      (loc) => loc.pdf_url || loc.landing_page_url,
-    ) || [];
-
-  const displayedSources = showAllSources ? sources : sources.slice(0, 4);
-  const hasMoreSources = sources.length > 4;
-
-  const getSourceName = (loc: (typeof sources)[0]) =>
-    loc.source?.display_name ||
-    extractDomain(loc.landing_page_url || loc.pdf_url) ||
-    "Unknown Source";
-
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file && onUploadPdf) {
-      setUploadState("uploading");
-      setUploadError(null);
-      try {
-        await onUploadPdf(file);
-        setUploadState("success");
-      } catch (err) {
-        setUploadState("error");
-        setUploadError(err instanceof Error ? err.message : "Upload failed");
-      }
-    }
-    if (e.target) e.target.value = "";
-  };
-
-  return (
-    <>
-      <style>{shimmerStyle}</style>
-      <div
-        className="absolute inset-0 z-10 bg-background flex flex-col"
-        style={{
-          animation: isHiding ? "fadeOut 0.3s ease-out forwards" : "none",
-        }}
-      >
-        {/* Toolbar - only show when loading (not for "No PDF" state) */}
-        {!noPdfInfo && (
-          <div className="border-b border-border bg-muted/30 p-2 flex items-center gap-2 flex-wrap">
-            {/* Sidebar Toggle */}
-            <div className="h-10 w-10 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-              <PanelLeftOpen className="h-5 w-5" />
-            </div>
-
-            <div className="w-px h-6 bg-border" />
-
-            {/* Mode Selection */}
-            <div className="flex items-center gap-1">
-              <div className="h-8 gap-1.5 px-3 flex items-center rounded-md bg-primary/10 text-muted-foreground/50">
-                <MousePointer2 className="h-4 w-4" />
-                <span className="hidden sm:inline text-xs">Select</span>
-              </div>
-              <div className="h-8 gap-1.5 px-3 flex items-center rounded-md text-muted-foreground/50">
-                <Square className="h-4 w-4" />
-                <span className="hidden sm:inline text-xs">Area</span>
-              </div>
-            </div>
-
-            {/* Spacer */}
-            <div className="flex-1" />
-
-            {/* Page Navigation */}
-            <div className="flex items-center gap-1">
-              <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-                <ChevronLeft className="h-4 w-4" />
-              </div>
-              <span className="text-xs text-muted-foreground/50 min-w-[60px] text-center">
-                1 / 1
-              </span>
-              <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-                <ChevronRight className="h-4 w-4" />
-              </div>
-            </div>
-
-            {/* Spacer */}
-            <div className="flex-1" />
-
-            {/* Zoom Controls */}
-            <div className="flex items-center gap-1">
-              <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-                <ZoomOut className="h-4 w-4" />
-              </div>
-              <div className="h-8 px-2 flex items-center justify-center rounded-md text-xs text-muted-foreground/50 min-w-[50px]">
-                Fit
-              </div>
-              <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-                <ZoomIn className="h-4 w-4" />
-              </div>
-            </div>
-
-            <div className="w-px h-6 bg-border" />
-
-            {/* Fullscreen Button */}
-            <div className="h-8 w-8 p-0 flex items-center justify-center rounded-md text-muted-foreground/50">
-              <Maximize2 className="h-4 w-4" />
-            </div>
-          </div>
-        )}
-
-        {/* Content area - either shimmer or "No PDF" message */}
-        <div className="flex-1 flex items-center justify-center overflow-hidden p-4">
-          {noPdfInfo ? (
-            // No PDF available - show message with source buttons
-            <div className="bg-card border border-border shadow-lg rounded-sm flex flex-col items-center justify-center gap-6 w-full h-full max-w-3xl p-8">
-              <FileText className="h-16 w-16 text-muted-foreground/50" />
-              <div className="text-center">
-                <h3 className="text-lg font-semibold text-foreground mb-2">
-                  No PDF Available
-                </h3>
-                <p className="text-sm text-muted-foreground max-w-md">
-                  We couldn&apos;t find an open access PDF for this paper. You
-                  can try one of the sources below or upload your own PDF.
-                </p>
-              </div>
-
-              {/* Source buttons */}
-              {sources.length > 0 && (
-                <div className="flex flex-col gap-2 w-full max-w-sm">
-                  <p className="text-xs text-muted-foreground text-center mb-1">
-                    Available sources:
-                  </p>
-                  {displayedSources.map((loc, i) => {
-                    const name = getSourceName(loc);
-                    return (
-                      <div key={i} className="flex flex-col gap-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-medium text-muted-foreground truncate">
-                            {name}
-                          </span>
-                        </div>
-                        <div className="flex gap-2">
-                          {loc.landing_page_url && (
-                            <a
-                              href={loc.landing_page_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex-1 flex items-center justify-between gap-2 px-3 py-1.5 bg-muted/50 hover:bg-muted rounded-md text-xs transition-colors"
-                            >
-                              <span className="truncate">Page</span>
-                              <ExternalLink className="h-3 w-3 flex-shrink-0 text-muted-foreground" />
-                            </a>
-                          )}
-                          {loc.pdf_url && (
-                            <a
-                              href={loc.pdf_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex-1 flex items-center justify-between gap-2 px-3 py-1.5 bg-muted/50 hover:bg-muted rounded-md text-xs transition-colors"
-                            >
-                              <span className="truncate">PDF</span>
-                              <ExternalLink className="h-3 w-3 flex-shrink-0 text-muted-foreground" />
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {hasMoreSources && (
-                    <button
-                      onClick={() => setShowAllSources(!showAllSources)}
-                      className="flex items-center justify-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors py-1"
-                    >
-                      {showAllSources ? (
-                        <>
-                          Show less <ChevronUp className="h-3 w-3" />
-                        </>
-                      ) : (
-                        <>
-                          Show all ({sources.length}){" "}
-                          <ChevronDown className="h-3 w-3" />
-                        </>
-                      )}
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* Upload PDF button */}
-              {onUploadPdf && (
-                <div className="flex flex-col items-center gap-2">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                  {uploadState === "uploading" ? (
-                    <div className="flex flex-col items-center gap-2">
-                      <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                      <p className="text-sm text-muted-foreground">
-                        Uploading PDF...
-                      </p>
-                    </div>
-                  ) : uploadState === "error" ? (
-                    <div className="flex flex-col items-center gap-2">
-                      <p className="text-sm text-red-600">
-                        {uploadError || "Upload failed"}
-                      </p>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setUploadState("idle");
-                          fileInputRef.current?.click();
-                        }}
-                        className="gap-2"
-                      >
-                        <Upload className="h-4 w-4" />
-                        Try Again
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="gap-2"
-                    >
-                      <Upload className="h-4 w-4" />
-                      Upload PDF
-                    </Button>
-                  )}
-                </div>
-              )}
-            </div>
-          ) : (
-            // Loading - show shimmer
-            <div className="bg-card border border-border shadow-lg rounded-sm flex flex-col p-8 gap-4 w-full h-full max-w-3xl">
-              {/* Paper header skeleton */}
-              <div
-                className="h-6 w-3/4 rounded"
-                style={{
-                  background:
-                    "linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)",
-                  backgroundSize: "200% 100%",
-                  animation: "shimmer 2.5s infinite",
-                }}
-              />
-              <div
-                className="h-4 w-1/2 rounded"
-                style={{
-                  background:
-                    "linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)",
-                  backgroundSize: "200% 100%",
-                  animation: "shimmer 2.5s infinite",
-                }}
-              />
-              {/* Abstract skeleton */}
-              <div className="mt-4 space-y-2">
-                {[...Array(6)].map((_, i) => (
-                  <div
-                    key={i}
-                    className="h-3 rounded"
-                    style={{
-                      width: i === 5 ? "60%" : "100%",
-                      background:
-                        "linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)",
-                      backgroundSize: "200% 100%",
-                      animation: "shimmer 2.5s infinite",
-                      animationDelay: `${i * 0.1}s`,
-                    }}
-                  />
-                ))}
-              </div>
-              {/* Content skeleton */}
-              <div className="mt-6 space-y-2 flex-1">
-                {[...Array(12)].map((_, i) => (
-                  <div
-                    key={i}
-                    className="h-2.5 rounded"
-                    style={{
-                      width: i % 4 === 3 ? "75%" : "100%",
-                      background:
-                        "linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.15) 50%, hsl(var(--muted)) 75%)",
-                      backgroundSize: "200% 100%",
-                      animation: "shimmer 2.5s infinite",
-                      animationDelay: `${i * 0.05}s`,
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </>
-  );
-}
-
-type SortPreference = "newest" | "oldest" | "most_cited" | "least_cited" | "most_read" | "least_read";
+type SortPreference =
+  | "newest"
+  | "oldest"
+  | "most_cited"
+  | "least_cited"
+  | "most_read"
+  | "least_read";
 
 interface ProjectDetailContentProps {
   projectId: string;
@@ -451,7 +115,10 @@ export default function ProjectDetailContent({
   const [papers, setPapers] = useState<UserSavedDBPaper[]>(papersWithSavedAt);
 
   // Sync papers when server re-renders with fresh data (e.g. after router.refresh())
-  const initialPaperIds = initialPapers.map((p) => p.id).sort().join(",");
+  const initialPaperIds = initialPapers
+    .map((p) => p.id)
+    .sort()
+    .join(",");
   useEffect(() => {
     setPapers(
       initialPapers.map((p) => ({
@@ -469,7 +136,8 @@ export default function ProjectDetailContent({
       }
     };
     document.addEventListener("visibilitychange", handleVisibility);
-    return () => document.removeEventListener("visibilitychange", handleVisibility);
+    return () =>
+      document.removeEventListener("visibilitychange", handleVisibility);
   }, [router]);
   const [sortPreference, setSortPreference] = useState<SortPreference>(
     initialSortPreference,
@@ -481,7 +149,10 @@ export default function ProjectDetailContent({
 
   // Reading progress state
   const [readingProgressMap, setReadingProgressMap] = useState<
-    Record<string, { maxPageReached: number; totalPages: number; currentPage: number }>
+    Record<
+      string,
+      { maxPageReached: number; totalPages: number; currentPage: number }
+    >
   >({});
   const progressSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -542,8 +213,12 @@ export default function ProjectDetailContent({
           case "most_read": {
             const progA2 = readingProgressMap[a.id];
             const progB2 = readingProgressMap[b.id];
-            const pctA2 = progA2 ? progA2.maxPageReached / progA2.totalPages : 0;
-            const pctB2 = progB2 ? progB2.maxPageReached / progB2.totalPages : 0;
+            const pctA2 = progA2
+              ? progA2.maxPageReached / progA2.totalPages
+              : 0;
+            const pctB2 = progB2
+              ? progB2.maxPageReached / progB2.totalPages
+              : 0;
             return pctB2 - pctA2;
           }
           default:
@@ -745,7 +420,18 @@ export default function ProjectDetailContent({
     (paper: UserSavedDBPaper | null) => {
       setSelectedPaperState((prev) => {
         if (paper && paper.id !== prev?.id) {
-          setNoPdfInfo(null);
+          if (isCachedNoPdf(paper.id)) {
+            // Paper is known to have no PDF — pre-set noPdfInfo to skip shimmer
+            setNoPdfInfo({
+              title: paper.title,
+              locations: paper.locations,
+              id: paper.id,
+            });
+            setShowSkeleton(true);
+            setIsSkeletonHiding(false);
+          } else {
+            setNoPdfInfo(null);
+          }
         }
         return paper;
       });
@@ -760,11 +446,24 @@ export default function ProjectDetailContent({
       setIsPdfLoading(false);
       setShowSkeleton(false);
       setIsSkeletonHiding(false);
+    } else if (status === "no-pdf") {
+      setIsPdfLoading(false);
+      setShowSkeleton(true);
+      setIsSkeletonHiding(false);
     } else if (status === "loading") {
       setIsPdfLoading(true);
       setShowSkeleton(true);
       setIsSkeletonHiding(false);
     }
+  }, []);
+
+  const pdfPoolRef = useRef<PdfViewerPoolHandle>(null);
+
+  const handleRetryPdf = useCallback(() => {
+    setNoPdfInfo(null);
+    setShowSkeleton(true);
+    setIsPdfLoading(true);
+    pdfPoolRef.current?.retryActivePaper();
   }, []);
 
   const handleNoteSaved = useCallback(() => {
@@ -821,7 +520,6 @@ export default function ProjectDetailContent({
       }
     };
   }, []);
-
 
   // Restore selected paper from URL param (priority) or localStorage after hydration.
   // Uses window.location directly because useSearchParams may be empty during SSR hydration.
@@ -895,7 +593,7 @@ export default function ProjectDetailContent({
       if (currentPaper && currentPaper.id === info.id) {
         setIsPdfLoading(false);
         setNoPdfInfo(info);
-        // Keep skeleton visible but stop hiding animation
+        setShowSkeleton(true);
         setIsSkeletonHiding(false);
       }
       return currentPaper;
@@ -905,13 +603,16 @@ export default function ProjectDetailContent({
     string | null
   >(null);
   const layoutRef = useRef<SwappableResizableLayoutHandle>(null);
-  const [activeTab, setActiveTab] = useState<"papers" | "notes">(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("tab") === "notes") return "notes";
-    }
-    return "papers";
-  });
+  const [activeTab, setActiveTab] = useState<"papers" | "notes" | "graph">(
+    () => {
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("tab") === "notes") return "notes";
+        if (params.get("view") === "graph") return "graph";
+      }
+      return "papers";
+    },
+  );
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
@@ -924,15 +625,13 @@ export default function ProjectDetailContent({
   const [notesVersion, setNotesVersion] = useState(0);
 
   // Initialize showGraph from URL query parameter
-  const [showGraph, setShowGraph] = useState(
-    () => {
-      if (typeof window !== "undefined") {
-        const params = new URLSearchParams(window.location.search);
-        return params.get("view") === "graph";
-      }
-      return false;
-    },
-  );
+  const [showGraph, setShowGraph] = useState(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      return params.get("view") === "graph";
+    }
+    return false;
+  });
   const [graphFilterMode, setGraphFilterMode] = useState<1 | 2 | 3>(() => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("graphFilterMode");
@@ -967,7 +666,6 @@ export default function ProjectDetailContent({
 
     fetchUserTier();
   }, []);
-
 
   // (Citation extraction trigger removed — was a no-op)
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
@@ -1016,57 +714,10 @@ export default function ProjectDetailContent({
   // Uses direct Supabase Storage upload to bypass Vercel body size limits
   const handleUploadPdf = useCallback(
     async (file: File) => {
-      if (!selectedPaper?.id) return;
-      const shortId = selectedPaper.id.replace(
-        /^https:\/\/openalex\.org\//,
-        "",
-      );
       try {
-        const { processPDF } = await import("@/lib/pdf-utils");
-        const { createClient } = await import("@/lib/supabase/client");
-        const processed = await processPDF(file);
-
-        // Upload directly to Supabase Storage
-        const storagePath = `${processed.hash}.pdf`;
-        const supabase = createClient();
-
-        const { error: storageError } = await supabase.storage
-          .from("user-pdfs")
-          .upload(storagePath, processed.blob, {
-            contentType: "application/pdf",
-            upsert: false,
-          });
-
-        // Ignore duplicate — file already exists and can be reused
-        if (
-          storageError &&
-          !storageError.message?.includes("already exists") &&
-          !storageError.message?.includes("Duplicate")
-        ) {
-          throw new Error(`Storage upload failed: ${storageError.message}`);
-        }
-
-        // Register in database
-        const response = await fetch(`/api/works/${shortId}/register-upload`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            hash: processed.hash,
-            fileSize: processed.compressedSize,
-            originalSize: processed.originalSize,
-          }),
-        });
-
-        if (!response.ok) {
-          const result = await response.json();
-          throw new Error(result.error || "Upload failed");
-        }
-
+        await pdfPoolRef.current?.uploadPdf(file);
         showToast({ message: "PDF uploaded successfully", type: "success" });
-        // Re-select the paper to trigger PDF reload
-        const paper = selectedPaper;
-        setSelectedPaper(null);
-        setTimeout(() => setSelectedPaper(paper), 100);
+        setNoPdfInfo(null);
       } catch (error) {
         const message =
           error instanceof Error ? error.message : "Upload failed";
@@ -1074,7 +725,7 @@ export default function ProjectDetailContent({
         throw error; // Re-throw so skeleton can show error state
       }
     },
-    [selectedPaper, showToast, setSelectedPaper],
+    [showToast],
   );
 
   // Handle export of project papers as citations
@@ -1141,11 +792,13 @@ export default function ProjectDetailContent({
   // Handle graph toggle with automatic citation extraction
   const handleGraphToggle = async () => {
     if (!showGraph) {
-      // Switching to graph view - show layout immediately, then extract citations
+      // Switching to graph view
       setShowGraph(true);
+      setActiveTab("graph");
     } else {
       // Switching back to list view
       setShowGraph(false);
+      setActiveTab("papers");
     }
   };
 
@@ -1299,24 +952,6 @@ export default function ProjectDetailContent({
 
   // Memoized PDF viewer panel to prevent remounts on tab switch
   const pdfViewerContent = useMemo(() => {
-    // Show metadata view for external citations
-    if (selectedExternalCitation) {
-      return (
-        <PaperMetadataView
-          citationId={selectedExternalCitation}
-          projectId={projectId}
-          onPaperAdded={handlePaperAdded}
-          onClose={() => {
-            setSelectedExternalCitation(null);
-            // Restore previous paper selection if available
-            if (papers.length > 0 && !selectedPaper) {
-              setSelectedPaper(papers[0]);
-            }
-          }}
-        />
-      );
-    }
-
     // Show empty state
     if (!selectedPaper) {
       return (
@@ -1337,9 +972,12 @@ export default function ProjectDetailContent({
             isHiding={isSkeletonHiding}
             noPdfInfo={noPdfInfo}
             onUploadPdf={handleUploadPdf}
+            onViewMetadata={togglePdf}
+            onRetry={handleRetryPdf}
           />
         )}
         <PdfViewerPool
+          ref={pdfPoolRef}
           activePaper={selectedPaper}
           projectId={projectId}
           enableAnnotations
@@ -1349,7 +987,10 @@ export default function ProjectDetailContent({
           onPageChange={handlePageChange}
           onActivePaperStatus={handleActivePaperStatus}
           initialPageMap={Object.fromEntries(
-            Object.entries(readingProgressMap).map(([id, p]) => [id, p?.currentPage])
+            Object.entries(readingProgressMap).map(([id, p]) => [
+              id,
+              p?.currentPage,
+            ]),
           )}
           projectPapers={papers}
           projectName={displayName}
@@ -1358,12 +999,9 @@ export default function ProjectDetailContent({
       </div>
     );
   }, [
-    selectedExternalCitation,
     selectedPaper,
     projectId,
     papers,
-    handlePaperAdded,
-    setSelectedPaper,
     showPdf,
     showSkeleton,
     isSkeletonHiding,
@@ -1371,10 +1009,62 @@ export default function ProjectDetailContent({
     noPdfInfo,
     handleNoPdf,
     handleUploadPdf,
+    togglePdf,
+    handleRetryPdf,
     handlePageChange,
     handleActivePaperStatus,
     readingProgressMap,
     handleNoteSaved,
+  ]);
+
+  const graphViewContent = useMemo(() => {
+    if (extractingCitations) {
+      return (
+        <div className="flex items-center justify-center h-full">
+          <div className="text-center max-w-md px-6">
+            <div className="mb-4 flex justify-center">
+              <Loader2 className="h-12 w-12 animate-spin text-primary" />
+            </div>
+            <h3 className="text-lg font-semibold mb-2">Extracting Citations</h3>
+            <p className="text-sm text-muted-foreground mb-4">
+              Analyzing your papers to discover referenced works and build the
+              citation network...
+            </p>
+            <p className="text-xs text-muted-foreground">
+              This may take a moment for the first time. Results will be cached
+              for future use.
+            </p>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <ProjectGraphView
+        projectId={projectId}
+        papers={papers}
+        selectedPaperId={selectedPaper?.id || selectedExternalCitation || null}
+        filterMode={graphFilterMode}
+        onNodeClick={(nodeId, isExternal) => {
+          if (isExternal) {
+            setSelectedExternalCitation(nodeId);
+            setSelectedPaper(null);
+          } else {
+            const paper = papers.find((p) => p.id === nodeId);
+            if (paper) {
+              setSelectedPaper(paper);
+              setSelectedExternalCitation(null);
+            }
+          }
+        }}
+      />
+    );
+  }, [
+    extractingCitations,
+    projectId,
+    papers,
+    selectedPaper?.id,
+    selectedExternalCitation,
+    graphFilterMode,
   ]);
 
   const initialNoteId = selectedNoteId;
@@ -1408,7 +1098,20 @@ export default function ProjectDetailContent({
       {/* Tab bar - Zotero-style tabs */}
       <div className="flex items-end pl-1 pt-1 border-b">
         <button
-          onClick={() => setActiveTab("papers")}
+          onClick={() => {
+            if (activeTab === "graph") {
+              setShowGraph(false);
+              // Clear graph-specific selection state
+              if (selectedExternalCitation) {
+                setSelectedExternalCitation(null);
+                // Restore a paper selection so the PDF viewer has something to show
+                if (!selectedPaper && papers.length > 0) {
+                  setSelectedPaper(papers[0]);
+                }
+              }
+            }
+            setActiveTab("papers");
+          }}
           className={`relative px-3 py-1.5 text-xs font-medium border border-b-0 rounded-t transition-colors ${
             activeTab === "papers"
               ? "bg-background text-foreground border-border -mb-px z-10"
@@ -1418,7 +1121,18 @@ export default function ProjectDetailContent({
           Papers ({papers.length})
         </button>
         <button
-          onClick={() => setActiveTab("notes")}
+          onClick={() => {
+            if (activeTab === "graph") {
+              setShowGraph(false);
+              if (selectedExternalCitation) {
+                setSelectedExternalCitation(null);
+                if (!selectedPaper && papers.length > 0) {
+                  setSelectedPaper(papers[0]);
+                }
+              }
+            }
+            setActiveTab("notes");
+          }}
           className={`relative flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-b-0 rounded-t transition-colors ${
             activeTab === "notes"
               ? "bg-background text-foreground border-border -mb-px z-10"
@@ -1427,6 +1141,26 @@ export default function ProjectDetailContent({
         >
           <Notebook className="h-3 w-3" />
           Notes
+        </button>
+        <button
+          onClick={() => {
+            if (activeTab === "graph") {
+              setShowGraph(false);
+              setActiveTab("papers");
+            } else {
+              setShowGraph(true);
+              setActiveTab("graph");
+            }
+          }}
+          disabled={extractingCitations}
+          className={`relative flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-b-0 rounded-t transition-colors ${
+            activeTab === "graph"
+              ? "bg-background text-foreground border-border -mb-px z-10"
+              : "bg-muted/40 text-muted-foreground border-transparent hover:bg-muted/60 hover:text-foreground"
+          }`}
+        >
+          <Network className="h-3 w-3" />
+          {extractingCitations ? "Loading..." : "Graph"}
         </button>
         <button
           onClick={() => layoutRef.current?.toggleList()}
@@ -1466,24 +1200,154 @@ export default function ProjectDetailContent({
             />
           )}
         </div>
+      ) : activeTab === "graph" ? (
+        <>
+          {/* Graph controls bar */}
+          <div className="flex items-center justify-between mb-3 pb-2 border-b">
+            <div className="flex items-center gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 text-xs gap-1"
+                    disabled={extractingCitations}
+                  >
+                    <Filter className="h-3 w-3" />
+                    {graphFilterMode === 1
+                      ? "Papers Only"
+                      : graphFilterMode === 2
+                        ? "Connecting"
+                        : "All Refs"}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-64">
+                  <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
+                    Graph Filter
+                  </div>
+                  <DropdownMenuItem onClick={() => updateGraphFilterMode(1)}>
+                    <input
+                      type="radio"
+                      checked={graphFilterMode === 1}
+                      onChange={() => {}}
+                      className="h-4 w-4 mr-2"
+                    />
+                    <div className="flex flex-col">
+                      <span>Project Papers Only</span>
+                      <span className="text-xs text-muted-foreground">
+                        Direct connections only
+                      </span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => updateGraphFilterMode(2)}>
+                    <input
+                      type="radio"
+                      checked={graphFilterMode === 2}
+                      onChange={() => {}}
+                      className="h-4 w-4 mr-2"
+                    />
+                    <div className="flex flex-col">
+                      <span>Connecting References</span>
+                      <span className="text-xs text-muted-foreground">
+                        References cited by 2+ papers
+                      </span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => updateGraphFilterMode(3)}>
+                    <input
+                      type="radio"
+                      checked={graphFilterMode === 3}
+                      onChange={() => {}}
+                      className="h-4 w-4 mr-2"
+                    />
+                    <div className="flex flex-col">
+                      <span>All References</span>
+                      <span className="text-xs text-muted-foreground">
+                        Show all cited papers
+                      </span>
+                    </div>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {papers.length > 0 && (
+                <ExportDropdown
+                  projectId={projectId}
+                  variant="ghost"
+                  size="sm"
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Selected paper/citation metadata */}
+          <div className="flex-1 overflow-y-auto">
+            {selectedExternalCitation ? (
+              <PaperMetadataView
+                citationId={selectedExternalCitation}
+                projectId={projectId}
+                onPaperAdded={handlePaperAdded}
+                onClose={() => setSelectedExternalCitation(null)}
+              />
+            ) : selectedPaper ? (
+              <div className="p-3">
+                <div className="flex items-start justify-between gap-2 mb-1.5">
+                  <h3 className="text-sm font-semibold leading-snug flex-1">
+                    {selectedPaper.title}
+                  </h3>
+                  <button
+                    onClick={() => setSelectedPaper(null)}
+                    className="text-muted-foreground hover:text-foreground flex-shrink-0 mt-0.5"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                {selectedPaper.authorships &&
+                  selectedPaper.authorships.length > 0 && (
+                    <p className="text-xs text-muted-foreground mb-1.5">
+                      {selectedPaper.authorships
+                        .map(
+                          (a: { author?: { display_name?: string } }) =>
+                            a.author?.display_name,
+                        )
+                        .filter(Boolean)
+                        .join(", ")}
+                    </p>
+                  )}
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {selectedPaper.publication_year && (
+                    <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded">
+                      {selectedPaper.publication_year}
+                    </span>
+                  )}
+                  {selectedPaper.primary_location?.source?.display_name && (
+                    <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded truncate max-w-[150px]">
+                      {selectedPaper.primary_location.source.display_name}
+                    </span>
+                  )}
+                  {selectedPaper.cited_by_count > 0 && (
+                    <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded">
+                      {selectedPaper.cited_by_count} citations
+                    </span>
+                  )}
+                </div>
+                {selectedPaper.abstract && (
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {selectedPaper.abstract}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center justify-center h-full text-muted-foreground">
+                <p className="text-sm">Click a node in the graph</p>
+              </div>
+            )}
+          </div>
+        </>
       ) : (
         <>
           {/* Integrated controls bar for papers tab */}
           <div className="flex items-center justify-between mb-3 pb-2 border-b">
             <div className="flex items-center gap-2">
-              <Button
-                onClick={handleGraphToggle}
-                variant="ghost"
-                size="sm"
-                className="h-8 text-xs"
-                disabled={extractingCitations}
-              >
-                {extractingCitations
-                  ? "Loading..."
-                  : showGraph
-                    ? "Papers"
-                    : "Graph"}
-              </Button>
               {(hasActiveFilters || searchQuery.trim()) && (
                 <span className="text-xs text-muted-foreground">
                   {searchFilteredPapers.length} of {papers.length} papers
@@ -1505,7 +1369,7 @@ export default function ProjectDetailContent({
                   size="sm"
                 />
               )}
-              {papers.length > 1 && !showGraph && (
+              {papers.length > 1 && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -1561,7 +1425,7 @@ export default function ProjectDetailContent({
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-              {(tags.length > 0 || uniqueVenues.length > 0) && !showGraph && (
+              {(tags.length > 0 || uniqueVenues.length > 0) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -1651,99 +1515,11 @@ export default function ProjectDetailContent({
                 isPublic={isPublic || false}
                 slug={slug || null}
               />
-              {/* Debug menu */}
-              {showGraph && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0"
-                      disabled={extractingCitations}
-                    >
-                      <MoreVertical className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-64">
-                    <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
-                      Graph Filter
-                    </div>
-                    <DropdownMenuItem onClick={() => updateGraphFilterMode(1)}>
-                      <input
-                        type="radio"
-                        checked={graphFilterMode === 1}
-                        onChange={() => {}}
-                        className="h-4 w-4 mr-2"
-                      />
-                      <div className="flex flex-col">
-                        <span>Project Papers Only</span>
-                        <span className="text-xs text-muted-foreground">
-                          Direct connections only
-                        </span>
-                      </div>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => updateGraphFilterMode(2)}>
-                      <input
-                        type="radio"
-                        checked={graphFilterMode === 2}
-                        onChange={() => {}}
-                        className="h-4 w-4 mr-2"
-                      />
-                      <div className="flex flex-col">
-                        <span>Connecting References</span>
-                        <span className="text-xs text-muted-foreground">
-                          References cited by 2+ papers
-                        </span>
-                      </div>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => updateGraphFilterMode(3)}>
-                      <input
-                        type="radio"
-                        checked={graphFilterMode === 3}
-                        onChange={() => {}}
-                        className="h-4 w-4 mr-2"
-                      />
-                      <div className="flex flex-col">
-                        <span>All References</span>
-                        <span className="text-xs text-muted-foreground">
-                          Show all cited papers
-                        </span>
-                      </div>
-                    </DropdownMenuItem>
-                    <div className="border-t my-1"></div>
-                    <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">
-                      Export Papers
-                    </div>
-                    <DropdownMenuItem
-                      onClick={() => handleExport("bibtex")}
-                      disabled={exportingCitations !== null}
-                    >
-                      {exportingCitations === "bibtex" ? (
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      ) : (
-                        <Download className="h-4 w-4 mr-2" />
-                      )}
-                      Export as BibTeX
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => handleExport("ris")}
-                      disabled={exportingCitations !== null}
-                    >
-                      {exportingCitations === "ris" ? (
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      ) : (
-                        <Download className="h-4 w-4 mr-2" />
-                      )}
-                      Export as RIS
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
             </div>
           </div>
 
           {/* Search bar */}
-          {!showGraph && papers.length > 0 && (
+          {papers.length > 0 && (
             <div className="relative mb-3">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <input
@@ -1766,68 +1542,24 @@ export default function ProjectDetailContent({
 
           {/* Content area */}
           <div className="flex-1 overflow-hidden">
-            {extractingCitations ? (
-              <div className="flex items-center justify-center h-full">
-                <div className="text-center max-w-md px-6">
-                  <div className="mb-4 flex justify-center">
-                    <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                  </div>
-                  <h3 className="text-lg font-semibold mb-2">
-                    Extracting Citations
-                  </h3>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Analyzing your papers to discover referenced works and build
-                    the citation network...
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    This may take a moment for the first time. Results will be
-                    cached for future use.
-                  </p>
-                </div>
-              </div>
-            ) : showGraph ? (
-              <ProjectGraphView
-                projectId={projectId}
-                papers={papers}
-                selectedPaperId={
-                  selectedPaper?.id || selectedExternalCitation || null
-                }
-                filterMode={graphFilterMode}
-                onNodeClick={(nodeId, isExternal) => {
-                  if (isExternal) {
-                    // External citation clicked - show metadata view
-                    setSelectedExternalCitation(nodeId);
-                    setSelectedPaper(null);
-                  } else {
-                    // Project paper clicked - show PDF viewer
-                    const paper = papers.find((p) => p.id === nodeId);
-                    if (paper) {
-                      setSelectedPaper(paper);
-                      setSelectedExternalCitation(null);
-                    }
-                  }
-                }}
-              />
-            ) : (
-              <PaperList
-                papers={searchFilteredPapers}
-                selectedPaperId={selectedPaper?.id || null}
-                onSelectPaper={setSelectedPaper}
-                onAddToProject={handleAddToProject}
-                onAddToBookmarks={handleAddToBookmarks}
-                onShare={handleShare}
-                onDelete={handleDelete}
-                deletingPaper={deletingPaper}
-                hideProjectActions
-                hideTimeRemaining
-                workTagMap={workTagMap}
-                allTags={tags.filter((t) => t.name !== SHOW_TAG_NAME)}
-                onToggleTag={handleToggleTag}
-                readingProgressMap={readingProgressMap}
-                pinnedPaperIds={pinnedPaperIds}
-                onTogglePin={handleTogglePin}
-              />
-            )}
+            <PaperList
+              papers={searchFilteredPapers}
+              selectedPaperId={selectedPaper?.id || null}
+              onSelectPaper={setSelectedPaper}
+              onAddToProject={handleAddToProject}
+              onAddToBookmarks={handleAddToBookmarks}
+              onShare={handleShare}
+              onDelete={handleDelete}
+              deletingPaper={deletingPaper}
+              hideProjectActions
+              hideTimeRemaining
+              workTagMap={workTagMap}
+              allTags={tags.filter((t) => t.name !== SHOW_TAG_NAME)}
+              onToggleTag={handleToggleTag}
+              readingProgressMap={readingProgressMap}
+              pinnedPaperIds={pinnedPaperIds}
+              onTogglePin={handleTogglePin}
+            />
           </div>
         </>
       )}
@@ -1836,8 +1568,6 @@ export default function ProjectDetailContent({
   // Map layout preference to component layout
   const componentLayout: "list-left" | "pdf-left" =
     layout === "list-left" ? "list-left" : "pdf-left";
-
-
 
   // Header component for reuse
   const headerContent = (
@@ -1932,7 +1662,9 @@ export default function ProjectDetailContent({
                         onUnpinPaper(p.id);
                       }}
                       className={`ml-0.5 opacity-0 group-hover:opacity-100 transition-opacity p-0.5 rounded hover:bg-black/10 ${
-                        selectedPaperId === p.id ? "hover:bg-black/5 dark:hover:bg-white/10" : ""
+                        selectedPaperId === p.id
+                          ? "hover:bg-black/5 dark:hover:bg-white/10"
+                          : ""
                       }`}
                     >
                       <X className="h-3 w-3" />
@@ -1953,7 +1685,11 @@ export default function ProjectDetailContent({
                       <ChevronDown className="h-3.5 w-3.5 opacity-50" />
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-[320px] p-2" sideOffset={8}>
+                  <DropdownMenuContent
+                    align="start"
+                    className="w-[320px] p-2"
+                    sideOffset={8}
+                  >
                     {(() => {
                       const pinnedIds = new Set(
                         pinnedPapers.map((pp) => pp.id),
@@ -1961,7 +1697,7 @@ export default function ProjectDetailContent({
                       const unpinnedPapers = allPapers.filter(
                         (ap) => !pinnedIds.has(ap.id),
                       );
-                      
+
                       if (unpinnedPapers.length === 0) {
                         return (
                           <div className="px-3 py-4 text-sm text-center text-muted-foreground bg-muted/30 rounded-md border border-dashed">
@@ -1969,12 +1705,12 @@ export default function ProjectDetailContent({
                           </div>
                         );
                       }
-                      
+
                       return (
                         <>
                           <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-2">
-                             <Notebook className="h-3 w-3" />
-                             Pin to Notes
+                            <Notebook className="h-3 w-3" />
+                            Pin to Notes
                           </div>
                           <div className="max-h-[300px] overflow-y-auto space-y-1 custom-scrollbar pr-1">
                             {unpinnedPapers.map((ap) => (
@@ -1984,13 +1720,17 @@ export default function ProjectDetailContent({
                                 className="text-sm py-2.5 px-3 cursor-pointer rounded-md focus:bg-accent focus:text-accent-foreground data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
                               >
                                 <div className="flex flex-col gap-0.5 min-w-0">
-                                  <span className="font-medium truncate leading-none">{ap.title}</span>
-                                  {ap.authorships && ap.authorships.length > 0 && (
-                                    <span className="text-xs text-muted-foreground truncate">
-                                      {ap.authorships[0].author.display_name}
-                                      {ap.authorships.length > 1 && ` +${ap.authorships.length - 1}`}
-                                    </span>
-                                  )}
+                                  <span className="font-medium truncate leading-none">
+                                    {ap.title}
+                                  </span>
+                                  {ap.authorships &&
+                                    ap.authorships.length > 0 && (
+                                      <span className="text-xs text-muted-foreground truncate">
+                                        {ap.authorships[0].author.display_name}
+                                        {ap.authorships.length > 1 &&
+                                          ` +${ap.authorships.length - 1}`}
+                                      </span>
+                                    )}
                                 </div>
                               </DropdownMenuItem>
                             ))}
@@ -2035,8 +1775,8 @@ export default function ProjectDetailContent({
     </div>
   );
 
-  // Full-width graph view with side panel
-  if (showGraph) {
+  // Full-width graph view - disabled, graph now renders in tab system
+  if (false) {
     return (
       <>
         {headerContent}
@@ -2405,9 +2145,13 @@ export default function ProjectDetailContent({
                         <PdfLoadingSkeleton
                           isHiding={isSkeletonHiding}
                           noPdfInfo={noPdfInfo}
+                          onUploadPdf={handleUploadPdf}
+                          onViewMetadata={togglePdf}
+                          onRetry={handleRetryPdf}
                         />
                       )}
                       <PdfViewerPool
+                        ref={pdfPoolRef}
                         activePaper={selectedPaper}
                         projectId={projectId}
                         enableAnnotations
@@ -2417,7 +2161,10 @@ export default function ProjectDetailContent({
                         onPageChange={handlePageChange}
                         onActivePaperStatus={handleActivePaperStatus}
                         initialPageMap={Object.fromEntries(
-                          Object.entries(readingProgressMap).map(([id, p]) => [id, p?.currentPage])
+                          Object.entries(readingProgressMap).map(([id, p]) => [
+                            id,
+                            p?.currentPage,
+                          ]),
                         )}
                         projectPapers={papers}
                         projectName={displayName}
@@ -2457,7 +2204,9 @@ export default function ProjectDetailContent({
           layout={componentLayout}
           onLayoutSwap={swapLayout}
           leftContent={leftPanelContent}
-          rightContent={pdfViewerContent}
+          rightContent={
+            activeTab === "graph" ? graphViewContent : pdfViewerContent
+          }
           showMobileSheet={showMobilePaperList}
           onMobileSheetChange={setShowMobilePaperList}
           mobileSheetContent={

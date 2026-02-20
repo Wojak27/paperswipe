@@ -38,7 +38,7 @@ interface UseWorkPdfUploadResult {
   existingPdfUrl?: string;
   hasOwnUpload: boolean;
   isCheckingUpload: boolean;
-  upload: (file: File) => Promise<void>;
+  upload: (file: File) => Promise<string | undefined>;
   removeUpload: () => Promise<boolean>;
   reset: () => void;
   checkCanUpload: () => Promise<void>;
@@ -194,7 +194,7 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
 
   // Upload function — uploads directly to Supabase Storage (bypasses Vercel body limit),
   // then registers the file in the database via a lightweight API call.
-  const upload = useCallback(async (file: File) => {
+  const upload = useCallback(async (file: File): Promise<string | undefined> => {
     try {
       // Start processing
       setState({ status: 'validating', progress: 10 });
@@ -251,6 +251,8 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
 
       // Success! Invalidate cache so next check fetches fresh data
       clearWorkCache(shortId, UPLOAD_CACHE_KEY);
+      setHasOwnUpload(true);
+      setExistingPdfUrl(result.pdfUrl);
       setState({
         status: 'success',
         progress: 100,
@@ -261,6 +263,8 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
 
       // Refresh credits
       fetchCredits();
+
+      return result.pdfUrl;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Upload failed';
       setState({
@@ -268,6 +272,7 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
         progress: 0,
         error: message,
       });
+      return undefined;
     }
   }, [shortId, fetchCredits]);
 

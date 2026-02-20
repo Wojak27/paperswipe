@@ -1,7 +1,7 @@
 "use client";
 
 import "@/lib/polyfills";
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, forwardRef, useImperativeHandle } from "react";
 import dynamic from "next/dynamic";
 import {
   Loader2,
@@ -23,6 +23,7 @@ import { useWorkPdfUpload } from "@/hooks/useWorkPdfUpload";
 import { useApprovedSources } from "@/hooks/useApprovedSources";
 import { usePDFCache } from "@/lib/pdfCache";
 import { trackEvent } from "@/lib/clarity";
+import { reactLocalStorage } from "reactjs-localstorage";
 
 function extractDomain(url?: string | null): string | null {
   if (!url) return null;
@@ -44,6 +45,10 @@ export interface NoPdfInfo {
   title: string;
   locations: DBPaper['locations'];
   id: string;
+}
+
+export interface PaperPdfViewerHandle {
+  uploadPdf: (file: File) => Promise<void>;
 }
 
 interface PaperPdfViewerProps {
@@ -82,7 +87,38 @@ function getProxiedPdfUrl(paperId: string, pdfUrl: string, doi?: string | null):
   return `/api/pdf-proxy?${proxyParams.toString()}`;
 }
 
-export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdfLoaded, onNoPdf, onPageChange, initialPage, projectPapers, projectName, onNoteSaved }: PaperPdfViewerProps) {
+// localStorage cache for papers with no available PDF (7-day TTL)
+const NO_PDF_CACHE_KEY = "pdf-no-pdf-cache";
+const NO_PDF_CACHE_TTL = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+function getNoPdfCache(): Record<string, number> {
+  return reactLocalStorage.getObject(NO_PDF_CACHE_KEY, {}) as Record<string, number>;
+}
+
+function markNoPdf(paperId: string) {
+  const cache = getNoPdfCache();
+  cache[paperId] = Date.now();
+  reactLocalStorage.setObject(NO_PDF_CACHE_KEY, cache);
+}
+
+export function clearNoPdfCache(paperId: string) {
+  const cache = getNoPdfCache();
+  delete cache[paperId];
+  reactLocalStorage.setObject(NO_PDF_CACHE_KEY, cache);
+}
+
+export function isCachedNoPdf(paperId: string): boolean {
+  const cache = getNoPdfCache();
+  const ts = cache[paperId];
+  if (!ts) return false;
+  if (Date.now() - ts > NO_PDF_CACHE_TTL) {
+    clearNoPdfCache(paperId);
+    return false;
+  }
+  return true;
+}
+
+const PaperPdfViewer = forwardRef<PaperPdfViewerHandle, PaperPdfViewerProps>(function PaperPdfViewer({ paper, showPdf = true, projectId, onPdfLoaded, onNoPdf, onPageChange, initialPage, projectPapers, projectName, onNoteSaved }, ref) {
   const [uploadedPdfUrl, setUploadedPdfUrl] = useState<string | null>(null);
 
   // Track which PDF URL is currently active in the viewer
@@ -195,11 +231,25 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
     setUploadedPdfUrl(null);
     setActivePdfUrl(null);
     setResolvedPdfUrl(null);
-    setSourceStatuses({});
     setTestingUrl(null);
     setIsLoading(false);
     setRetryCount(0);
     setHasCheckedSources(false);
+
+    // If this paper is cached as having no PDF, pre-mark sources as failed
+    // so we skip fetching and immediately show the "No PDF" UI
+    if (isCachedNoPdf(paper.id)) {
+      const pdfUrl = (() => {
+        if (isValidPdfUrl(paper.best_oa_location?.pdf_url)) return paper.best_oa_location!.pdf_url;
+        if (isValidPdfUrl(paper.open_access?.oa_url)) return paper.open_access!.oa_url;
+        if (isValidPdfUrl(paper.primary_location?.pdf_url)) return paper.primary_location!.pdf_url;
+        const loc = paper.locations?.find(l => isValidPdfUrl(l.pdf_url));
+        return loc?.pdf_url || null;
+      })();
+      setSourceStatuses(pdfUrl ? { [pdfUrl]: "failed" } : {});
+    } else {
+      setSourceStatuses({});
+    }
   }, [paper.id]);
 
   // Resolve PDF: check IndexedDB cache first, then fetch from proxy and cache.
@@ -242,6 +292,7 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
             setSourceStatuses((prev) => ({ ...prev, [activePdfUrl]: "failed" }));
             setActivePdfUrl(null);
             setIsLoading(false);
+            markNoPdf(paper.id);
           } else {
             setResolvedPdfUrl(proxyUrl); // transient error — let pdf.js retry
           }
@@ -331,11 +382,21 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
 
   // Handle successful upload
   const handleUploadComplete = useCallback((newPdfUrl: string) => {
+    clearNoPdfCache(paper.id);
     setUploadedPdfUrl(newPdfUrl);
     setActivePdfUrl(newPdfUrl);
     setIsLoading(true);
     setRetryCount((prev) => prev + 1);
-  }, []);
+  }, [paper.id]);
+
+  // Expose uploadPdf to parent (via PdfViewerPool)
+  useImperativeHandle(ref, () => ({
+    async uploadPdf(file: File) {
+      const pdfUrl = await pdfUpload.upload(file);
+      if (!pdfUrl) throw new Error("Upload failed");
+      handleUploadComplete(pdfUrl);
+    },
+  }), [pdfUpload.upload, handleUploadComplete]);
 
   // Try a PDF source in the viewer
   const handleTrySource = useCallback((url: string) => {
@@ -810,4 +871,6 @@ export default function PaperPdfViewer({ paper, showPdf = true, projectId, onPdf
       </div>
     </div>
   );
-}
+});
+
+export default PaperPdfViewer;
