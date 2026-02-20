@@ -223,10 +223,14 @@ export function useWorkPdfUpload(workId: string): UseWorkPdfUploadResult {
           upsert: false,
         });
 
-      // Ignore duplicate error — file already exists and we can reuse it
-      if (storageError && !storageError.message?.includes('already exists')
-          && !storageError.message?.includes('Duplicate')) {
-        throw new Error(`Storage upload failed: ${storageError.message}`);
+      if (storageError) {
+        const isDuplicate = storageError.message?.includes('already exists')
+          || storageError.message?.includes('Duplicate');
+        if (isDuplicate) {
+          console.log(`[useWorkPdfUpload] File already exists in storage (${processed.hash}), reusing`);
+        } else {
+          throw new Error(`Storage upload failed: ${storageError.message}`);
+        }
       }
 
       // Register the upload in the database (lightweight JSON call, no file body)

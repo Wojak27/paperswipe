@@ -56,6 +56,14 @@ import "react-pdf-highlighter-plus/style/style.css";
 if (typeof window !== "undefined") {
   pdfjsLib.GlobalWorkerOptions.workerSrc = `/pdf.worker.mjs`;
 }
+
+// Eagerly import pdfjs viewer module so that the async IIFE inside
+// react-pdf-highlighter-plus resolves EventBus before PdfHighlighter renders.
+// This file is only loaded client-side (via dynamic import with ssr:false).
+const pdfViewerReady =
+  typeof window !== "undefined"
+    ? import("pdfjs-dist/web/pdf_viewer.mjs").then(() => true)
+    : Promise.resolve(true);
 import {
   MousePointer2,
   Highlighter,
@@ -218,6 +226,12 @@ export function AnnotatedPdfViewer({
   projectName,
   onNoteSaved,
 }: AnnotatedPdfViewerProps) {
+  // Wait for pdfjs viewer module (EventBus etc.) to be available
+  const [viewerReady, setViewerReady] = useState(false);
+  useEffect(() => {
+    pdfViewerReady.then(() => setViewerReady(true));
+  }, []);
+
   // Theme
   const { resolvedTheme } = useTheme();
   const pdfTheme = useMemo(() => ({
@@ -2156,7 +2170,7 @@ export function AnnotatedPdfViewer({
             </div>
           )}
 
-          <PdfLoader
+          {!viewerReady ? <div /> : <PdfLoader
             document={pdfDocument}
             beforeLoad={() => <div />}
             onError={(error: Error) => {
@@ -2215,7 +2229,7 @@ export function AnnotatedPdfViewer({
                 </PdfHighlighter>
               );
             }}
-          </PdfLoader>
+          </PdfLoader>}
         </div>
       </div>
     </div>

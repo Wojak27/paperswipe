@@ -154,12 +154,18 @@ const PaperPdfViewer = forwardRef<PaperPdfViewerHandle, PaperPdfViewerProps>(fun
     approveSource,
   } = useApprovedSources(workId);
 
-  // Set uploaded PDF URL when existing one is found (e.g., on page refresh)
+  // Sync uploaded PDF URL with hook state (set on discovery, clear on removal)
   useEffect(() => {
     if (existingPdfUrl && !uploadedPdfUrl) {
       setUploadedPdfUrl(existingPdfUrl);
+    } else if (!existingPdfUrl && uploadedPdfUrl) {
+      setUploadedPdfUrl(null);
+      // Fall back to next available source
+      if (activePdfUrl === uploadedPdfUrl) {
+        setActivePdfUrl(null);
+      }
     }
-  }, [existingPdfUrl, uploadedPdfUrl]);
+  }, [existingPdfUrl, uploadedPdfUrl, activePdfUrl]);
 
   // Helper to check if URL is a valid direct PDF URL (not a DOI resolver)
   const isValidPdfUrl = (url: string | null | undefined): boolean => {
