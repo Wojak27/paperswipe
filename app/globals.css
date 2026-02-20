@@ -283,6 +283,16 @@ input::placeholder {
   background: rgba(0, 100, 255, 0.2);
 }
 
+/* PDF search highlights */
+.textLayer span[data-search-highlight="true"] {
+  background-color: rgba(255, 213, 0, 0.4) !important;
+  border-radius: 2px;
+}
+.textLayer span[data-search-current="true"] {
+  background-color: rgba(255, 150, 50, 0.6) !important;
+  border-radius: 2px;
+}
+
 /* Drawing canvas controls — restyle the library's Clear/Cancel/Done buttons */
 .DrawingCanvas__controls {
   position: fixed !important;

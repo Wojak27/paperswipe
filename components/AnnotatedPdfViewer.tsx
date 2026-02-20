@@ -96,8 +96,10 @@ import {
   Mic,
   MicOff,
   Volume2,
+  Search,
 } from "lucide-react";
 import Link from "next/link";
+import PdfSearchBar from "./PdfSearchBar";
 import { Button } from "./ui/button";
 import { useToast } from "./ui/toast";
 import ReactMarkdown from 'react-markdown';
@@ -258,6 +260,7 @@ export function AnnotatedPdfViewer({
   const [sidebarWidth, setSidebarWidth] = useState(savedSidebar?.sidebarWidth ?? 288);
   const isResizing = useRef(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
   const [scrolledToHighlightId, setScrolledToHighlightId] = useState<
     string | null
   >(null);
@@ -405,6 +408,23 @@ export function AnnotatedPdfViewer({
       }
     };
   }, [workId]);
+
+  // Ctrl+F / Cmd+F to open PDF search, Escape to close
+  // Use capture phase so our Escape handler fires before the PDF library's handlers
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "f") {
+        e.preventDefault();
+        setShowSearch(true);
+      }
+      if (e.key === "Escape" && showSearch) {
+        e.stopPropagation();
+        setShowSearch(false);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [showSearch]);
 
   // Persist sidebar layout state (global, not per-work)
   useEffect(() => {
@@ -2107,6 +2127,15 @@ export function AnnotatedPdfViewer({
             <Button
               variant="ghost"
               size="sm"
+              onClick={() => setShowSearch((s) => !s)}
+              className={`h-8 w-8 p-0 ${showSearch ? "bg-accent" : ""}`}
+              title="Search in PDF (Ctrl+F)"
+            >
+              <Search className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={handleZoomReset}
               disabled={mode === "ink"}
               className="h-8 px-2 text-xs min-w-[50px]"
@@ -2159,6 +2188,13 @@ export function AnnotatedPdfViewer({
           className="flex-1 overflow-hidden relative min-h-0 h-full"
           ref={containerRef}
         >
+          {showSearch && (
+            <PdfSearchBar
+              pdfDocument={pdfDocumentRef.current}
+              viewerContainer={containerRef.current}
+              onClose={() => setShowSearch(false)}
+            />
+          )}
           {pdfError && (
             <div className="absolute inset-0 flex items-center justify-center bg-background z-10">
               <div className="text-center p-4">
