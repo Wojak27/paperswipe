@@ -29,8 +29,12 @@ import {
   Info,
   Plus,
   Network,
+  Globe,
+  BookOpen,
 } from "lucide-react";
 import PublishButton from "./PublishButton";
+import PublishReadingListDialog from "./PublishReadingListDialog";
+import { trackEvent } from "@/lib/clarity";
 import ProjectGraphView from "./ProjectGraphView";
 import {
   DropdownMenu,
@@ -673,6 +677,9 @@ export default function ProjectDetailContent({
   const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showZoteroImport, setShowZoteroImport] = useState(false);
+  const [showPublishDialog, setShowPublishDialog] = useState(false);
+  const [publishIsPublic, setPublishIsPublic] = useState(isPublic || false);
+  const [publishSlug, setPublishSlug] = useState(slug || null);
   const [paperToDelete, setPaperToDelete] = useState<UserSavedDBPaper | null>(
     null,
   );
@@ -786,6 +793,40 @@ export default function ProjectDetailContent({
       });
     } finally {
       setExportingCitations(null);
+    }
+  };
+
+  // Handle publish/unpublish reading list
+  const handlePublishChange = async (newIsPublic: boolean, readingListName?: string) => {
+    try {
+      const response = await fetch(`/api/projects/${projectId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          is_public: newIsPublic,
+          reading_list_name: readingListName,
+        }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error);
+      }
+
+      const { project } = await response.json();
+      setPublishIsPublic(project.is_public);
+      setPublishSlug(project.slug);
+
+      showToast({
+        message: newIsPublic
+          ? "Reading list published successfully!"
+          : "Reading list unpublished",
+        type: "success",
+      });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : "Failed to update";
+      showToast({ message: errorMessage, type: "error" });
+      throw error;
     }
   };
 
@@ -1353,22 +1394,6 @@ export default function ProjectDetailContent({
                   {searchFilteredPapers.length} of {papers.length} papers
                 </span>
               )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 text-xs gap-1"
-                onClick={() => setShowZoteroImport(true)}
-              >
-                <Upload className="h-3 w-3" />
-                Import
-              </Button>
-              {papers.length > 0 && (
-                <ExportDropdown
-                  projectId={projectId}
-                  variant="ghost"
-                  size="sm"
-                />
-              )}
               {papers.length > 1 && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -1499,23 +1524,61 @@ export default function ProjectDetailContent({
               )}
             </div>
 
-            <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 text-xs gap-1"
-                onClick={() => setShowTagDialog(true)}
-              >
-                <Tag className="h-3 w-3" />
-                Tags
-              </Button>
-              <PublishButton
-                projectId={projectId}
-                projectName={displayName || ""}
-                isPublic={isPublic || false}
-                slug={slug || null}
-              />
-            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 w-8 p-0"
+                >
+                  <MoreVertical className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setShowZoteroImport(true)}>
+                  <Upload className="h-4 w-4 mr-2" />
+                  Import from Zotero
+                </DropdownMenuItem>
+                {papers.length > 0 && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() => handleExport("bibtex")}
+                      disabled={exportingCitations !== null}
+                    >
+                      <FileText className="h-4 w-4 mr-2" />
+                      {exportingCitations === "bibtex" ? "Exporting..." : "Export BibTeX"}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => handleExport("ris")}
+                      disabled={exportingCitations !== null}
+                    >
+                      <FileText className="h-4 w-4 mr-2" />
+                      {exportingCitations === "ris" ? "Exporting..." : "Export RIS"}
+                    </DropdownMenuItem>
+                  </>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setShowTagDialog(true)}>
+                  <Tag className="h-4 w-4 mr-2" />
+                  Manage Tags
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setShowPublishDialog(true)}>
+                  {publishIsPublic ? (
+                    <>
+                      <Globe className="h-4 w-4 mr-2" />
+                      Public
+                    </>
+                  ) : (
+                    <>
+                      <BookOpen className="h-4 w-4 mr-2" />
+                      Publish as Reading List
+                    </>
+                  )}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
 
           {/* Search bar */}
@@ -1542,24 +1605,45 @@ export default function ProjectDetailContent({
 
           {/* Content area */}
           <div className="flex-1 overflow-hidden">
-            <PaperList
-              papers={searchFilteredPapers}
-              selectedPaperId={selectedPaper?.id || null}
-              onSelectPaper={setSelectedPaper}
-              onAddToProject={handleAddToProject}
-              onAddToBookmarks={handleAddToBookmarks}
-              onShare={handleShare}
-              onDelete={handleDelete}
-              deletingPaper={deletingPaper}
-              hideProjectActions
-              hideTimeRemaining
-              workTagMap={workTagMap}
-              allTags={tags.filter((t) => t.name !== SHOW_TAG_NAME)}
-              onToggleTag={handleToggleTag}
-              readingProgressMap={readingProgressMap}
-              pinnedPaperIds={pinnedPaperIds}
-              onTogglePin={handleTogglePin}
-            />
+            {papers.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full text-center px-4 py-12">
+                <Upload className="h-10 w-10 text-muted-foreground/50 mb-3" />
+                <p className="text-sm font-medium text-muted-foreground mb-1">
+                  No papers yet
+                </p>
+                <p className="text-xs text-muted-foreground mb-4">
+                  Import papers from Zotero or add them from your feed
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-2"
+                  onClick={() => setShowZoteroImport(true)}
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  Import from Zotero
+                </Button>
+              </div>
+            ) : (
+              <PaperList
+                papers={searchFilteredPapers}
+                selectedPaperId={selectedPaper?.id || null}
+                onSelectPaper={setSelectedPaper}
+                onAddToProject={handleAddToProject}
+                onAddToBookmarks={handleAddToBookmarks}
+                onShare={handleShare}
+                onDelete={handleDelete}
+                deletingPaper={deletingPaper}
+                hideProjectActions
+                hideTimeRemaining
+                workTagMap={workTagMap}
+                allTags={tags.filter((t) => t.name !== SHOW_TAG_NAME)}
+                onToggleTag={handleToggleTag}
+                readingProgressMap={readingProgressMap}
+                pinnedPaperIds={pinnedPaperIds}
+                onTogglePin={handleTogglePin}
+              />
+            )}
           </div>
         </>
       )}
@@ -2013,7 +2097,7 @@ export default function ProjectDetailContent({
                     // Info view - show metadata
                     selectedExternalCitation ? (
                       <PaperMetadataView
-                        citationId={selectedExternalCitation}
+                        citationId={selectedExternalCitation!}
                         projectId={projectId}
                         onPaperAdded={handlePaperAdded}
                         onClose={() => {
@@ -2026,11 +2110,11 @@ export default function ProjectDetailContent({
                         {/* Header with title and arXiv link */}
                         <div className="flex items-start justify-between gap-3 mb-3">
                           <h2 className="text-lg font-semibold leading-tight flex-1">
-                            {selectedPaper.title}
+                            {selectedPaper!.title}
                           </h2>
                           <div className="flex items-center gap-1.5 flex-shrink-0">
                             <a
-                              href={`https://arxiv.org/abs/${selectedPaper.id}`}
+                              href={`https://arxiv.org/abs/${selectedPaper!.id}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="px-2.5 py-1 text-xs font-medium bg-primary text-primary-foreground rounded hover:bg-primary/90 transition-colors"
@@ -2047,7 +2131,7 @@ export default function ProjectDetailContent({
                               Authors
                             </h4>
                             <p className="text-foreground">
-                              {selectedPaper.authorships
+                              {selectedPaper!.authorships
                                 .map(
                                   (authorship, i) =>
                                     authorship.author.display_name,
@@ -2057,14 +2141,14 @@ export default function ProjectDetailContent({
                           </div>
 
                           {/* Categories */}
-                          {selectedPaper.topics &&
-                            selectedPaper.topics.length > 0 && (
+                          {selectedPaper!.topics &&
+                            selectedPaper!.topics.length > 0 && (
                               <div>
                                 <h4 className="font-medium text-muted-foreground mb-1">
                                   Categories
                                 </h4>
                                 <div className="flex flex-wrap gap-1">
-                                  {selectedPaper.topics.map((topic, i) => (
+                                  {selectedPaper!.topics.map((topic, i) => (
                                     <span
                                       key={i}
                                       className="px-2 py-0.5 bg-secondary text-secondary-foreground rounded text-xs"
@@ -2083,9 +2167,9 @@ export default function ProjectDetailContent({
                                 Published
                               </h4>
                               <p className="text-foreground">
-                                {selectedPaper.publication_date
+                                {selectedPaper!.publication_date
                                   ? new Date(
-                                      selectedPaper.publication_date,
+                                      selectedPaper!.publication_date,
                                     ).toLocaleDateString("en-US", {
                                       year: "numeric",
                                       month: "long",
@@ -2116,16 +2200,16 @@ export default function ProjectDetailContent({
                               Abstract
                             </h4>
                             <p className="text-foreground text-sm leading-relaxed">
-                              {selectedPaper.abstract}
+                              {selectedPaper!.abstract}
                             </p>
                           </div>
 
                           {/* References & Related Works */}
-                          {(selectedPaper.referenced_works?.length > 0 ||
-                            selectedPaper.related_works?.length > 0) && (
+                          {(selectedPaper!.referenced_works?.length > 0 ||
+                            selectedPaper!.related_works?.length > 0) && (
                             <PaperReferencesSection
-                              referencedWorks={selectedPaper.referenced_works}
-                              relatedWorks={selectedPaper.related_works}
+                              referencedWorks={selectedPaper!.referenced_works}
+                              relatedWorks={selectedPaper!.related_works}
                               projectId={projectId}
                               onPaperClick={(id) => {
                                 const found = papers.find((p) => p.id === id);
@@ -2268,6 +2352,16 @@ export default function ProjectDetailContent({
           onOpenChange={setShowZoteroImport}
           projectId={projectId}
           onImportComplete={() => window.location.reload()}
+        />
+
+        <PublishReadingListDialog
+          open={showPublishDialog}
+          onClose={() => setShowPublishDialog(false)}
+          projectId={projectId}
+          projectName={displayName || ""}
+          isPublic={publishIsPublic}
+          slug={publishSlug}
+          onPublishChange={handlePublishChange}
         />
       </div>
     </>

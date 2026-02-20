@@ -15,7 +15,7 @@ interface PdfUploadPromptProps {
   state: UploadState;
   credits: UploadCredits | null;
   hasOwnUpload: boolean;
-  upload: (file: File) => Promise<void>;
+  upload: (file: File) => Promise<string | undefined | void>;
   reset: () => void;
   removeUpload: () => Promise<boolean>;
   prepareUpload?: () => Promise<void>;
