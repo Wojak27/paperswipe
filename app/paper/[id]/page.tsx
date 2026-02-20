@@ -2,7 +2,7 @@ import { DBPaper } from "@/lib/papers";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Metadata } from "next";
-import PaperPageClient from "@/components/PaperPageClient";
+import PaperPageClient from "@/components/paper-details/PaperPageClient";
 import { createClient } from "@/lib/supabase/server";
 
 async function getPaper(id: string): Promise<DBPaper | null> {

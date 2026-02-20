@@ -2,14 +2,14 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import SavedPapersView from '@/components/SavedPapersView';
+import SavedPapersView from '@/components/saved-papers/SavedPapersView';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { createClient } from '@/lib/supabase/client';
-import { UserSavedDBPaper } from '@/components/HotPapersList';
+import { UserSavedDBPaper } from '@/components/saved-papers/HotPapersList';
 import { transformWorkToDBPaper } from '@/lib/papers';
 import { usePdfVisibility } from '@/hooks/usePdfVisibility';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import PullToRefresh from '@/components/PullToRefresh';
+import PullToRefresh from '@/components/navigation-layout/PullToRefresh';
 
 export default function SavedPage() {
   const router = useRouter();

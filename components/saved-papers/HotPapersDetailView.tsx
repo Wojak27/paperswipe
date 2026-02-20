@@ -1,0 +1,321 @@
+'use client';
+
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import BookmarkDialog from '@/components/paper-details/BookmarkDialog';
+import { useToast } from '@/components/ui/toast';
+import { useQuotaStore } from '@/lib/store';
+import PdfViewerPool from '@/components/pdf-viewer/PdfViewerPool';
+import { useLayoutPreference } from '@/hooks/useLayoutPreference';
+import PaperList from '@/components/paper-details/PaperList';
+import SwappableResizableLayout from '@/components/navigation-layout/SwappableResizableLayout';
+import { UserSavedDBPaper } from '@/components/saved-papers/HotPapersList';
+import ConfirmDeleteDialog from '@/components/shared-ui/ConfirmDeleteDialog';
+import { trackEvent } from '@/lib/clarity';
+
+interface HotPapersDetailViewProps {
+  papers: UserSavedDBPaper[];
+}
+
+export default function HotPapersDetailView({ papers: initialPapers }: HotPapersDetailViewProps) {
+  const [papers, setPapers] = useState(initialPapers);
+  const [selectedPaper, setSelectedPaper] = useState<UserSavedDBPaper | null>(initialPapers[0] || null);
+  const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
+  const [deletingPaper, setDeletingPaper] = useState<string | null>(null);
+  const [showMobilePaperList, setShowMobilePaperList] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [paperToDelete, setPaperToDelete] = useState<UserSavedDBPaper | null>(null);
+  const { showToast} = useToast();
+  const { setQuota } = useQuotaStore();
+  const { layout, swapLayout } = useLayoutPreference();
+
+  const handleAddToProject = (paper: UserSavedDBPaper) => {
+    setSelectedPaper(paper);
+    setShowBookmarkDialog(true);
+  };
+
+  const handleProjectConfirm = async (projectId: string | null) => {
+    if (!selectedPaper || !projectId) return;
+
+    try {
+      const response = await fetch(`/api/projects/${projectId}/papers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paperId: selectedPaper.id,
+          paper: selectedPaper
+        }),
+      });
+
+      if (response.ok) {
+        // Delete the interaction after successfully adding to project
+        const deleteResponse = await fetch(`/api/interactions/${selectedPaper.id}`, {
+          method: 'DELETE',
+        });
+
+        if (deleteResponse.ok) {
+          const data = await deleteResponse.json();
+          if (data.quota) {
+            setQuota(data.quota.rights_used, data.quota.bookmarks_used, data.quota.subscription_tier);
+          }
+
+          // Remove paper from UI
+          setPapers(prev => {
+            const updated = prev.filter(p => p.id !== selectedPaper.id);
+            // Select the first paper if available
+            setSelectedPaper(updated[0] || null);
+            return updated;
+          });
+        }
+
+        showToast({
+          message: 'Paper added to project',
+          type: 'success',
+        });
+      } else {
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        showToast({
+          message: errorData.error || 'Failed to add to project',
+          type: 'error'
+        });
+      }
+    } catch (error) {
+      console.error('Error adding paper to project:', error);
+      showToast({ message: 'Failed to add to project', type: 'error' });
+    }
+  };
+
+  const handleDelete = (paper: UserSavedDBPaper) => {
+    setPaperToDelete(paper);
+    setShowDeleteDialog(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!paperToDelete) return;
+
+    setDeletingPaper(paperToDelete.id);
+
+    try {
+      const response = await fetch(`/api/interactions/${paperToDelete.id}`, {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+
+        if (data.quota) {
+          setQuota(data.quota.rights_used, data.quota.bookmarks_used, data.quota.subscription_tier);
+        }
+
+        // Remove paper from UI
+        setPapers(prev => {
+          const updated = prev.filter(p => p.id !== paperToDelete.id);
+          // If deleted paper was selected, select the first paper
+          if (selectedPaper?.id === paperToDelete.id) {
+            setSelectedPaper(updated[0] || null);
+          }
+          return updated;
+        });
+
+        showToast({
+          message: 'Removed from Review',
+          type: 'success',
+        });
+      } else {
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        showToast({
+          message: errorData.error || 'Failed to remove',
+          type: 'error'
+        });
+      }
+    } catch (error) {
+      console.error('Error deleting paper:', error);
+      showToast({ message: 'Failed to remove', type: 'error' });
+    } finally {
+      setDeletingPaper(null);
+      setPaperToDelete(null);
+    }
+  };
+
+  const handlePaperClick = (paper: UserSavedDBPaper) => {
+    setSelectedPaper(paper);
+    setShowMobilePaperList(false);
+  };
+
+  const handleAddToBookmarks = async (paper: UserSavedDBPaper) => {
+    try {
+      const response = await fetch('/api/interactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paperId: paper.id,
+          action: 'bookmark'
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.quota) {
+          setQuota(data.quota.rights_used, data.quota.bookmarks_used, data.quota.subscription_tier);
+        }
+
+        // Remove paper from Review list
+        setPapers(prev => {
+          const updated = prev.filter(p => p.id !== paper.id);
+          // If deleted paper was selected, select the first paper
+          if (selectedPaper?.id === paper.id) {
+            setSelectedPaper(updated[0] || null);
+          }
+          return updated;
+        });
+
+        showToast({
+          message: 'Added to Bookmarks',
+          type: 'success',
+        });
+      } else {
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        showToast({
+          message: errorData.error || 'Failed to add to bookmarks',
+          type: 'error'
+        });
+      }
+    } catch (error) {
+      console.error('Error adding to bookmarks:', error);
+      showToast({ message: 'Failed to add to bookmarks', type: 'error' });
+    }
+  };
+
+  const handleShare = async (paper: UserSavedDBPaper) => {
+    trackEvent('paper_shared');
+    // Use our own URL if available
+    const paperUrl = `${process.env.NEXT_PUBLIC_APP_URL}/paper/${paper.id}`
+
+    const shareText = `${paper.title}\n\n${paperUrl}`;
+
+    try {
+      // Try native share API first (mobile/modern browsers)
+      if (navigator.share) {
+        await navigator.share({
+          title: paper.title,
+          text: shareText,
+          url: paperUrl,
+        });
+        showToast({
+          message: 'Shared successfully',
+          type: 'success',
+        });
+      } else {
+        // Fallback to clipboard
+        await navigator.clipboard.writeText(shareText);
+        showToast({
+          message: 'Link copied to clipboard',
+          type: 'success',
+        });
+      }
+    } catch (error) {
+      // If user cancels share dialog, error is thrown but it's not really an error
+      if (error instanceof Error && error.name !== 'AbortError') {
+        console.error('Error sharing paper:', error);
+        showToast({ message: 'Failed to share', type: 'error' });
+      }
+    }
+  };
+
+  if (papers.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-16 space-y-4">
+        <div className="text-center space-y-2">
+          <h3 className="text-2xl font-semibold">🎉 Great job!</h3>
+          <p className="text-muted-foreground">
+            You've reviewed all your papers
+          </p>
+        </div>
+        <Button
+          size="lg"
+          onClick={() => window.location.href = '/deck'}
+        >
+          Find more papers
+        </Button>
+      </div>
+    );
+  }
+
+  // Map layout preference to component layout
+  const componentLayout: 'list-left' | 'pdf-left' = layout === 'list-left' ? 'list-left' : 'pdf-left';
+
+  // Unified view using reusable layout component
+  return (
+    <>
+      <SwappableResizableLayout
+        variant="sticky"
+        stickyTop="120px"
+        minHeight="600px"
+        maxHeight="calc(100vh-140px)"
+        layout={componentLayout}
+        onLayoutSwap={swapLayout}
+        leftContent={
+          <PaperList
+            papers={papers}
+            selectedPaperId={selectedPaper?.id || null}
+            onSelectPaper={setSelectedPaper}
+            onAddToProject={handleAddToProject}
+            onAddToBookmarks={handleAddToBookmarks}
+            onShare={handleShare}
+            onDelete={handleDelete}
+            deletingPaper={deletingPaper}
+            hideTimeRemaining
+          />
+        }
+        rightContent={
+          selectedPaper ? (
+            <PdfViewerPool activePaper={selectedPaper} />
+          ) : (
+            <div className="flex items-center justify-center h-full text-muted-foreground">
+              Select a paper to view PDF
+            </div>
+          )
+        }
+        showMobileSheet={showMobilePaperList}
+        onMobileSheetChange={setShowMobilePaperList}
+        mobileSheetContent={
+          <PaperList
+            papers={papers}
+            selectedPaperId={selectedPaper?.id || null}
+            onSelectPaper={(paper) => {
+              setSelectedPaper(paper);
+              setShowMobilePaperList(false);
+            }}
+            onAddToProject={handleAddToProject}
+            onAddToBookmarks={handleAddToBookmarks}
+            onShare={handleShare}
+            onDelete={handleDelete}
+            deletingPaper={deletingPaper}
+            hideTimeRemaining
+          />
+        }
+        mobileButtonLabel="Papers"
+        mobileButtonCount={papers.length}
+      />
+
+      {/* Dialogs */}
+      {selectedPaper && (
+        <BookmarkDialog
+          open={showBookmarkDialog}
+          onClose={() => setShowBookmarkDialog(false)}
+          onConfirm={handleProjectConfirm}
+          paperTitle={selectedPaper.title}
+        />
+      )}
+
+      <ConfirmDeleteDialog
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+        onConfirm={confirmDelete}
+        title="Remove from Review?"
+        description="This paper will be removed from your Review list. This action cannot be undone."
+        confirmText="Remove"
+      />
+    </>
+  );
+}

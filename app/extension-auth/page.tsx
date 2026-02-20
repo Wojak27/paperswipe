@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import AuthGateModal from '@/components/AuthGateModal';
+import AuthGateModal from '@/components/authentication/AuthGateModal';
 
 export default function ExtensionAuthPage() {
   const [status, setStatus] = useState<'loading' | 'success' | 'error' | 'needs-auth'>('loading');

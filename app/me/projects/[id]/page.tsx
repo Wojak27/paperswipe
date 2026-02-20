@@ -1,6 +1,6 @@
 import { redirect, notFound } from 'next/navigation';
 import { createClient, getAdminClient } from '@/lib/supabase/server';
-import ProjectDetailContent from '@/components/ProjectDetailContent';
+import ProjectDetailContent from '@/components/project-management/ProjectDetailContent';
 import { DBPaper, transformWorkToDBPaper, fetchById } from '@/lib/papers';
 
 

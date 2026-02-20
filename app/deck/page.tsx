@@ -1,5 +1,5 @@
-import DeckTabs from "@/components/DeckTabs";
-import DeckLoader from "@/components/DeckLoader";
+import DeckTabs from "@/components/swipe-deck/DeckTabs";
+import DeckLoader from "@/components/swipe-deck/DeckLoader";
 import { DBPaper } from "@/lib/papers";
 import { Metadata } from "next";
 

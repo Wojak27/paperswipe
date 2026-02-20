@@ -8,7 +8,7 @@ import {
   Calendar,
   ExternalLink,
 } from 'lucide-react';
-import MarkdownRenderer from '@/components/MarkdownRenderer';
+import MarkdownRenderer from '@/components/markdown-editor/MarkdownRenderer';
 import { getPostsByGroup } from '@/lib/blog-posts';
 import type { BlogPost } from '@/lib/blog-posts';
 

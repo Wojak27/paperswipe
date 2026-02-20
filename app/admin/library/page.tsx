@@ -1,10 +1,10 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import AdminLibraryGraph from '@/components/AdminLibraryGraph';
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import AdminLibraryGraph from "@/components/admin-tools/AdminLibraryGraph";
 import {
   Search,
   Grid,
@@ -15,7 +15,7 @@ import {
   Database,
   Brain,
   Calendar,
-} from 'lucide-react';
+} from "lucide-react";
 
 interface Stats {
   totalWorks: number;
@@ -51,7 +51,15 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function StatCard({ label, value, icon: Icon }: { label: string; value: number | string; icon: any }) {
+function StatCard({
+  label,
+  value,
+  icon: Icon,
+}: {
+  label: string;
+  value: number | string;
+  icon: any;
+}) {
   return (
     <div className="border rounded-lg p-4 bg-background">
       <div className="flex items-center gap-2 text-muted-foreground mb-1">
@@ -64,22 +72,27 @@ function StatCard({ label, value, icon: Icon }: { label: string; value: number |
 }
 
 export default function LibraryPage() {
-  const [activeTab, setActiveTab] = useState('graph');
+  const [activeTab, setActiveTab] = useState("graph");
   const [stats, setStats] = useState<Stats | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
 
   // Graph state
-  const [graphMode, setGraphMode] = useState<'citations' | 'similarity'>('citations');
+  const [graphMode, setGraphMode] = useState<"citations" | "similarity">(
+    "citations",
+  );
   const [timeBasedLayout, setTimeBasedLayout] = useState(true);
   const [graphLimit, setGraphLimit] = useState(200);
-  const [graphData, setGraphData] = useState({ nodes: [] as any[], links: [] as any[] });
+  const [graphData, setGraphData] = useState({
+    nodes: [] as any[],
+    links: [] as any[],
+  });
   const [graphLoading, setGraphLoading] = useState(false);
   const [selectedPaper, setSelectedPaper] = useState<any>(null);
 
   // Works state
   const [works, setWorks] = useState<Work[]>([]);
   const [worksLoading, setWorksLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
   const [worksOffset, setWorksOffset] = useState(0);
   const [hasMoreWorks, setHasMoreWorks] = useState(true);
 
@@ -99,14 +112,14 @@ export default function LibraryPage() {
 
   // Fetch graph data when graph tab is active or settings change
   useEffect(() => {
-    if (activeTab === 'graph') {
+    if (activeTab === "graph") {
       fetchGraph();
     }
   }, [activeTab, graphMode, graphLimit]);
 
   // Fetch works when works tab is active or search changes
   useEffect(() => {
-    if (activeTab === 'works') {
+    if (activeTab === "works") {
       setWorksOffset(0);
       setHasMoreWorks(true);
       fetchWorks(0, true);
@@ -115,7 +128,7 @@ export default function LibraryPage() {
 
   // Fetch PDFs when PDFs tab is active
   useEffect(() => {
-    if (activeTab === 'pdfs') {
+    if (activeTab === "pdfs") {
       setPdfsOffset(0);
       setHasMorePdfs(true);
       fetchPdfs(0, true);
@@ -125,12 +138,12 @@ export default function LibraryPage() {
   async function fetchStats() {
     try {
       setStatsLoading(true);
-      const res = await fetch('/api/admin/library/stats');
+      const res = await fetch("/api/admin/library/stats");
       if (res.ok) {
         setStats(await res.json());
       }
     } catch (err) {
-      console.error('Failed to fetch stats:', err);
+      console.error("Failed to fetch stats:", err);
     } finally {
       setStatsLoading(false);
     }
@@ -144,15 +157,15 @@ export default function LibraryPage() {
         mode: graphMode,
         limit: String(graphLimit),
       });
-      if (graphMode === 'similarity') {
-        params.set('threshold', '0.82');
+      if (graphMode === "similarity") {
+        params.set("threshold", "0.82");
       }
       const res = await fetch(`/api/admin/library/graph?${params}`);
       if (res.ok) {
         setGraphData(await res.json());
       }
     } catch (err) {
-      console.error('Failed to fetch graph:', err);
+      console.error("Failed to fetch graph:", err);
     } finally {
       setGraphLoading(false);
     }
@@ -163,17 +176,17 @@ export default function LibraryPage() {
       setWorksLoading(true);
       const params = new URLSearchParams({
         offset: String(offset),
-        limit: '50',
+        limit: "50",
       });
-      if (searchQuery) params.set('q', searchQuery);
+      if (searchQuery) params.set("q", searchQuery);
       const res = await fetch(`/api/admin/library/works?${params}`);
       if (res.ok) {
         const data = await res.json();
         if (data.length < 50) setHasMoreWorks(false);
-        setWorks(prev => reset ? data : [...prev, ...data]);
+        setWorks((prev) => (reset ? data : [...prev, ...data]));
       }
     } catch (err) {
-      console.error('Failed to fetch works:', err);
+      console.error("Failed to fetch works:", err);
     } finally {
       setWorksLoading(false);
     }
@@ -182,14 +195,16 @@ export default function LibraryPage() {
   async function fetchPdfs(offset: number, reset: boolean) {
     try {
       setPdfsLoading(true);
-      const res = await fetch(`/api/admin/library/pdfs?offset=${offset}&limit=50`);
+      const res = await fetch(
+        `/api/admin/library/pdfs?offset=${offset}&limit=50`,
+      );
       if (res.ok) {
         const data = await res.json();
         if (data.length < 50) setHasMorePdfs(false);
-        setPdfs(prev => reset ? data : [...prev, ...data]);
+        setPdfs((prev) => (reset ? data : [...prev, ...data]));
       }
     } catch (err) {
-      console.error('Failed to fetch PDFs:', err);
+      console.error("Failed to fetch PDFs:", err);
     } finally {
       setPdfsLoading(false);
     }
@@ -198,14 +213,14 @@ export default function LibraryPage() {
   async function handleIngest() {
     setIsIngesting(true);
     try {
-      const res = await fetch('/api/admin/ingest', { method: 'POST' });
-      if (!res.ok) throw new Error('Ingestion failed');
+      const res = await fetch("/api/admin/ingest", { method: "POST" });
+      if (!res.ok) throw new Error("Ingestion failed");
       const data = await res.json();
       alert(`Ingest started! ${data.message}`);
       fetchStats();
     } catch (err) {
       console.error(err);
-      alert('Failed to trigger ingestion');
+      alert("Failed to trigger ingestion");
     } finally {
       setIsIngesting(false);
     }
@@ -239,9 +254,14 @@ export default function LibraryPage() {
               Explore and manage your paper collection
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={handleIngest} disabled={isIngesting}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleIngest}
+            disabled={isIngesting}
+          >
             {isIngesting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {isIngesting ? 'Ingesting...' : 'Ingest New Papers'}
+            {isIngesting ? "Ingesting..." : "Ingest New Papers"}
           </Button>
         </div>
 
@@ -249,29 +269,45 @@ export default function LibraryPage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 px-4 pb-4">
           <StatCard
             label="Total Papers"
-            value={statsLoading ? '...' : (stats?.totalWorks ?? 0).toLocaleString()}
+            value={
+              statsLoading ? "..." : (stats?.totalWorks ?? 0).toLocaleString()
+            }
             icon={Database}
           />
           <StatCard
             label="PDFs Uploaded"
-            value={statsLoading ? '...' : (stats?.totalPdfs ?? 0).toLocaleString()}
+            value={
+              statsLoading ? "..." : (stats?.totalPdfs ?? 0).toLocaleString()
+            }
             icon={FileText}
           />
           <StatCard
             label="With Embeddings"
-            value={statsLoading ? '...' : (stats?.totalWithEmbeddings ?? 0).toLocaleString()}
+            value={
+              statsLoading
+                ? "..."
+                : (stats?.totalWithEmbeddings ?? 0).toLocaleString()
+            }
             icon={Brain}
           />
           <StatCard
             label="New This Week"
-            value={statsLoading ? '...' : (stats?.recentWorksLast7Days ?? 0).toLocaleString()}
+            value={
+              statsLoading
+                ? "..."
+                : (stats?.recentWorksLast7Days ?? 0).toLocaleString()
+            }
             icon={Calendar}
           />
         </div>
 
         {/* Tabs */}
         <div className="px-4">
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <Tabs
+            value={activeTab}
+            onValueChange={setActiveTab}
+            className="w-full"
+          >
             <TabsList>
               <TabsTrigger value="graph" className="flex items-center gap-2">
                 <Grid className="h-4 w-4" />
@@ -293,28 +329,28 @@ export default function LibraryPage() {
       {/* Tab Content */}
       <div className="flex-1 min-h-0 overflow-hidden">
         {/* ---- GRAPH TAB ---- */}
-        {activeTab === 'graph' && (
+        {activeTab === "graph" && (
           <div className="flex flex-col h-full">
             {/* Graph controls */}
             <div className="flex flex-wrap items-center gap-3 p-3 border-b bg-muted/30">
               {/* Mode toggle */}
               <div className="flex rounded-md border overflow-hidden">
                 <button
-                  onClick={() => setGraphMode('citations')}
+                  onClick={() => setGraphMode("citations")}
                   className={`px-3 py-1.5 text-xs font-medium transition-colors ${
-                    graphMode === 'citations'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-background hover:bg-accent'
+                    graphMode === "citations"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-background hover:bg-accent"
                   }`}
                 >
                   Citations
                 </button>
                 <button
-                  onClick={() => setGraphMode('similarity')}
+                  onClick={() => setGraphMode("similarity")}
                   className={`px-3 py-1.5 text-xs font-medium transition-colors ${
-                    graphMode === 'similarity'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-background hover:bg-accent'
+                    graphMode === "similarity"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-background hover:bg-accent"
                   }`}
                 >
                   Relevance
@@ -322,7 +358,7 @@ export default function LibraryPage() {
               </div>
 
               {/* Time-based layout (citations mode) */}
-              {graphMode === 'citations' && (
+              {graphMode === "citations" && (
                 <label className="flex items-center gap-2 cursor-pointer select-none">
                   <input
                     type="checkbox"
@@ -330,7 +366,9 @@ export default function LibraryPage() {
                     onChange={(e) => setTimeBasedLayout(e.target.checked)}
                     className="rounded border-border"
                   />
-                  <span className="text-xs text-muted-foreground">Time-based layout</span>
+                  <span className="text-xs text-muted-foreground">
+                    Time-based layout
+                  </span>
                 </label>
               )}
 
@@ -349,7 +387,9 @@ export default function LibraryPage() {
                 </select>
               </div>
 
-              {graphLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+              {graphLoading && (
+                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+              )}
             </div>
 
             {/* Graph + side panel */}
@@ -358,7 +398,7 @@ export default function LibraryPage() {
                 <AdminLibraryGraph
                   graphData={graphData}
                   mode={graphMode}
-                  timeBasedLayout={graphMode === 'citations' && timeBasedLayout}
+                  timeBasedLayout={graphMode === "citations" && timeBasedLayout}
                   selectedNodeId={selectedPaper?.id}
                   onNodeClick={handleNodeClick}
                 />
@@ -368,22 +408,39 @@ export default function LibraryPage() {
               {selectedPaper && (
                 <div className="w-80 border-l bg-background overflow-y-auto p-4 flex-shrink-0">
                   <div className="flex justify-between items-start mb-3">
-                    <h3 className="text-sm font-semibold leading-tight">{selectedPaper.name}</h3>
-                    <Button variant="ghost" size="sm" onClick={() => setSelectedPaper(null)} className="h-6 w-6 p-0">
+                    <h3 className="text-sm font-semibold leading-tight">
+                      {selectedPaper.name}
+                    </h3>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSelectedPaper(null)}
+                      className="h-6 w-6 p-0"
+                    >
                       ✕
                     </Button>
                   </div>
                   <div className="space-y-3 text-xs text-muted-foreground">
                     {selectedPaper.publishedAt && (
-                      <p>Published: {new Date(selectedPaper.publishedAt).toLocaleDateString()}</p>
+                      <p>
+                        Published:{" "}
+                        {new Date(
+                          selectedPaper.publishedAt,
+                        ).toLocaleDateString()}
+                      </p>
                     )}
                     {selectedPaper.citationCount != null && (
-                      <p>Citations: {selectedPaper.citationCount.toLocaleString()}</p>
+                      <p>
+                        Citations:{" "}
+                        {selectedPaper.citationCount.toLocaleString()}
+                      </p>
                     )}
                     <Button
                       size="sm"
                       className="w-full"
-                      onClick={() => window.open(`/paper/${selectedPaper.id}`, '_blank')}
+                      onClick={() =>
+                        window.open(`/paper/${selectedPaper.id}`, "_blank")
+                      }
                     >
                       <BookOpen className="h-3.5 w-3.5 mr-1.5" />
                       View Paper
@@ -396,7 +453,7 @@ export default function LibraryPage() {
         )}
 
         {/* ---- WORKS TAB ---- */}
-        {activeTab === 'works' && (
+        {activeTab === "works" && (
           <div className="flex flex-col h-full">
             <div className="p-3 border-b">
               <div className="relative w-full md:w-72">
@@ -414,10 +471,12 @@ export default function LibraryPage() {
                 <div
                   key={w.id}
                   className="bg-background border rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer"
-                  onClick={() => window.open(`/paper/${w.id}`, '_blank')}
+                  onClick={() => window.open(`/paper/${w.id}`, "_blank")}
                 >
                   <div className="flex justify-between items-start gap-2">
-                    <h3 className="font-semibold text-sm line-clamp-2">{w.title}</h3>
+                    <h3 className="font-semibold text-sm line-clamp-2">
+                      {w.title}
+                    </h3>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       {w.has_pdf && (
                         <span className="text-[10px] px-1.5 py-0.5 bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-300 rounded font-medium">
@@ -427,11 +486,15 @@ export default function LibraryPage() {
                     </div>
                   </div>
                   {w.abstract && (
-                    <p className="text-xs text-muted-foreground line-clamp-2 mt-1">{w.abstract}</p>
+                    <p className="text-xs text-muted-foreground line-clamp-2 mt-1">
+                      {w.abstract}
+                    </p>
                   )}
                   <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
                     {w.publication_date && (
-                      <span>{new Date(w.publication_date).toLocaleDateString()}</span>
+                      <span>
+                        {new Date(w.publication_date).toLocaleDateString()}
+                      </span>
                     )}
                     {w.cited_by_count > 0 && (
                       <span>{w.cited_by_count.toLocaleString()} citations</span>
@@ -464,7 +527,7 @@ export default function LibraryPage() {
         )}
 
         {/* ---- PDFS TAB ---- */}
-        {activeTab === 'pdfs' && (
+        {activeTab === "pdfs" && (
           <div className="flex-1 overflow-y-auto p-4 space-y-2">
             {pdfs.map((p, i) => (
               <div
@@ -472,7 +535,9 @@ export default function LibraryPage() {
                 className="bg-background border rounded-lg p-4 hover:shadow-md transition-shadow"
               >
                 <div className="flex justify-between items-start gap-2">
-                  <h3 className="font-semibold text-sm line-clamp-2">{p.title}</h3>
+                  <h3 className="font-semibold text-sm line-clamp-2">
+                    {p.title}
+                  </h3>
                   {p.is_primary && (
                     <span className="text-[10px] px-1.5 py-0.5 bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300 rounded font-medium flex-shrink-0">
                       Primary
@@ -483,7 +548,8 @@ export default function LibraryPage() {
                   <span>{formatFileSize(p.file_size)}</span>
                   {p.original_size > p.file_size && (
                     <span className="text-green-600">
-                      {Math.round((1 - p.file_size / p.original_size) * 100)}% compressed
+                      {Math.round((1 - p.file_size / p.original_size) * 100)}%
+                      compressed
                     </span>
                   )}
                   <span>{new Date(p.created_at).toLocaleDateString()}</span>

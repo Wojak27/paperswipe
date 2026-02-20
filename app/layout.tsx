@@ -1,13 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, DM_Serif_Display } from "next/font/google";
 import "./globals.css";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
-import AlphaBanner from "@/components/AlphaBanner";
-import BetaWelcomePopup from "@/components/BetaWelcomePopup";
+import Header from "@/components/navigation-layout/Header";
+import Footer from "@/components/navigation-layout/Footer";
+import AlphaBanner from "@/components/shared-ui/AlphaBanner";
+import BetaWelcomePopup from "@/components/shared-ui/BetaWelcomePopup";
 import { ToastProvider } from "@/components/ui/toast";
-import AuthProvider from "@/components/AuthProvider";
-import CookieConsent from "@/components/CookieConsent";
+import AuthProvider from "@/components/authentication/AuthProvider";
+import CookieConsent from "@/components/shared-ui/CookieConsent";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import {
@@ -15,9 +15,9 @@ import {
   OrganizationJsonLd,
   WebApplicationJsonLd,
   FAQPageJsonLd,
-} from "@/components/JsonLd";
-import MicrosoftClarity from "@/components/MicrosoftClarity";
-import { ThemeProvider } from "@/components/ThemeProvider";
+} from "@/components/shared-ui/JsonLd";
+import MicrosoftClarity from "@/components/shared-ui/MicrosoftClarity";
+import { ThemeProvider } from "@/components/shared-ui/ThemeProvider";
 
 const dmSans = DM_Sans({
   subsets: ["latin"],

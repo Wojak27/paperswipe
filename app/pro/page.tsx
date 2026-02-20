@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Check, Loader2, Sparkles, ArrowRight } from 'lucide-react';
-import PromoCodeInput from '@/components/PromoCodeInput';
+import PromoCodeInput from '@/components/payments/PromoCodeInput';
 
 export default function ProPage() {
   const [loading, setLoading] = useState(false);

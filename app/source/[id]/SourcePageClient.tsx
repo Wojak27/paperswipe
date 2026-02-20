@@ -4,11 +4,11 @@ import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { BookOpen, Quote, Library, Unlock, Lock, X, Heart, FolderPlus, Globe, Calendar, ChevronDown, FileText, ExternalLink, Layers, Loader2, ArrowRight } from 'lucide-react';
-import Pagination from '@/components/Pagination';
+import Pagination from '@/components/shared-ui/Pagination';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
-import BookmarkDialog from '@/components/BookmarkDialog';
-import DeckLimitModal from '@/components/DeckLimitModal';
+import BookmarkDialog from '@/components/paper-details/BookmarkDialog';
+import DeckLimitModal from '@/components/swipe-deck/DeckLimitModal';
 import { useAuthStore } from '@/lib/store';
 
 interface Source {

@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { BookOpen, Quote, ExternalLink, Unlock, Lock, Layers, Loader2, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import DeckLimitModal from '@/components/DeckLimitModal';
-import Pagination from '@/components/Pagination';
+import DeckLimitModal from '@/components/swipe-deck/DeckLimitModal';
+import Pagination from '@/components/shared-ui/Pagination';
 import { useToast } from '@/components/ui/toast';
 import { useAuthStore } from '@/lib/store';
 

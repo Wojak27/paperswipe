@@ -1,5 +1,5 @@
-import { Metadata } from 'next';
-import { Suspense } from 'react';
+import { Metadata } from "next";
+import { Suspense } from "react";
 import {
   TrendingUp,
   Flame,
@@ -7,25 +7,27 @@ import {
   Trophy,
   ArrowUpRight,
   Percent,
-} from 'lucide-react';
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
-import LeaderboardFilters from '@/components/LeaderboardFilters';
-import LeaderboardAuthorCard from '@/components/LeaderboardAuthorCard';
-import RisingBadge from '@/components/RisingBadge';
-import { getAdminClient } from '@/lib/supabase/server';
+} from "lucide-react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import LeaderboardFilters from "@/components/leaderboard-stats/LeaderboardFilters";
+import LeaderboardAuthorCard from "@/components/leaderboard-stats/LeaderboardAuthorCard";
+import RisingBadge from "@/components/shared-ui/RisingBadge";
+import { getAdminClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
-  title: 'Leaderboard — Trending Research Papers',
-  description: 'Discover the most popular and trending research papers in the PaperSwipe community. See which papers researchers are saving, bookmarking, and reading right now.',
+  title: "Leaderboard — Trending Research Papers",
+  description:
+    "Discover the most popular and trending research papers in the PaperSwipe community. See which papers researchers are saving, bookmarking, and reading right now.",
   alternates: {
-    canonical: '/leaderboard',
+    canonical: "/leaderboard",
   },
   openGraph: {
-    title: 'Leaderboard — Trending Research Papers | PaperSwipe',
-    description: 'See which research papers are trending in the PaperSwipe community right now.',
-    url: 'https://paperswipe.co/leaderboard',
-    type: 'website',
+    title: "Leaderboard — Trending Research Papers | PaperSwipe",
+    description:
+      "See which research papers are trending in the PaperSwipe community right now.",
+    url: "https://paperswipe.co/leaderboard",
+    type: "website",
   },
 };
 
@@ -85,14 +87,18 @@ interface PageProps {
   }>;
 }
 
-async function getLeaderboardData(view: string, period: string, field: string | null) {
+async function getLeaderboardData(
+  view: string,
+  period: string,
+  field: string | null,
+) {
   const supabase = getAdminClient();
 
   // Get available fields
   const { data: fields } = await supabase
-    .from('fields')
-    .select('id, display_name, domain_id')
-    .order('display_name');
+    .from("fields")
+    .select("id, display_name, domain_id")
+    .order("display_name");
 
   // Get stats based on view
   let leaderboard: PaperStats[] = [];
@@ -106,27 +112,39 @@ async function getLeaderboardData(view: string, period: string, field: string | 
     totalInteractions: 0,
   };
 
-  if (view === 'authors') {
-    const orderColumn = period === 'week' ? 'weekly_saves' : period === 'month' ? 'monthly_saves' : 'total_saves';
+  if (view === "authors") {
+    const orderColumn =
+      period === "week"
+        ? "weekly_saves"
+        : period === "month"
+          ? "monthly_saves"
+          : "total_saves";
     const { data } = await supabase
-      .from('author_leaderboard_stats')
-      .select('*')
+      .from("author_leaderboard_stats")
+      .select("*")
       .order(orderColumn, { ascending: false })
       .limit(50);
 
-    authors = data?.map((item: any) => ({
-      author_id: item.author_id,
-      display_name: item.display_name,
-      total_saves: item.total_saves,
-      total_papers_saved: item.total_papers_saved,
-      weekly_saves: item.weekly_saves,
-      monthly_saves: item.monthly_saves,
-      saves_for_period: period === 'week' ? item.weekly_saves : period === 'month' ? item.monthly_saves : item.total_saves,
-    })) || [];
-  } else if (view === 'rising') {
+    authors =
+      data?.map((item: any) => ({
+        author_id: item.author_id,
+        display_name: item.display_name,
+        total_saves: item.total_saves,
+        total_papers_saved: item.total_papers_saved,
+        weekly_saves: item.weekly_saves,
+        monthly_saves: item.monthly_saves,
+        saves_for_period:
+          period === "week"
+            ? item.weekly_saves
+            : period === "month"
+              ? item.monthly_saves
+              : item.total_saves,
+      })) || [];
+  } else if (view === "rising") {
     let query = supabase
-      .from('work_stats')
-      .select(`
+      .from("work_stats")
+      .select(
+        `
         work_id,
         hot_count,
         bookmark_count,
@@ -141,57 +159,82 @@ async function getLeaderboardData(view: string, period: string, field: string | 
           pdf_url,
           openalex_data
         )
-      `)
-      .gte('weekly_hot_count', 3)
-      .order('weekly_hot_count', { ascending: false })
+      `,
+      )
+      .gte("weekly_hot_count", 3)
+      .order("weekly_hot_count", { ascending: false })
       .limit(200);
 
     if (field) {
-      query = query.eq('primary_field_id', field);
+      query = query.eq("primary_field_id", field);
     }
 
     const { data } = await query;
 
-    rising = data?.map((item: any) => {
-      const thisWeek = (item.weekly_hot_count || 0) + (item.weekly_bookmark_count || 0);
-      const prevWeek = item.prev_week_positive_count || 0;
-      const growthRate = prevWeek > 0 ? (thisWeek - prevWeek) / prevWeek : thisWeek > 0 ? 1 : 0;
+    rising =
+      data
+        ?.map((item: any) => {
+          const thisWeek =
+            (item.weekly_hot_count || 0) + (item.weekly_bookmark_count || 0);
+          const prevWeek = item.prev_week_positive_count || 0;
+          const growthRate =
+            prevWeek > 0
+              ? (thisWeek - prevWeek) / prevWeek
+              : thisWeek > 0
+                ? 1
+                : 0;
 
-      const authors = item.works?.openalex_data?.authorships?.map(
-        (a: any) => a.author?.display_name
-      ).filter(Boolean).slice(0, 5) || [];
+          const authors =
+            item.works?.openalex_data?.authorships
+              ?.map((a: any) => a.author?.display_name)
+              .filter(Boolean)
+              .slice(0, 5) || [];
 
-      const fieldInfo = fields?.find((f: any) => f.id === item.primary_field_id);
+          const fieldInfo = fields?.find(
+            (f: any) => f.id === item.primary_field_id,
+          );
 
-      return {
-        work_id: item.work_id,
-        title: item.works?.title,
-        authors,
-        publication_date: item.works?.publication_date,
-        pdf_url: item.works?.pdf_url,
-        hot_count: item.hot_count,
-        bookmark_count: item.bookmark_count,
-        skip_count: 0,
-        positive_count: thisWeek,
-        popularity_score: 0,
-        save_rate: null,
-        last_hot_at: null,
-        this_week_count: thisWeek,
-        prev_week_count: prevWeek,
-        growth_rate: growthRate,
-        field: fieldInfo ? { id: fieldInfo.id, display_name: fieldInfo.display_name } : null,
-      };
-    })
-      .filter((p: any) => p.growth_rate >= 0.5 || (p.prev_week_count === 0 && p.this_week_count >= 5))
-      .sort((a: any, b: any) => b.growth_rate - a.growth_rate)
-      .slice(0, 50) || [];
+          return {
+            work_id: item.work_id,
+            title: item.works?.title,
+            authors,
+            publication_date: item.works?.publication_date,
+            pdf_url: item.works?.pdf_url,
+            hot_count: item.hot_count,
+            bookmark_count: item.bookmark_count,
+            skip_count: 0,
+            positive_count: thisWeek,
+            popularity_score: 0,
+            save_rate: null,
+            last_hot_at: null,
+            this_week_count: thisWeek,
+            prev_week_count: prevWeek,
+            growth_rate: growthRate,
+            field: fieldInfo
+              ? { id: fieldInfo.id, display_name: fieldInfo.display_name }
+              : null,
+          };
+        })
+        .filter(
+          (p: any) =>
+            p.growth_rate >= 0.5 ||
+            (p.prev_week_count === 0 && p.this_week_count >= 5),
+        )
+        .sort((a: any, b: any) => b.growth_rate - a.growth_rate)
+        .slice(0, 50) || [];
   } else {
     // Papers view
-    const orderColumn = period === 'week' ? 'weekly_hot_count' : period === 'month' ? 'monthly_hot_count' : 'hot_count';
+    const orderColumn =
+      period === "week"
+        ? "weekly_hot_count"
+        : period === "month"
+          ? "monthly_hot_count"
+          : "hot_count";
 
     let query = supabase
-      .from('work_stats')
-      .select(`
+      .from("work_stats")
+      .select(
+        `
         work_id,
         hot_count,
         bookmark_count,
@@ -210,94 +253,136 @@ async function getLeaderboardData(view: string, period: string, field: string | 
           pdf_url,
           openalex_data
         )
-      `)
+      `,
+      )
       .order(orderColumn, { ascending: false })
       .limit(100);
 
     if (field) {
-      query = query.eq('primary_field_id', field);
+      query = query.eq("primary_field_id", field);
     }
 
     const { data } = await query;
 
-    leaderboard = data?.map((item: any) => {
-      const positiveCount = period === 'week'
-        ? (item.weekly_hot_count || 0) + (item.weekly_bookmark_count || 0)
-        : period === 'month'
-          ? (item.monthly_hot_count || 0) + (item.monthly_bookmark_count || 0)
-          : (item.hot_count || 0) + (item.bookmark_count || 0);
+    leaderboard =
+      data
+        ?.map((item: any) => {
+          const positiveCount =
+            period === "week"
+              ? (item.weekly_hot_count || 0) + (item.weekly_bookmark_count || 0)
+              : period === "month"
+                ? (item.monthly_hot_count || 0) +
+                  (item.monthly_bookmark_count || 0)
+                : (item.hot_count || 0) + (item.bookmark_count || 0);
 
-      const totalInteractions = (item.hot_count || 0) + (item.skip_count || 0);
-      const saveRate = totalInteractions >= 10 ? item.hot_count / totalInteractions : null;
+          const totalInteractions =
+            (item.hot_count || 0) + (item.skip_count || 0);
+          const saveRate =
+            totalInteractions >= 10 ? item.hot_count / totalInteractions : null;
 
-      const authors = item.works?.openalex_data?.authorships?.map(
-        (a: any) => a.author?.display_name
-      ).filter(Boolean).slice(0, 5) || [];
+          const authors =
+            item.works?.openalex_data?.authorships
+              ?.map((a: any) => a.author?.display_name)
+              .filter(Boolean)
+              .slice(0, 5) || [];
 
-      const fieldInfo = fields?.find((f: any) => f.id === item.primary_field_id);
+          const fieldInfo = fields?.find(
+            (f: any) => f.id === item.primary_field_id,
+          );
 
-      return {
-        work_id: item.work_id,
-        title: item.works?.title,
-        authors,
-        publication_date: item.works?.publication_date,
-        pdf_url: item.works?.pdf_url,
-        hot_count: item.hot_count,
-        bookmark_count: item.bookmark_count,
-        skip_count: item.skip_count,
-        positive_count: positiveCount,
-        popularity_score: item.popularity_score,
-        save_rate: saveRate,
-        last_hot_at: item.last_hot_at,
-        field: fieldInfo ? { id: fieldInfo.id, display_name: fieldInfo.display_name } : null,
-      };
-    })
-      .sort((a: any, b: any) => b.positive_count - a.positive_count)
-      .slice(0, 50) || [];
+          return {
+            work_id: item.work_id,
+            title: item.works?.title,
+            authors,
+            publication_date: item.works?.publication_date,
+            pdf_url: item.works?.pdf_url,
+            hot_count: item.hot_count,
+            bookmark_count: item.bookmark_count,
+            skip_count: item.skip_count,
+            positive_count: positiveCount,
+            popularity_score: item.popularity_score,
+            save_rate: saveRate,
+            last_hot_at: item.last_hot_at,
+            field: fieldInfo
+              ? { id: fieldInfo.id, display_name: fieldInfo.display_name }
+              : null,
+          };
+        })
+        .sort((a: any, b: any) => b.positive_count - a.positive_count)
+        .slice(0, 50) || [];
   }
 
   // Get global stats - select only the columns needed for the current period
-  const statsColumns = period === 'week'
-    ? 'weekly_hot_count, weekly_bookmark_count, weekly_skip_count'
-    : period === 'month'
-      ? 'monthly_hot_count, monthly_bookmark_count, monthly_skip_count'
-      : 'hot_count, bookmark_count, skip_count';
+  const statsColumns =
+    period === "week"
+      ? "weekly_hot_count, weekly_bookmark_count, weekly_skip_count"
+      : period === "month"
+        ? "monthly_hot_count, monthly_bookmark_count, monthly_skip_count"
+        : "hot_count, bookmark_count, skip_count";
 
-  let statsQuery = supabase.from('work_stats').select(
-    field ? `${statsColumns}, primary_field_id` : statsColumns
-  );
+  let statsQuery = supabase
+    .from("work_stats")
+    .select(field ? `${statsColumns}, primary_field_id` : statsColumns);
   if (field) {
-    statsQuery = statsQuery.eq('primary_field_id', field);
+    statsQuery = statsQuery.eq("primary_field_id", field);
   }
   const { data: statsData } = await statsQuery;
 
   if (statsData && statsData.length > 0) {
-    if (period === 'week') {
+    if (period === "week") {
       stats = {
         totalPapers: statsData.length,
-        totalSaves: statsData.reduce((sum: number, s: any) => sum + (s.weekly_hot_count || 0), 0),
-        totalBookmarks: statsData.reduce((sum: number, s: any) => sum + (s.weekly_bookmark_count || 0), 0),
-        totalSkips: statsData.reduce((sum: number, s: any) => sum + (s.weekly_skip_count || 0), 0),
+        totalSaves: statsData.reduce(
+          (sum: number, s: any) => sum + (s.weekly_hot_count || 0),
+          0,
+        ),
+        totalBookmarks: statsData.reduce(
+          (sum: number, s: any) => sum + (s.weekly_bookmark_count || 0),
+          0,
+        ),
+        totalSkips: statsData.reduce(
+          (sum: number, s: any) => sum + (s.weekly_skip_count || 0),
+          0,
+        ),
         totalInteractions: 0,
       };
-    } else if (period === 'month') {
+    } else if (period === "month") {
       stats = {
         totalPapers: statsData.length,
-        totalSaves: statsData.reduce((sum: number, s: any) => sum + (s.monthly_hot_count || 0), 0),
-        totalBookmarks: statsData.reduce((sum: number, s: any) => sum + (s.monthly_bookmark_count || 0), 0),
-        totalSkips: statsData.reduce((sum: number, s: any) => sum + (s.monthly_skip_count || 0), 0),
+        totalSaves: statsData.reduce(
+          (sum: number, s: any) => sum + (s.monthly_hot_count || 0),
+          0,
+        ),
+        totalBookmarks: statsData.reduce(
+          (sum: number, s: any) => sum + (s.monthly_bookmark_count || 0),
+          0,
+        ),
+        totalSkips: statsData.reduce(
+          (sum: number, s: any) => sum + (s.monthly_skip_count || 0),
+          0,
+        ),
         totalInteractions: 0,
       };
     } else {
       stats = {
         totalPapers: statsData.length,
-        totalSaves: statsData.reduce((sum: number, s: any) => sum + (s.hot_count || 0), 0),
-        totalBookmarks: statsData.reduce((sum: number, s: any) => sum + (s.bookmark_count || 0), 0),
-        totalSkips: statsData.reduce((sum: number, s: any) => sum + (s.skip_count || 0), 0),
+        totalSaves: statsData.reduce(
+          (sum: number, s: any) => sum + (s.hot_count || 0),
+          0,
+        ),
+        totalBookmarks: statsData.reduce(
+          (sum: number, s: any) => sum + (s.bookmark_count || 0),
+          0,
+        ),
+        totalSkips: statsData.reduce(
+          (sum: number, s: any) => sum + (s.skip_count || 0),
+          0,
+        ),
         totalInteractions: 0,
       };
     }
-    stats.totalInteractions = stats.totalSaves + stats.totalBookmarks + stats.totalSkips;
+    stats.totalInteractions =
+      stats.totalSaves + stats.totalBookmarks + stats.totalSkips;
   }
 
   return { leaderboard, rising, authors, stats, fields: fields || [] };
@@ -305,18 +390,19 @@ async function getLeaderboardData(view: string, period: string, field: string | 
 
 export default async function LeaderboardPage({ searchParams }: PageProps) {
   const params = await searchParams;
-  const view = params.view || 'papers';
-  const period = params.period || 'all';
+  const view = params.view || "papers";
+  const period = params.period || "all";
   const field = params.field || null;
 
-  const { leaderboard, rising, authors, stats, fields } = await getLeaderboardData(view, period, field);
+  const { leaderboard, rising, authors, stats, fields } =
+    await getLeaderboardData(view, period, field);
 
   const periodLabel =
-    period === 'week'
-      ? 'This Week'
-      : period === 'month'
-      ? 'This Month'
-      : 'All Time';
+    period === "week"
+      ? "This Week"
+      : period === "month"
+        ? "This Month"
+        : "All Time";
 
   const formatNumber = (num: number) => {
     if (num >= 1000) {
@@ -349,7 +435,9 @@ export default async function LeaderboardPage({ searchParams }: PageProps) {
               <div className="text-2xl font-bold text-foreground">
                 {formatNumber(stats.totalPapers)}
               </div>
-              <div className="text-sm text-muted-foreground">Papers Tracked</div>
+              <div className="text-sm text-muted-foreground">
+                Papers Tracked
+              </div>
             </div>
             <div className="bg-card border border-border rounded-xl p-4">
               <div className="text-2xl font-bold text-orange-600 dark:text-orange-400">
@@ -380,7 +468,13 @@ export default async function LeaderboardPage({ searchParams }: PageProps) {
 
         {/* Filters */}
         <div className="mb-8">
-          <Suspense fallback={<div className="h-32 flex items-center justify-center"><div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" /></div>}>
+          <Suspense
+            fallback={
+              <div className="h-32 flex items-center justify-center">
+                <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+              </div>
+            }
+          >
             <LeaderboardFilters
               view={view}
               period={period}
@@ -391,19 +485,22 @@ export default async function LeaderboardPage({ searchParams }: PageProps) {
         </div>
 
         {/* Content */}
-        {view === 'papers' ? (
+        {view === "papers" ? (
           <PapersView papers={leaderboard} />
-        ) : view === 'rising' ? (
+        ) : view === "rising" ? (
           <RisingView papers={rising} />
-        ) : view === 'authors' ? (
+        ) : view === "authors" ? (
           <AuthorsView authors={authors} period={period} />
         ) : null}
 
         {/* CTA */}
         <div className="mt-12 text-center bg-gradient-to-br from-teal-50 to-emerald-50 dark:from-teal-900/20 dark:to-emerald-900/20 rounded-2xl p-8 border border-teal-200 dark:border-teal-800">
-          <h2 className="text-2xl font-bold mb-3">Want to discover more papers?</h2>
+          <h2 className="text-2xl font-bold mb-3">
+            Want to discover more papers?
+          </h2>
           <p className="text-muted-foreground mb-6 max-w-xl mx-auto">
-            Start swiping through papers and find your next research breakthrough
+            Start swiping through papers and find your next research
+            breakthrough
           </p>
           <Link href="/deck">
             <Button
@@ -423,10 +520,10 @@ export default async function LeaderboardPage({ searchParams }: PageProps) {
 // Papers View Component
 function PapersView({ papers }: { papers: PaperStats[] }) {
   const getRankColor = (rank: number) => {
-    if (rank === 1) return 'from-yellow-400 to-yellow-600';
-    if (rank === 2) return 'from-gray-300 to-gray-400';
-    if (rank === 3) return 'from-orange-400 to-orange-600';
-    return 'from-slate-200 to-slate-300';
+    if (rank === 1) return "from-yellow-400 to-yellow-600";
+    if (rank === 2) return "from-gray-300 to-gray-400";
+    if (rank === 3) return "from-orange-400 to-orange-600";
+    return "from-slate-200 to-slate-300";
   };
 
   const getRankIcon = (rank: number) => {
@@ -444,7 +541,9 @@ function PapersView({ papers }: { papers: PaperStats[] }) {
     return (
       <div className="text-center py-12">
         <Trophy className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-50" />
-        <p className="text-muted-foreground">No papers in the leaderboard yet</p>
+        <p className="text-muted-foreground">
+          No papers in the leaderboard yet
+        </p>
       </div>
     );
   }
@@ -463,7 +562,7 @@ function PapersView({ papers }: { papers: PaperStats[] }) {
               <div className="flex-shrink-0">
                 <div
                   className={`w-12 h-12 rounded-full bg-gradient-to-br ${getRankColor(
-                    rank
+                    rank,
                   )} flex items-center justify-center shadow-md`}
                 >
                   {getRankIcon(rank)}
@@ -476,8 +575,8 @@ function PapersView({ papers }: { papers: PaperStats[] }) {
                   {item.title}
                 </h3>
                 <p className="text-sm text-muted-foreground mb-3 line-clamp-1">
-                  {item.authors.slice(0, 3).join(', ')}
-                  {item.authors.length > 3 && ' et al.'}
+                  {item.authors.slice(0, 3).join(", ")}
+                  {item.authors.length > 3 && " et al."}
                 </p>
 
                 {/* Stats */}
@@ -509,10 +608,10 @@ function PapersView({ papers }: { papers: PaperStats[] }) {
                   )}
                   <div className="flex items-center gap-1.5 text-muted-foreground">
                     <span className="text-xs">
-                      {item.field?.display_name || 'Unknown'} •{' '}
+                      {item.field?.display_name || "Unknown"} •{" "}
                       {item.publication_date
                         ? new Date(item.publication_date).getFullYear()
-                        : ''}
+                        : ""}
                     </span>
                   </div>
                 </div>
@@ -550,10 +649,10 @@ function PapersView({ papers }: { papers: PaperStats[] }) {
 // Rising Papers View Component
 function RisingView({ papers }: { papers: RisingPaper[] }) {
   const getRankColor = (rank: number) => {
-    if (rank === 1) return 'from-yellow-400 to-yellow-600';
-    if (rank === 2) return 'from-gray-300 to-gray-400';
-    if (rank === 3) return 'from-orange-400 to-orange-600';
-    return 'from-slate-200 to-slate-300';
+    if (rank === 1) return "from-yellow-400 to-yellow-600";
+    if (rank === 2) return "from-gray-300 to-gray-400";
+    if (rank === 3) return "from-orange-400 to-orange-600";
+    return "from-slate-200 to-slate-300";
   };
 
   const getRankIcon = (rank: number) => {
@@ -592,7 +691,7 @@ function RisingView({ papers }: { papers: RisingPaper[] }) {
               <div className="flex-shrink-0">
                 <div
                   className={`w-12 h-12 rounded-full bg-gradient-to-br ${getRankColor(
-                    rank
+                    rank,
                   )} flex items-center justify-center shadow-md`}
                 >
                   {getRankIcon(rank)}
@@ -612,8 +711,8 @@ function RisingView({ papers }: { papers: RisingPaper[] }) {
                   />
                 </div>
                 <p className="text-sm text-muted-foreground mb-3 line-clamp-1">
-                  {item.authors.slice(0, 3).join(', ')}
-                  {item.authors.length > 3 && ' et al.'}
+                  {item.authors.slice(0, 3).join(", ")}
+                  {item.authors.length > 3 && " et al."}
                 </p>
 
                 {/* Stats */}
@@ -628,7 +727,7 @@ function RisingView({ papers }: { papers: RisingPaper[] }) {
                   </div>
                   <div className="flex items-center gap-1.5 text-muted-foreground">
                     <span className="text-xs">
-                      {item.field?.display_name || 'Unknown'}
+                      {item.field?.display_name || "Unknown"}
                     </span>
                   </div>
                 </div>

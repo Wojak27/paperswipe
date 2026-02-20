@@ -4,9 +4,9 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowRight, BookOpen, Quote, Building2, Unlock, Lock, Layers, Loader2, GraduationCap, TrendingUp } from 'lucide-react';
-import Pagination from '@/components/Pagination';
+import Pagination from '@/components/shared-ui/Pagination';
 import { Button } from '@/components/ui/button';
-import DeckLimitModal from '@/components/DeckLimitModal';
+import DeckLimitModal from '@/components/swipe-deck/DeckLimitModal';
 import { useToast } from '@/components/ui/toast';
 import { useAuthStore } from '@/lib/store';
 

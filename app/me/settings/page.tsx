@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import PromoCodeInput from '@/components/PromoCodeInput';
-import UpgradeToProSection from '@/components/UpgradeToProSection';
-import StripeStatusBanner from '@/components/StripeStatusBanner';
+import PromoCodeInput from '@/components/payments/PromoCodeInput';
+import UpgradeToProSection from '@/components/payments/UpgradeToProSection';
+import StripeStatusBanner from '@/components/payments/StripeStatusBanner';
 import { Crown, Mail } from 'lucide-react';
 import Link from 'next/link';
 

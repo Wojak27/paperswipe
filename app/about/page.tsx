@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import ProfilePhoto from "@/components/ProfilePhoto";
+import ProfilePhoto from "@/components/shared-ui/ProfilePhoto";
 
 export const metadata: Metadata = {
   title: "About Us - Our Story",

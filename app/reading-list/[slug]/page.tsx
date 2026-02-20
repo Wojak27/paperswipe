@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
-import ReadingListClient from '@/components/ReadingListClient';
+import ReadingListClient from '@/components/export-sharing/ReadingListClient';
 
 interface ReadingListPageProps {
   params: { slug: string };
