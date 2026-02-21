@@ -60,9 +60,6 @@ interface PaperPdfViewerProps {
   onNoPdf?: (info: NoPdfInfo) => void;
   onPageChange?: (currentPage: number, totalPages: number) => void;
   initialPage?: number;
-  projectPapers?: DBPaper[];
-  projectName?: string;
-  onNoteSaved?: () => void;
 }
 
 // Track PDF source testing status
@@ -118,7 +115,7 @@ export function isCachedNoPdf(paperId: string): boolean {
   return true;
 }
 
-const PaperPdfViewer = forwardRef<PaperPdfViewerHandle, PaperPdfViewerProps>(function PaperPdfViewer({ paper, showPdf = true, projectId, onPdfLoaded, onNoPdf, onPageChange, initialPage, projectPapers, projectName, onNoteSaved }, ref) {
+const PaperPdfViewer = forwardRef<PaperPdfViewerHandle, PaperPdfViewerProps>(function PaperPdfViewer({ paper, showPdf = true, projectId, onPdfLoaded, onNoPdf, onPageChange, initialPage }, ref) {
   const [uploadedPdfUrl, setUploadedPdfUrl] = useState<string | null>(null);
 
   // Track which PDF URL is currently active in the viewer
@@ -868,9 +865,6 @@ const PaperPdfViewer = forwardRef<PaperPdfViewerHandle, PaperPdfViewerProps>(fun
               }}
               onPageChange={onPageChange}
               initialPage={initialPage}
-              projectPapers={projectPapers}
-              projectName={projectName}
-              onNoteSaved={onNoteSaved}
             />
           )}
         </div>

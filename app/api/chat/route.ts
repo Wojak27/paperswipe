@@ -4,11 +4,12 @@ import { createClient } from '@/lib/supabase/server';
 
 export async function POST(req: NextRequest) {
   try {
-    const { messages, pdfText, projectContext, projectId } = await req.json() as {
+    const { messages, pdfText, projectContext, projectId, agentMode } = await req.json() as {
       messages: { role: string; content: string }[];
       pdfText?: string;
       projectContext?: ProjectContext;
       projectId?: string;
+      agentMode?: boolean;
     };
 
     if (!messages || !Array.isArray(messages)) {
@@ -72,7 +73,7 @@ export async function POST(req: NextRequest) {
       async start(controller) {
         const encoder = new TextEncoder();
         try {
-          const generator = llm.chatStream(history, prompt, pdfText, projectContext, toolHandlers);
+          const generator = llm.chatStream(history, prompt, pdfText, projectContext, toolHandlers, agentMode);
           for await (const chunk of generator) {
             controller.enqueue(encoder.encode(chunk));
           }

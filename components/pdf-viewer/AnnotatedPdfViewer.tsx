@@ -47,7 +47,6 @@ interface PdfOutlineNode {
 }
 import { getWorkCache, setWorkCache } from "@/lib/workCache";
 import { DBPaper } from "@/lib/papers";
-import type { ProjectContext } from "@/lib/llm/gemini";
 import "pdfjs-dist/web/pdf_viewer.css";
 import "react-pdf-highlighter-plus/style/style.css";
 
@@ -88,26 +87,15 @@ import {
   Eraser,
   ChevronDown,
   ChevronUp,
-  Sparkles,
   Loader2,
-  Lock,
   Copy,
   Check,
-  Mic,
-  MicOff,
-  Volume2,
   Search,
 } from "lucide-react";
 import Link from "next/link";
 import PdfSearchBar from "./PdfSearchBar";
 import { Button } from '@/components/ui/button';
-import { useToast } from '@/components/ui/toast';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
-import 'katex/dist/katex.min.css';
-import { useQuotaStore, useAuthStore } from "@/lib/store";
+import { useAuthStore } from "@/lib/store";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -164,9 +152,6 @@ interface AnnotatedPdfViewerProps {
   onHighlightsChange?: (highlights: ExtendedHighlight[]) => void;
   onPageChange?: (currentPage: number, totalPages: number) => void;
   initialPage?: number;
-  projectPapers?: DBPaper[];
-  projectName?: string;
-  onNoteSaved?: () => void;
 }
 
 // Generate unique ID for highlights
@@ -187,7 +172,7 @@ const SIDEBAR_STATE_KEY = "reader:sidebar";
 
 interface SidebarState {
   showSidebar: boolean;
-  sidebarTab: "pages" | "outline" | "annotations" | "chat";
+  sidebarTab: "pages" | "outline" | "annotations";
   sidebarWidth: number;
 }
 
@@ -201,19 +186,6 @@ function getSavedSidebarState(): SidebarState | null {
   }
 }
 
-function stripMarkdown(text: string): string {
-  return text
-    .replace(/#{1,6}\s/g, '')
-    .replace(/\*\*(.*?)\*\*/g, '$1')
-    .replace(/\*(.*?)\*/g, '$1')
-    .replace(/`{1,3}[^`]*`{1,3}/g, '')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/[*_~`>]/g, '')
-    .replace(/\n{2,}/g, '. ')
-    .replace(/\n/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 export function AnnotatedPdfViewer({
   pdfUrl,
@@ -224,9 +196,6 @@ export function AnnotatedPdfViewer({
   onHighlightsChange,
   onPageChange,
   initialPage,
-  projectPapers,
-  projectName,
-  onNoteSaved,
 }: AnnotatedPdfViewerProps) {
   // Wait for pdfjs viewer module (EventBus etc.) to be available
   const [viewerReady, setViewerReady] = useState(false);
@@ -275,100 +244,19 @@ export function AnnotatedPdfViewer({
   const hasScrolledToInitialPage = useRef(false);
   const [totalPages, setTotalPages] = useState(0);
   const [pdfScaleValue, setPdfScaleValue] = useState<number | "page-fit" | "page-width">(savedViewState?.zoom ?? "page-width");
-  const [sidebarTab, setSidebarTab] = useState<"pages" | "outline" | "annotations" | "chat">(savedSidebar?.sidebarTab ?? "outline");
+  const [sidebarTab, setSidebarTab] = useState<"pages" | "outline" | "annotations">(savedSidebar?.sidebarTab ?? "outline");
   const [thumbnails, setThumbnails] = useState<string[]>([]);
   const [outline, setOutline] = useState<Array<{ title: string; pageNumber: number; level: number }>>([]);
   const [loadingThumbnails, setLoadingThumbnails] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Subscription
-  const subscriptionTier = useQuotaStore((s) => s.subscriptionTier);
-  const isPro = subscriptionTier === 'pro' || subscriptionTier === 'lifetime' || subscriptionTier === 'ultra';
-  const isUltra = subscriptionTier === 'ultra';
-  const user = useAuthStore((s) => s.user);
-  const { showToast } = useToast();
 
-  // Chat state
-  const DEFAULT_WELCOME = { role: 'assistant' as const, content: "Hello! I'm your research assistant. I can read this paper and answer your questions. What would you like to know?" };
-  const [chatMessages, setChatMessages] = useState<Array<{ role: 'user' | 'assistant'; content: string }>>([DEFAULT_WELCOME]);
-  const [chatInput, setChatInput] = useState("");
-  const [isChatLoading, setIsChatLoading] = useState(false);
-  const [chatStatus, setChatStatus] = useState<string | null>(null);
-  const [pendingNote, setPendingNote] = useState<{ title: string; content: string } | null>(null);
-  const [savingNote, setSavingNote] = useState(false);
-  const chatSessionLoaded = useRef(false);
+  const user = useAuthStore((s) => s.user);
+
   const [pdfText, setPdfText] = useState<string | null>(null);
 
-  // Voice input + TTS state
-  const [isListening, setIsListening] = useState(false);
-  const recognitionRef = useRef<any>(null);
-  const [speechSupported, setSpeechSupported] = useState(false);
-  const [playingMessageIndex, setPlayingMessageIndex] = useState<number | null>(null);
-  const [ttsLoading, setTtsLoading] = useState<number | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Load saved chat session on mount (with sessionStorage cache)
-  const chatCacheKey = projectId ? `chat:${projectId}` : 'chat';
-  useEffect(() => {
-    if (chatSessionLoaded.current || !workId || !user || !isPro) return;
-    chatSessionLoaded.current = true;
-
-    // Check persistent cache first
-    const cached = getWorkCache<Array<{ role: 'user' | 'assistant'; content: string }>>(workId, chatCacheKey);
-    if (cached && cached.length > 0) {
-      setChatMessages(cached);
-      return;
-    }
-
-    (async () => {
-      try {
-        const params = new URLSearchParams({ workId });
-        if (projectId) params.set('projectId', projectId);
-        const res = await fetch(`/api/chat-sessions?${params}`);
-        if (!res.ok) return;
-        const { messages } = await res.json();
-        if (Array.isArray(messages) && messages.length > 0) {
-          setChatMessages(messages);
-          setWorkCache(workId, chatCacheKey, messages);
-        }
-      } catch (e) {
-        console.warn('Failed to load chat session:', e);
-      }
-    })();
-  }, [workId, projectId, user, isPro, chatCacheKey]);
-
-  // Detect SpeechRecognition support
-  useEffect(() => {
-    setSpeechSupported(!!(
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-    ));
-  }, []);
-
-  // Cleanup audio on unmount
-  useEffect(() => {
-    return () => {
-      audioRef.current?.pause();
-      audioRef.current = null;
-    };
-  }, []);
-
-  // Save chat session after assistant reply completes
-  const saveChatSession = useCallback(async (messages: Array<{ role: string; content: string }>) => {
-    if (!workId || !user || !isPro) return;
-    // Don't save if only the welcome message exists
-    if (messages.length <= 1 && messages[0]?.role === 'assistant') return;
-    try {
-      await fetch('/api/chat-sessions', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workId, projectId: projectId || null, messages }),
-      });
-      // Update cache
-      setWorkCache(workId, chatCacheKey, messages);
-    } catch (e) {
-      console.warn('Failed to save chat session:', e);
-    }
-  }, [workId, projectId, user, isPro, chatCacheKey]);
 
   // Annotation section collapse state
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
@@ -1163,249 +1051,6 @@ export function AnnotatedPdfViewer({
     }
   }, [pdfText, workId]);
 
-  // Handle chat submission
-  const handleChatSubmit = useCallback(async (e?: React.FormEvent, overrideText?: string) => {
-    e?.preventDefault();
-    const userMessage = (overrideText || chatInput).trim();
-    if (!userMessage || isChatLoading) return;
-    setChatInput("");
-    setChatMessages(prev => [...prev, { role: 'user', content: userMessage }]);
-    setIsChatLoading(true);
-    setChatStatus(null);
-
-    try {
-      // Build compact project context for cross-paper awareness
-      let projectContext: ProjectContext | undefined;
-      if (projectId && projectPapers && projectPapers.length > 0) {
-        projectContext = {
-          projectName: projectName || "Untitled Project",
-          papers: projectPapers.map(p => {
-            const authors = (p.authorships || [])
-              .slice(0, 3)
-              .map(a => a?.author?.display_name)
-              .filter(Boolean)
-              .join(", ");
-            const hasMore = (p.authorships?.length || 0) > 3;
-            return {
-              title: p.title || p.display_name || "",
-              authors: authors + (hasMore ? " et al." : ""),
-              abstract: (p.abstract || "").slice(0, 200) + ((p.abstract?.length || 0) > 200 ? "..." : ""),
-              topics: (p.topics || []).slice(0, 3).map(t => t.display_name),
-              isCurrent: p.id === workId || p.id?.endsWith(workId || "__none__"),
-            };
-          }),
-        };
-      }
-
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: [...chatMessages, { role: 'user', content: userMessage }],
-          pdfText: pdfText,
-          projectContext,
-          projectId: projectId || undefined,
-        })
-      });
-
-      if (!response.ok) {
-        let errorMessage = 'Failed to get response';
-        try {
-           const errorData = await response.json();
-           errorMessage = errorData.error || errorMessage;
-        } catch (e) {
-           errorMessage = `Server Error (${response.status})`;
-        }
-        throw new Error(errorMessage);
-      }
-
-      if (!response.body) throw new Error('No response body');
-
-      // Create a placeholder message for the assistant
-      setChatMessages(prev => [...prev, { role: 'assistant', content: '' }]);
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let done = false;
-      let streamedResponse = "";
-      const STATUS_PREFIX = "<<STATUS:";
-      const STATUS_SUFFIX = ">>";
-
-      while (!done) {
-        const { value, done: doneReading } = await reader.read();
-        done = doneReading;
-        const chunkValue = decoder.decode(value, { stream: true });
-        streamedResponse += chunkValue;
-
-        // Extract and display status messages, keep only real content
-        let displayContent = streamedResponse;
-        const statusRegex = /<<STATUS:(.*?)>>/g;
-        let lastStatus: string | null = null;
-        let match;
-        while ((match = statusRegex.exec(streamedResponse)) !== null) {
-          lastStatus = match[1];
-        }
-        if (lastStatus) {
-          setChatStatus(lastStatus);
-        }
-        // Strip all status messages from the displayed content
-        displayContent = displayContent.replace(/<<STATUS:.*?>>/g, "");
-
-        // Extract pending note data if present
-        const pendingNoteMatch = displayContent.match(/<<PENDING_NOTE:(.*?)>>/);
-        if (pendingNoteMatch) {
-          try {
-            const noteData = JSON.parse(pendingNoteMatch[1]);
-            setPendingNote(noteData);
-          } catch {}
-        }
-        displayContent = displayContent.replace(/<<PENDING_NOTE:.*?>>/g, "").trim();
-
-        // Update the last message with content (sans status messages)
-        if (displayContent) {
-          setChatMessages(prev => {
-            const newHistory = [...prev];
-            newHistory[newHistory.length - 1] = {
-              role: 'assistant',
-              content: displayContent
-            };
-            return newHistory;
-          });
-        }
-      }
-      setChatStatus(null);
-
-      // Auto-save chat session after stream completes
-      setChatMessages(prev => {
-        saveChatSession(prev);
-        return prev;
-      });
-
-    } catch (error) {
-      console.error("Chat error:", error);
-      const errorMessage = error instanceof Error ? error.message : "Unknown error";
-      setChatMessages(prev => [...prev, { role: 'assistant', content: `Error: ${errorMessage}. Please check your configuration.` }]);
-    } finally {
-      setIsChatLoading(false);
-      setChatStatus(null);
-    }
-  }, [chatInput, chatMessages, isChatLoading, pdfText, saveChatSession, projectId, projectPapers, projectName, workId]);
-
-  // Save note confirmation handlers
-  const handleConfirmSaveNote = useCallback(async () => {
-    if (!pendingNote || !projectId) return;
-    setSavingNote(true);
-    try {
-      const res = await fetch(`/api/projects/${projectId}/notes`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: pendingNote.title, content: pendingNote.content }),
-      });
-      if (res.ok) {
-        showToast({ message: 'Note saved to project', type: 'success' });
-        onNoteSaved?.();
-      } else {
-        const data = await res.json().catch(() => ({}));
-        showToast({ message: data.error || 'Failed to save note', type: 'error' });
-      }
-    } catch {
-      showToast({ message: 'Failed to save note', type: 'error' });
-    } finally {
-      setSavingNote(false);
-      setPendingNote(null);
-    }
-  }, [pendingNote, projectId, showToast, onNoteSaved]);
-
-  const handleDismissNote = useCallback(() => {
-    setPendingNote(null);
-  }, []);
-
-  // Voice input: toggle microphone
-  const handleMicToggle = useCallback(() => {
-    if (isListening) {
-      recognitionRef.current?.stop();
-      setIsListening(false);
-      return;
-    }
-
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
-
-    const recognition = new SpeechRecognition();
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.lang = 'en-US';
-
-    recognition.onresult = (event: any) => {
-      const transcript = event.results[0][0].transcript;
-      setIsListening(false);
-      handleChatSubmit(undefined, transcript);
-    };
-
-    recognition.onerror = () => setIsListening(false);
-    recognition.onend = () => setIsListening(false);
-
-    recognitionRef.current = recognition;
-    recognition.start();
-    setIsListening(true);
-  }, [isListening, handleChatSubmit]);
-
-  // TTS: play/stop assistant message
-  const handleTtsPlay = useCallback(async (messageIndex: number, text: string) => {
-    if (playingMessageIndex === messageIndex) {
-      audioRef.current?.pause();
-      audioRef.current = null;
-      setPlayingMessageIndex(null);
-      return;
-    }
-
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current = null;
-      setPlayingMessageIndex(null);
-    }
-
-    const plainText = stripMarkdown(text);
-    if (!plainText) return;
-
-    setTtsLoading(messageIndex);
-
-    try {
-      const response = await fetch('/api/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: plainText }),
-      });
-
-      if (!response.ok) throw new Error('TTS failed');
-
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-
-      audio.onended = () => {
-        setPlayingMessageIndex(null);
-        URL.revokeObjectURL(url);
-        audioRef.current = null;
-      };
-
-      audio.onerror = () => {
-        setPlayingMessageIndex(null);
-        URL.revokeObjectURL(url);
-        audioRef.current = null;
-      };
-
-      audioRef.current = audio;
-      setPlayingMessageIndex(messageIndex);
-      setTtsLoading(null);
-      await audio.play();
-    } catch (error) {
-      console.error('TTS error:', error);
-      setTtsLoading(null);
-      setPlayingMessageIndex(null);
-    }
-  }, [playingMessageIndex]);
-
   // Suppress native context menu on touch so our annotation tip shows instead
   useEffect(() => {
     if (!containerRef.current) return;
@@ -1515,23 +1160,6 @@ export function AnnotatedPdfViewer({
                   <List className="h-3.5 w-3.5" />
                   Outline
                 </button>
-                {isUltra && (
-                <button
-                  onClick={() => {
-                    setSidebarTab("chat");
-                    setCollapsedSections({ text: true, area: true, freetext: true });
-                  }}
-                  className={`flex items-center gap-1 px-2 py-1.5 rounded text-xs font-medium transition-colors ${
-                    sidebarTab === "chat"
-                      ? "bg-primary text-primary-foreground"
-                      : "hover:bg-muted text-muted-foreground"
-                  }`}
-                  title="AI Chat"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Chat
-                </button>
-                )}
                 <button
                   onClick={() => setSidebarTab("annotations")}
                   className={`flex items-center gap-1 px-2 py-1.5 rounded text-xs font-medium transition-colors ${
@@ -1550,8 +1178,8 @@ export function AnnotatedPdfViewer({
             </div>
           </div>
 
-          {/* Sidebar Content — chat tab manages its own scroll, others use overflow-y-auto */}
-          <div className={`flex-1 min-h-0 ${sidebarTab === "chat" ? "flex flex-col overflow-hidden" : "overflow-y-auto"}`}>
+          {/* Sidebar Content */}
+          <div className="flex-1 min-h-0 overflow-y-auto">
             {/* Pages Tab */}
             {sidebarTab === "pages" && (
               <div className="p-2">
@@ -1629,202 +1257,6 @@ export function AnnotatedPdfViewer({
                     ))}
                   </div>
                 )}
-              </div>
-            )}
-
-            {/* Chat Tab - ultra only */}
-            {sidebarTab === "chat" && isUltra && (
-              <div className="flex flex-col flex-1 min-h-0">
-                <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-4">
-                  {chatMessages.map((msg, i) => (
-                    <div
-                      key={i}
-                      className={`flex flex-col gap-1 ${
-                        msg.role === "user" ? "items-end" : "items-start"
-                      }`}
-                    >
-                      <div
-                        className={`rounded-lg p-2 text-xs max-w-[90%] overflow-hidden ${
-                          msg.role === "user"
-                            ? "bg-primary text-primary-foreground whitespace-pre-wrap"
-                            : "text-foreground"
-                        }`}
-                      >
-                         {msg.role === "user" ? (
-                           msg.content
-                         ) : (
-                           <div className="prose prose-xs dark:prose-invert max-w-none break-words">
-                             <ReactMarkdown
-                               remarkPlugins={[remarkGfm, remarkMath]}
-                               rehypePlugins={[rehypeKatex]}
-                               components={{
-                                 p: ({children}) => <p className="mb-2 last:mb-0">{children}</p>,
-                                 ul: ({children}) => <ul className="list-disc pl-4 mb-2">{children}</ul>,
-                                 ol: ({children}) => <ol className="list-decimal pl-4 mb-2">{children}</ol>,
-                                 li: ({children}) => <li className="mb-0.5">{children}</li>,
-                                 pre: ({children}: any) => (
-                                    <pre className="bg-zinc-900 dark:bg-zinc-950 text-zinc-100 rounded-md p-3 my-2 overflow-x-auto text-[11px] leading-relaxed">
-                                      {children}
-                                    </pre>
-                                 ),
-                                 code: ({className, children, ...props}: any) => {
-                                    // Fenced code blocks get a language-* className from ReactMarkdown
-                                    const isBlock = className?.startsWith("language-");
-                                    if (isBlock) {
-                                      return (
-                                        <code className={`${className || ""} font-mono`} {...props}>
-                                          {children}
-                                        </code>
-                                      );
-                                    }
-                                    // Inline code
-                                    return (
-                                      <code className="bg-black/10 dark:bg-white/10 rounded px-1 py-0.5 font-mono" {...props}>
-                                        {children}
-                                      </code>
-                                    );
-                                 },
-                                 a: ({href, children, ...props}: any) => {
-                                    const pageMatch = href?.match(/^#page-(\d+)$/);
-                                    if (pageMatch) {
-                                      const pageNum = parseInt(pageMatch[1], 10);
-                                      return (
-                                        <button
-                                          onClick={(e) => {
-                                            e.preventDefault();
-                                            goToPage(pageNum);
-                                            const paragraph = (e.currentTarget as HTMLElement).closest('p, li, div.prose');
-                                            const contextText = paragraph?.textContent || '';
-                                            flashPageHighlight(pageNum, contextText);
-                                          }}
-                                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/80 text-muted-foreground text-[10px] font-medium transition-colors cursor-pointer border-none"
-                                          title={`Go to page ${pageNum}`}
-                                        >
-                                          <FileText className="h-2.5 w-2.5" />
-                                          {children}
-                                        </button>
-                                      );
-                                    }
-                                    return (
-                                      <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary underline" {...props}>
-                                        {children}
-                                      </a>
-                                    );
-                                 }
-                               }}
-                             >
-                               {msg.content}
-                             </ReactMarkdown>
-                           </div>
-                         )}
-                      </div>
-                      {msg.role === 'assistant' && msg.content && (
-                        <button
-                          onClick={() => handleTtsPlay(i, msg.content)}
-                          className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                          title={playingMessageIndex === i ? "Stop" : "Listen"}
-                        >
-                          {ttsLoading === i ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                          ) : (
-                            <Volume2 className={`h-3 w-3 ${playingMessageIndex === i ? 'animate-pulse' : ''}`} />
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  {isChatLoading && (!chatMessages.length || chatMessages[chatMessages.length - 1].role !== 'assistant' || !chatMessages[chatMessages.length - 1].content) && (
-                    <div className="flex items-start gap-2 text-xs p-2">
-                       <div className="flex items-center gap-1.5 text-primary">
-                         <Loader2 className="h-3 w-3 animate-spin" />
-                         <span className="font-medium">{chatStatus || "Analyzing your question..."}</span>
-                       </div>
-                    </div>
-                  )}
-                  <div ref={el => el?.scrollIntoView()} />
-                </div>
-
-                {/* Note save confirmation card */}
-                {pendingNote && (
-                  <div className="mx-2 mb-2 rounded-lg border border-primary/30 bg-primary/5 overflow-hidden">
-                    <div className="flex items-center justify-between px-3 pt-3 pb-1">
-                      <span className="text-xs font-semibold text-primary">Save note to project?</span>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-6 w-6 p-0"
-                        onClick={handleDismissNote}
-                        disabled={savingNote}
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                    <div className="px-3 pb-2">
-                      <p className="text-xs font-medium mb-2">{pendingNote.title}</p>
-                      <div className="max-h-48 overflow-y-auto rounded border border-border bg-background p-2">
-                        <div className="prose prose-sm dark:prose-invert max-w-none text-[11px] leading-relaxed [&_p]:my-1 [&_ul]:my-1 [&_ol]:my-1 [&_li]:my-0.5 [&_h1]:text-xs [&_h2]:text-xs [&_h3]:text-[11px]">
-                          <ReactMarkdown>{pendingNote.content}</ReactMarkdown>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex gap-2 px-3 pb-3">
-                      <Button
-                        size="sm"
-                        className="h-7 text-xs flex-1"
-                        onClick={handleConfirmSaveNote}
-                        disabled={savingNote}
-                      >
-                        {savingNote ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Check className="h-3 w-3 mr-1" />}
-                        Save
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs"
-                        onClick={handleDismissNote}
-                        disabled={savingNote}
-                      >
-                        Dismiss
-                      </Button>
-                    </div>
-                  </div>
-                )}
-
-                <form
-                  onSubmit={handleChatSubmit}
-                  className="p-2 border-t border-border bg-background"
-                >
-                  <div className="flex gap-2">
-                    <input
-                      className="flex-1 min-w-0 h-8 rounded-md border border-input bg-background px-3 py-1 text-xs ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                      placeholder={pdfText ? "Ask a question..." : "Reading PDF..."}
-                      value={chatInput}
-                      onChange={(e) => setChatInput(e.target.value)}
-                      disabled={isChatLoading || !pdfText}
-                    />
-                    {speechSupported && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className={`h-8 w-8 p-0 flex-shrink-0 ${isListening ? 'text-red-500 animate-pulse' : ''}`}
-                        onClick={handleMicToggle}
-                        disabled={isChatLoading || !pdfText}
-                        title={isListening ? "Stop listening" : "Voice input"}
-                      >
-                        {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                      </Button>
-                    )}
-                    <Button
-                      type="submit"
-                      size="sm"
-                      className="h-8 px-3"
-                      disabled={isChatLoading || !pdfText || !chatInput.trim()}
-                    >
-                      <Sparkles className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </form>
               </div>
             )}
 
@@ -1943,20 +1375,18 @@ export function AnnotatedPdfViewer({
             )}
           </div>
 
-          {/* Export Button - hidden on Chat tab */}
-          {sidebarTab !== "chat" && (
-            <div className="p-3 border-t border-border">
-              <Button
-                onClick={handleExport}
-                disabled={isExporting || highlights.length === 0}
-                className="w-full gap-2"
-                size="sm"
-              >
-                <Download className="h-4 w-4" />
-                {isExporting ? "Exporting..." : "Export PDF"}
-              </Button>
-            </div>
-          )}
+          {/* Export Button */}
+          <div className="p-3 border-t border-border">
+            <Button
+              onClick={handleExport}
+              disabled={isExporting || highlights.length === 0}
+              className="w-full gap-2"
+              size="sm"
+            >
+              <Download className="h-4 w-4" />
+              {isExporting ? "Exporting..." : "Export PDF"}
+            </Button>
+          </div>
         </div>
       </div>
 

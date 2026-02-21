@@ -54,6 +54,42 @@ Examples of good responses:
 
 Always cite the specific page(s) so the reader can navigate directly to the relevant section.`;
 
+const AGENT_SYSTEM_INSTRUCTION = `You are a research assistant helping analyze a research project containing multiple academic papers.
+
+RULES:
+- You have access to the project's papers and their metadata (titles, authors, abstracts, topics).
+- Be concise and direct. No preamble, no thinking out loud. Jump straight to the answer.
+- Keep answers SHORT — aim for 2-4 sentences unless the user explicitly asks for detail, a summary, or an in-depth explanation.
+- When referencing papers, use their full titles in bold.
+- Use bullet points only when listing 3+ items. Prefer prose for simple answers.
+- When including math expressions, use LaTeX notation: $x^2$ for inline math and $$E = mc^2$$ for display math.
+- You can help with: synthesizing findings across papers, comparing methodologies, identifying gaps, suggesting related work, drafting literature reviews, and answering questions about the research.
+- You work from abstracts, titles, authors, and topics. If the user needs page-specific details, suggest they use the paper-level chat in the PDF viewer.
+- One paper may be marked as "(CURRENTLY VIEWING)". When the user says "this paper", "the paper", "current paper", "paper I'm looking at", or similar, they mean that paper. Answer using its metadata.`;
+
+function buildAgentSystemInstruction(projectContext?: ProjectContext, hasNotesTool?: boolean): string {
+  let instruction = AGENT_SYSTEM_INSTRUCTION;
+
+  if (projectContext && projectContext.papers.length > 0) {
+    instruction += `\n\n## Project: "${projectContext.projectName}"\nThis project contains ${projectContext.papers.length} papers:\n`;
+
+    for (const paper of projectContext.papers) {
+      const marker = paper.isCurrent ? " (CURRENTLY VIEWING)" : "";
+      instruction += `\n- **${paper.title}**${marker}`;
+      if (paper.authors) instruction += `\n  Authors: ${paper.authors}`;
+      if (paper.topics.length > 0) instruction += `\n  Topics: ${paper.topics.join(", ")}`;
+      if (paper.abstract) instruction += `\n  Abstract: ${paper.abstract}`;
+      instruction += "\n";
+    }
+  }
+
+  if (hasNotesTool) {
+    instruction += `\n\n## Notes Tool\nYou have a "save_note" tool that saves a note to the user's project notes. Use it when the user asks you to make a note, save something, jot something down, or remember something.\n- Generate a short, descriptive title (e.g. "Literature Review - Key Findings")\n- Write well-formatted markdown content with key points`;
+  }
+
+  return instruction;
+}
+
 function buildSystemInstruction(projectContext?: ProjectContext, hasNotesTool?: boolean): string {
   let instruction = SYSTEM_INSTRUCTION;
 
@@ -221,18 +257,30 @@ export class GeminiLLM {
     newMessage: string,
     context?: string,
     projectContext?: ProjectContext,
-    toolHandlers?: ToolHandlers
+    toolHandlers?: ToolHandlers,
+    agentMode?: boolean
   ): AsyncGenerator<string, void, unknown> {
     try {
       const hasSaveNote = !!toolHandlers?.saveNote;
-      const tools = hasSaveNote
-        ? [{ functionDeclarations: [...SEARCH_PAPER_TOOL.functionDeclarations, ...SAVE_NOTE_TOOL.functionDeclarations] }]
-        : [SEARCH_PAPER_TOOL];
+
+      // Agent mode: no search_paper tool (no single-PDF context), only save_note
+      // Paper mode: search_paper + optionally save_note
+      let tools;
+      let sysInstruction: string;
+      if (agentMode) {
+        tools = hasSaveNote ? [SAVE_NOTE_TOOL] : [];
+        sysInstruction = buildAgentSystemInstruction(projectContext, hasSaveNote);
+      } else {
+        tools = hasSaveNote
+          ? [{ functionDeclarations: [...SEARCH_PAPER_TOOL.functionDeclarations, ...SAVE_NOTE_TOOL.functionDeclarations] }]
+          : [SEARCH_PAPER_TOOL];
+        sysInstruction = buildSystemInstruction(projectContext, hasSaveNote);
+      }
 
       const modelWithTools = this.genAI.getGenerativeModel({
         model: this.modelName,
-        tools: tools as any,
-        systemInstruction: buildSystemInstruction(projectContext, hasSaveNote),
+        tools: tools.length > 0 ? (tools as any) : undefined,
+        systemInstruction: sysInstruction,
       });
 
       const chat = modelWithTools.startChat({

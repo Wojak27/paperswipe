@@ -31,6 +31,7 @@ import {
   Network,
   Globe,
   BookOpen,
+  Bot,
 } from "lucide-react";
 import PublishButton from "@/components/export-sharing/PublishButton";
 import PublishReadingListDialog from "@/components/export-sharing/PublishReadingListDialog";
@@ -61,6 +62,7 @@ import SwappableResizableLayout, {
   type SwappableResizableLayoutHandle,
 } from "@/components/navigation-layout/SwappableResizableLayout";
 import ProjectNotes from "./ProjectNotes";
+import ProjectAgent from "./ProjectAgent";
 import ExportDropdown from "@/components/export-sharing/ExportDropdown";
 import TagManagementDialog from "./TagManagementDialog";
 import { useTags } from "@/hooks/useTags";
@@ -607,11 +609,12 @@ export default function ProjectDetailContent({
     string | null
   >(null);
   const layoutRef = useRef<SwappableResizableLayoutHandle>(null);
-  const [activeTab, setActiveTab] = useState<"papers" | "notes" | "graph">(
+  const [activeTab, setActiveTab] = useState<"papers" | "notes" | "graph" | "agent">(
     () => {
       if (typeof window !== "undefined") {
         const params = new URLSearchParams(window.location.search);
         if (params.get("tab") === "notes") return "notes";
+        if (params.get("tab") === "agent") return "agent";
         if (params.get("view") === "graph") return "graph";
       }
       return "papers";
@@ -624,7 +627,7 @@ export default function ProjectDetailContent({
     }
     return null;
   });
-  const [userTier, setUserTier] = useState<"free" | "pro" | "lifetime">("free");
+  const [userTier, setUserTier] = useState<"free" | "pro" | "lifetime" | "ultra">("free");
   const [loadingTier, setLoadingTier] = useState(true);
   const [notesVersion, setNotesVersion] = useState(0);
 
@@ -1033,9 +1036,6 @@ export default function ProjectDetailContent({
               p?.currentPage,
             ]),
           )}
-          projectPapers={papers}
-          projectName={displayName}
-          onNoteSaved={handleNoteSaved}
         />
       </div>
     );
@@ -1055,7 +1055,6 @@ export default function ProjectDetailContent({
     handlePageChange,
     handleActivePaperStatus,
     readingProgressMap,
-    handleNoteSaved,
   ]);
 
   const graphViewContent = useMemo(() => {
@@ -1202,6 +1201,28 @@ export default function ProjectDetailContent({
         >
           <Network className="h-3 w-3" />
           {extractingCitations ? "Loading..." : "Graph"}
+        </button>
+        <button
+          onClick={() => {
+            if (activeTab === "graph") {
+              setShowGraph(false);
+              if (selectedExternalCitation) {
+                setSelectedExternalCitation(null);
+                if (!selectedPaper && papers.length > 0) {
+                  setSelectedPaper(papers[0]);
+                }
+              }
+            }
+            setActiveTab("agent");
+          }}
+          className={`relative flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-b-0 rounded-t transition-colors ${
+            activeTab === "agent"
+              ? "bg-background text-foreground border-border -mb-px z-10"
+              : "bg-muted/40 text-muted-foreground border-transparent hover:bg-muted/60 hover:text-foreground"
+          }`}
+        >
+          <Bot className="h-3 w-3" />
+          Agent
         </button>
         <button
           onClick={() => layoutRef.current?.toggleList()}
@@ -1384,6 +1405,23 @@ export default function ProjectDetailContent({
             )}
           </div>
         </>
+      ) : activeTab === "agent" ? (
+        <div className="flex-1 overflow-hidden">
+          {loadingTier ? (
+            <div className="flex items-center justify-center h-full">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : (
+            <ProjectAgent
+              projectId={projectId}
+              userTier={userTier}
+              papers={papers}
+              projectName={displayName}
+              onNoteSaved={handleNoteSaved}
+              currentPaperId={selectedPaper?.id ?? null}
+            />
+          )}
+        </div>
       ) : (
         <>
           {/* Integrated controls bar for papers tab */}
@@ -2250,9 +2288,6 @@ export default function ProjectDetailContent({
                             p?.currentPage,
                           ]),
                         )}
-                        projectPapers={papers}
-                        projectName={displayName}
-                        onNoteSaved={handleNoteSaved}
                       />
                     </div>
                   )}

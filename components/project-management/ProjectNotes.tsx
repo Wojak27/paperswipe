@@ -116,7 +116,7 @@ interface PinnedPaper {
 
 interface ProjectNotesProps {
   projectId: string;
-  userTier: "free" | "pro" | "lifetime";
+  userTier: "free" | "pro" | "lifetime" | "ultra";
   initialNoteId?: string | null;
   onNoteSelect?: (noteId: string | null) => void;
   pinnedPapers?: PinnedPaper[];
