@@ -4,6 +4,7 @@
 /node_modules
 /.pnp
 .pnp.js
+claude_screenshots/
 
 # testing
 /coverage

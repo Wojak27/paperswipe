@@ -627,9 +627,49 @@ export default function ProjectDetailContent({
     }
     return null;
   });
+  const [agentSessionId, setAgentSessionId] = useState<string | null>(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      return params.get("session") || null;
+    }
+    return null;
+  });
   const [userTier, setUserTier] = useState<"free" | "pro" | "lifetime" | "ultra">("free");
   const [loadingTier, setLoadingTier] = useState(true);
   const [notesVersion, setNotesVersion] = useState(0);
+
+  // Silently sync URL params when tab, note, or agent session changes.
+  // Uses History.prototype.replaceState to bypass Next.js router interception
+  // which would re-fetch the server component and cause infinite loops.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+
+    // Preserve the paper param if it exists
+    const paperParam = params.get("paper");
+    const next = new URLSearchParams();
+    if (paperParam) next.set("paper", paperParam);
+
+    if (activeTab === "notes") {
+      next.set("tab", "notes");
+      if (selectedNoteId) next.set("note", selectedNoteId);
+    } else if (activeTab === "agent") {
+      next.set("tab", "agent");
+      if (agentSessionId) next.set("session", agentSessionId);
+    } else if (activeTab === "graph") {
+      next.set("view", "graph");
+    }
+    // papers tab: no extra params needed
+
+    const qs = next.toString();
+    const newUrl = qs
+      ? `${window.location.pathname}?${qs}`
+      : window.location.pathname;
+
+    // Only update if actually changed to avoid unnecessary history entries
+    if (newUrl !== `${window.location.pathname}${window.location.search}`) {
+      History.prototype.replaceState.call(history, history.state, "", newUrl);
+    }
+  }, [activeTab, selectedNoteId, agentSessionId]);
 
   // Initialize showGraph from URL query parameter
   const [showGraph, setShowGraph] = useState(() => {
@@ -1419,6 +1459,8 @@ export default function ProjectDetailContent({
               projectName={displayName}
               onNoteSaved={handleNoteSaved}
               currentPaperId={selectedPaper?.id ?? null}
+              initialSessionId={agentSessionId}
+              onSessionChange={setAgentSessionId}
             />
           )}
         </div>

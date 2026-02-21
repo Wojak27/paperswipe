@@ -33,6 +33,7 @@ import type { ProjectContext } from "@/lib/llm/gemini";
 interface AgentSession {
   id: string;
   title: string;
+  messages: ChatMessage[];
   messageCount: number;
   summary: string | null;
   createdAt: string;
@@ -63,6 +64,8 @@ interface ProjectAgentProps {
   projectName: string;
   onNoteSaved?: () => void;
   currentPaperId?: string | null;
+  initialSessionId?: string | null;
+  onSessionChange?: (sessionId: string | null) => void;
 }
 
 const DEFAULT_WELCOME: ChatMessage = {
@@ -130,6 +133,8 @@ export default function ProjectAgent({
   projectName,
   onNoteSaved,
   currentPaperId,
+  initialSessionId,
+  onSessionChange,
 }: ProjectAgentProps) {
   const { showToast } = useToast();
   const isUltra = userTier === "ultra";
@@ -213,6 +218,13 @@ export default function ProjectAgent({
     }
   }, [messages, status]);
 
+  // Notify parent when active session changes (for URL sync)
+  const onSessionChangeRef = useRef(onSessionChange);
+  useEffect(() => { onSessionChangeRef.current = onSessionChange; }, [onSessionChange]);
+  useEffect(() => {
+    onSessionChangeRef.current?.(activeSessionId);
+  }, [activeSessionId]);
+
   // Load sessions on mount
   useEffect(() => {
     if (!isUltra || sessionsLoaded) return;
@@ -226,9 +238,12 @@ export default function ProjectAgent({
         const { sessions: data } = await res.json();
         setSessions(data || []);
 
-        // Auto-load most recent session or create new
+        // Prefer restoring from URL param, then most recent
         if (data && data.length > 0) {
-          await loadSession(data[0].id);
+          const targetId = initialSessionId && data.some((s: AgentSession) => s.id === initialSessionId)
+            ? initialSessionId
+            : data[0].id;
+          await loadSession(targetId);
         }
       } catch (e) {
         console.warn("Failed to load agent sessions:", e);
@@ -250,36 +265,12 @@ export default function ProjectAgent({
         const session = data?.find((s: AgentSession) => s.id === sessionId);
         if (!session) return;
 
-        // Fetch full session with messages
-        const fullRes = await fetch(
-          `/api/agent-sessions?projectId=${projectId}`,
-        );
-        if (!fullRes.ok) return;
-        const fullData = await fullRes.json();
-        const full = fullData.sessions?.find(
-          (s: AgentSession) => s.id === sessionId,
-        );
-
         setActiveSessionId(sessionId);
-        setSessionSummary(full?.summary || null);
+        setSessionSummary(session.summary || null);
 
-        // We need to get the messages — let's use a direct Supabase query via a separate endpoint
-        // For now, use the session list which doesn't include messages
-        // Load from sessionStorage cache first
-        const cacheKey = `agent_session_${sessionId}`;
-        const cached = sessionStorage.getItem(cacheKey);
-        if (cached) {
-          try {
-            const parsed = JSON.parse(cached);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              setMessages(parsed);
-              return;
-            }
-          } catch {}
-        }
-
-        // If no cache, set welcome message
-        if (full?.messageCount === 0) {
+        if (session.messages && session.messages.length > 0) {
+          setMessages(session.messages);
+        } else {
           setMessages([DEFAULT_WELCOME]);
         }
       } catch (e) {
@@ -338,6 +329,7 @@ export default function ProjectAgent({
         const newSession: AgentSession = {
           id: session.id,
           title: session.title,
+          messages: [],
           messageCount: 0,
           summary: session.summary || null,
           createdAt: session.created_at,
@@ -632,6 +624,9 @@ export default function ProjectAgent({
     <div className="flex flex-col h-full bg-zinc-950 text-zinc-100 rounded-lg overflow-hidden">
       {/* Header bar */}
       <div className="flex items-center gap-1 px-3 py-2 border-b border-zinc-800 min-h-[40px]">
+        {!sessionsLoaded ? (
+          <div className="h-6 w-36 rounded bg-zinc-800 animate-pulse" />
+        ) : (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button className="flex items-center gap-1 px-2 py-1 rounded text-xs text-zinc-300 hover:bg-zinc-800 transition-colors truncate max-w-[180px]">
@@ -673,6 +668,7 @@ export default function ProjectAgent({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        )}
 
         <div className="flex-1" />
 
@@ -704,6 +700,19 @@ export default function ProjectAgent({
 
       {/* Messages area */}
       <div ref={messagesContainerRef} className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+        {!sessionsLoaded ? (
+          <>
+            {/* Shimmer message bubbles */}
+            <div className="flex flex-col gap-0.5 items-start">
+              <div className="rounded-lg px-3 py-2 max-w-[80%] space-y-2">
+                <div className="h-3 w-48 rounded bg-zinc-800 animate-pulse" />
+                <div className="h-3 w-64 rounded bg-zinc-800 animate-pulse" />
+                <div className="h-3 w-36 rounded bg-zinc-800 animate-pulse" />
+              </div>
+            </div>
+          </>
+        ) : (
+        <>
         {/* Summary card */}
         {sessionSummary && (
           <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-3 mb-2">
@@ -793,6 +802,8 @@ export default function ProjectAgent({
           )}
 
         <div ref={messagesEndRef} />
+        </>
+        )}
       </div>
 
       {/* Pending note card */}
@@ -854,24 +865,31 @@ export default function ProjectAgent({
         onSubmit={handleSubmit}
         className="p-2 border-t border-zinc-800 bg-zinc-900"
       >
-        <div className="flex gap-2">
-          <input
-            ref={inputRef}
-            className="flex-1 min-w-0 h-8 rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 font-mono"
-            placeholder="Ask about your research..."
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            disabled={isLoading}
-          />
-          <Button
-            type="submit"
-            size="sm"
-            className="h-8 px-3 bg-emerald-600 hover:bg-emerald-700 text-white"
-            disabled={isLoading || !input.trim()}
-          >
-            <Sparkles className="h-4 w-4" />
-          </Button>
-        </div>
+        {!sessionsLoaded ? (
+          <div className="flex gap-2">
+            <div className="flex-1 h-8 rounded-md bg-zinc-800 animate-pulse" />
+            <div className="h-8 w-10 rounded-md bg-zinc-800 animate-pulse" />
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <input
+              ref={inputRef}
+              className="flex-1 min-w-0 h-8 rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 font-mono"
+              placeholder="Ask about your research..."
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              disabled={isLoading}
+            />
+            <Button
+              type="submit"
+              size="sm"
+              className="h-8 px-3 bg-emerald-600 hover:bg-emerald-700 text-white"
+              disabled={isLoading || !input.trim()}
+            >
+              <Sparkles className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
       </form>
     </div>
   );

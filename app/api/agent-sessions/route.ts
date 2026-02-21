@@ -32,6 +32,7 @@ export async function GET(request: NextRequest) {
   const sessions = (data || []).map(s => ({
     id: s.id,
     title: s.title,
+    messages: Array.isArray(s.messages) ? s.messages : [],
     messageCount: Array.isArray(s.messages) ? s.messages.length : 0,
     summary: s.summary,
     createdAt: s.created_at,
