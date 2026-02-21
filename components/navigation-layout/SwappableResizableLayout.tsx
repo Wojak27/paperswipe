@@ -199,7 +199,7 @@ const SwappableResizableLayout = forwardRef<SwappableResizableLayoutHandle, Swap
               </div>
             ) : (
               <div className="h-full pr-3 overflow-hidden transition-all duration-200 ease-out">
-                <div className="h-full overflow-y-auto">
+                <div className="h-full overflow-hidden">
                   {leftContent}
                 </div>
               </div>
@@ -214,7 +214,7 @@ const SwappableResizableLayout = forwardRef<SwappableResizableLayoutHandle, Swap
             minSize={minRightSize}
           >
             <div className="h-full pl-3 overflow-hidden transition-all duration-200 ease-out">
-              <div className="h-full overflow-y-auto">
+              <div className="h-full overflow-hidden">
                 {rightContent}
               </div>
             </div>
@@ -228,7 +228,7 @@ const SwappableResizableLayout = forwardRef<SwappableResizableLayoutHandle, Swap
             minSize={minRightSize}
           >
             <div className="h-full pr-3 overflow-hidden transition-all duration-200 ease-out">
-              <div className="h-full overflow-y-auto">
+              <div className="h-full overflow-hidden">
                 {rightContent}
               </div>
             </div>
@@ -261,7 +261,7 @@ const SwappableResizableLayout = forwardRef<SwappableResizableLayoutHandle, Swap
               </div>
             ) : (
               <div className="h-full pl-3 overflow-hidden transition-all duration-200 ease-out">
-                <div className="h-full overflow-y-auto">
+                <div className="h-full overflow-hidden">
                   {leftContent}
                 </div>
               </div>

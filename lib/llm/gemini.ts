@@ -64,10 +64,10 @@ RULES:
 - Use bullet points only when listing 3+ items. Prefer prose for simple answers.
 - When including math expressions, use LaTeX notation: $x^2$ for inline math and $$E = mc^2$$ for display math.
 - You can help with: synthesizing findings across papers, comparing methodologies, identifying gaps, suggesting related work, drafting literature reviews, and answering questions about the research.
-- You work from abstracts, titles, authors, and topics. If the user needs page-specific details, suggest they use the paper-level chat in the PDF viewer.
+- You work from abstracts, titles, authors, and topics.
 - One paper may be marked as "(CURRENTLY VIEWING)". When the user says "this paper", "the paper", "current paper", "paper I'm looking at", or similar, they mean that paper. Answer using its metadata.`;
 
-function buildAgentSystemInstruction(projectContext?: ProjectContext, hasNotesTool?: boolean): string {
+function buildAgentSystemInstruction(projectContext?: ProjectContext, hasNotesTool?: boolean, hasSearchTool?: boolean): string {
   let instruction = AGENT_SYSTEM_INSTRUCTION;
 
   if (projectContext && projectContext.papers.length > 0) {
@@ -81,6 +81,10 @@ function buildAgentSystemInstruction(projectContext?: ProjectContext, hasNotesTo
       if (paper.abstract) instruction += `\n  Abstract: ${paper.abstract}`;
       instruction += "\n";
     }
+  }
+
+  if (hasSearchTool) {
+    instruction += `\n\n## Paper Search Tool\nYou have a "search_paper" tool that lets you search the CURRENTLY VIEWING paper's full text by topic or request specific pages. Use it ONCE before answering — combine multiple topics into a single broad query. Do NOT call it more than once per response.\n- When referencing paper content, ALWAYS include clickable page references using this exact markdown link format: [Page N](#page-N) where N is the page number.\n- Always cite the specific page(s) so the reader can navigate directly to the relevant section.`;
   }
 
   if (hasNotesTool) {
@@ -262,14 +266,19 @@ export class GeminiLLM {
   ): AsyncGenerator<string, void, unknown> {
     try {
       const hasSaveNote = !!toolHandlers?.saveNote;
+      const hasContext = !!context;
 
-      // Agent mode: no search_paper tool (no single-PDF context), only save_note
-      // Paper mode: search_paper + optionally save_note
+      // Agent mode: search_paper only if PDF context is available for the current paper
+      // Paper mode: always has search_paper + optionally save_note
       let tools;
       let sysInstruction: string;
       if (agentMode) {
-        tools = hasSaveNote ? [SAVE_NOTE_TOOL] : [];
-        sysInstruction = buildAgentSystemInstruction(projectContext, hasSaveNote);
+        const toolDecls = [
+          ...(hasContext ? SEARCH_PAPER_TOOL.functionDeclarations : []),
+          ...(hasSaveNote ? SAVE_NOTE_TOOL.functionDeclarations : []),
+        ];
+        tools = toolDecls.length > 0 ? [{ functionDeclarations: toolDecls }] : [];
+        sysInstruction = buildAgentSystemInstruction(projectContext, hasSaveNote, hasContext);
       } else {
         tools = hasSaveNote
           ? [{ functionDeclarations: [...SEARCH_PAPER_TOOL.functionDeclarations, ...SAVE_NOTE_TOOL.functionDeclarations] }]

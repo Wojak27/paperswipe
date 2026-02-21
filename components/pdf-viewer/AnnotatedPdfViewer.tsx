@@ -107,6 +107,36 @@ import {
 // Annotation modes
 type AnnotationMode = "select" | "text" | "area" | "freetext" | "ink" | "eraser";
 
+/**
+ * Scroll an element into view within its nearest scrollable ancestor only.
+ * Unlike Element.scrollIntoView(), this does NOT propagate to outer containers
+ * or the document body, which prevents the sticky layout from shifting.
+ */
+function scrollWithinContainer(
+  element: HTMLElement,
+  block: "start" | "center" = "start",
+  behavior: ScrollBehavior = "smooth",
+) {
+  let scrollParent: HTMLElement | null = element.parentElement;
+  while (scrollParent) {
+    const { overflowY } = getComputedStyle(scrollParent);
+    if (overflowY === "auto" || overflowY === "scroll") break;
+    scrollParent = scrollParent.parentElement;
+  }
+  if (!scrollParent) return;
+
+  const elRect = element.getBoundingClientRect();
+  const containerRect = scrollParent.getBoundingClientRect();
+  const offset = elRect.top - containerRect.top + scrollParent.scrollTop;
+
+  const targetTop =
+    block === "center"
+      ? offset - containerRect.height / 2 + elRect.height / 2
+      : offset;
+
+  scrollParent.scrollTo({ top: targetTop, behavior });
+}
+
 // Drawing stroke width presets
 const STROKE_WIDTHS = [
   { label: "Fine", value: 2 },
@@ -610,7 +640,7 @@ export function AnnotatedPdfViewer({
           `[data-page-number="${pageNumber}"], .page[data-page-number="${pageNumber}"]`,
         ) as HTMLElement;
         if (pageElement) {
-          pageElement.scrollIntoView({ behavior: instant ? "instant" : "smooth", block: "start" });
+          scrollWithinContainer(pageElement, "start", instant ? "instant" : "smooth");
         }
       }
     },
@@ -671,7 +701,7 @@ export function AnnotatedPdfViewer({
               });
 
               // Scroll to the first matched span
-              matchedSpans[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+              scrollWithinContainer(matchedSpans[0], "center", "smooth");
               return;
             }
           }
@@ -713,6 +743,19 @@ export function AnnotatedPdfViewer({
       return () => clearTimeout(timer);
     }
   }, [restorePage, totalPages, goToPage]);
+
+  // Listen for navigate-to-page custom events from the Agent chat
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const { pageNumber, contextText, paperId } = (e as CustomEvent).detail;
+      // Only respond if this event targets our paper (or no paperId specified)
+      if (paperId && workId && paperId !== workId) return;
+      goToPage(pageNumber);
+      flashPageHighlight(pageNumber, contextText);
+    };
+    window.addEventListener('navigate-to-page', handler);
+    return () => window.removeEventListener('navigate-to-page', handler);
+  }, [workId, goToPage, flashPageHighlight]);
 
   // Zoom handlers
   const handleZoomIn = useCallback(() => {

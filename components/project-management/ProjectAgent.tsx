@@ -11,6 +11,7 @@ import {
   Lock,
   Sparkles,
   RotateCw,
+  FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -149,6 +150,8 @@ export default function ProjectAgent({
   const [sessionSummary, setSessionSummary] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Context usage
@@ -179,9 +182,35 @@ export default function ProjectAgent({
     };
   }, [papers, projectName, currentPaperId]);
 
-  // Scroll to bottom when messages change
+  // Derive the short workId that AnnotatedPdfViewer uses (strips OpenAlex URL prefix)
+  const currentWorkId = useMemo(
+    () => currentPaperId?.replace(/^https:\/\/openalex\.org\//, "") || null,
+    [currentPaperId],
+  );
+
+  // Read cached PDF text for the currently viewed paper (extracted by AnnotatedPdfViewer)
+  const [pdfText, setPdfText] = useState<string | null>(null);
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (!currentWorkId) {
+      setPdfText(null);
+      return;
+    }
+    try {
+      const cached = localStorage.getItem(`pdf_text_cache_${currentWorkId}`);
+      setPdfText(cached || null);
+    } catch {
+      setPdfText(null);
+    }
+  }, [currentWorkId]);
+
+  // Scroll to bottom when messages change — use direct scrollTop to avoid
+  // scrollIntoView which scrolls ALL ancestor scrollable containers and
+  // pushes the entire layout upward.
+  useEffect(() => {
+    const container = messagesContainerRef.current;
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
   }, [messages, status]);
 
   // Load sessions on mount
@@ -390,6 +419,7 @@ export default function ProjectAgent({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             messages: updatedMessages,
+            pdfText: pdfText || undefined,
             projectContext,
             projectId,
             agentMode: true,
@@ -511,6 +541,7 @@ export default function ProjectAgent({
       isLoading,
       activeSessionId,
       messages,
+      pdfText,
       projectContext,
       projectId,
       createNewSession,
@@ -672,7 +703,7 @@ export default function ProjectAgent({
       />
 
       {/* Messages area */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+      <div ref={messagesContainerRef} className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
         {/* Summary card */}
         {sessionSummary && (
           <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-3 mb-2">
@@ -709,6 +740,34 @@ export default function ProjectAgent({
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm, remarkMath]}
                     rehypePlugins={[rehypeKatex]}
+                    components={{
+                      a: ({ href, children, ...props }: any) => {
+                        const pageMatch = href?.match(/^#page-(\d+)$/);
+                        if (pageMatch) {
+                          const pageNum = parseInt(pageMatch[1], 10);
+                          return (
+                            <button
+                              onClick={(e) => {
+                                e.preventDefault();
+                                const paragraph = (e.currentTarget as HTMLElement).closest('p, li, div.prose');
+                                const contextText = paragraph?.textContent || '';
+                                window.dispatchEvent(
+                                  new CustomEvent('navigate-to-page', {
+                                    detail: { pageNumber: pageNum, contextText, paperId: currentWorkId },
+                                  })
+                                );
+                              }}
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-emerald-400 text-[10px] font-medium transition-colors cursor-pointer border-none"
+                              title={`Go to page ${pageNum}`}
+                            >
+                              <FileText className="h-2.5 w-2.5" />
+                              {children}
+                            </button>
+                          );
+                        }
+                        return <a href={href} target="_blank" rel="noopener noreferrer" {...props}>{children}</a>;
+                      },
+                    }}
                   >
                     {msg.content}
                   </ReactMarkdown>

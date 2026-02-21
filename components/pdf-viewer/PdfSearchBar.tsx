@@ -5,6 +5,36 @@ import { Search, ChevronUp, ChevronDown, X } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
+/**
+ * Scroll an element into view within its nearest scrollable ancestor only.
+ * Unlike Element.scrollIntoView(), this does NOT propagate to outer containers
+ * or the document body, which prevents the sticky layout from shifting.
+ */
+function scrollWithinContainer(
+  element: HTMLElement,
+  block: "start" | "center" = "start",
+  behavior: ScrollBehavior = "smooth",
+) {
+  let scrollParent: HTMLElement | null = element.parentElement;
+  while (scrollParent) {
+    const { overflowY } = getComputedStyle(scrollParent);
+    if (overflowY === "auto" || overflowY === "scroll") break;
+    scrollParent = scrollParent.parentElement;
+  }
+  if (!scrollParent) return;
+
+  const elRect = element.getBoundingClientRect();
+  const containerRect = scrollParent.getBoundingClientRect();
+  const offset = elRect.top - containerRect.top + scrollParent.scrollTop;
+
+  const targetTop =
+    block === "center"
+      ? offset - containerRect.height / 2 + elRect.height / 2
+      : offset;
+
+  scrollParent.scrollTo({ top: targetTop, behavior });
+}
+
 interface SearchMatch {
   pageIndex: number;
   /** Character offset within the page's concatenated text (from getTextContent) */
@@ -249,7 +279,7 @@ export default function PdfSearchBar({
       const pages = viewerContainer.querySelectorAll(".page");
       const targetPage = pages[match.pageIndex] as HTMLElement;
       if (targetPage) {
-        targetPage.scrollIntoView({ block: "start" });
+        scrollWithinContainer(targetPage, "start", "instant");
       }
 
       // Apply highlights after a brief delay for page text layer rendering
@@ -261,7 +291,7 @@ export default function PdfSearchBar({
           '[data-search-current="true"]',
         );
         if (currentSpan) {
-          currentSpan.scrollIntoView({ block: "center", behavior: "smooth" });
+          scrollWithinContainer(currentSpan as HTMLElement, "center", "smooth");
         }
       }, 150);
     },
