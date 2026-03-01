@@ -3,6 +3,14 @@
     {
       "path": "/api/jobs/update-stats",
       "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/jobs/blog-keywords",
+      "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/jobs/blog-generate",
+      "schedule": "*/15 2-6 * * *"
     }
   ]
 }

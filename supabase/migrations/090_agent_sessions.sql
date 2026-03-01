@@ -16,19 +16,24 @@ CREATE INDEX IF NOT EXISTS idx_agent_sessions_user_project
 -- Row Level Security
 ALTER TABLE agent_sessions ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can view own agent sessions" ON agent_sessions;
 CREATE POLICY "Users can view own agent sessions" ON agent_sessions
   FOR SELECT USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can insert own agent sessions" ON agent_sessions;
 CREATE POLICY "Users can insert own agent sessions" ON agent_sessions
   FOR INSERT WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update own agent sessions" ON agent_sessions;
 CREATE POLICY "Users can update own agent sessions" ON agent_sessions
   FOR UPDATE USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can delete own agent sessions" ON agent_sessions;
 CREATE POLICY "Users can delete own agent sessions" ON agent_sessions
   FOR DELETE USING (auth.uid() = user_id);
 
 -- Auto-update updated_at on row change (reuse existing function)
+DROP TRIGGER IF EXISTS agent_sessions_updated_at ON agent_sessions;
 CREATE TRIGGER agent_sessions_updated_at
   BEFORE UPDATE ON agent_sessions
   FOR EACH ROW

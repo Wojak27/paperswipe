@@ -9,10 +9,11 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import MarkdownRenderer from '@/components/markdown-editor/MarkdownRenderer';
-import { getPostsByGroup } from '@/lib/blog-posts';
+import { getPostsByGroup, getGroupById } from '@/lib/blog-posts';
 import type { BlogPost } from '@/lib/blog-posts';
 
 export default function BlogPostContent({ post }: { post: BlogPost }) {
+  const group = getGroupById(post.group);
   const groupPosts = getPostsByGroup(post.group);
   const currentIndex = groupPosts.findIndex((p) => p.slug === post.slug);
   const prevPost = currentIndex > 0 ? groupPosts[currentIndex - 1] : null;
@@ -24,11 +25,11 @@ export default function BlogPostContent({ post }: { post: BlogPost }) {
       <article className="max-w-2xl mx-auto px-4 py-8 md:py-16 sm:px-6">
         {/* Back link */}
         <Link
-          href={`/blog/${post.group}`}
+          href={group ? `/blog/${post.group}` : '/blog'}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-8"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Series
+          {group ? 'Back to Series' : 'Back to Blog'}
         </Link>
 
         {/* Header */}

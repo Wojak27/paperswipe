@@ -181,6 +181,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }));
       console.log(`[Sitemap] Added ${topicPages.length} topic pages`);
     }
+    // Get published DB blog posts
+    const { data: dbBlogPosts } = await supabase
+      .from('blog_posts')
+      .select('slug, published_at, updated_at')
+      .eq('status', 'published')
+      .order('published_at', { ascending: false });
+
+    if (dbBlogPosts && dbBlogPosts.length > 0) {
+      const dbBlogPages: MetadataRoute.Sitemap = dbBlogPosts.map((post) => ({
+        url: `${baseUrl}/blog/${post.slug}`,
+        lastModified: post.updated_at ? new Date(post.updated_at) : new Date(post.published_at),
+        changeFrequency: 'monthly' as const,
+        priority: 0.6,
+      }));
+      staticPages.push(...dbBlogPages);
+      console.log(`[Sitemap] Added ${dbBlogPages.length} DB blog pages`);
+    }
   } catch (error) {
     console.error('[Sitemap] Error fetching data for sitemap:', error);
     // Continue with static pages even if fetch fails

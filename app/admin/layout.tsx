@@ -91,6 +91,12 @@ export default async function AdminLayout({
                 Fetch Logs
               </Link>
               <Link
+                href="/admin/blog"
+                className="text-sm hover:text-primary transition-colors"
+              >
+                Blog
+              </Link>
+              <Link
                 href="/admin/support"
                 className="text-sm hover:text-primary transition-colors"
               >

@@ -6,10 +6,14 @@ import {
   getPostsByGroup,
   getAllGroupIds,
 } from '@/lib/blog-posts';
+import { getBlogPostBySlug } from '@/lib/blog/unified-posts';
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import BlogPostContent from './BlogPostContent';
 import GroupContent from './GroupContent';
+
+// ISR: revalidate every hour so new DB posts appear quickly
+export const revalidate = 3600;
 
 export function generateStaticParams() {
   const postParams = blogPosts.map((post) => ({ slug: post.slug }));
@@ -42,13 +46,19 @@ export async function generateMetadata({
     };
   }
 
-  // Otherwise it's a post
-  const post = getBlogPost(slug);
+  // Check hardcoded posts first, then DB
+  const hardcodedPost = getBlogPost(slug);
+  const post = hardcodedPost || (await getBlogPostBySlug(slug));
   if (!post) return {};
 
+  // DB posts may have metaTitle/metaDescription (UnifiedBlogPost extends BlogPost)
+  const postAny = post as unknown as { metaTitle?: string; metaDescription?: string };
+  const metaTitle = postAny.metaTitle || post.title;
+  const metaDescription = postAny.metaDescription || post.excerpt;
+
   return {
-    title: `${post.title} — PaperSwipe Blog`,
-    description: post.excerpt,
+    title: `${metaTitle} — PaperSwipe Blog`,
+    description: metaDescription,
     keywords: [
       ...post.tags,
       'research skills',
@@ -59,11 +69,12 @@ export async function generateMetadata({
       canonical: `/blog/${post.slug}`,
     },
     openGraph: {
-      title: `${post.title} | PaperSwipe Blog`,
-      description: post.excerpt,
+      title: `${metaTitle} | PaperSwipe Blog`,
+      description: metaDescription,
       url: `https://paperswipe.co/blog/${post.slug}`,
       type: 'article',
       publishedTime: post.publishedAt,
+      ...(post.image ? { images: [{ url: post.image }] } : {}),
     },
   };
 }
@@ -82,9 +93,17 @@ export default async function BlogSlugPage({
     return <GroupContent group={group} posts={posts} />;
   }
 
-  // Otherwise it's a post
-  const post = getBlogPost(slug);
-  if (!post) notFound();
+  // Check hardcoded posts first
+  const hardcodedPost = getBlogPost(slug);
+  if (hardcodedPost) {
+    return <BlogPostContent post={hardcodedPost} />;
+  }
 
-  return <BlogPostContent post={post} />;
+  // Fallback to DB posts
+  const dbPost = await getBlogPostBySlug(slug);
+  if (dbPost) {
+    return <BlogPostContent post={dbPost} />;
+  }
+
+  notFound();
 }

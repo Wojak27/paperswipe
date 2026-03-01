@@ -1,8 +1,13 @@
 import Link from 'next/link';
 import { ArrowRight, BookOpen } from 'lucide-react';
 import { blogGroups, getPostsByGroup } from '@/lib/blog-posts';
+import { getPublishedDBPosts } from '@/lib/blog/unified-posts';
 
-export default function BlogPage() {
+export const revalidate = 3600;
+
+export default async function BlogPage() {
+  const latestPosts = await getPublishedDBPosts();
+
   return (
     <div className="min-h-screen bg-background">
       {/* Hero */}
@@ -13,7 +18,7 @@ export default function BlogPage() {
         <div className="relative max-w-4xl mx-auto px-4 py-16 sm:py-24 text-center">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-border bg-muted/50 text-sm text-muted-foreground font-medium mb-6">
             <BookOpen className="w-4 h-4" />
-            25 Guides Across 5 Series
+            25+ Guides &amp; Articles
           </div>
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight mb-4 text-foreground">
             The PaperSwipe Blog
@@ -66,6 +71,46 @@ export default function BlogPage() {
           })}
         </div>
       </div>
+
+      {/* Latest Articles from DB */}
+      {latestPosts.length > 0 && (
+        <section className="border-t border-border">
+          <div className="max-w-4xl mx-auto px-4 py-12 sm:py-16">
+            <h2 className="text-2xl font-bold mb-6">Latest Articles</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {latestPosts.slice(0, 6).map((post) => (
+                <Link
+                  key={post.slug}
+                  href={`/blog/${post.slug}`}
+                  className="group flex flex-col rounded-xl border border-border bg-card overflow-hidden transition-all duration-300 hover:shadow-lg hover:shadow-foreground/5 hover:border-foreground/20"
+                >
+                  {post.image && (
+                    <div className="aspect-[16/9] overflow-hidden">
+                      <img
+                        src={post.image}
+                        alt={post.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </div>
+                  )}
+                  <div className="flex flex-col flex-1 p-4">
+                    <h3 className="font-semibold text-sm mb-1 group-hover:text-foreground/80 transition-colors line-clamp-2">
+                      {post.title}
+                    </h3>
+                    <p className="text-xs text-muted-foreground mb-3 line-clamp-2 flex-1">
+                      {post.excerpt}
+                    </p>
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>{post.readTime}</span>
+                      <span>{new Date(post.publishedAt).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* CTA */}
       <section className="border-t border-border bg-muted/30">
