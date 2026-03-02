@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { WikiPagination } from "../wiki-pagination";
 
 export const metadata: Metadata = {
@@ -14,18 +15,38 @@ export default function ReviewQueuePage() {
         The Review queue is a short-lived reading list that forces a decision — it&rsquo;s the mechanism that prevents &ldquo;I&rsquo;ll read it later&rdquo; from becoming never.
       </p>
 
+      <figure className="not-prose my-8 rounded-xl overflow-hidden border border-border shadow-sm">
+        <Image
+          src="/tut_images/Review_process.jpg"
+          alt="PaperSwipe Review queue showing a saved paper with a 23h 36min countdown and inline PDF viewer"
+          width={1640}
+          height={990}
+          className="w-full h-auto"
+          priority
+        />
+      </figure>
+
       <h2>How it works</h2>
       <p>
-        When you swipe right on a paper, it lands in your <strong>Review queue</strong>. Papers in Review expire automatically after <strong>24 hours</strong>. Before they expire, you open the PDF, skim it, and make a decision:
+        When you save a paper (SAVE or REVIEW button in the Deck), it lands in your <strong>Review queue</strong>. Each paper shows exactly how much time remains — for example, <em>23h 36min left</em>. Before they expire, open the PDF, skim it, and choose what to do:
       </p>
-      <ol>
+      <ul>
         <li>
-          <strong>Save to a project</strong> — the paper is worth keeping. Move it to a project for deeper reading and annotation.
+          <strong>Project</strong> — move the paper to one of your projects for deeper reading and annotation.
         </li>
         <li>
-          <strong>Dismiss</strong> — the abstract looked interesting, but the full paper isn&rsquo;t what you needed. Let it expire without guilt.
+          <strong>Bookmark</strong> — add it to your permanent bookmark list without committing to a project yet.
         </li>
-      </ol>
+        <li>
+          <strong>Share</strong> — copy a link to the paper.
+        </li>
+        <li>
+          <strong>Remove</strong> — dismiss the paper and clear it from your queue.
+        </li>
+      </ul>
+      <p>
+        Enable <strong>Always show PDF</strong> (toggle in the top-right) to have the inline PDF reader open automatically whenever you click a paper in the queue.
+      </p>
 
       <h2>Why 24 hours?</h2>
       <p>

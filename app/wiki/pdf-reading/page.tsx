@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { WikiPagination } from "../wiki-pagination";
 
 export const metadata: Metadata = {
@@ -14,19 +15,38 @@ export default function PdfReadingPage() {
         PaperSwipe loads PDFs inline — no downloads, no switching apps. Everything you add is saved automatically and synced across your devices.
       </p>
 
+      <figure className="not-prose my-8 rounded-xl overflow-hidden border border-border shadow-sm">
+        <Image
+          src="/tut_images/projects_existing.jpg"
+          alt="PaperSwipe inline PDF reader showing highlighted text and the annotation toolbar"
+          width={1640}
+          height={990}
+          className="w-full h-auto"
+          priority
+        />
+      </figure>
+
       <h2>Opening a PDF</h2>
       <p>
-        Click any paper title in your Review queue or a project to open the inline PDF viewer. PaperSwipe tries to find an open-access PDF automatically. If none is available, you can upload your own copy (Pro).
+        Click any paper in your Review queue or a project to open the inline PDF viewer. Use the toolbar at the top to switch between tools:
+      </p>
+      <ul>
+        <li><strong>Select</strong> — select text to trigger the highlight toolbar.</li>
+        <li><strong>Area</strong> — draw a selection rectangle around figures or equations.</li>
+        <li><strong>Draw</strong> — freehand annotation with a pen tool.</li>
+      </ul>
+      <p>
+        PaperSwipe tries to find an open-access PDF automatically. If none is available, you can upload your own copy (Pro).
       </p>
 
       <h2>Text highlights</h2>
       <p>
-        Select any text in the PDF to trigger the annotation toolbar. Choose a highlight colour and optionally add a note. All highlights are indexed and searchable across your projects.
+        Select any text in the PDF using the <strong>Select</strong> tool to trigger the annotation toolbar. Choose a highlight colour and optionally add a note. All highlights are indexed and searchable across your projects.
       </p>
 
       <h2>Drawing annotations</h2>
       <p>
-        Switch to <strong>Draw mode</strong> to annotate figures, mark up equations, or circle important elements. Use the pen, arrow, or shape tools. Drawing annotations are saved as image overlays on the specific page.
+        Switch to <strong>Draw mode</strong> to annotate figures, mark up equations, or circle important elements. Drawing annotations are saved as overlays on the specific page.
       </p>
 
       <h2>Markdown notes</h2>
@@ -36,7 +56,7 @@ export default function PdfReadingPage() {
 
       <h2>Uploading your own PDF</h2>
       <p>
-        If a paper isn&rsquo;t available open-access, Pro users can upload a PDF directly. Uploaded PDFs are linked to the paper&rsquo;s metadata record — citations, annotation, and progress tracking all work the same way.
+        If a paper isn&rsquo;t available open-access, Pro users can upload a PDF directly from the paper&rsquo;s detail view. Uploaded PDFs are linked to the paper&rsquo;s metadata record — citations, annotations, and progress tracking all work the same way.
       </p>
 
       <h2>Dark mode</h2>

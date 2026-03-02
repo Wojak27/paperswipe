@@ -4,7 +4,7 @@ import { WikiPagination } from "../wiki-pagination";
 
 export const metadata: Metadata = {
   title: "Getting Started",
-  description: "Create an account, set up your topics, and make your first swipe on PaperSwipe.",
+  description: "Start browsing papers, create an account, and make your first swipe on PaperSwipe.",
 };
 
 export default function GettingStartedPage() {
@@ -26,30 +26,19 @@ export default function GettingStartedPage() {
 
       <h2>2. Create an account</h2>
       <p>
-        Click <strong>Sign in</strong> in the top navigation and sign in with Google or your email address. On your first sign-in, you&rsquo;ll be prompted to choose a few seed categories — these help PaperSwipe surface relevant papers in your personalised feed right away.
+        Click <strong>Sign in</strong> in the top navigation and sign in with Google or your email address.
       </p>
 
-      <h2>3. Set up your seed categories</h2>
-      <p>
-        Seed categories tell PaperSwipe which fields you work in. You can pick as many as you like and change them at any time in your profile settings. Common starting points:
-      </p>
-      <ul>
-        <li>cs.AI, cs.LG, cs.CV for machine learning and computer vision</li>
-        <li>q-bio, bioRxiv categories for life sciences</li>
-        <li>physics.*, astro-ph.* for physics</li>
-        <li>econ.*, stat.* for economics and statistics</li>
-      </ul>
-
-      <h2>4. Your first swipe</h2>
+      <h2>3. Your first swipe</h2>
       <p>
         Go to the{" "}
         <Link href="/deck" className="text-teal-600 dark:text-teal-400">
           Deck
         </Link>{" "}
-        and start reading abstracts. Swipe right (or click the heart/checkmark button) to save a paper to your 24-hour review queue. Swipe left to skip it. You can go through 50 papers in under 10 minutes.
+        and start reading abstracts. Click <strong>SAVE</strong> or <strong>REVIEW</strong> to add a paper to your 24-hour review queue, or <strong>SKIP</strong> to move on. You can go through 50 papers in under 10 minutes.
       </p>
 
-      <h2>5. Check your Review queue</h2>
+      <h2>4. Check your Review queue</h2>
       <p>
         After swiping, head to the{" "}
         <Link href="/hot" className="text-teal-600 dark:text-teal-400">

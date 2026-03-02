@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { WikiPagination } from "../wiki-pagination";
 
 export const metadata: Metadata = {
@@ -14,21 +15,55 @@ export default function BrowsingPapersPage() {
         The swipe interface is the core of PaperSwipe. Here&rsquo;s how to get the most out of it.
       </p>
 
+      <figure className="not-prose my-8 rounded-xl overflow-hidden border border-border shadow-sm">
+        <Image
+          src="/tut_images/deck_abstract.jpg"
+          alt="PaperSwipe abstract card showing paper details with SKIP, SAVE, and REVIEW action buttons"
+          width={1640}
+          height={990}
+          className="w-full h-auto"
+          priority
+        />
+      </figure>
+
       <h2>The swipe interface</h2>
       <p>
-        Each card in the Deck shows the paper&rsquo;s title, authors, venue, date, and abstract. Read the abstract, then decide:
+        Each card shows the paper&rsquo;s title, authors, venue, date, citation count, and abstract. Read the abstract, then choose an action:
       </p>
       <ul>
         <li>
-          <strong>Swipe right / click the checkmark</strong> — save the paper to your 24-hour Review queue for a closer look.
+          <strong>SAVE</strong> (or swipe right) — save the paper to your 24-hour Review queue for a closer look.
         </li>
         <li>
-          <strong>Swipe left / click the X</strong> — skip the paper. It won&rsquo;t appear in your feed again for at least 30 days.
+          <strong>SKIP</strong> (or swipe left) — skip the paper. It won&rsquo;t appear in your feed again for at least 30 days.
         </li>
         <li>
-          <strong>Click the bookmark icon</strong> — bookmark the paper without adding it to Review. Useful for papers you want to keep track of but don&rsquo;t need to read right now.
+          <strong>REVIEW</strong> — save to the Review queue and immediately open it for reading.
+        </li>
+        <li>
+          <strong>Bookmark</strong> — save the paper to a permanent bookmark list without starting the 24-hour Review timer.
         </li>
       </ul>
+
+      <h2>Paper links</h2>
+      <p>
+        Cards link directly to open-access sources. Buttons for <strong>Publisher Page</strong>, <strong>DOI</strong>, and <strong>Open Access PDF</strong> appear where available, alongside links to OpenAlex and arXiv.
+      </p>
+
+      <h2>PDF preview</h2>
+      <p>
+        Enable <strong>Always Load Preview</strong> (toggle in the top bar) to show the PDF inline alongside the abstract, so you can skim the figures and introduction without leaving the Deck.
+      </p>
+
+      <figure className="not-prose my-8 rounded-xl overflow-hidden border border-border shadow-sm">
+        <Image
+          src="/tut_images/deck_paper.jpg"
+          alt="PaperSwipe deck in split view with PDF loaded inline alongside paper metadata"
+          width={1640}
+          height={990}
+          className="w-full h-auto"
+        />
+      </figure>
 
       <h2>Keyboard shortcuts</h2>
       <table>
@@ -41,11 +76,11 @@ export default function BrowsingPapersPage() {
         <tbody>
           <tr>
             <td><code>→</code> or <code>L</code></td>
-            <td>Save to Review (right swipe)</td>
+            <td>SAVE (add to Review queue)</td>
           </tr>
           <tr>
             <td><code>←</code> or <code>J</code></td>
-            <td>Skip (left swipe)</td>
+            <td>SKIP</td>
           </tr>
           <tr>
             <td><code>B</code></td>

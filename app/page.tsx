@@ -151,10 +151,10 @@ export default function LandingPage() {
             <div className="scroll-reveal-right">
               <div className="rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 shadow-lg">
                 <Image
-                  src="/Deck_creation.png"
-                  alt="Deck creation screen showing source options like conferences, authors and search queries"
-                  width={600}
-                  height={400}
+                  src="/tut_images/new_deck_results.jpg"
+                  alt="Deck creation screen showing search results with author and topic autocomplete"
+                  width={1640}
+                  height={990}
                   className="w-full h-auto"
                 />
               </div>
@@ -166,10 +166,10 @@ export default function LandingPage() {
             <div className="order-2 md:order-1 scroll-reveal-left">
               <div className="rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 shadow-lg">
                 <Image
-                  src="/step1.png"
-                  alt="Swipe interface showing paper abstracts from arXiv and bioRxiv"
-                  width={600}
-                  height={400}
+                  src="/tut_images/deck_abstract.jpg"
+                  alt="PaperSwipe abstract card with SKIP, SAVE, and REVIEW buttons"
+                  width={1640}
+                  height={990}
                   className="w-full h-auto"
                 />
               </div>
@@ -220,10 +220,10 @@ export default function LandingPage() {
             <div className="scroll-reveal-right">
               <div className="rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 shadow-lg">
                 <Image
-                  src="/step2.png"
-                  alt="Review queue with inline PDF preview"
-                  width={600}
-                  height={400}
+                  src="/tut_images/Review_process.jpg"
+                  alt="PaperSwipe Review queue showing a saved paper with countdown timer and inline PDF viewer"
+                  width={1640}
+                  height={990}
                   className="w-full h-auto"
                 />
               </div>
@@ -235,10 +235,10 @@ export default function LandingPage() {
             <div className="order-2 md:order-1 scroll-reveal-left">
               <div className="rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 shadow-lg">
                 <Image
-                  src="/step3.png"
-                  alt="Project view with PDF annotations and Markdown notes"
-                  width={600}
-                  height={400}
+                  src="/tut_images/projects_existing.jpg"
+                  alt="PaperSwipe project view showing the Papers, Notes, Graph and Agent tabs alongside the inline PDF reader"
+                  width={1640}
+                  height={990}
                   className="w-full h-auto"
                 />
               </div>
@@ -785,6 +785,12 @@ export default function LandingPage() {
           {/* Links */}
           <div className="border-t border-gray-200 dark:border-gray-800 pt-8">
             <div className="flex flex-wrap items-center justify-center gap-6 text-sm mb-6">
+              <Link
+                href="/wiki/getting-started"
+                className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
+              >
+                Documentation
+              </Link>
               <Link
                 href="/faq"
                 className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"

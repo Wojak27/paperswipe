@@ -31,7 +31,12 @@ export function WikiSidebar() {
               {isActive && (
                 <ChevronRight className="w-3 h-3 flex-shrink-0" />
               )}
-              <span className={isActive ? "" : "pl-5"}>{page.title}</span>
+              <span className={`flex-1 ${isActive ? "" : "pl-5"}`}>{page.title}</span>
+              {page.badge && (
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-teal-500/10 text-teal-600 dark:text-teal-400 leading-none">
+                  {page.badge}
+                </span>
+              )}
             </Link>
           </li>
         );

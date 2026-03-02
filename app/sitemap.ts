@@ -1,10 +1,19 @@
 import { MetadataRoute } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { blogPosts, blogGroups } from '@/lib/blog-posts';
+import { wikiPages } from '@/app/wiki/wiki-config';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://paperswipe.co';
   const currentDate = new Date();
+
+  // Wiki pages
+  const wikiStaticPages: MetadataRoute.Sitemap = wikiPages.map((page) => ({
+    url: `${baseUrl}/wiki/${page.slug}`,
+    lastModified: currentDate,
+    changeFrequency: 'monthly' as const,
+    priority: 0.6,
+  }));
 
   // Static pages
   const staticPages: MetadataRoute.Sitemap = [
@@ -203,5 +212,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Continue with static pages even if fetch fails
   }
 
-  return [...staticPages, ...paperPages, ...readingListPages, ...sourcePages, ...authorPages, ...topicPages];
+  return [...staticPages, ...wikiStaticPages, ...paperPages, ...readingListPages, ...sourcePages, ...authorPages, ...topicPages];
 }

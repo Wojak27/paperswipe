@@ -11,57 +11,32 @@ export default function SearchPage() {
     <article className="prose prose-neutral dark:prose-invert max-w-none">
       <h1 className="text-3xl font-bold mb-2">Search Tips</h1>
       <p className="text-muted-foreground text-base mt-0 mb-8">
-        PaperSwipe searches across 474 million papers from thousands of journals, conferences, and preprint servers via the OpenAlex database. Here&rsquo;s how to get precise results.
+        PaperSwipe searches across 474 million papers from thousands of journals, conferences, and preprint servers via the OpenAlex database.
       </p>
 
-      <h2>Basic search</h2>
+      <h2>Keyword search</h2>
       <p>
-        Type any combination of words into the search bar. PaperSwipe matches against titles, abstracts, and keywords. Results are ranked by relevance and recency.
+        Type any combination of words into the search bar. PaperSwipe matches against titles and abstracts. Results are ranked by relevance by default.
       </p>
 
-      <h2>Phrase search</h2>
+      <h2>Sorting results</h2>
       <p>
-        Wrap phrases in double quotes to search for an exact sequence of words:
+        Use the sort control to order results by:
       </p>
-      <pre><code>&quot;attention is all you need&quot;</code></pre>
-      <pre><code>&quot;graph neural network&quot; AND drug discovery</code></pre>
+      <ul>
+        <li><strong>Relevance</strong> — best match to your query (default).</li>
+        <li><strong>Date</strong> — most recently published first.</li>
+        <li><strong>Citations</strong> — most-cited papers first.</li>
+      </ul>
 
-      <h2>Boolean operators</h2>
-      <table>
-        <thead>
-          <tr><th>Operator</th><th>Example</th><th>Meaning</th></tr>
-        </thead>
-        <tbody>
-          <tr><td><code>AND</code></td><td><code>CRISPR AND off-target</code></td><td>Both terms must appear</td></tr>
-          <tr><td><code>OR</code></td><td><code>transformer OR attention mechanism</code></td><td>Either term</td></tr>
-          <tr><td><code>NOT</code></td><td><code>LLM NOT GPT</code></td><td>Exclude the second term</td></tr>
-        </tbody>
-      </table>
-
-      <h2>Searching by author</h2>
+      <h2>Searching by author, topic, or venue</h2>
       <p>
-        Use the <strong>Author</strong> filter or prefix your query with <code>author:</code>:
-      </p>
-      <pre><code>author:&quot;Yann LeCun&quot;</code></pre>
-      <p>
-        For common names, adding an institution helps narrow results: <code>author:&quot;Wei Wang&quot; AND Stanford</code>.
+        The most reliable way to search by author, topic, journal, or institution is through the <strong>Deck creation</strong> flow. When you create a new deck, the search bar autocompletes to author names, topic labels, venues, and institutions — select one to build a focused deck of papers from that source.
       </p>
 
-      <h2>arXiv category codes</h2>
+      <h2>Searching within a project</h2>
       <p>
-        Filter results to a specific arXiv category using the <strong>Category</strong> filter, or include it in your query:
-      </p>
-      <pre><code>category:cs.CV AND object detection</code></pre>
-      <p>Common codes: <code>cs.AI</code>, <code>cs.LG</code>, <code>cs.CV</code>, <code>cs.CL</code>, <code>math.CO</code>, <code>q-bio.GN</code>, <code>physics.optics</code>.</p>
-
-      <h2>Filtering by date and venue</h2>
-      <p>
-        Use the date range picker to limit results to a specific period (e.g., last 6 months). Use the venue filter to restrict to a specific journal or conference.
-      </p>
-
-      <h2>Searching within a Deck or project</h2>
-      <p>
-        The search bar inside a project searches only the papers in that project. Use the top-level search bar to search the full 474M paper database.
+        The search bar inside a project searches only the papers in that project. Use the top-level Deck search to search the full 474M paper database.
       </p>
 
       <WikiPagination slug="search" />

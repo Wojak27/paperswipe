@@ -103,11 +103,11 @@ function ContextUsageBar({
         ? "bg-amber-500"
         : "bg-emerald-500";
   return (
-    <div className="px-3 py-1.5 border-b border-zinc-800 flex items-center gap-2">
-      <span className="text-[10px] text-zinc-400 whitespace-nowrap">
+    <div className="px-3 py-1.5 border-b border-border flex items-center gap-2">
+      <span className="text-[10px] text-muted-foreground whitespace-nowrap">
         Context: {Math.round(percent)}%
       </span>
-      <div className="flex-1 h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+      <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
         <div
           className={`h-full ${color} rounded-full transition-all`}
           style={{ width: `${percent}%` }}
@@ -608,10 +608,10 @@ export default function ProjectAgent({
   // Ultra gate
   if (!isUltra) {
     return (
-      <div className="flex flex-col items-center justify-center h-full bg-zinc-950 text-zinc-100 p-6">
-        <Lock className="h-10 w-10 text-zinc-500 mb-3" />
+      <div className="flex flex-col items-center justify-center h-full bg-background text-foreground p-6">
+        <Lock className="h-10 w-10 text-muted-foreground/70 mb-3" />
         <h3 className="text-sm font-semibold mb-1">Agent is an Ultra feature</h3>
-        <p className="text-xs text-zinc-400 text-center max-w-[200px]">
+        <p className="text-xs text-muted-foreground text-center max-w-[200px]">
           Upgrade to Ultra to access the AI research assistant for your projects.
         </p>
       </div>
@@ -621,15 +621,15 @@ export default function ProjectAgent({
   const activeSession = sessions.find((s) => s.id === activeSessionId);
 
   return (
-    <div className="flex flex-col h-full bg-zinc-950 text-zinc-100 rounded-lg overflow-hidden">
+    <div className="flex flex-col h-full bg-background text-foreground rounded-lg overflow-hidden">
       {/* Header bar */}
-      <div className="flex items-center gap-1 px-3 py-2 border-b border-zinc-800 min-h-[40px]">
+      <div className="flex items-center gap-1 px-3 py-2 border-b border-border min-h-[40px]">
         {!sessionsLoaded ? (
-          <div className="h-6 w-36 rounded bg-zinc-800 animate-pulse" />
+          <div className="h-6 w-36 rounded bg-muted animate-pulse" />
         ) : (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="flex items-center gap-1 px-2 py-1 rounded text-xs text-zinc-300 hover:bg-zinc-800 transition-colors truncate max-w-[180px]">
+            <button className="flex items-center gap-1 px-2 py-1 rounded text-xs text-foreground/80 hover:bg-muted transition-colors truncate max-w-[180px]">
               <ChevronDown className="h-3 w-3 flex-shrink-0" />
               <span className="truncate">
                 {activeSession?.title || "New conversation"}
@@ -638,7 +638,7 @@ export default function ProjectAgent({
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="start"
-            className="w-64 bg-zinc-900 border-zinc-700"
+            className="w-64 bg-muted/50 border-border"
           >
             {sessions.map((s) => (
               <DropdownMenuItem
@@ -646,25 +646,25 @@ export default function ProjectAgent({
                 onClick={() => loadSession(s.id)}
                 className={`flex flex-col items-start gap-0.5 cursor-pointer ${
                   s.id === activeSessionId
-                    ? "bg-zinc-800"
-                    : "hover:bg-zinc-800"
+                    ? "bg-muted"
+                    : "hover:bg-muted"
                 }`}
               >
-                <span className="text-xs truncate w-full text-zinc-200">
+                <span className="text-xs truncate w-full text-foreground">
                   {s.title}
                 </span>
-                <span className="text-[10px] text-zinc-500">
+                <span className="text-[10px] text-muted-foreground/70">
                   {formatRelativeTime(s.updatedAt)} · {s.messageCount} messages
                 </span>
               </DropdownMenuItem>
             ))}
-            {sessions.length > 0 && <DropdownMenuSeparator className="bg-zinc-700" />}
+            {sessions.length > 0 && <DropdownMenuSeparator className="bg-border" />}
             <DropdownMenuItem
               onClick={() => createNewSession()}
-              className="cursor-pointer hover:bg-zinc-800"
+              className="cursor-pointer hover:bg-muted"
             >
               <Plus className="h-3 w-3 mr-1.5 text-emerald-400" />
-              <span className="text-xs text-zinc-200">New conversation</span>
+              <span className="text-xs text-foreground">New conversation</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -674,7 +674,7 @@ export default function ProjectAgent({
 
         <button
           onClick={() => createNewSession()}
-          className="p-1.5 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors"
+          className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
           title="New conversation"
         >
           <Plus className="h-3.5 w-3.5" />
@@ -683,7 +683,7 @@ export default function ProjectAgent({
         {activeSessionId && (
           <button
             onClick={() => deleteSession(activeSessionId)}
-            className="p-1.5 rounded hover:bg-zinc-800 text-zinc-400 hover:text-red-400 transition-colors"
+            className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-red-400 transition-colors"
             title="Delete conversation"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -705,9 +705,9 @@ export default function ProjectAgent({
             {/* Shimmer message bubbles */}
             <div className="flex flex-col gap-0.5 items-start">
               <div className="rounded-lg px-3 py-2 max-w-[80%] space-y-2">
-                <div className="h-3 w-48 rounded bg-zinc-800 animate-pulse" />
-                <div className="h-3 w-64 rounded bg-zinc-800 animate-pulse" />
-                <div className="h-3 w-36 rounded bg-zinc-800 animate-pulse" />
+                <div className="h-3 w-48 rounded bg-muted animate-pulse" />
+                <div className="h-3 w-64 rounded bg-muted animate-pulse" />
+                <div className="h-3 w-36 rounded bg-muted animate-pulse" />
               </div>
             </div>
           </>
@@ -715,14 +715,14 @@ export default function ProjectAgent({
         <>
         {/* Summary card */}
         {sessionSummary && (
-          <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-3 mb-2">
+          <div className="rounded-lg border border-border bg-muted/50 p-3 mb-2">
             <div className="flex items-center gap-1.5 mb-1.5">
               <RotateCw className="h-3 w-3 text-emerald-400" />
               <span className="text-[10px] font-medium text-emerald-400 uppercase tracking-wide">
                 Previous Context
               </span>
             </div>
-            <p className="text-xs text-zinc-400 leading-relaxed">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               {sessionSummary}
             </p>
           </div>
@@ -738,14 +738,14 @@ export default function ProjectAgent({
             <div
               className={`rounded-lg px-3 py-2 text-xs max-w-[90%] overflow-hidden ${
                 msg.role === "user"
-                  ? "bg-zinc-800 text-zinc-100 whitespace-pre-wrap"
-                  : "text-zinc-200"
+                  ? "bg-muted text-foreground whitespace-pre-wrap"
+                  : "text-foreground"
               }`}
             >
               {msg.role === "user" ? (
                 msg.content
               ) : (
-                <div className="prose prose-xs prose-invert max-w-none break-words [&_p]:my-1 [&_ul]:my-1 [&_ol]:my-1 [&_li]:my-0.5 [&_h1]:text-sm [&_h2]:text-xs [&_h3]:text-xs [&_a]:text-emerald-400 [&_strong]:text-zinc-100 [&_code]:text-emerald-300 [&_code]:bg-zinc-800 [&_pre]:bg-zinc-900 [&_pre]:border [&_pre]:border-zinc-700">
+                <div className="prose prose-xs prose-neutral dark:prose-invert max-w-none break-words [&_p]:my-1 [&_ul]:my-1 [&_ol]:my-1 [&_li]:my-0.5 [&_h1]:text-sm [&_h2]:text-xs [&_h3]:text-xs [&_a]:text-emerald-400 [&_strong]:text-foreground [&_code]:text-emerald-300 [&_code]:bg-muted [&_pre]:bg-muted/50 [&_pre]:border [&_pre]:border-border">
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm, remarkMath]}
                     rehypePlugins={[rehypeKatex]}
@@ -766,7 +766,7 @@ export default function ProjectAgent({
                                   })
                                 );
                               }}
-                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-emerald-400 text-[10px] font-medium transition-colors cursor-pointer border-none"
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/80 text-emerald-400 text-[10px] font-medium transition-colors cursor-pointer border-none"
                               title={`Go to page ${pageNum}`}
                             >
                               <FileText className="h-2.5 w-2.5" />
@@ -816,7 +816,7 @@ export default function ProjectAgent({
             <Button
               size="sm"
               variant="ghost"
-              className="h-6 w-6 p-0 text-zinc-400 hover:text-zinc-200"
+              className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground"
               onClick={() => setPendingNote(null)}
               disabled={savingNote}
             >
@@ -824,11 +824,11 @@ export default function ProjectAgent({
             </Button>
           </div>
           <div className="px-3 pb-2">
-            <p className="text-xs font-medium mb-2 text-zinc-200">
+            <p className="text-xs font-medium mb-2 text-foreground">
               {pendingNote.title}
             </p>
-            <div className="max-h-48 overflow-y-auto rounded border border-zinc-700 bg-zinc-900 p-2">
-              <div className="prose prose-sm prose-invert max-w-none text-[11px] leading-relaxed">
+            <div className="max-h-48 overflow-y-auto rounded border border-border bg-muted/50 p-2">
+              <div className="prose prose-sm prose-neutral dark:prose-invert max-w-none text-[11px] leading-relaxed">
                 <ReactMarkdown>{pendingNote.content}</ReactMarkdown>
               </div>
             </div>
@@ -850,7 +850,7 @@ export default function ProjectAgent({
             <Button
               size="sm"
               variant="outline"
-              className="h-7 text-xs border-zinc-700 text-zinc-300 hover:bg-zinc-800"
+              className="h-7 text-xs border-border text-foreground/80 hover:bg-muted"
               onClick={() => setPendingNote(null)}
               disabled={savingNote}
             >
@@ -863,18 +863,18 @@ export default function ProjectAgent({
       {/* Input area */}
       <form
         onSubmit={handleSubmit}
-        className="p-2 border-t border-zinc-800 bg-zinc-900"
+        className="p-2 border-t border-border bg-muted/50"
       >
         {!sessionsLoaded ? (
           <div className="flex gap-2">
-            <div className="flex-1 h-8 rounded-md bg-zinc-800 animate-pulse" />
-            <div className="h-8 w-10 rounded-md bg-zinc-800 animate-pulse" />
+            <div className="flex-1 h-8 rounded-md bg-muted animate-pulse" />
+            <div className="h-8 w-10 rounded-md bg-muted animate-pulse" />
           </div>
         ) : (
           <div className="flex gap-2">
             <input
               ref={inputRef}
-              className="flex-1 min-w-0 h-8 rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 font-mono"
+              className="flex-1 min-w-0 h-8 rounded-md border border-border bg-muted px-3 py-1 text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 font-mono"
               placeholder="Ask about your research..."
               value={input}
               onChange={(e) => setInput(e.target.value)}

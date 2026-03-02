@@ -2,6 +2,7 @@ export interface WikiPage {
   slug: string;
   title: string;
   description: string;
+  badge?: string;
 }
 
 export const wikiPages: WikiPage[] = [
@@ -36,6 +37,11 @@ export const wikiPages: WikiPage[] = [
     description: "Read inline PDFs, highlight text, draw on figures, and take notes.",
   },
   {
+    slug: "note-taking",
+    title: "Notes & Paper References",
+    description: "Write Markdown notes for any project, reference papers inline, and build a personal knowledge base.",
+  },
+  {
     slug: "progress-tracking",
     title: "Reading Progress Tracker",
     description: "Track how far you've read each paper across all your projects.",
@@ -44,6 +50,13 @@ export const wikiPages: WikiPage[] = [
     slug: "citation-graph",
     title: "Citation Graph",
     description: "Explore connections between papers and discover related work.",
+    badge: "Beta",
+  },
+  {
+    slug: "agent",
+    title: "AI Research Agent",
+    description: "Use the AI assistant to synthesise findings, compare methods, and draft notes.",
+    badge: "Beta",
   },
   {
     slug: "reading-lists",

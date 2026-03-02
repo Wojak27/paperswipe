@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { WikiPagination } from "../wiki-pagination";
 
 export const metadata: Metadata = {
@@ -14,19 +15,28 @@ export default function ReadingListsPage() {
         Any project can be made public and shared as a reading list — a curated, browsable collection that anyone can view without signing in.
       </p>
 
+      <figure className="not-prose my-8 rounded-xl overflow-hidden border border-border shadow-sm">
+        <Image
+          src="/readinglist.png"
+          alt="A PaperSwipe public reading list shared with a lab group"
+          width={1200}
+          height={750}
+          className="w-full h-auto"
+          priority
+        />
+      </figure>
+
       <h2>Making a project public</h2>
-      <ol>
-        <li>Open the project settings (gear icon).</li>
-        <li>Toggle <strong>Public visibility</strong> on.</li>
-        <li>Copy the shareable link that appears.</li>
-      </ol>
+      <p>
+        Open any project and click the <strong>Publish</strong> button in the project header. Toggle public sharing on and copy the shareable link that appears.
+      </p>
       <p>
         Public projects are visible to anyone with the link. They are not indexed by PaperSwipe&rsquo;s search, so the link is effectively unlisted until you share it.
       </p>
 
       <h2>What visitors can see</h2>
       <p>
-        Visitors to a public reading list can see the paper list, titles, abstracts, authors, and any project-level notes you&rsquo;ve written. They <strong>cannot</strong> see your personal annotations, highlights, or reading progress.
+        Visitors to a public reading list can see the paper list, titles, abstracts, and authors. They <strong>cannot</strong> see your personal annotations, highlights, or reading progress.
       </p>
 
       <h2>Use cases</h2>

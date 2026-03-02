@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { WikiPagination } from "../wiki-pagination";
 
 export const metadata: Metadata = {
   title: "Creating a Deck",
-  description: "Build a focused stack of papers from conferences, authors, or search queries.",
+  description: "Build a focused stack of papers from an author, topic, journal, or keyword search.",
 };
 
 export default function CreatingADeckPage() {
@@ -11,60 +12,83 @@ export default function CreatingADeckPage() {
     <article className="prose prose-neutral dark:prose-invert max-w-none">
       <h1 className="text-3xl font-bold mb-2">Creating a Deck</h1>
       <p className="text-muted-foreground text-base mt-0 mb-8">
-        A Deck is a focused, finite stack of papers built around a single source — a conference, an author, a search query, or a topic — that you swipe through from start to finish.
+        A Deck is a focused, finite stack of papers built around a single source — an author, a topic, a journal, or any keyword combination — that you swipe through from start to finish.
       </p>
+
+      <figure className="not-prose my-8 rounded-xl overflow-hidden border border-border shadow-sm">
+        <Image
+          src="/tut_images/new_deck.jpg"
+          alt="Create a New Deck page with a unified search bar"
+          width={1640}
+          height={990}
+          className="w-full h-auto"
+          priority
+        />
+      </figure>
 
       <h2>What is a Deck?</h2>
       <p>
-        PaperSwipe gives you two ways to discover papers. You can explore the general feed (personalised to your seed categories), or you can create a <strong>Deck</strong>: a contained set of papers from a specific place. Decks are ideal when you want to be systematic — for example, reading everything from a specific conference or catching up on a particular author&rsquo;s recent work.
+        The general feed gives you a personalised stream of papers based on your seed categories and interaction history. A <strong>Deck</strong> is different: it&rsquo;s a contained, finite set of papers from one specific source. Decks are ideal when you want to be systematic — reading everything from a specific author, catching up on a conference, or exploring a research niche end to end.
       </p>
 
       <h2>How to create a Deck</h2>
       <ol>
+        <li>Click <strong>+ New Deck</strong> from the Decks page.</li>
         <li>
-          Click <strong>Create Deck</strong> from the main navigation or the deck page.
+          Type in the search bar. You can search by author name, topic, journal, institution, or keyword — all in one place.
         </li>
-        <li>Choose a source type (see below).</li>
-        <li>Configure the source — enter a conference name, author ID, search query, etc.</li>
-        <li>Set an optional date range to limit results to recent papers.</li>
-        <li>Click <strong>Build Deck</strong>. PaperSwipe fetches the papers and presents them as a swipeable stack.</li>
+        <li>
+          Select a suggestion from the autocomplete dropdown, or choose <em>Search papers containing &ldquo;&hellip;&rdquo;</em> for a freetext keyword search.
+        </li>
       </ol>
 
-      <h2>Available source types</h2>
+      <figure className="not-prose my-8 rounded-xl overflow-hidden border border-border shadow-sm">
+        <Image
+          src="/tut_images/new_deck_autocomplete.jpg"
+          alt="Autocomplete dropdown showing matching authors with paper counts when typing a name"
+          width={1640}
+          height={990}
+          className="w-full h-auto"
+        />
+      </figure>
 
-      <h3>Conference proceedings</h3>
+      <ol start={4}>
+        <li>
+          Review the paper list. Use <strong>Sort by</strong> to order by Citations, Newest, or other criteria. Tick <strong>Include seen</strong> to include papers you&rsquo;ve already swiped before.
+        </li>
+        <li>Click <strong>Create Deck</strong>. The deck builds instantly and opens for swiping.</li>
+      </ol>
+
+      <figure className="not-prose my-8 rounded-xl overflow-hidden border border-border shadow-sm">
+        <Image
+          src="/tut_images/new_deck_results.jpg"
+          alt="Deck preview showing papers sorted by citations with a Create Deck button"
+          width={1640}
+          height={990}
+          className="w-full h-auto"
+        />
+      </figure>
+
+      <h2>What you can search for</h2>
+
+      <h3>Authors</h3>
       <p>
-        Enter a venue name (e.g. <code>NeurIPS 2024</code>, <code>ICML</code>, <code>CVPR 2023</code>). PaperSwipe finds all papers indexed from that venue via OpenAlex.
+        Type an author&rsquo;s name to see matching researchers with their paper counts and affiliations. Selecting an author builds a deck of all their indexed papers. For common names, the autocomplete distinguishes between researchers by institution.
       </p>
 
-      <h3>Author</h3>
+      <h3>Topics and keywords</h3>
       <p>
-        Enter an author&rsquo;s name or OpenAlex author ID to get all their recent publications. Useful for keeping up with specific researchers in your field.
+        Type a research topic or keyword phrase. PaperSwipe matches against titles, abstracts, and OpenAlex topic tags. Use the <em>Search papers containing &ldquo;&hellip;&rdquo;</em> option for exact phrase search across the full 474M paper database.
       </p>
 
-      <h3>Search query</h3>
+      <h3>Journals, conferences, and institutions</h3>
       <p>
-        A freetext query across titles, abstracts, and keywords. Combine terms with <code>AND</code>, <code>OR</code>, and <code>NOT</code>. Phrases go in quotes: <code>&quot;large language models&quot; AND reasoning</code>.
-      </p>
-
-      <h3>Journal or preprint server</h3>
-      <p>
-        Target a specific journal (e.g. <em>Nature</em>, <em>PLOS ONE</em>) or preprint server (arXiv, bioRxiv, medRxiv) to get the latest papers from that venue.
-      </p>
-
-      <h3>Topic or arXiv category</h3>
-      <p>
-        Use OpenAlex topic tags or arXiv category codes (e.g. <code>cs.AI</code>, <code>math.CO</code>, <code>q-bio.GN</code>) to target a precise research area.
-      </p>
-
-      <h3>Trending papers</h3>
-      <p>
-        Surface papers with a sudden spike in citations or social attention over the last 7–30 days. Good for catching viral preprints before they appear in your regular feed.
+        Type a venue name (e.g. <code>NeurIPS</code>, <code>Nature</code>, <code>arXiv</code>, <code>CVPR</code>) or an institution (e.g. <code>MIT</code>, <code>Stanford</code>, <code>DeepMind</code>) to pull papers from that specific source.
       </p>
 
       <h2>Managing Decks</h2>
       <p>
-        Your saved Decks appear in the <strong>Decks</strong> section of your profile. You can resume a partially-swiped Deck at any time — your progress is saved automatically. Delete a Deck when you&rsquo;re done with it.
+        Your saved Decks appear as tabs at the top of the Decks page. You can resume a partially-swiped Deck at any time — progress is saved automatically. Delete a Deck when you&rsquo;re done with it.
       </p>
 
       <WikiPagination slug="creating-a-deck" />
