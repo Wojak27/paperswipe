@@ -62,16 +62,16 @@ export class BlogContentLLM {
       .map((p) => `- /blog/${p.slug} — "${p.title}"`)
       .join('\n');
 
-    const prompt = `You are an expert SEO content strategist for PaperSwipe, a platform for discovering academic research papers.
+    const prompt = `You are an expert science and research writer. Generate a detailed article outline for the following topic.
 
-Generate a detailed article outline targeting the keyword: "${keyword}"
+Target keyword: "${keyword}"
 
 Existing blog posts you can link to internally:
 ${internalLinksContext}
 
 Return ONLY valid JSON with this exact structure (no markdown, no extra text):
 {
-  "title": "SEO-optimized title containing the target keyword",
+  "title": "Clear, descriptive title containing the target keyword",
   "slug": "url-safe-slug",
   "angle": "The unique angle or perspective for this article",
   "targetWordCount": 2000,
@@ -90,8 +90,8 @@ Rules:
 - Include 4-6 H2 sections
 - Target 1500-2500 words
 - Angle should be unique — not generic "ultimate guide" content
-- Image prompt should describe an abstract, modern illustration (no text, dark background, vibrant accents)
-- Include a section that naturally references PaperSwipe as a tool`;
+- Focus on being genuinely useful and informative to researchers
+- Image prompt should describe an abstract, modern illustration (no text, dark background, vibrant accents)`;
 
     const response = await this.ai.models.generateContent({
       model: MODEL,
@@ -164,7 +164,7 @@ ${sourcesText}`;
 7. Do NOT include a References section`;
     }
 
-    const prompt = `Write a complete, SEO-optimized blog article for PaperSwipe.
+    const prompt = `Write a complete, informative article on the following topic.
 
 Target keyword: "${keyword}"
 Article title: "${outline.title}"
@@ -182,9 +182,9 @@ Rules:
 1. Write in markdown format
 2. Start with an engaging intro that includes the target keyword in the first 100 words
 3. Use the H2/H3 structure from the outline
-4. Write in an authoritative but approachable academic style
+4. Write in an authoritative but approachable academic style — objective, factual, and useful to researchers
 5. Include the target keyword naturally 3-5 times throughout${citationRules}
-8. End with a brief CTA mentioning PaperSwipe
+8. Do NOT include promotional language, calls to action, or product endorsements
 9. Do NOT include the title as an H1 — it's added separately
 10. Do NOT wrap the output in code fences — return raw markdown only
 11. NEVER invent or fabricate URLs — only use URLs explicitly provided to you`;

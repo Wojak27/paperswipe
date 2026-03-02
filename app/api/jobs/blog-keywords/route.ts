@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { discoverKeywords } from '@/lib/blog/keyword-research';
-import { normalizeKeyword } from '@/lib/blog/seo-utils';
+import { discoverKeywords, discoverFromUserDecks } from '@/lib/blog/keyword-research';
 
 /**
  * Blog Keyword Discovery Cron Job
@@ -27,10 +26,29 @@ export async function GET(request: Request) {
       { auth: { persistSession: false } },
     );
 
-    // Discover new keywords from Google Autocomplete
-    const suggestions = await discoverKeywords();
+    // Discover keywords from two sources in parallel:
+    // 1. Real user deck queries (high-intent, actual researcher searches)
+    // 2. Google Autocomplete expansion (broader topic coverage)
+    const [deckSuggestions, autocompleteSuggestions] = await Promise.all([
+      discoverFromUserDecks(supabase),
+      discoverKeywords(),
+    ]);
 
-    console.log(`[Blog Keywords] Discovered ${suggestions.length} keyword suggestions`);
+    // Merge: deck keywords first (higher priority), then autocomplete
+    // Deduplicate by normalizedKeyword so we keep the higher-scored source
+    const seen = new Map<string, (typeof deckSuggestions)[0]>();
+    for (const s of [...deckSuggestions, ...autocompleteSuggestions]) {
+      const existing = seen.get(s.normalizedKeyword);
+      if (!existing || s.priorityScore > existing.priorityScore) {
+        seen.set(s.normalizedKeyword, s);
+      }
+    }
+    const suggestions = [...seen.values()].sort((a, b) => b.priorityScore - a.priorityScore);
+
+    console.log(
+      `[Blog Keywords] Discovered ${suggestions.length} keyword suggestions ` +
+      `(${deckSuggestions.length} from user decks, ${autocompleteSuggestions.length} from autocomplete)`,
+    );
 
     // Get existing normalized keywords for dedup
     const { data: existing } = await supabase

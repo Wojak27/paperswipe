@@ -31,12 +31,23 @@ export function formatWebCitations(
     return { citations, contentWithCitations: updatedContent };
   }
 
-  // Append References section if we have sources
-  if (citations.length > 0) {
-    updatedContent += '\n\n---\n\n## References\n\n';
-    for (const c of citations) {
-      updatedContent += `${c.marker} [${c.title}](${c.url})\n\n`;
-    }
+  if (citations.length === 0) {
+    return { citations, contentWithCitations: updatedContent };
+  }
+
+  // Convert in-text [N] markers to clickable anchor links: [[N]](#ref-N)
+  // Only match [N] not already followed by ( — those are already markdown links
+  const citationNumbers = new Set(citations.map((_, i) => i + 1));
+  updatedContent = updatedContent.replace(/\[(\d+)\](?!\()/g, (match, num) => {
+    const n = parseInt(num, 10);
+    return citationNumbers.has(n) ? `[[${n}]](#ref-${n})` : match;
+  });
+
+  // Append References section with HTML anchor IDs so in-text links jump to them
+  updatedContent += '\n\n---\n\n## References\n\n';
+  for (const c of citations) {
+    const n = c.marker.replace(/[[\]]/g, '');
+    updatedContent += `<a id="ref-${n}"></a>${c.marker} [${c.title}](${c.url})\n\n`;
   }
 
   return { citations, contentWithCitations: updatedContent };

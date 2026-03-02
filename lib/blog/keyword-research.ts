@@ -1,9 +1,10 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { normalizeKeyword } from './seo-utils';
 
 export interface KeywordSuggestion {
   keyword: string;
   normalizedKeyword: string;
-  source: 'autocomplete' | 'manual';
+  source: 'autocomplete' | 'manual' | 'user_deck';
   seedKeyword: string;
   priorityScore: number;
 }
@@ -68,6 +69,80 @@ function scoreKeyword(keyword: string): number {
   const freshness = 0.5;
 
   return relevance * 0.5 + longTailBonus * 0.3 + freshness * 0.2;
+}
+
+/**
+ * Discover keywords from real user deck queries.
+ * Reads all decks (service-role access), extracts user-typed keyword strings,
+ * and ranks by frequency. These represent actual researcher intent.
+ */
+export async function discoverFromUserDecks(
+  supabase: SupabaseClient,
+): Promise<KeywordSuggestion[]> {
+  try {
+    // Fetch all deck queries — each row has a `queries` JSONB array of
+    // { keywords: string[], authors: string[], topics: string[], ... }
+    const { data: decks, error } = await supabase
+      .from('decks')
+      .select('queries')
+      .order('created_at', { ascending: false })
+      .limit(500); // last 500 decks is plenty
+
+    if (error || !decks) {
+      console.warn('[KeywordResearch] Could not read decks:', error?.message);
+      return [];
+    }
+
+    // Count keyword term frequency across all decks
+    const freq = new Map<string, number>();
+
+    for (const row of decks) {
+      const queriesArr: { keywords?: string[] }[] = Array.isArray(row.queries)
+        ? row.queries
+        : [];
+      for (const q of queriesArr) {
+        for (const kw of q.keywords ?? []) {
+          if (!kw || kw.trim().length < 3) continue;
+          const normalized = normalizeKeyword(kw);
+          if (!normalized) continue;
+          freq.set(normalized, (freq.get(normalized) ?? 0) + 1);
+        }
+      }
+    }
+
+    if (freq.size === 0) return [];
+
+    const maxFreq = Math.max(...freq.values());
+
+    const suggestions: KeywordSuggestion[] = [];
+    for (const [normalized, count] of freq.entries()) {
+      // Popularity score: how often this term was searched
+      const popularity = count / maxFreq;
+      // Long-tail bonus (same as autocomplete scorer)
+      const words = normalized.split(/\s+/);
+      const longTailBonus = Math.min(1, (words.length - 2) / 4);
+      // User deck terms are inherently high-intent — give them a base 0.7
+      const score = 0.7 + popularity * 0.2 + longTailBonus * 0.1;
+
+      suggestions.push({
+        keyword: normalized, // already clean text
+        normalizedKeyword: normalized,
+        source: 'user_deck',
+        seedKeyword: normalized,
+        priorityScore: Math.min(1, score),
+      });
+    }
+
+    // Sort by priority descending
+    suggestions.sort((a, b) => b.priorityScore - a.priorityScore);
+
+    console.log(`[KeywordResearch] Found ${suggestions.length} unique keywords from user decks`);
+
+    return suggestions;
+  } catch (err) {
+    console.warn('[KeywordResearch] discoverFromUserDecks error:', err);
+    return [];
+  }
 }
 
 /** Discover keywords using Google Autocomplete with alphabet expansion. */
