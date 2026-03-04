@@ -15,7 +15,6 @@ import {
   Hourglass,
   ChevronDown,
   Settings,
-  Trophy,
   Crown,
   FolderOpen,
   User,
@@ -284,14 +283,6 @@ export default function Header() {
                   </Link>
                 )}
                 <Link
-                  href="/leaderboard"
-                  className={`text-sm hover:underline ${
-                    pathname === "/leaderboard" ? "underline font-semibold" : ""
-                  }`}
-                >
-                  Leaderboard
-                </Link>
-                <Link
                   href="/pricing"
                   className={`text-sm hover:underline ${
                     pathname === "/pricing" ? "underline font-semibold" : ""
@@ -428,18 +419,6 @@ export default function Header() {
                       <Settings className="h-4 w-4" />
                       Settings
                     </Link>
-                    <Link
-                      href="/leaderboard"
-                      className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
-                        pathname === "/leaderboard"
-                          ? "font-semibold text-primary bg-primary/5"
-                          : ""
-                      }`}
-                      onClick={closeMobileMenu}
-                    >
-                      <Trophy className="h-4 w-4" />
-                      Leaderboard
-                    </Link>
                     {subscriptionTier === "free" && (
                       <Link
                         href="/pricing"
@@ -488,18 +467,6 @@ export default function Header() {
                         Try now
                       </Link>
                     )}
-                    <Link
-                      href="/leaderboard"
-                      className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
-                        pathname === "/leaderboard"
-                          ? "font-semibold text-primary bg-primary/5"
-                          : ""
-                      }`}
-                      onClick={closeMobileMenu}
-                    >
-                      <Trophy className="h-4 w-4" />
-                      Leaderboard
-                    </Link>
                     <Link
                       href="/pricing"
                       className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
