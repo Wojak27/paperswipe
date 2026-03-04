@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Metadata } from "next";
 import PaperPageClient from "@/components/paper-details/PaperPageClient";
 import { createClient } from "@/lib/supabase/server";
+import { createClient as createServiceClient } from "@supabase/supabase-js";
 
 async function getPaper(id: string): Promise<DBPaper | null> {
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
@@ -30,7 +31,12 @@ async function getPaper(id: string): Promise<DBPaper | null> {
  */
 export async function generateStaticParams() {
   try {
-    const supabase = await createClient();
+    // Use service client directly — no cookies/request context needed at build time
+    const supabase = createServiceClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      { auth: { persistSession: false } },
+    );
 
     // Fetch all work IDs from the database (using short OpenAlex IDs)
     const { data: works, error } = await supabase

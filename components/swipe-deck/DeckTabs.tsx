@@ -1275,7 +1275,11 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
                              return (
                              <div
                                key={paper.id || index}
-                               className="p-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                               className="p-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors cursor-pointer"
+                               onClick={() => {
+                                 const shortId = (paper.id || '').replace('https://openalex.org/', '');
+                                 if (shortId) window.open(`/paper/${shortId}`, '_blank', 'noopener,noreferrer');
+                               }}
                              >
                                <h4 className="text-sm font-medium text-gray-900 dark:text-gray-100 line-clamp-2 mb-1">
                                  {paper.title}
