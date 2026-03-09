@@ -1,19 +1,7 @@
 "use client";
 
-import {
-  forwardRef,
-  useRef,
-  useCallback,
-  useEffect,
-  useMemo,
-  useImperativeHandle,
-} from "react";
+import { forwardRef, useRef, useCallback, useEffect, useMemo, useImperativeHandle } from "react";
 import { cn } from "@/lib/utils";
-
-export interface EditorHighlight {
-  original: string;
-  index: number;
-}
 
 interface StyledMarkdownEditorProps {
   value: string;
@@ -23,8 +11,6 @@ interface StyledMarkdownEditorProps {
   onClick?: (e: React.MouseEvent<HTMLTextAreaElement>) => void;
   placeholder?: string;
   className?: string;
-  highlights?: EditorHighlight[];
-  onHighlightClick?: (index: number, rect: DOMRect) => void;
 }
 
 function escapeHtml(text: string): string {
@@ -199,47 +185,6 @@ function highlightMarkdown(text: string): string {
 }
 
 /**
- * Apply highlight spans around text matching each highlight's original string.
- * Works on the raw value (pre-HTML) by finding positions in the plain text
- * and inserting markers, then escaping.
- *
- * Instead, we work on the final HTML by escaping the original text and
- * finding it in the styled output.
- */
-function applyHighlights(
-  styledHtml: string,
-  value: string,
-  highlights: EditorHighlight[],
-): string {
-  if (!highlights.length) return styledHtml;
-
-  // We need to find each highlight's original text in the raw value,
-  // then mark those character ranges in the styled HTML.
-  // Since the styled HTML preserves text content (just wraps in spans),
-  // we can work by finding the escaped original in the output.
-
-  let result = styledHtml;
-  for (const h of highlights) {
-    // Check the original text exists in the raw value
-    if (!value.includes(h.original)) continue;
-
-    const escaped = escapeHtml(h.original);
-    // Only highlight the first occurrence
-    const idx = result.indexOf(escaped);
-    if (idx === -1) continue;
-
-    const before = result.slice(0, idx);
-    const after = result.slice(idx + escaped.length);
-    result =
-      before +
-      `<span class="sme-edit-highlight" data-edit-index="${h.index}">${escaped}</span>` +
-      after;
-  }
-
-  return result;
-}
-
-/**
  * Styles for the editor.
  * CRITICAL: All classes use ONLY layout-neutral properties.
  * NO margin, padding, font-size, line-height, border, display:block, or
@@ -265,10 +210,10 @@ const editorStyles = `
 /* Dim markers (syntax characters) */
 .sme-dim { opacity: 0.35; }
 
-/* Headings */
-.sme-h1 { font-weight: 700; font-size: 1.25rem; }
-.sme-h2 { font-weight: 600; font-size: 1.125rem; }
-.sme-h3 { font-weight: 600; font-size: 1rem; }
+/* Headings — NO font-size changes (causes cursor misalignment with textarea) */
+.sme-h1 { font-weight: 700; color: hsl(var(--foreground)); }
+.sme-h2 { font-weight: 600; color: hsl(var(--foreground)); }
+.sme-h3 { font-weight: 600; color: hsl(var(--muted-foreground)); }
 
 /* Lists */
 .sme-bullet { color: hsl(var(--primary)); font-weight: 600; }
@@ -284,22 +229,19 @@ const editorStyles = `
   font-style: italic;
 }
 
-/* Inline code */
+/* Inline code — NO font-family changes (causes cursor misalignment with textarea) */
 .sme-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   background: hsl(var(--muted));
   border-radius: 0.25rem;
 }
 
 /* Code block lines */
 .sme-codeblock {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   background: hsl(var(--muted) / 0.5);
 }
 
 /* Code fence */
 .sme-fence {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   opacity: 0.4;
 }
 
@@ -324,17 +266,6 @@ const editorStyles = `
 .sme-bold { font-weight: 700; }
 .sme-italic { font-style: italic; }
 
-/* Edit highlights */
-.sme-edit-highlight {
-  background: rgba(251, 191, 36, 0.3);
-  border-bottom: 2px solid rgb(245, 158, 11);
-  cursor: pointer;
-  pointer-events: auto;
-}
-.dark .sme-edit-highlight {
-  background: rgba(251, 191, 36, 0.2);
-  border-bottom-color: rgb(251, 191, 36);
-}
 `;
 
 const StyledMarkdownEditor = forwardRef<
@@ -342,7 +273,7 @@ const StyledMarkdownEditor = forwardRef<
   StyledMarkdownEditorProps
 >(
   (
-    { value, onChange, onKeyDown, onSelect, onClick, placeholder, className, highlights, onHighlightClick },
+    { value, onChange, onKeyDown, onSelect, onClick, placeholder, className },
     ref,
   ) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -364,46 +295,40 @@ const StyledMarkdownEditor = forwardRef<
       return () => textarea.removeEventListener("scroll", handleScroll);
     }, [handleScroll]);
 
-    const styledHtml = useMemo(() => {
-      let html = highlightMarkdown(value);
-      if (highlights && highlights.length > 0) {
-        html = applyHighlights(html, value, highlights);
-      }
-      return html;
-    }, [value, highlights]);
+    const styledHtml = useMemo(() => highlightMarkdown(value), [value]);
 
     const showPlaceholder = !value;
-
-    const handleBackdropClick = useCallback(
-      (e: React.MouseEvent<HTMLDivElement>) => {
-        const target = e.target as HTMLElement;
-        const highlightEl = target.closest('.sme-edit-highlight') as HTMLElement | null;
-        if (highlightEl && onHighlightClick) {
-          const idx = parseInt(highlightEl.getAttribute('data-edit-index') || '-1', 10);
-          if (idx >= 0) {
-            const rect = highlightEl.getBoundingClientRect();
-            onHighlightClick(idx, rect);
-          }
-        }
-      },
-      [onHighlightClick],
-    );
-
-    const hasHighlights = highlights && highlights.length > 0;
 
     return (
       <div className={cn("relative w-full h-full sme-container", className)}>
         <style>{editorStyles}</style>
 
-        {/* Styled backdrop — single pre-wrap block, no block elements */}
+        {/* Transparent textarea — always interactive for scrolling/typing */}
+        <textarea
+          ref={textareaRef}
+          value={value}
+          onChange={onChange}
+          onKeyDown={onKeyDown}
+          onSelect={onSelect}
+          onClick={onClick}
+          className="sme-textarea absolute inset-0 w-full h-full py-4 px-4 bg-transparent border-none resize-none outline-none text-transparent caret-foreground selection:bg-primary/20"
+          style={{
+            fontFamily: "ui-sans-serif, system-ui, -apple-system, sans-serif",
+            fontSize: "0.875rem",
+            lineHeight: "1.625",
+            wordBreak: "break-word",
+            whiteSpace: "pre-wrap",
+            zIndex: 1,
+          }}
+          spellCheck={false}
+        />
+
+        {/* Styled backdrop — pointer-events-none so clicks/scrolls pass to textarea */}
         <div
           ref={backdropRef}
-          aria-hidden={!hasHighlights}
-          onClick={hasHighlights ? handleBackdropClick : undefined}
-          className={cn(
-            "sme-backdrop absolute inset-0 overflow-hidden py-4 px-4",
-            hasHighlights ? "pointer-events-auto" : "pointer-events-none",
-          )}
+          aria-hidden
+          className="sme-backdrop absolute inset-0 overflow-hidden py-4 px-4 pointer-events-none"
+          style={{ zIndex: 0 }}
           dangerouslySetInnerHTML={{ __html: styledHtml }}
         />
 
@@ -414,33 +339,12 @@ const StyledMarkdownEditor = forwardRef<
             style={{
               fontFamily: "ui-sans-serif, system-ui, -apple-system, sans-serif",
               lineHeight: "1.625",
+              zIndex: 0,
             }}
           >
             {placeholder}
           </div>
         )}
-
-        {/* Transparent textarea */}
-        <textarea
-          ref={textareaRef}
-          value={value}
-          onChange={onChange}
-          onKeyDown={onKeyDown}
-          onSelect={onSelect}
-          onClick={onClick}
-          className={cn(
-            "sme-textarea absolute inset-0 w-full h-full py-4 px-4 bg-transparent border-none resize-none outline-none text-transparent caret-foreground selection:bg-primary/20",
-            hasHighlights && "pointer-events-none",
-          )}
-          style={{
-            fontFamily: "ui-sans-serif, system-ui, -apple-system, sans-serif",
-            fontSize: "0.875rem",
-            lineHeight: "1.625",
-            wordBreak: "break-word",
-            whiteSpace: "pre-wrap",
-          }}
-          spellCheck={false}
-        />
       </div>
     );
   },

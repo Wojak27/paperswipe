@@ -3,12 +3,13 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   FileText, Search, MessageSquare, ArrowLeft, Send, Check, X,
-  RefreshCw, Eye, Edit3, Trash2, Plus, Loader2, ExternalLink,
+  RefreshCw, Eye, Edit3, Trash2, Plus, Loader2, ExternalLink, ChevronDown,
+  Upload, ImageIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast, type ToastProps } from '@/components/ui/toast';
 import StyledMarkdownEditor from '@/components/markdown-editor/StyledMarkdownEditor';
-import type { EditorHighlight } from '@/components/markdown-editor/StyledMarkdownEditor';
+import DiffView from '@/components/markdown-editor/DiffView';
 import MarkdownRenderer from '@/components/markdown-editor/MarkdownRenderer';
 
 // Types
@@ -55,8 +56,8 @@ interface ChatMessage {
 }
 
 const AGENT_STEPS = [
-  { key: 'searching_articles', label: 'Search' },
   { key: 'analyzing', label: 'Analyze' },
+  { key: 'searching_articles', label: 'Search' },
   { key: 'suggesting', label: 'Suggest' },
   { key: 'responding', label: 'Respond' },
 ] as const;
@@ -416,19 +417,18 @@ function ArticleEditor({
   const [chatInput, setChatInput] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
   const [agentStatus, setAgentStatus] = useState<string | null>(null);
+  const [stageDetails, setStageDetails] = useState<Record<string, string>>({});
+  const [expandedStage, setExpandedStage] = useState<string | null>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   // Model selection for chat
-  const [chatModel, setChatModel] = useState('');
+  const [chatModel, setChatModel] = useState(() => {
+    try { return localStorage.getItem('blog-chat-model') || ''; } catch { return ''; }
+  });
   const [chatModels, setChatModels] = useState<{ id: string; name: string }[]>([]);
 
-  // Inline edit suggestions (shown in editor, not chat)
+  // Inline edit suggestions (shown as diff cards in editor)
   const [pendingEdits, setPendingEdits] = useState<EditSuggestion[]>([]);
-  const [activeEditPopover, setActiveEditPopover] = useState<{
-    index: number;
-    rect: DOMRect;
-  } | null>(null);
-  const editorContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch('/api/admin/blog/models')
@@ -443,6 +443,34 @@ function ArticleEditor({
   const [excerpt, setExcerpt] = useState(post.excerpt);
   const [tags, setTags] = useState(post.tags.join(', '));
   const [content, setContent] = useState(post.content);
+  const [imageUrl, setImageUrl] = useState(post.image_url || '');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
+  async function handleImageUpload(file: File) {
+    setUploadingImage(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('slug', slug);
+      formData.append('postId', post.id);
+      const res = await fetch('/api/admin/blog/upload-image', {
+        method: 'POST',
+        body: formData,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setImageUrl(data.imageUrl);
+        showToast({ message: 'Image uploaded', type: 'success' });
+      } else {
+        const data = await res.json();
+        showToast({ message: data.error || 'Upload failed', type: 'error' });
+      }
+    } catch {
+      showToast({ message: 'Upload failed', type: 'error' });
+    }
+    setUploadingImage(false);
+  }
 
   // Load saved conversation on mount
   useEffect(() => {
@@ -464,6 +492,49 @@ function ArticleEditor({
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chatMessages]);
 
+  // Auto-save with debounce (2s after last change)
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const isInitialMount = useRef(true);
+
+  useEffect(() => {
+    // Skip auto-save on initial mount
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
+
+    setSaveStatus('idle');
+    const timer = setTimeout(async () => {
+      setSaveStatus('saving');
+      try {
+        const res = await fetch(`/api/admin/blog/posts/${post.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title,
+            slug,
+            excerpt,
+            tags: tags.split(',').map((t) => t.trim()).filter(Boolean),
+            content,
+            image_url: imageUrl || null,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setPost(data.post);
+          setSaveStatus('saved');
+        } else {
+          setSaveStatus('idle');
+        }
+      } catch {
+        setSaveStatus('idle');
+      }
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [title, slug, excerpt, tags, content, imageUrl]);
+
   async function savePost() {
     setSaving(true);
     try {
@@ -476,6 +547,7 @@ function ArticleEditor({
           excerpt,
           tags: tags.split(',').map((t) => t.trim()).filter(Boolean),
           content,
+          image_url: imageUrl || null,
         }),
       });
       if (res.ok) {
@@ -498,7 +570,7 @@ function ArticleEditor({
       await fetch(`/api/admin/blog/posts/${post.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, slug, excerpt, tags: tags.split(',').map((t) => t.trim()).filter(Boolean), content }),
+        body: JSON.stringify({ title, slug, excerpt, tags: tags.split(',').map((t) => t.trim()).filter(Boolean), content, image_url: imageUrl || null }),
       });
 
       const res = await fetch(`/api/admin/blog/posts/${post.id}/publish`, {
@@ -535,21 +607,44 @@ function ArticleEditor({
 
   const STATUS_LABELS: Record<string, string> = {
     thinking: 'Understanding your request...',
-    searching_articles: 'Searching existing articles...',
+    searching_articles: 'Searching the web...',
     analyzing: 'Analyzing content...',
     suggesting: 'Generating edit suggestions...',
     responding: 'Writing response...',
     done: '',
   };
 
+  // Deduplicate reference URLs in the ## References / ## Sources section
+  function deduplicateReferences(text: string): string {
+    const refMatch = text.match(/^(## (?:References|Sources)\s*\n)/m);
+    if (!refMatch || refMatch.index === undefined) return text;
+
+    const beforeRefs = text.slice(0, refMatch.index);
+    const refsSection = text.slice(refMatch.index);
+    const lines = refsSection.split('\n');
+    const header = lines[0];
+    const seenUrls = new Set<string>();
+    const uniqueLines = [header];
+
+    for (let i = 1; i < lines.length; i++) {
+      const urlMatch = lines[i].match(/\(https?:\/\/[^)]+\)/);
+      const url = urlMatch ? urlMatch[0] : null;
+      if (url && seenUrls.has(url)) continue;
+      if (url) seenUrls.add(url);
+      uniqueLines.push(lines[i]);
+    }
+
+    return beforeRefs + uniqueLines.join('\n');
+  }
+
   // Inline edit functions
   function acceptEdit(editIndex: number) {
     const edit = pendingEdits[editIndex];
     if (!edit) return;
     if (content.includes(edit.original)) {
-      setContent(content.replace(edit.original, edit.replacement));
+      const updated = deduplicateReferences(content.replace(edit.original, edit.replacement));
+      setContent(updated);
       setPendingEdits((prev) => prev.filter((_, i) => i !== editIndex));
-      setActiveEditPopover(null);
       showToast({ message: 'Edit applied', type: 'success' });
     } else {
       showToast({ message: 'Could not find original text in article', type: 'error' });
@@ -558,7 +653,6 @@ function ArticleEditor({
 
   function rejectEdit(editIndex: number) {
     setPendingEdits((prev) => prev.filter((_, i) => i !== editIndex));
-    setActiveEditPopover(null);
   }
 
   function acceptAllEdits() {
@@ -571,28 +665,15 @@ function ArticleEditor({
       }
     }
     if (applied > 0) {
-      setContent(updated);
+      setContent(deduplicateReferences(updated));
       setPendingEdits([]);
-      setActiveEditPopover(null);
       showToast({ message: `Applied ${applied} edit(s)`, type: 'success' });
     }
   }
 
   function dismissAllEdits() {
     setPendingEdits([]);
-    setActiveEditPopover(null);
   }
-
-  const editorHighlights: EditorHighlight[] = pendingEdits.map((edit, i) => ({
-    original: edit.original,
-    index: i,
-  }));
-
-  const handleHighlightClick = useCallback((index: number, rect: DOMRect) => {
-    setActiveEditPopover((prev) =>
-      prev?.index === index ? null : { index, rect },
-    );
-  }, []);
 
   async function sendChatMessage() {
     if (!chatInput.trim() || chatLoading) return;
@@ -602,6 +683,8 @@ function ArticleEditor({
     setChatMessages((prev) => [...prev, { role: 'user', content: userMessage }]);
     setChatLoading(true);
     setAgentStatus('thinking');
+    setStageDetails({});
+    setExpandedStage(null);
 
     try {
       const res = await fetch('/api/admin/blog/chat', {
@@ -647,6 +730,9 @@ function ArticleEditor({
             const event = JSON.parse(line.slice(6));
             if (event.type === 'status') {
               setAgentStatus(event.data);
+            } else if (event.type === 'stage_detail') {
+              const { stage, detail } = event.data as { stage: string; detail: string };
+              setStageDetails((prev) => ({ ...prev, [stage]: detail }));
             } else if (event.type === 'edits') {
               streamedEdits = event.data;
             } else if (event.type === 'message') {
@@ -734,6 +820,16 @@ function ArticleEditor({
           </div>
         </div>
         <div className="flex gap-2">
+          {saveStatus === 'saving' && (
+            <span className="text-xs text-muted-foreground flex items-center gap-1">
+              <Loader2 className="h-3 w-3 animate-spin" /> Saving...
+            </span>
+          )}
+          {saveStatus === 'saved' && (
+            <span className="text-xs text-green-600 dark:text-green-400 flex items-center gap-1">
+              <Check className="h-3 w-3" /> Saved
+            </span>
+          )}
           <Button variant="outline" onClick={savePost} disabled={saving}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
             Save
@@ -794,6 +890,61 @@ function ArticleEditor({
                 className="w-full px-2 py-1.5 border border-border rounded-md text-sm"
               />
             </div>
+            {/* Hero image */}
+            <div className="flex items-center gap-3">
+              {imageUrl ? (
+                <div className="relative group shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={imageUrl}
+                    alt="Hero"
+                    className="h-16 w-28 object-cover rounded border border-border"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setImageUrl('')}
+                    className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ) : (
+                <div className="h-16 w-28 rounded border border-dashed border-border flex items-center justify-center shrink-0">
+                  <ImageIcon className="h-5 w-5 text-muted-foreground/40" />
+                </div>
+              )}
+              <div className="flex-1 min-w-0">
+                <label className="block text-xs font-medium mb-1 text-muted-foreground">Hero Image</label>
+                <div className="flex gap-2">
+                  <input
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    placeholder="Image URL or upload..."
+                    className="flex-1 px-2 py-1.5 border border-border rounded-md text-xs min-w-0"
+                  />
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleImageUpload(file);
+                      e.target.value = '';
+                    }}
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => imageInputRef.current?.click()}
+                    disabled={uploadingImage}
+                    className="shrink-0"
+                  >
+                    {uploadingImage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                  </Button>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Content editor — fills remaining height */}
@@ -829,11 +980,11 @@ function ArticleEditor({
               )}
             </div>
 
-            {/* Pending edits bar */}
+            {/* Suggestions bar */}
             {pendingEdits.length > 0 && (
-              <div className="flex items-center justify-between px-4 py-2 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800 shrink-0">
+              <div className="flex items-center justify-between px-4 py-1.5 border-b border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20 shrink-0">
                 <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                  {pendingEdits.length} suggestion{pendingEdits.length !== 1 ? 's' : ''} — click highlighted text to review
+                  {pendingEdits.length} suggestion{pendingEdits.length !== 1 ? 's' : ''}
                 </span>
                 <div className="flex gap-2">
                   <button
@@ -853,72 +1004,25 @@ function ArticleEditor({
             )}
 
             {/* Content area — single scroll */}
-            <div ref={editorContainerRef} className="flex-1 overflow-y-auto min-h-0 relative">
+            <div className="flex-1 overflow-y-auto min-h-0 relative">
               {mode === 'preview' ? (
                 <div className="p-4 blog-editor-preview">
                   <MarkdownRenderer content={content} />
                 </div>
+              ) : pendingEdits.length > 0 ? (
+                <DiffView
+                  content={content}
+                  edits={pendingEdits}
+                  onAccept={acceptEdit}
+                  onReject={rejectEdit}
+                />
               ) : (
                 <StyledMarkdownEditor
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   placeholder="Start writing..."
-                  highlights={editorHighlights}
-                  onHighlightClick={handleHighlightClick}
                 />
               )}
-
-              {/* Edit popover */}
-              {activeEditPopover && pendingEdits[activeEditPopover.index] && editorContainerRef.current && (() => {
-                const edit = pendingEdits[activeEditPopover.index];
-                const containerRect = editorContainerRef.current!.getBoundingClientRect();
-                const top = activeEditPopover.rect.bottom - containerRect.top + editorContainerRef.current!.scrollTop + 4;
-                const left = Math.max(
-                  8,
-                  Math.min(
-                    activeEditPopover.rect.left - containerRect.left,
-                    containerRect.width - 320,
-                  ),
-                );
-                return (
-                  <div
-                    className="absolute z-50 w-[300px] bg-card border border-border rounded-lg shadow-lg overflow-hidden"
-                    style={{ top, left }}
-                  >
-                    <div className="px-3 py-2 bg-red-50 dark:bg-red-950/30 border-b border-border">
-                      <div className="text-[10px] font-medium text-red-500 mb-0.5">ORIGINAL</div>
-                      <div className="text-xs font-mono text-red-600 dark:text-red-400 whitespace-pre-wrap max-h-20 overflow-y-auto">
-                        {edit.original.length > 300 ? edit.original.slice(0, 300) + '...' : edit.original}
-                      </div>
-                    </div>
-                    <div className="px-3 py-2 bg-green-50 dark:bg-green-950/30 border-b border-border">
-                      <div className="text-[10px] font-medium text-green-500 mb-0.5">REPLACEMENT</div>
-                      <div className="text-xs font-mono text-green-600 dark:text-green-400 whitespace-pre-wrap max-h-20 overflow-y-auto">
-                        {edit.replacement.length > 300 ? edit.replacement.slice(0, 300) + '...' : edit.replacement}
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between px-3 py-2 bg-muted/50">
-                      <span className="text-xs text-muted-foreground italic truncate mr-2">{edit.reason}</span>
-                      <div className="flex gap-1 shrink-0">
-                        <button
-                          onClick={() => acceptEdit(activeEditPopover.index)}
-                          className="p-1.5 rounded hover:bg-green-100 dark:hover:bg-green-900/30 text-green-600"
-                          title="Accept"
-                        >
-                          <Check className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          onClick={() => rejectEdit(activeEditPopover.index)}
-                          className="p-1.5 rounded hover:bg-red-100 dark:hover:bg-red-900/30 text-red-600"
-                          title="Reject"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
             </div>
 
             {/* Citations at bottom of editor */}
@@ -947,7 +1051,7 @@ function ArticleEditor({
             <span className="text-sm font-medium">AI Review Chat</span>
             <select
               value={chatModel}
-              onChange={(e) => setChatModel(e.target.value)}
+              onChange={(e) => { setChatModel(e.target.value); try { localStorage.setItem('blog-chat-model', e.target.value); } catch {} }}
               className="ml-auto text-xs px-2 py-1 border border-border rounded bg-card text-muted-foreground"
             >
               <option value="">gemini-2.5-flash</option>
@@ -987,6 +1091,34 @@ function ArticleEditor({
 
             {chatMessages.map((msg, i) => (
               <div key={i}>
+                {/* Show expandable stage details BEFORE the last assistant message */}
+                {msg.role === 'assistant' && i === chatMessages.length - 1 && !chatLoading && Object.keys(stageDetails).length > 0 && (
+                  <div className="mb-1.5 ml-1 space-y-0.5">
+                    {AGENT_STEPS.map((step) => {
+                      const hasDetail = !!stageDetails[step.key];
+                      if (!hasDetail) return null;
+                      const isExpanded = expandedStage === step.key;
+                      return (
+                        <div key={step.key}>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedStage(isExpanded ? null : step.key)}
+                            className="flex items-center gap-1.5 w-full px-2 py-0.5 rounded text-[10px] font-medium text-muted-foreground hover:bg-muted/50 cursor-pointer transition-colors"
+                          >
+                            <Check className="h-2.5 w-2.5 shrink-0" />
+                            <span className="flex-1 text-left">{step.label}</span>
+                            <ChevronDown className={`h-2.5 w-2.5 shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                          </button>
+                          {isExpanded && (
+                            <div className="ml-4 mt-0.5 mb-1 px-2 py-1.5 rounded bg-muted/50 text-[10px] text-muted-foreground whitespace-pre-wrap leading-relaxed">
+                              {stageDetails[step.key]}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
                 <div className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   <div
                     className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${
@@ -1006,49 +1138,53 @@ function ArticleEditor({
             ))}
 
             {chatLoading && (
-              <div className="space-y-2">
-                {/* Pipeline step indicator */}
-                <div className="flex items-center gap-1 px-1">
-                  {AGENT_STEPS.map((step, i) => {
-                    const stepKeys = AGENT_STEPS.map((s) => s.key);
-                    const currentIdx = agentStatus ? stepKeys.indexOf(agentStatus as typeof stepKeys[number]) : -1;
-                    const stepIdx = i;
-                    const isActive = stepIdx === currentIdx;
-                    const isDone = stepIdx < currentIdx;
-                    // Hide "Suggest" step if we haven't reached it and are past analyze
-                    if (step.key === 'suggesting' && currentIdx > 1 && !isDone && !isActive) return null;
-                    return (
-                      <div key={step.key} className="flex items-center gap-1">
-                        {i > 0 && (
-                          <div className={`w-3 h-px ${isDone ? 'bg-primary' : 'bg-border'}`} />
+              <div className="space-y-1">
+                {/* Pipeline step indicator — expandable */}
+                {AGENT_STEPS.map((step) => {
+                  const isActive = agentStatus === step.key;
+                  const hasDetail = !!stageDetails[step.key];
+                  // A step is done if it has detail and is not the active step
+                  const isDone = hasDetail && !isActive;
+                  const isExpanded = expandedStage === step.key;
+                  // Don't show steps we haven't reached yet (and have no details)
+                  if (!isActive && !isDone && !hasDetail) return null;
+                  return (
+                    <div key={step.key}>
+                      <button
+                        type="button"
+                        onClick={() => hasDetail && setExpandedStage(isExpanded ? null : step.key)}
+                        className={`flex items-center gap-1.5 w-full px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+                          isActive
+                            ? 'bg-primary/10 text-primary'
+                            : isDone
+                              ? 'text-muted-foreground hover:bg-muted/50'
+                              : 'text-muted-foreground/50'
+                        } ${hasDetail ? 'cursor-pointer' : 'cursor-default'}`}
+                      >
+                        {isActive && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
+                        {isDone && <Check className="h-3 w-3 shrink-0" />}
+                        <span className="flex-1 text-left">
+                          {isActive ? (STATUS_LABELS[agentStatus!] || step.label) : step.label}
+                        </span>
+                        {hasDetail && (
+                          <ChevronDown className={`h-3 w-3 shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
                         )}
-                        <div
-                          className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                            isActive
-                              ? 'bg-primary/10 text-primary'
-                              : isDone
-                                ? 'text-primary'
-                                : 'text-muted-foreground/50'
-                          }`}
-                        >
-                          {isActive && <Loader2 className="h-2.5 w-2.5 animate-spin" />}
-                          {isDone && <Check className="h-2.5 w-2.5" />}
-                          {step.label}
+                      </button>
+                      {isExpanded && hasDetail && (
+                        <div className="ml-5 mt-0.5 mb-1 px-2 py-1.5 rounded bg-muted/50 text-[10px] text-muted-foreground whitespace-pre-wrap leading-relaxed">
+                          {stageDetails[step.key]}
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="flex justify-start">
-                  <div className="bg-muted rounded-lg px-3 py-2 flex items-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    {agentStatus && (
-                      <span className="text-xs text-muted-foreground">
-                        {STATUS_LABELS[agentStatus] || agentStatus}
-                      </span>
-                    )}
+                      )}
+                    </div>
+                  );
+                })}
+                {/* Show thinking indicator when no steps are visible yet */}
+                {agentStatus && !AGENT_STEPS.some((s) => s.key === agentStatus || !!stageDetails[s.key]) && (
+                  <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium text-primary">
+                    <Loader2 className="h-3 w-3 animate-spin shrink-0" />
+                    {STATUS_LABELS[agentStatus] || agentStatus}
                   </div>
-                </div>
+                )}
               </div>
             )}
 

@@ -38,21 +38,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Post not found' }, { status: 404 });
   }
 
-  // Fetch published articles for cross-referencing
-  const { data: publishedPosts } = await supabase
-    .from('blog_posts')
-    .select('title, slug, excerpt, target_keyword')
-    .eq('status', 'published')
-    .neq('id', postId)
-    .limit(100);
-
-  const existingArticles = (publishedPosts || []).map((p) => ({
-    title: p.title,
-    slug: p.slug,
-    excerpt: p.excerpt || '',
-    targetKeyword: p.target_keyword || '',
-  }));
-
   try {
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
@@ -63,7 +48,6 @@ export async function POST(request: Request) {
             articleContent: post.content,
             targetKeyword: post.target_keyword || post.title,
             history: history || [],
-            existingArticles,
             model: model || undefined,
           })) {
             const line = `data: ${JSON.stringify(event)}\n\n`;
