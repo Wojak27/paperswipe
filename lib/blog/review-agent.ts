@@ -1,10 +1,11 @@
 /**
  * LangGraph-based review agent for the blog editor.
  *
- * Graph:  START → analyze → (suggest | respond) → END
+ * Graph:  START → search_articles → analyze → (suggest | respond) → END
  *
- * The agent classifies the user's intent, optionally generates structured
- * edit suggestions, then produces a conversational response.
+ * The agent searches for relevant existing articles, classifies the user's
+ * intent, optionally generates structured edit suggestions, then produces
+ * a conversational response.
  */
 
 import { Annotation, StateGraph, START, END } from '@langchain/langgraph';
@@ -20,6 +21,7 @@ import {
 
 export type AgentStatus =
   | 'thinking'
+  | 'searching_articles'
   | 'analyzing'
   | 'suggesting'
   | 'responding'
@@ -29,6 +31,13 @@ export interface EditSuggestion {
   original: string;
   replacement: string;
   reason: string;
+}
+
+export interface ArticleRef {
+  title: string;
+  slug: string;
+  excerpt: string;
+  targetKeyword: string;
 }
 
 // ─── State ───────────────────────────────────────────────────────────────────
@@ -54,10 +63,17 @@ const ReviewState = Annotation.Root({
     reducer: (_, right) => right,
     default: () => 'thinking' as AgentStatus,
   }),
-  // Internal routing flag — not exposed to the client
   needsEdits: Annotation<boolean>({
     reducer: (_, right) => right,
     default: () => false,
+  }),
+  existingArticles: Annotation<ArticleRef[]>({
+    reducer: (_, right) => right,
+    default: () => [],
+  }),
+  relevantArticles: Annotation<ArticleRef[]>({
+    reducer: (_, right) => right,
+    default: () => [],
   }),
 });
 
@@ -75,6 +91,65 @@ function makeLLM(model: string, apiKey: string) {
 }
 
 // ─── Nodes ───────────────────────────────────────────────────────────────────
+
+function createSearchArticlesNode(llm: ChatGoogleGenerativeAI) {
+  return async (state: ReviewStateType) => {
+    if (state.existingArticles.length === 0) {
+      return {
+        agentStatus: 'searching_articles' as AgentStatus,
+        relevantArticles: [],
+      };
+    }
+
+    const lastUserMsg = [...state.messages]
+      .reverse()
+      .find((m) => m.getType() === 'human');
+    const userText = typeof lastUserMsg?.content === 'string'
+      ? lastUserMsg.content
+      : '';
+
+    const articleList = state.existingArticles
+      .map((a, i) => `${i}. "${a.title}" (keyword: ${a.targetKeyword}, slug: ${a.slug})`)
+      .join('\n');
+
+    const searchPrompt = `You are helping identify which existing blog articles are relevant to the current editing task.
+
+Current article keyword: "${state.targetKeyword}"
+
+User request: "${userText}"
+
+Existing published articles:
+${articleList}
+
+Which of these articles are relevant to the current article or the user's request? These could be:
+- Articles on similar topics that could be internally linked
+- Articles the user might be referring to
+- Related content that provides useful context
+
+Return ONLY a JSON array of the indices (numbers) of relevant articles, e.g. [0, 3, 7]
+If none are relevant, return []
+Return valid JSON only, no extra text.`;
+
+    const response = await llm.invoke([new HumanMessage(searchPrompt)]);
+    const raw = typeof response.content === 'string' ? response.content : '[]';
+
+    let relevant: ArticleRef[] = [];
+    try {
+      const cleaned = raw.replace(/```json\n?/g, '').replace(/```\n?$/g, '').trim();
+      const indices: number[] = JSON.parse(cleaned);
+      relevant = indices
+        .filter((i) => i >= 0 && i < state.existingArticles.length)
+        .map((i) => state.existingArticles[i]);
+    } catch {
+      relevant = [];
+    }
+
+    return {
+      agentStatus: 'searching_articles' as AgentStatus,
+      relevantArticles: relevant,
+    };
+  };
+}
 
 function createAnalyzeNode(llm: ChatGoogleGenerativeAI) {
   return async (state: ReviewStateType) => {
@@ -118,6 +193,13 @@ function createSuggestNode(llm: ChatGoogleGenerativeAI) {
       ? lastUserMsg.content
       : '';
 
+    const relatedArticlesContext = state.relevantArticles.length > 0
+      ? `\n\nRelated articles you can reference or link to:
+${state.relevantArticles.map((a) => `- "${a.title}" → /blog/${a.slug} (${a.targetKeyword})`).join('\n')}
+
+When appropriate, suggest adding internal links to these articles using markdown format: [link text](/blog/slug)`
+      : '';
+
     const suggestPrompt = `You are an expert editorial assistant. The user wants you to edit a blog article.
 
 Target keyword: "${state.targetKeyword}"
@@ -127,7 +209,7 @@ Current article (first 10000 chars):
 ${state.articleContent.slice(0, 10000)}
 ---
 
-User request: "${userText}"
+User request: "${userText}"${relatedArticlesContext}
 
 Generate specific edit suggestions. For each edit, output EXACTLY this JSON format — one JSON array, nothing else:
 
@@ -152,7 +234,6 @@ Rules:
     try {
       const cleaned = raw.replace(/```json\n?/g, '').replace(/```\n?$/g, '').trim();
       edits = JSON.parse(cleaned);
-      // Validate each edit has required fields
       edits = edits.filter(
         (e) =>
           typeof e.original === 'string' &&
@@ -161,7 +242,6 @@ Rules:
           e.original.length > 0,
       );
     } catch {
-      // If JSON parsing fails, return empty edits
       edits = [];
     }
 
@@ -174,6 +254,11 @@ Rules:
 
 function createRespondNode(llm: ChatGoogleGenerativeAI) {
   return async (state: ReviewStateType) => {
+    const relatedArticlesContext = state.relevantArticles.length > 0
+      ? `\n\nRelated published articles on our blog:
+${state.relevantArticles.map((a) => `- "${a.title}" (/blog/${a.slug}) — ${a.excerpt || a.targetKeyword}`).join('\n')}`
+      : '';
+
     const systemPrompt = `You are an expert editorial assistant reviewing a blog article.
 
 Target keyword: "${state.targetKeyword}"
@@ -182,17 +267,17 @@ Current article (first 8000 chars):
 ---
 ${state.articleContent.slice(0, 8000)}
 ---
+${relatedArticlesContext}
 
 ${
   state.edits.length > 0
     ? `You have generated the following edit suggestions:
 ${state.edits.map((e, i) => `${i + 1}. Replace "${e.original.slice(0, 80)}..." → "${e.replacement.slice(0, 80)}..." (${e.reason})`).join('\n')}
 
-Summarize what you've suggested and why. Be concise. Do NOT repeat the full edit text — the user can see the diffs in the UI.`
-    : 'Answer the user\'s question about this article. Be concise and helpful.'
+Summarize what you've suggested and why. Be concise. Do NOT repeat the full edit text — the user can see the diffs highlighted in the editor.`
+    : 'Answer the user\'s question about this article. Be concise and helpful. If relevant, mention related articles from our blog that could be referenced or linked to.'
 }`;
 
-    // Build conversation for context
     const msgs: BaseMessage[] = [
       new SystemMessage(systemPrompt),
       ...state.messages.filter((m) => m.getType() === 'human' || m.getType() === 'ai'),
@@ -220,10 +305,12 @@ export function buildReviewGraph(model: string, apiKey: string) {
   const llm = makeLLM(model, apiKey);
 
   const graph = new StateGraph(ReviewState)
+    .addNode('search_articles', createSearchArticlesNode(llm))
     .addNode('analyze', createAnalyzeNode(llm))
     .addNode('suggest', createSuggestNode(llm))
     .addNode('respond', createRespondNode(llm))
-    .addEdge(START, 'analyze')
+    .addEdge(START, 'search_articles')
+    .addEdge('search_articles', 'analyze')
     .addConditionalEdges('analyze', routeAfterAnalyze, {
       suggest: 'suggest',
       respond: 'respond',
@@ -243,6 +330,7 @@ export interface ReviewAgentInput {
   articleContent: string;
   targetKeyword: string;
   history: { role: 'user' | 'assistant'; content: string }[];
+  existingArticles?: ArticleRef[];
   model?: string;
 }
 
@@ -265,7 +353,6 @@ export async function runReviewAgent(
   const model = input.model || DEFAULT_MODEL;
   const compiled = buildReviewGraph(model, apiKey);
 
-  // Convert history to LangChain messages
   const messages: BaseMessage[] = input.history.map((h) =>
     h.role === 'user'
       ? new HumanMessage(h.content)
@@ -275,7 +362,6 @@ export async function runReviewAgent(
 
   const statusUpdates: AgentStatus[] = ['thinking'];
 
-  // Stream to collect status updates
   const stream = await compiled.stream(
     {
       messages,
@@ -284,6 +370,8 @@ export async function runReviewAgent(
       edits: [],
       agentStatus: 'thinking' as AgentStatus,
       needsEdits: false,
+      existingArticles: input.existingArticles || [],
+      relevantArticles: [],
     },
     { streamMode: 'updates' },
   );
@@ -292,7 +380,6 @@ export async function runReviewAgent(
   let finalReply = '';
 
   for await (const update of stream) {
-    // Each update is { nodeName: partialState }
     for (const [, nodeState] of Object.entries(update)) {
       const ns = nodeState as Partial<ReviewStateType>;
       if (ns.agentStatus && !statusUpdates.includes(ns.agentStatus)) {
@@ -348,12 +435,14 @@ export async function* streamReviewAgent(
       edits: [],
       agentStatus: 'thinking' as AgentStatus,
       needsEdits: false,
+      existingArticles: input.existingArticles || [],
+      relevantArticles: [],
     },
     { streamMode: 'updates' },
   );
 
   for await (const update of stream) {
-    for (const [nodeName, nodeState] of Object.entries(update)) {
+    for (const [, nodeState] of Object.entries(update)) {
       const ns = nodeState as Partial<ReviewStateType>;
 
       if (ns.agentStatus) {

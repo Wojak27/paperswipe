@@ -10,6 +10,11 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
+export interface EditorHighlight {
+  original: string;
+  index: number;
+}
+
 interface StyledMarkdownEditorProps {
   value: string;
   onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
@@ -18,6 +23,8 @@ interface StyledMarkdownEditorProps {
   onClick?: (e: React.MouseEvent<HTMLTextAreaElement>) => void;
   placeholder?: string;
   className?: string;
+  highlights?: EditorHighlight[];
+  onHighlightClick?: (index: number, rect: DOMRect) => void;
 }
 
 function escapeHtml(text: string): string {
@@ -192,6 +199,47 @@ function highlightMarkdown(text: string): string {
 }
 
 /**
+ * Apply highlight spans around text matching each highlight's original string.
+ * Works on the raw value (pre-HTML) by finding positions in the plain text
+ * and inserting markers, then escaping.
+ *
+ * Instead, we work on the final HTML by escaping the original text and
+ * finding it in the styled output.
+ */
+function applyHighlights(
+  styledHtml: string,
+  value: string,
+  highlights: EditorHighlight[],
+): string {
+  if (!highlights.length) return styledHtml;
+
+  // We need to find each highlight's original text in the raw value,
+  // then mark those character ranges in the styled HTML.
+  // Since the styled HTML preserves text content (just wraps in spans),
+  // we can work by finding the escaped original in the output.
+
+  let result = styledHtml;
+  for (const h of highlights) {
+    // Check the original text exists in the raw value
+    if (!value.includes(h.original)) continue;
+
+    const escaped = escapeHtml(h.original);
+    // Only highlight the first occurrence
+    const idx = result.indexOf(escaped);
+    if (idx === -1) continue;
+
+    const before = result.slice(0, idx);
+    const after = result.slice(idx + escaped.length);
+    result =
+      before +
+      `<span class="sme-edit-highlight" data-edit-index="${h.index}">${escaped}</span>` +
+      after;
+  }
+
+  return result;
+}
+
+/**
  * Styles for the editor.
  * CRITICAL: All classes use ONLY layout-neutral properties.
  * NO margin, padding, font-size, line-height, border, display:block, or
@@ -275,6 +323,18 @@ const editorStyles = `
 /* Bold & Italic */
 .sme-bold { font-weight: 700; }
 .sme-italic { font-style: italic; }
+
+/* Edit highlights */
+.sme-edit-highlight {
+  background: rgba(251, 191, 36, 0.3);
+  border-bottom: 2px solid rgb(245, 158, 11);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.dark .sme-edit-highlight {
+  background: rgba(251, 191, 36, 0.2);
+  border-bottom-color: rgb(251, 191, 36);
+}
 `;
 
 const StyledMarkdownEditor = forwardRef<
@@ -282,7 +342,7 @@ const StyledMarkdownEditor = forwardRef<
   StyledMarkdownEditorProps
 >(
   (
-    { value, onChange, onKeyDown, onSelect, onClick, placeholder, className },
+    { value, onChange, onKeyDown, onSelect, onClick, placeholder, className, highlights, onHighlightClick },
     ref,
   ) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -304,8 +364,32 @@ const StyledMarkdownEditor = forwardRef<
       return () => textarea.removeEventListener("scroll", handleScroll);
     }, [handleScroll]);
 
-    const styledHtml = useMemo(() => highlightMarkdown(value), [value]);
+    const styledHtml = useMemo(() => {
+      let html = highlightMarkdown(value);
+      if (highlights && highlights.length > 0) {
+        html = applyHighlights(html, value, highlights);
+      }
+      return html;
+    }, [value, highlights]);
+
     const showPlaceholder = !value;
+
+    const handleBackdropClick = useCallback(
+      (e: React.MouseEvent<HTMLDivElement>) => {
+        const target = e.target as HTMLElement;
+        const highlightEl = target.closest('.sme-edit-highlight') as HTMLElement | null;
+        if (highlightEl && onHighlightClick) {
+          const idx = parseInt(highlightEl.getAttribute('data-edit-index') || '-1', 10);
+          if (idx >= 0) {
+            const rect = highlightEl.getBoundingClientRect();
+            onHighlightClick(idx, rect);
+          }
+        }
+      },
+      [onHighlightClick],
+    );
+
+    const hasHighlights = highlights && highlights.length > 0;
 
     return (
       <div className={cn("relative w-full h-full sme-container", className)}>
@@ -314,8 +398,12 @@ const StyledMarkdownEditor = forwardRef<
         {/* Styled backdrop — single pre-wrap block, no block elements */}
         <div
           ref={backdropRef}
-          aria-hidden
-          className="sme-backdrop absolute inset-0 overflow-hidden py-4 px-4 pointer-events-none"
+          aria-hidden={!hasHighlights}
+          onClick={hasHighlights ? handleBackdropClick : undefined}
+          className={cn(
+            "sme-backdrop absolute inset-0 overflow-hidden py-4 px-4",
+            hasHighlights ? "pointer-events-auto" : "pointer-events-none",
+          )}
           dangerouslySetInnerHTML={{ __html: styledHtml }}
         />
 
@@ -340,7 +428,10 @@ const StyledMarkdownEditor = forwardRef<
           onKeyDown={onKeyDown}
           onSelect={onSelect}
           onClick={onClick}
-          className="sme-textarea absolute inset-0 w-full h-full py-4 px-4 bg-transparent border-none resize-none outline-none text-transparent caret-foreground selection:bg-primary/20"
+          className={cn(
+            "sme-textarea absolute inset-0 w-full h-full py-4 px-4 bg-transparent border-none resize-none outline-none text-transparent caret-foreground selection:bg-primary/20",
+            hasHighlights && "pointer-events-none",
+          )}
           style={{
             fontFamily: "ui-sans-serif, system-ui, -apple-system, sans-serif",
             fontSize: "0.875rem",
