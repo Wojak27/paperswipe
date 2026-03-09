@@ -11,6 +11,10 @@
     {
       "path": "/api/jobs/blog-generate",
       "schedule": "*/15 2-6 * * *"
+    },
+    {
+      "path": "/api/jobs/cleanup-works",
+      "schedule": "0 3 * * *"
     }
   ]
 }
