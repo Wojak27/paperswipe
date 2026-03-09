@@ -217,10 +217,10 @@ const editorStyles = `
 /* Dim markers (syntax characters) */
 .sme-dim { opacity: 0.35; }
 
-/* Headings — only font-weight, no size/margin changes */
-.sme-h1 { font-weight: 700; }
-.sme-h2 { font-weight: 600; }
-.sme-h3 { font-weight: 600; }
+/* Headings */
+.sme-h1 { font-weight: 700; font-size: 1.25rem; }
+.sme-h2 { font-weight: 600; font-size: 1.125rem; }
+.sme-h3 { font-weight: 600; font-size: 1rem; }
 
 /* Lists */
 .sme-bullet { color: hsl(var(--primary)); font-weight: 600; }

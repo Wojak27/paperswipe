@@ -656,8 +656,20 @@ function ArticleEditor({
         .blog-editor-preview .prose :where(p, li, blockquote, dd, dt, td, th, figcaption, ol, ul) {
           line-height: 1.625;
         }
-        .blog-editor-preview .prose :where(h2, h3, h4) {
-          font-size: 0.875rem;
+        .blog-editor-preview .prose :where(h1) {
+          font-size: 1.25rem;
+          line-height: 1.625;
+          margin-top: 1.25em;
+          margin-bottom: 0.5em;
+        }
+        .blog-editor-preview .prose :where(h2) {
+          font-size: 1.125rem;
+          line-height: 1.625;
+          margin-top: 1.25em;
+          margin-bottom: 0.5em;
+        }
+        .blog-editor-preview .prose :where(h3, h4) {
+          font-size: 1rem;
           line-height: 1.625;
           margin-top: 1.25em;
           margin-bottom: 0.5em;
