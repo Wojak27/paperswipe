@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
-import { Search, Crown } from 'lucide-react';
+import { Search, Crown, Download } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -20,12 +20,16 @@ interface User {
   created_at: string;
 }
 
+const TIERS = ['free', 'pro', 'lifetime', 'ultra'] as const;
+const ROLES = ['user', 'admin'] as const;
+
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [showEditDialog, setShowEditDialog] = useState(false);
+  const [showExportDialog, setShowExportDialog] = useState(false);
 
   useEffect(() => {
     fetchUsers();
@@ -71,31 +75,37 @@ export default function UsersPage() {
         <p className="text-muted-foreground mt-2">Manage user accounts and subscriptions</p>
       </div>
 
-      <form onSubmit={handleSearch} className="flex gap-2">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by email..."
-            className="w-full pl-10 pr-4 py-2 border border-border rounded-md"
-          />
-        </div>
-        <Button type="submit">Search</Button>
-        {searchQuery && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setSearchQuery('');
-              fetchUsers();
-            }}
-          >
-            Clear
-          </Button>
-        )}
-      </form>
+      <div className="flex gap-2 items-center">
+        <form onSubmit={handleSearch} className="flex gap-2 flex-1">
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by email..."
+              className="w-full pl-10 pr-4 py-2 border border-border rounded-md"
+            />
+          </div>
+          <Button type="submit">Search</Button>
+          {searchQuery && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setSearchQuery('');
+                fetchUsers();
+              }}
+            >
+              Clear
+            </Button>
+          )}
+        </form>
+        <Button variant="outline" onClick={() => setShowExportDialog(true)}>
+          <Download className="h-4 w-4 mr-2" />
+          Export
+        </Button>
+      </div>
 
       {users.length === 0 ? (
         <div className="text-center py-12 border border-dashed border-border rounded-lg">
@@ -192,6 +202,11 @@ export default function UsersPage() {
           }}
         />
       )}
+
+      <ExportUsersDialog
+        open={showExportDialog}
+        onClose={() => setShowExportDialog(false)}
+      />
     </div>
   );
 }
@@ -301,6 +316,148 @@ function EditUserDialog({
             </Button>
           </div>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ExportUsersDialog({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const [selectedTiers, setSelectedTiers] = useState<Set<string>>(new Set(TIERS));
+  const [selectedRoles, setSelectedRoles] = useState<Set<string>>(new Set(ROLES));
+  const [since, setSince] = useState('');
+  const [count, setCount] = useState<number | null>(null);
+  const [loadingCount, setLoadingCount] = useState(false);
+
+  const buildQueryParams = useCallback(() => {
+    const params = new URLSearchParams();
+    if (selectedTiers.size > 0 && selectedTiers.size < TIERS.length) {
+      params.set('tier', Array.from(selectedTiers).join(','));
+    }
+    if (selectedRoles.size > 0 && selectedRoles.size < ROLES.length) {
+      params.set('role', Array.from(selectedRoles).join(','));
+    }
+    if (since) {
+      params.set('since', since);
+    }
+    return params;
+  }, [selectedTiers, selectedRoles, since]);
+
+  // Fetch count whenever filters change
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    setLoadingCount(true);
+    const params = buildQueryParams();
+    params.set('count', 'true');
+    fetch(`/api/admin/users/export?${params.toString()}`, { signal: controller.signal })
+      .then((res) => res.json())
+      .then((data) => setCount(data.count ?? null))
+      .catch(() => {})
+      .finally(() => setLoadingCount(false));
+    return () => controller.abort();
+  }, [open, buildQueryParams]);
+
+  const toggleTier = (tier: string) => {
+    setSelectedTiers((prev) => {
+      const next = new Set(prev);
+      if (next.has(tier)) next.delete(tier);
+      else next.add(tier);
+      return next;
+    });
+  };
+
+  const toggleRole = (role: string) => {
+    setSelectedRoles((prev) => {
+      const next = new Set(prev);
+      if (next.has(role)) next.delete(role);
+      else next.add(role);
+      return next;
+    });
+  };
+
+  const handleExport = () => {
+    const params = buildQueryParams();
+    window.open(`/api/admin/users/export?${params.toString()}`, '_blank');
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Export Users</DialogTitle>
+          <DialogDescription>Export user emails and data as CSV</DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium mb-2">Subscription Tier</label>
+            <div className="flex flex-wrap gap-2">
+              {TIERS.map((tier) => (
+                <label key={tier} className="flex items-center gap-1.5 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={selectedTiers.has(tier)}
+                    onChange={() => toggleTier(tier)}
+                    className="rounded border-border"
+                  />
+                  <span className="capitalize">{tier}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-2">Role</label>
+            <div className="flex flex-wrap gap-2">
+              {ROLES.map((role) => (
+                <label key={role} className="flex items-center gap-1.5 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={selectedRoles.has(role)}
+                    onChange={() => toggleRole(role)}
+                    className="rounded border-border"
+                  />
+                  <span className="capitalize">{role}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-2">Joined after (optional)</label>
+            <input
+              type="date"
+              value={since}
+              onChange={(e) => setSince(e.target.value)}
+              className="w-full px-3 py-2 border border-border rounded-md text-sm"
+            />
+          </div>
+
+          <div className="flex items-center justify-between pt-2 border-t border-border">
+            <span className="text-sm text-muted-foreground">
+              {loadingCount
+                ? 'Counting...'
+                : count !== null
+                  ? `${count} user${count !== 1 ? 's' : ''} match`
+                  : ''}
+            </span>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button onClick={handleExport} disabled={count === 0}>
+                <Download className="h-4 w-4 mr-2" />
+                Export CSV
+              </Button>
+            </div>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   );
