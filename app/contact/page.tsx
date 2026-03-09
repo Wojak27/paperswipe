@@ -46,7 +46,7 @@ export default function ContactPage() {
                   connect with other researchers in real time.
                 </p>
                 <a
-                  href="https://discord.gg/QNnPGSMj"
+                  href="https://discord.gg/bCz5aFwP2z"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 text-sm font-medium text-indigo-500 dark:text-indigo-400 hover:underline"

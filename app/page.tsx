@@ -522,7 +522,7 @@ export default function LandingPage() {
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto">
             <a
-              href="https://discord.gg/QNnPGSMj"
+              href="https://discord.gg/bCz5aFwP2z"
               target="_blank"
               rel="noopener noreferrer"
               className="glow-card p-6 flex items-center gap-4 hover:no-underline"
@@ -618,7 +618,7 @@ export default function LandingPage() {
           <p className="text-center text-sm text-muted-foreground mt-8">
             Want to influence the roadmap?{" "}
             <a
-              href="https://discord.gg/QNnPGSMj"
+              href="https://discord.gg/bCz5aFwP2z"
               target="_blank"
               rel="noopener noreferrer"
               className="text-teal-600 dark:text-teal-400 hover:underline"
@@ -822,7 +822,7 @@ export default function LandingPage() {
                 Blog
               </Link>
               <a
-                href="https://discord.gg/QNnPGSMj"
+                href="https://discord.gg/bCz5aFwP2z"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
