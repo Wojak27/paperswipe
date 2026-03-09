@@ -18,27 +18,38 @@ export interface ArticleOutline {
   imagePrompt: string;
 }
 
-const MODEL = 'gemini-3-flash-preview';
-// Gemini 3 Flash: $0.50/M input, $3.00/M output
-const INPUT_COST_PER_M = 0.5;
-const OUTPUT_COST_PER_M = 3.0;
+const DEFAULT_MODEL = 'gemini-2.5-flash-preview-05-20';
+
+// Approximate cost per 1M tokens (input / output) — used for tracking
+const MODEL_COSTS: Record<string, { input: number; output: number }> = {
+  'gemini-2.5-flash-preview-05-20': { input: 0.15, output: 0.6 },
+  'gemini-2.5-pro-preview-05-06': { input: 1.25, output: 10.0 },
+  'gemini-2.0-flash': { input: 0.1, output: 0.4 },
+};
 
 export class BlogContentLLM {
   private ai: GoogleGenAI;
+  private model: string;
 
-  constructor(apiKey?: string) {
+  constructor(apiKey?: string, model?: string) {
     const key = apiKey || process.env.GEMINI_API_KEY || '';
     if (!key) {
       throw new Error('GEMINI_API_KEY not configured');
     }
     this.ai = new GoogleGenAI({ apiKey: key });
+    this.model = model || DEFAULT_MODEL;
   }
 
   private calculateCost(inputTokens: number, outputTokens: number): number {
+    const costs = MODEL_COSTS[this.model] || { input: 0.5, output: 3.0 };
     return (
-      (inputTokens / 1_000_000) * INPUT_COST_PER_M +
-      (outputTokens / 1_000_000) * OUTPUT_COST_PER_M
+      (inputTokens / 1_000_000) * costs.input +
+      (outputTokens / 1_000_000) * costs.output
     );
+  }
+
+  getModel(): string {
+    return this.model;
   }
 
   private toResult(response: any): LLMResult {
@@ -94,7 +105,7 @@ Rules:
 - Image prompt should describe an abstract, modern illustration (no text, dark background, vibrant accents)`;
 
     const response = await this.ai.models.generateContent({
-      model: MODEL,
+      model: this.model,
       contents: prompt,
     });
 
@@ -190,7 +201,7 @@ Rules:
 11. NEVER invent or fabricate URLs — only use URLs explicitly provided to you`;
 
     const response = await this.ai.models.generateContent({
-      model: MODEL,
+      model: this.model,
       contents: prompt,
     });
 
@@ -242,7 +253,7 @@ Keep suggestions concise and actionable.`;
     });
 
     const response = await this.ai.models.generateContent({
-      model: MODEL,
+      model: this.model,
       contents,
       config: {
         systemInstruction: systemPrompt,
@@ -253,12 +264,32 @@ Keep suggestions concise and actionable.`;
   }
 }
 
-// Singleton
-let instance: BlogContentLLM | null = null;
+// Singleton per model
+const instances = new Map<string, BlogContentLLM>();
 
-export function getBlogLLM(): BlogContentLLM {
+export function getBlogLLM(model?: string): BlogContentLLM {
+  const key = model || DEFAULT_MODEL;
+  let instance = instances.get(key);
   if (!instance) {
-    instance = new BlogContentLLM();
+    instance = new BlogContentLLM(undefined, model);
+    instances.set(key, instance);
   }
   return instance;
+}
+
+/** List available models for the admin UI. */
+export async function listAvailableModels(): Promise<{ id: string; name: string }[]> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return [];
+  const ai = new GoogleGenAI({ apiKey: key });
+  const result = await ai.models.list();
+  const models: { id: string; name: string }[] = [];
+  const items = (result as any).page || (result as any).models || [];
+  for (const m of items) {
+    const id = (m.name || '').replace('models/', '');
+    if (id.includes('gemini') && !id.includes('embedding')) {
+      models.push({ id, name: m.displayName || id });
+    }
+  }
+  return models;
 }

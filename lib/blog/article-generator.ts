@@ -23,6 +23,7 @@ interface GenerationJob {
   keyword_id: string;
   blog_post_id: string | null;
   status: JobStatus;
+  model: string | null;
   steps_completed: { step: string; completedAt: string; tokens?: number; cost?: number; sources?: WebSource[] }[];
   total_tokens: number;
   total_cost: number;
@@ -136,7 +137,7 @@ async function stepOutline(supabase: SupabaseClient, job: GenerationJob): Promis
   const allPosts = await getAllBlogPosts();
   const existingSlugs = allPosts.map((p) => ({ slug: p.slug, title: p.title }));
 
-  const llm = getBlogLLM();
+  const llm = getBlogLLM(job.model || undefined);
   const { outline, tokens, cost } = await llm.generateOutline(keyword.keyword, existingSlugs);
 
   // Get existing DB slugs for dedup
@@ -159,7 +160,7 @@ async function stepOutline(supabase: SupabaseClient, job: GenerationJob): Promis
       group_id: 'automated',
       target_keyword: keyword.keyword,
       keyword_id: job.keyword_id,
-      llm_model: 'gemini-3-flash-preview',
+      llm_model: llm.getModel(),
       meta_title: outline.title,
       meta_description: '',
       generation_tokens: tokens,
@@ -214,7 +215,7 @@ async function stepWriting(supabase: SupabaseClient, job: GenerationJob): Promis
   console.log(`[ArticleGenerator] Research found ${research.sources.length} sources for "${post.target_keyword}"`);
 
   // Generate the article with research context
-  const llm = getBlogLLM();
+  const llm = getBlogLLM(job.model || undefined);
   const { content, tokens, cost } = await llm.generateArticle(
     post.target_keyword,
     outline,
@@ -415,7 +416,7 @@ export async function processOneStep(): Promise<{
 }
 
 /** Create a new generation job for a keyword. */
-export async function createGenerationJob(keywordId: string): Promise<string> {
+export async function createGenerationJob(keywordId: string, model?: string): Promise<string> {
   const supabase = getAdminClient();
 
   const { data, error } = await supabase
@@ -423,6 +424,7 @@ export async function createGenerationJob(keywordId: string): Promise<string> {
     .insert({
       keyword_id: keywordId,
       status: 'pending',
+      model: model || null,
       steps_completed: [],
       total_tokens: 0,
       total_cost: 0,

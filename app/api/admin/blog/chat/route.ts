@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { requireAdmin } from '@/lib/admin';
-import { getBlogLLM } from '@/lib/blog/content-llm';
+import { streamReviewAgent } from '@/lib/blog/review-agent';
 
 function getAdminClient() {
   return createClient(
@@ -11,7 +11,7 @@ function getAdminClient() {
   );
 }
 
-/** POST /api/admin/blog/chat — Chat with MiniMax about a draft article. */
+/** POST /api/admin/blog/chat — Streaming agentic chat for article review. */
 export async function POST(request: Request) {
   try {
     await requireAdmin();
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json();
-  const { postId, message, history } = body;
+  const { postId, message, history, model } = body;
 
   if (!postId || !message) {
     return NextResponse.json({ error: 'postId and message are required' }, { status: 400 });
@@ -39,32 +39,40 @@ export async function POST(request: Request) {
   }
 
   try {
-    const llm = getBlogLLM();
-    const result = await llm.reviewChat(
-      post.content,
-      post.target_keyword || post.title,
-      message,
-      history || [],
-    );
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      async start(controller) {
+        try {
+          for await (const event of streamReviewAgent({
+            userMessage: message,
+            articleContent: post.content,
+            targetKeyword: post.target_keyword || post.title,
+            history: history || [],
+            model: model || undefined,
+          })) {
+            const line = `data: ${JSON.stringify(event)}\n\n`;
+            controller.enqueue(encoder.encode(line));
+          }
+        } catch (err) {
+          console.error('[Blog Chat] Stream error:', err);
+          const errMsg = err instanceof Error ? err.message : String(err);
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify({ type: 'error', data: errMsg })}\n\n`),
+          );
+        }
+        controller.close();
+      },
+    });
 
-    // Parse suggested edits if present
-    const suggestedEdits: { original: string; replacement: string }[] = [];
-    const editRegex = /ORIGINAL:\s*(.+?)\nREPLACEMENT:\s*(.+?)(?:\n```|$)/g;
-    let match;
-    while ((match = editRegex.exec(result.content)) !== null) {
-      suggestedEdits.push({
-        original: match[1].trim(),
-        replacement: match[2].trim(),
-      });
-    }
-
-    return NextResponse.json({
-      reply: result.content,
-      suggestedEdits,
-      tokens: result.tokens,
-      cost: result.cost,
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+      },
     });
   } catch (err) {
+    console.error('[Blog Chat] Error:', err);
     return NextResponse.json(
       { error: err instanceof Error ? err.message : String(err) },
       { status: 500 },

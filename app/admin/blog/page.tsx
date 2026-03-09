@@ -7,6 +7,8 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast, type ToastProps } from '@/components/ui/toast';
+import StyledMarkdownEditor from '@/components/markdown-editor/StyledMarkdownEditor';
+import MarkdownRenderer from '@/components/markdown-editor/MarkdownRenderer';
 
 // Types
 interface BlogPost {
@@ -40,9 +42,16 @@ interface Keyword {
   created_at: string;
 }
 
+interface EditSuggestion {
+  original: string;
+  replacement: string;
+  reason: string;
+}
+
 interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
+  edits?: EditSuggestion[];
 }
 
 type Tab = 'review' | 'all' | 'keywords';
@@ -399,7 +408,19 @@ function ArticleEditor({
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
+  const [agentStatus, setAgentStatus] = useState<string | null>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  // Model selection for chat
+  const [chatModel, setChatModel] = useState('');
+  const [chatModels, setChatModels] = useState<{ id: string; name: string }[]>([]);
+
+  useEffect(() => {
+    fetch('/api/admin/blog/models')
+      .then((r) => r.json())
+      .then((d) => { if (d.models?.length) setChatModels(d.models); })
+      .catch(() => {});
+  }, []);
 
   // Editable fields
   const [title, setTitle] = useState(post.title);
@@ -482,6 +503,64 @@ function ArticleEditor({
     }
   }
 
+  const STATUS_LABELS: Record<string, string> = {
+    thinking: 'Thinking...',
+    analyzing: 'Analyzing article...',
+    suggesting: 'Generating suggestions...',
+    responding: 'Composing response...',
+    done: '',
+  };
+
+  function acceptEdit(msgIndex: number, editIndex: number) {
+    const msg = chatMessages[msgIndex];
+    if (!msg?.edits?.[editIndex]) return;
+    const edit = msg.edits[editIndex];
+    if (content.includes(edit.original)) {
+      setContent(content.replace(edit.original, edit.replacement));
+      // Remove the edit from the message
+      setChatMessages((prev) =>
+        prev.map((m, i) =>
+          i === msgIndex
+            ? { ...m, edits: m.edits?.filter((_, j) => j !== editIndex) }
+            : m,
+        ),
+      );
+      showToast({ message: 'Edit applied', type: 'success' });
+    } else {
+      showToast({ message: 'Could not find original text in article', type: 'error' });
+    }
+  }
+
+  function rejectEdit(msgIndex: number, editIndex: number) {
+    setChatMessages((prev) =>
+      prev.map((m, i) =>
+        i === msgIndex
+          ? { ...m, edits: m.edits?.filter((_, j) => j !== editIndex) }
+          : m,
+      ),
+    );
+  }
+
+  function acceptAllEdits(msgIndex: number) {
+    const msg = chatMessages[msgIndex];
+    if (!msg?.edits?.length) return;
+    let updated = content;
+    let applied = 0;
+    for (const edit of msg.edits) {
+      if (updated.includes(edit.original)) {
+        updated = updated.replace(edit.original, edit.replacement);
+        applied++;
+      }
+    }
+    if (applied > 0) {
+      setContent(updated);
+      setChatMessages((prev) =>
+        prev.map((m, i) => (i === msgIndex ? { ...m, edits: [] } : m)),
+      );
+      showToast({ message: `Applied ${applied} edit(s)`, type: 'success' });
+    }
+  }
+
   async function sendChatMessage() {
     if (!chatInput.trim() || chatLoading) return;
 
@@ -489,6 +568,7 @@ function ArticleEditor({
     setChatInput('');
     setChatMessages((prev) => [...prev, { role: 'user', content: userMessage }]);
     setChatLoading(true);
+    setAgentStatus('thinking');
 
     try {
       const res = await fetch('/api/admin/blog/chat', {
@@ -498,32 +578,61 @@ function ArticleEditor({
           postId: post.id,
           message: userMessage,
           history: chatMessages,
+          model: chatModel || undefined,
         }),
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        setChatMessages((prev) => [...prev, { role: 'assistant', content: data.reply }]);
-
-        // If there are suggested edits, apply them to content
-        if (data.suggestedEdits && data.suggestedEdits.length > 0) {
-          let updated = content;
-          for (const edit of data.suggestedEdits) {
-            if (updated.includes(edit.original)) {
-              updated = updated.replace(edit.original, edit.replacement);
-            }
-          }
-          if (updated !== content) {
-            setContent(updated);
-            showToast({ message: `Applied ${data.suggestedEdits.length} edit(s)`, type: 'success' });
-          }
-        }
-      } else {
+      if (!res.ok) {
         setChatMessages((prev) => [
           ...prev,
           { role: 'assistant', content: 'Sorry, I encountered an error. Please try again.' },
         ]);
+        setChatLoading(false);
+        setAgentStatus(null);
+        return;
       }
+
+      const reader = res.body?.getReader();
+      if (!reader) throw new Error('No readable stream');
+
+      const decoder = new TextDecoder();
+      let pendingEdits: EditSuggestion[] = [];
+      let pendingMessage = '';
+
+      let buffer = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          try {
+            const event = JSON.parse(line.slice(6));
+            if (event.type === 'status') {
+              setAgentStatus(event.data);
+            } else if (event.type === 'edits') {
+              pendingEdits = event.data;
+            } else if (event.type === 'message') {
+              pendingMessage = event.data;
+            } else if (event.type === 'error') {
+              pendingMessage = `Error: ${event.data}`;
+            }
+          } catch { /* ignore malformed lines */ }
+        }
+      }
+
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: pendingMessage || 'Done.',
+          edits: pendingEdits.length > 0 ? pendingEdits : undefined,
+        },
+      ]);
     } catch {
       setChatMessages((prev) => [
         ...prev,
@@ -532,12 +641,30 @@ function ArticleEditor({
     }
 
     setChatLoading(false);
+    setAgentStatus(null);
   }
 
   return (
-    <div className="space-y-4">
+    <div className="h-[calc(100vh-4rem)] flex flex-col">
+      {/* Match preview typography to editor so switching modes doesn't jump */}
+      <style>{`
+        .blog-editor-preview .prose {
+          font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+          font-size: 0.875rem;
+          line-height: 1.625;
+        }
+        .blog-editor-preview .prose :where(p, li, blockquote, dd, dt, td, th, figcaption, ol, ul) {
+          line-height: 1.625;
+        }
+        .blog-editor-preview .prose :where(h2, h3, h4) {
+          font-size: 0.875rem;
+          line-height: 1.625;
+          margin-top: 1.25em;
+          margin-bottom: 0.5em;
+        }
+      `}</style>
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between px-1 py-3 shrink-0">
         <div className="flex items-center gap-3">
           <button onClick={onBack} className="text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-5 w-5" />
@@ -576,62 +703,53 @@ function ArticleEditor({
         </div>
       </div>
 
-      {/* Editor + Chat split */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4" style={{ minHeight: '70vh' }}>
-        {/* Left: Editor (60%) */}
-        <div className="lg:col-span-3 space-y-4">
-          {/* Metadata */}
-          <div className="border border-border rounded-lg p-4 space-y-3">
-            <div className="grid grid-cols-2 gap-3">
+      {/* Editor + Chat side-by-side */}
+      <div className="flex-1 flex gap-4 min-h-0">
+        {/* Left: Editor panel */}
+        <div className="flex-1 flex flex-col min-h-0 min-w-0">
+          {/* Metadata (compact) */}
+          <div className="border border-border rounded-lg p-3 space-y-2 shrink-0 mb-3">
+            <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="block text-sm font-medium mb-1">Title</label>
+                <label className="block text-xs font-medium mb-1 text-muted-foreground">Title</label>
                 <input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full px-3 py-2 border border-border rounded-md text-sm"
+                  className="w-full px-2 py-1.5 border border-border rounded-md text-sm"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Slug</label>
+                <label className="block text-xs font-medium mb-1 text-muted-foreground">Slug</label>
                 <input
                   value={slug}
                   onChange={(e) => setSlug(e.target.value)}
-                  className="w-full px-3 py-2 border border-border rounded-md text-sm"
+                  className="w-full px-2 py-1.5 border border-border rounded-md text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1 text-muted-foreground">Tags</label>
+                <input
+                  value={tags}
+                  onChange={(e) => setTags(e.target.value)}
+                  className="w-full px-2 py-1.5 border border-border rounded-md text-sm"
+                  placeholder="comma separated"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Tags (comma separated)</label>
+              <label className="block text-xs font-medium mb-1 text-muted-foreground">Excerpt</label>
               <input
-                value={tags}
-                onChange={(e) => setTags(e.target.value)}
-                className="w-full px-3 py-2 border border-border rounded-md text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">Excerpt</label>
-              <textarea
                 value={excerpt}
                 onChange={(e) => setExcerpt(e.target.value)}
-                rows={2}
-                className="w-full px-3 py-2 border border-border rounded-md text-sm resize-none"
+                className="w-full px-2 py-1.5 border border-border rounded-md text-sm"
               />
             </div>
-            {post.image_url && (
-              <div>
-                <label className="block text-sm font-medium mb-1">Hero Image</label>
-                <img
-                  src={post.image_url}
-                  alt="Hero"
-                  className="w-full max-h-40 object-cover rounded-md"
-                />
-              </div>
-            )}
           </div>
 
-          {/* Content toggle */}
-          <div className="border border-border rounded-lg overflow-hidden">
-            <div className="flex border-b border-border">
+          {/* Content editor — fills remaining height */}
+          <div className="flex-1 flex flex-col min-h-0 border border-border rounded-lg overflow-hidden">
+            {/* Edit/Preview toggle */}
+            <div className="flex border-b border-border shrink-0">
               <button
                 onClick={() => setMode('preview')}
                 className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium ${
@@ -650,60 +768,70 @@ function ArticleEditor({
                 <Edit3 className="h-4 w-4" />
                 Edit
               </button>
+
+              {/* Generation info inline */}
+              {post.llm_model && (
+                <div className="ml-auto flex items-center gap-3 px-4 text-xs text-muted-foreground">
+                  <span>{post.llm_model}</span>
+                  {post.generation_tokens && <span>{post.generation_tokens.toLocaleString()} tokens</span>}
+                  {post.llm_cost && <span>${post.llm_cost.toFixed(4)}</span>}
+                </div>
+              )}
             </div>
-            <div className="p-4" style={{ minHeight: '400px', maxHeight: '60vh', overflow: 'auto' }}>
+
+            {/* Content area — single scroll */}
+            <div className="flex-1 overflow-y-auto min-h-0">
               {mode === 'preview' ? (
-                <div className="prose prose-sm max-w-none dark:prose-invert">
-                  <MarkdownPreview content={content} />
+                <div className="p-4 blog-editor-preview">
+                  <MarkdownRenderer content={content} />
                 </div>
               ) : (
-                <textarea
+                <StyledMarkdownEditor
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
-                  className="w-full h-full min-h-[400px] font-mono text-sm p-0 border-0 outline-none resize-none bg-transparent"
-                  spellCheck={false}
+                  placeholder="Start writing..."
                 />
               )}
             </div>
-          </div>
 
-          {/* Citations */}
-          {post.citations && post.citations.length > 0 && (
-            <div className="border border-border rounded-lg p-4">
-              <h3 className="text-sm font-medium mb-3">Sources ({post.citations.length})</h3>
-              <div className="space-y-2">
-                {post.citations.map((c: any, i: number) => (
-                  <div key={i} className="text-sm text-muted-foreground flex gap-2">
-                    <span className="font-medium shrink-0">{c.marker || `[${i + 1}]`}</span>
-                    <a href={c.url} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline truncate">
-                      {c.title || c.url}
-                    </a>
-                  </div>
-                ))}
+            {/* Citations at bottom of editor */}
+            {post.citations && post.citations.length > 0 && (
+              <div className="border-t border-border p-3 shrink-0 max-h-32 overflow-y-auto">
+                <h3 className="text-xs font-medium mb-2 text-muted-foreground">Sources ({post.citations.length})</h3>
+                <div className="space-y-1">
+                  {post.citations.map((c: any, i: number) => (
+                    <div key={i} className="text-xs text-muted-foreground flex gap-2">
+                      <span className="font-medium shrink-0">{c.marker || `[${i + 1}]`}</span>
+                      <a href={c.url} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline truncate">
+                        {c.title || c.url}
+                      </a>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
-
-          {/* Generation info */}
-          {post.llm_model && (
-            <div className="text-xs text-muted-foreground flex items-center gap-3 px-1">
-              <span>{post.llm_model}</span>
-              {post.generation_tokens && <span>{post.generation_tokens.toLocaleString()} tokens</span>}
-              {post.llm_cost && <span>${post.llm_cost.toFixed(4)}</span>}
-              <span>{new Date(post.created_at).toLocaleString()}</span>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
-        {/* Right: Chat Panel (40%) */}
-        <div className="lg:col-span-2 border border-border rounded-lg flex flex-col" style={{ maxHeight: '80vh' }}>
-          <div className="px-4 py-3 border-b border-border flex items-center gap-2">
+        {/* Right: Chat Panel (fixed width) */}
+        <div className="w-[380px] shrink-0 border border-border rounded-lg flex flex-col min-h-0">
+          <div className="px-4 py-3 border-b border-border flex items-center gap-2 shrink-0">
             <MessageSquare className="h-4 w-4 text-primary" />
             <span className="text-sm font-medium">AI Review Chat</span>
+            <select
+              value={chatModel}
+              onChange={(e) => setChatModel(e.target.value)}
+              className="ml-auto text-xs px-2 py-1 border border-border rounded bg-card text-muted-foreground"
+            >
+              <option value="">gemini-2.5-flash</option>
+              {chatModels.map((m) => (
+                <option key={m.id} value={m.id}>{m.name || m.id}</option>
+              ))}
+            </select>
           </div>
 
-          {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          {/* Messages — single scroll */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
             {chatMessages.length === 0 && (
               <div className="text-center py-8">
                 <MessageSquare className="h-8 w-8 mx-auto mb-3 text-muted-foreground/50" />
@@ -731,26 +859,80 @@ function ArticleEditor({
             )}
 
             {chatMessages.map((msg, i) => (
-              <div
-                key={i}
-                className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-              >
-                <div
-                  className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${
-                    msg.role === 'user'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-muted'
-                  }`}
-                >
-                  <div className="whitespace-pre-wrap">{msg.content}</div>
+              <div key={i}>
+                <div className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <div
+                    className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${
+                      msg.role === 'user'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-muted'
+                    }`}
+                  >
+                    <div className="whitespace-pre-wrap">{msg.content}</div>
+                  </div>
                 </div>
+
+                {/* Edit suggestions */}
+                {msg.edits && msg.edits.length > 0 && (
+                  <div className="mt-2 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-muted-foreground">
+                        {msg.edits.length} suggestion{msg.edits.length !== 1 ? 's' : ''}
+                      </span>
+                      <button
+                        onClick={() => acceptAllEdits(i)}
+                        className="text-xs text-primary hover:underline"
+                      >
+                        Accept all
+                      </button>
+                    </div>
+                    {msg.edits.map((edit, j) => (
+                      <div key={j} className="border border-border rounded-md overflow-hidden text-xs">
+                        <div className="bg-red-50 dark:bg-red-950/30 px-3 py-1.5 border-b border-border">
+                          <span className="text-red-600 dark:text-red-400 font-mono whitespace-pre-wrap">
+                            {edit.original.length > 200 ? edit.original.slice(0, 200) + '...' : edit.original}
+                          </span>
+                        </div>
+                        <div className="bg-green-50 dark:bg-green-950/30 px-3 py-1.5 border-b border-border">
+                          <span className="text-green-600 dark:text-green-400 font-mono whitespace-pre-wrap">
+                            {edit.replacement.length > 200 ? edit.replacement.slice(0, 200) + '...' : edit.replacement}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between px-3 py-1.5 bg-muted/50">
+                          <span className="text-muted-foreground italic">{edit.reason}</span>
+                          <div className="flex gap-1 shrink-0 ml-2">
+                            <button
+                              onClick={() => acceptEdit(i, j)}
+                              className="p-1 rounded hover:bg-green-100 dark:hover:bg-green-900/30 text-green-600"
+                              title="Accept"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              onClick={() => rejectEdit(i, j)}
+                              className="p-1 rounded hover:bg-red-100 dark:hover:bg-red-900/30 text-red-600"
+                              title="Reject"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
 
             {chatLoading && (
               <div className="flex justify-start">
-                <div className="bg-muted rounded-lg px-3 py-2">
+                <div className="bg-muted rounded-lg px-3 py-2 flex items-center gap-2">
                   <Loader2 className="h-4 w-4 animate-spin" />
+                  {agentStatus && (
+                    <span className="text-xs text-muted-foreground">
+                      {STATUS_LABELS[agentStatus] || agentStatus}
+                    </span>
+                  )}
                 </div>
               </div>
             )}
@@ -758,8 +940,8 @@ function ArticleEditor({
             <div ref={chatEndRef} />
           </div>
 
-          {/* Chat input */}
-          <div className="border-t border-border p-3">
+          {/* Chat input — pinned to bottom */}
+          <div className="border-t border-border p-3 shrink-0">
             <div className="flex gap-2">
               <input
                 value={chatInput}
@@ -794,20 +976,29 @@ function GenerateArticleDialog({
   showToast: (props: ToastProps) => void;
 }) {
   const [keyword, setKeyword] = useState('');
+  const [model, setModel] = useState('');
+  const [models, setModels] = useState<{ id: string; name: string }[]>([]);
   const [generating, setGenerating] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
+
+  // Fetch available models on mount
+  useEffect(() => {
+    fetch('/api/admin/blog/models')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.models?.length) setModels(d.models);
+      })
+      .catch(() => {});
+  }, []);
 
   async function handleGenerate() {
     if (!keyword.trim()) return;
     setGenerating(true);
 
     try {
-      // Step 1: Create keyword + generation job
-      setStatus('Creating keyword and job...');
       const createRes = await fetch('/api/admin/blog/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ keyword: keyword.trim(), step: 'create' }),
+        body: JSON.stringify({ keyword: keyword.trim(), step: 'create', model: model || undefined }),
       });
 
       if (!createRes.ok) {
@@ -815,40 +1006,15 @@ function GenerateArticleDialog({
         throw new Error(err.error || 'Failed to create job');
       }
 
-      // Step 2: Run each generation step sequentially via the admin endpoint
-      const steps = ['Generating outline', 'Writing article', 'Adding citations', 'Generating image', 'Finalizing'];
-      for (let i = 0; i < steps.length; i++) {
-        setStatus(`${steps[i]}... (${i + 1}/${steps.length})`);
-        const stepRes = await fetch('/api/admin/blog/generate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ step: 'run' }),
-        });
-
-        if (!stepRes.ok) {
-          throw new Error(`Failed at: ${steps[i]}`);
-        }
-
-        const stepData = await stepRes.json();
-        if (stepData.error) {
-          throw new Error(`${steps[i]}: ${stepData.error}`);
-        }
-        if (!stepData.processed) {
-          break; // No more steps to process
-        }
-      }
-
-      setStatus(null);
-      showToast({ message: 'Article generated! Check the Review Queue.', type: 'success' });
+      showToast({ message: 'Generation job created. It will be processed by the next cron run.', type: 'success' });
       onClose();
     } catch (err) {
-      setStatus(null);
       showToast({
-        message: err instanceof Error ? err.message : 'Generation failed',
+        message: err instanceof Error ? err.message : 'Failed to create job',
         type: 'error',
       });
+      setGenerating(false);
     }
-    setGenerating(false);
   }
 
   return (
@@ -875,12 +1041,20 @@ function GenerateArticleDialog({
             />
           </div>
 
-          {status && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted rounded-md px-3 py-2">
-              <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-              {status}
-            </div>
-          )}
+          <div>
+            <label className="block text-sm font-medium mb-1">Model</label>
+            <select
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+              className="w-full px-3 py-2 border border-border rounded-md text-sm bg-card"
+              disabled={generating}
+            >
+              <option value="">Default (gemini-2.5-flash)</option>
+              {models.map((m) => (
+                <option key={m.id} value={m.id}>{m.name || m.id}</option>
+              ))}
+            </select>
+          </div>
 
           <div className="flex gap-2 justify-end">
             <Button variant="outline" onClick={onClose} disabled={generating}>
@@ -901,39 +1075,3 @@ function GenerateArticleDialog({
   );
 }
 
-// ─── Simple Markdown Preview ─────────────────────────────────────────────────
-
-function MarkdownPreview({ content }: { content: string }) {
-  // Basic markdown rendering — converts common patterns to HTML
-  const html = content
-    // Headers
-    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
-    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
-    .replace(/^# (.+)$/gm, '<h1>$1</h1>')
-    // Bold & italic
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.+?)\*/g, '<em>$1</em>')
-    // Links
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" class="text-primary underline">$1</a>')
-    // Code blocks
-    .replace(/```[\s\S]*?```/g, (match) => {
-      const code = match.replace(/```\w*\n?/, '').replace(/```$/, '');
-      return `<pre class="bg-muted p-3 rounded-md text-xs overflow-x-auto"><code>${code}</code></pre>`;
-    })
-    // Inline code
-    .replace(/`([^`]+)`/g, '<code class="bg-muted px-1 py-0.5 rounded text-xs">$1</code>')
-    // Horizontal rule
-    .replace(/^---$/gm, '<hr class="my-4 border-border" />')
-    // Lists
-    .replace(/^- (.+)$/gm, '<li>$1</li>')
-    // Paragraphs (double newlines)
-    .replace(/\n\n/g, '</p><p>')
-    // Single newlines within paragraphs
-    .replace(/\n/g, '<br/>');
-
-  return (
-    <div
-      dangerouslySetInnerHTML={{ __html: `<p>${html}</p>` }}
-    />
-  );
-}

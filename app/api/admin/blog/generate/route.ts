@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   // Mode 1: Generate from an existing keyword ID
   if (body.keywordId && !body.runAll) {
     try {
-      const jobId = await createGenerationJob(body.keywordId);
+      const jobId = await createGenerationJob(body.keywordId, body.model);
       return NextResponse.json({ jobId }, { status: 201 });
     } catch (error) {
       return NextResponse.json(
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
       }
 
       // Create generation job
-      const jobId = await createGenerationJob(kw.id);
+      const jobId = await createGenerationJob(kw.id, body.model);
 
       return NextResponse.json({ jobId, keywordId: kw.id });
     } catch (error) {
