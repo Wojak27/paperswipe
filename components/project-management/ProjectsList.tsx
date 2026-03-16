@@ -50,15 +50,20 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
     setProjects(initialProjects);
   }, [initialProjects]);
 
-  // Refetch when navigating back to this tab
+  // Refetch when navigating back to this tab (debounced)
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        router.refresh();
+        clearTimeout(timer);
+        timer = setTimeout(() => router.refresh(), 2000);
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [router]);
 
   // Redirect to last visited project if one exists

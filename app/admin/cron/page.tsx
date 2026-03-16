@@ -29,7 +29,7 @@ export default function CronJobsPage() {
   const [logs, setLogs] = useState<CronJobLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [triggering, setTriggering] = useState<string | null>(null);
-  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [autoRefresh, setAutoRefresh] = useState(false);
   const { showToast } = useToast();
 
   useEffect(() => {

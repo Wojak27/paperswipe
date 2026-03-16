@@ -1,4 +1,4 @@
-import { DBPaper } from "@/lib/papers";
+import { DBPaper, transformWorkToDBPaper } from "@/lib/papers";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Metadata } from "next";
@@ -6,19 +6,21 @@ import PaperPageClient from "@/components/paper-details/PaperPageClient";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 
+/** Query the works table directly instead of calling our own API route */
 async function getPaper(id: string): Promise<DBPaper | null> {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-
   try {
-    const response = await fetch(`${baseUrl}/api/paper/${id}`, {
-      next: { revalidate: 3600 },
-    });
+    const supabase = await createClient();
+    const shortId = id.replace(/^https:\/\/openalex\.org\//, '');
 
-    if (!response.ok) {
-      return null;
-    }
+    const { data: dbWork } = await supabase
+      .from('works')
+      .select('*')
+      .eq('id', shortId)
+      .single();
 
-    return await response.json();
+    if (!dbWork) return null;
+
+    return transformWorkToDBPaper(dbWork);
   } catch (error) {
     console.error("Error fetching paper:", error);
     return null;
@@ -67,10 +69,10 @@ export async function generateStaticParams() {
 /**
  * Configuration for static generation and incremental static regeneration
  * - dynamicParams: true allows new papers to be generated on-demand
- * - revalidate: 3600 (1 hour) regenerates papers periodically for updated content
+ * - revalidate: 86400 (24 hours) regenerates papers periodically for updated content
  */
 export const dynamicParams = true; // Allow on-demand ISR for papers not in generateStaticParams
-export const revalidate = 3600; // Revalidate every 1 hour for updated metadata
+export const revalidate = 86400; // Revalidate every 24 hours for updated metadata
 
 export async function generateMetadata({
   params,

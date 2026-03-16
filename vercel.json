@@ -10,7 +10,7 @@
     },
     {
       "path": "/api/jobs/blog-generate",
-      "schedule": "*/15 2-6 * * *"
+      "schedule": "0 2 * * *"
     },
     {
       "path": "/api/jobs/cleanup-works",

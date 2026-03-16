@@ -49,10 +49,10 @@ export default function Header() {
     return () => controller.abort();
   }, [isAuthenticated]);
 
-  // Fetch hot count when user likes an article (called by Deck after successful hot interaction)
+  // Optimistically increment hot count when user likes an article (no extra API call)
   useEffect(() => {
     const handleHotInteraction = () => {
-      fetchHotCount();
+      setHotCount((prev) => prev + 1);
     };
 
     window.addEventListener("hot-interaction-success", handleHotInteraction);

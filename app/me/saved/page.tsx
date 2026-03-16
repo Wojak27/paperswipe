@@ -77,46 +77,27 @@ export default function SavedPage() {
         works?.map((w) => [w.id, transformWorkToDBPaper(w)]) || []
       );
 
-      // Helper to refetch paper if authorships are missing
-      const enrichPaperIfNeeded = async (paper: any, savedAt: string) => {
-        if (!paper) return null;
-
-        // If authorships is empty, refetch from API
-        if (!paper.authorships || paper.authorships.length === 0) {
-          try {
-            const response = await fetch(`/api/paper/${paper.id}`);
-            if (response.ok) {
-              const freshPaper = await response.json();
-              if (freshPaper.authorships?.length > 0) {
-                return { ...freshPaper, saved_at: savedAt };
-              }
-            }
-          } catch (error) {
-            console.error(`Failed to refetch paper ${paper.id}:`, error);
-          }
-        }
-        return { ...paper, saved_at: savedAt };
-      };
-
       // Filter hot papers to last 24 hours only and sort by expiry time (least time remaining first)
       const hotInteractions = interactions
         .filter((i) => i.action === 'hot' && i.created_at >= twentyFourHoursAgo);
 
-      const hotPapersPromises = hotInteractions.map((i) =>
-        enrichPaperIfNeeded(worksMap.get(i.work_id), i.created_at)
-      );
-      const hotPapers = (await Promise.all(hotPapersPromises))
+      const hotPapers = hotInteractions
+        .map((i) => {
+          const paper = worksMap.get(i.work_id);
+          return paper ? { ...paper, saved_at: i.created_at } : null;
+        })
         .filter((p) => p?.id)
         .sort((a, b) => {
           // Sort by saved_at ascending (oldest first = least time remaining)
-          return new Date(a.saved_at).getTime() - new Date(b.saved_at).getTime();
+          return new Date(a!.saved_at).getTime() - new Date(b!.saved_at).getTime();
         });
 
       const bookmarkInteractions = interactions.filter((i) => i.action === 'bookmark');
-      const bookmarkedPapersPromises = bookmarkInteractions.map((i) =>
-        enrichPaperIfNeeded(worksMap.get(i.work_id), i.created_at)
-      );
-      const bookmarkedPapers = (await Promise.all(bookmarkedPapersPromises))
+      const bookmarkedPapers = bookmarkInteractions
+        .map((i) => {
+          const paper = worksMap.get(i.work_id);
+          return paper ? { ...paper, saved_at: i.created_at } : null;
+        })
         .filter((p) => p?.id);
 
       setHot(hotPapers as UserSavedDBPaper[]);
@@ -132,20 +113,20 @@ export default function SavedPage() {
     fetchPapers();
   }, [fetchPapers]);
 
-  // Refetch when navigating back to this tab or when new papers are added
+  // Refetch when navigating back to this tab (debounced to avoid rapid refetches)
   useEffect(() => {
+    let debounceTimer: ReturnType<typeof setTimeout>;
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        fetchPapers();
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(fetchPapers, 2000);
       }
     };
-    const handleHotAdded = () => fetchPapers();
 
     document.addEventListener('visibilitychange', handleVisibility);
-    window.addEventListener('hot-interaction-success', handleHotAdded);
     return () => {
+      clearTimeout(debounceTimer);
       document.removeEventListener('visibilitychange', handleVisibility);
-      window.removeEventListener('hot-interaction-success', handleHotAdded);
     };
   }, [fetchPapers]);
 

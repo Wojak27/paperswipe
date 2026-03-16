@@ -134,16 +134,20 @@ export default function ProjectDetailContent({
     );
   }, [initialPaperIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Refetch when navigating back to this tab
+  // Refetch when navigating back to this tab (debounced)
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
-        router.refresh();
+        clearTimeout(timer);
+        timer = setTimeout(() => router.refresh(), 2000);
       }
     };
     document.addEventListener("visibilitychange", handleVisibility);
-    return () =>
+    return () => {
+      clearTimeout(timer);
       document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [router]);
   const [sortPreference, setSortPreference] = useState<SortPreference>(
     initialSortPreference,

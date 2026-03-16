@@ -54,8 +54,8 @@ function isAllowedBot(ua: string): boolean {
 // Simple in-memory rate limiter (per-IP, resets on cold start)
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
 const RATE_LIMIT_WINDOW = 60_000; // 1 minute
-const RATE_LIMIT_MAX_REQUESTS = 30; // 30 requests per minute for bots
-const API_RATE_LIMIT_MAX = 60; // 60 API requests per minute per IP
+const RATE_LIMIT_MAX_REQUESTS = 10; // 10 requests per minute for bots
+const API_RATE_LIMIT_MAX = 30; // 30 API requests per minute per IP
 
 function isRateLimited(ip: string, maxRequests: number): boolean {
   const now = Date.now();
@@ -102,10 +102,9 @@ export function middleware(request: NextRequest) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 
-  // 2. Block non-search-engine bots from expensive entity pages
-  //    Allow Googlebot/Bingbot through so they can see the noindex meta tag and de-index
+  // 2. Block ALL bots from expensive entity pages (already noindex, no need to crawl)
   const ENTITY_PATHS = ['/paper/', '/author/', '/venue/', '/source/', '/topic/', '/works/'];
-  if (isBot(ua) && !isAllowedBot(ua) && ENTITY_PATHS.some((p) => pathname.startsWith(p))) {
+  if (isBot(ua) && ENTITY_PATHS.some((p) => pathname.startsWith(p))) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 

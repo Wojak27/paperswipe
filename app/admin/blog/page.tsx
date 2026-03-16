@@ -441,11 +441,11 @@ function JobsPanel({
     });
   }
 
-  // Auto-poll: refresh jobs every 5 seconds while any job is active
+  // Auto-poll: refresh jobs every 30 seconds while any job is active
   const activeJobs = jobs.filter((j) => !['completed', 'failed', 'pending'].includes(j.status));
   useEffect(() => {
     if (activeJobs.length === 0) return;
-    const interval = setInterval(onRefresh, 5000);
+    const interval = setInterval(onRefresh, 30000);
     return () => clearInterval(interval);
   }, [activeJobs.length, onRefresh]);
 
