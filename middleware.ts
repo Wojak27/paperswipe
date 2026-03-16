@@ -102,10 +102,25 @@ export function middleware(request: NextRequest) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 
-  // 2. Block ALL bots from expensive entity pages (already noindex, no need to crawl)
+  // 2. Block crawlers from entity pages
   const ENTITY_PATHS = ['/paper/', '/author/', '/venue/', '/source/', '/topic/', '/works/'];
-  if (isBot(ua) && ENTITY_PATHS.some((p) => pathname.startsWith(p))) {
-    return new NextResponse('Forbidden', { status: 403 });
+  if (ENTITY_PATHS.some((p) => pathname.startsWith(p))) {
+    // Known bots: block immediately
+    if (isBot(ua)) {
+      return new NextResponse('Forbidden', { status: 403 });
+    }
+
+    // For unknown UAs: require a JS-set cookie to prove it's a real browser
+    const verified = request.cookies.get('_ps_verified');
+    if (!verified) {
+      return new NextResponse(
+        `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"></head><body><script>document.cookie="_ps_verified=1;path=/;max-age=86400;SameSite=Lax";location.reload();</script></body></html>`,
+        {
+          status: 200,
+          headers: { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' },
+        }
+      );
+    }
   }
 
   // 3. For API routes - rate limit all requests
