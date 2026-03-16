@@ -35,9 +35,23 @@ export function formatWebCitations(
     return { citations, contentWithCitations: updatedContent };
   }
 
-  // Convert in-text [N] markers to clickable anchor links: [[N]](#ref-N)
-  // Only match [N] not already followed by ( — those are already markdown links
+  // Convert in-text citation markers to clickable anchor links
+  // Handles both single [N] and combined [N, M] / [N, M, O] forms
   const citationNumbers = new Set(citations.map((_, i) => i + 1));
+
+  // First, handle combined references like [10, 11] or [3, 5, 7]
+  updatedContent = updatedContent.replace(
+    /\[(\d+(?:\s*,\s*\d+)+)\](?!\()/g,
+    (match, nums: string) => {
+      const parts = nums.split(/\s*,\s*/);
+      const allValid = parts.every((p) => citationNumbers.has(parseInt(p, 10)));
+      if (!allValid) return match;
+      const linked = parts.map((p) => `[[${p}]](#ref-${p})`).join(' ');
+      return linked;
+    },
+  );
+
+  // Then, handle single references [N] (not already converted above)
   updatedContent = updatedContent.replace(/\[(\d+)\](?!\()/g, (match, num) => {
     const n = parseInt(num, 10);
     return citationNumbers.has(n) ? `[[${n}]](#ref-${n})` : match;

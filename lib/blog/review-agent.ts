@@ -40,6 +40,18 @@ export interface EditSuggestion {
   reason: string;
 }
 
+export interface Reference {
+  marker: string;
+  title: string;
+  url: string;
+}
+
+export interface MetadataUpdate {
+  field: 'title' | 'excerpt' | 'tags' | 'slug';
+  value: string | string[];
+  reason: string;
+}
+
 // ─── State ───────────────────────────────────────────────────────────────────
 
 const ReviewState = Annotation.Root({
@@ -99,6 +111,30 @@ const ReviewState = Annotation.Root({
     reducer: (_, right) => right,
     default: () => '',
   }),
+  existingReferences: Annotation<Reference[]>({
+    reducer: (_, right) => right,
+    default: () => [],
+  }),
+  newReferences: Annotation<Reference[]>({
+    reducer: (_, right) => right,
+    default: () => [],
+  }),
+  metadataUpdates: Annotation<MetadataUpdate[]>({
+    reducer: (_, right) => right,
+    default: () => [],
+  }),
+  articleTitle: Annotation<string>({
+    reducer: (_, right) => right,
+    default: () => '',
+  }),
+  articleExcerpt: Annotation<string>({
+    reducer: (_, right) => right,
+    default: () => '',
+  }),
+  articleTags: Annotation<string[]>({
+    reducer: (_, right) => right,
+    default: () => [],
+  }),
 });
 
 type ReviewStateType = typeof ReviewState.State;
@@ -131,14 +167,21 @@ function createAnalyzeNode(llm: ChatGoogleGenerativeAI) {
   return async (state: ReviewStateType) => {
     const userText = getLastUserText(state.messages);
 
+    const refsContext = state.existingReferences.length > 0
+      ? `\n\nExisting references:\n${state.existingReferences.map((r) => `${r.marker} ${r.title} — ${r.url}`).join('\n')}`
+      : '\n\nNo existing references.';
+
+    const metaContext = `\nArticle title: "${state.articleTitle}"${state.articleExcerpt ? `\nExcerpt: "${state.articleExcerpt}"` : ''}${state.articleTags.length > 0 ? `\nTags: ${state.articleTags.join(', ')}` : ''}`;
+
     const analyzePrompt = `You are an expert editorial assistant analyzing a user's request about a blog article.
 
-Target keyword: "${state.targetKeyword}"
+Target keyword: "${state.targetKeyword}"${metaContext}
 
 Article excerpt (first 3000 chars):
 ---
 ${state.articleContent.slice(0, 3000)}
 ---
+${refsContext}
 
 The user said: "${userText}"
 
@@ -146,14 +189,16 @@ Analyze this request and respond with ONLY a JSON object (no markdown fences):
 {
   "intent": "edit" or "question" or "clarify",
   "needs_search": true or false,
+  "needs_metadata_change": true or false,
   "summary": "1-2 sentence summary of what the user wants",
   "search_queries": ["query1", "query2"],
   "clarification_question": "question to ask the user"
 }
 
 Rules:
-- "intent": "edit" if the user wants changes to the article. "question" if asking for information or feedback. "clarify" if the request is too vague or ambiguous to act on (e.g. "improve this", "make it better", "fix it" without specifying what).
+- "intent": "edit" if the user wants changes to the article content, title, excerpt, tags, or references. "question" if asking for information or feedback. "clarify" if the request is too vague or ambiguous to act on (e.g. "improve this", "make it better", "fix it" without specifying what).
 - "needs_search": true if the request involves finding references, adding links, fact-checking, adding statistics, or anything requiring external information. false for pure grammar/style/formatting or questions about the article itself.
+- "needs_metadata_change": true if the user wants to change the title, excerpt, tags, or slug. false otherwise.
 - "clarification_question": only when intent is "clarify" — ask a specific question to understand what the user wants. Be direct and offer 2-3 concrete options.
 - "search_queries": 2-4 targeted queries. Only include if needs_search is true, otherwise [].
 - Return valid JSON only`;
@@ -210,8 +255,8 @@ function createSearchNode(llm: ChatGoogleGenerativeAI) {
     const ai = new GoogleGenAI({ apiKey });
     const MAX_ITERATIONS = 5;
 
-    let allSources: { title: string; url: string }[] = [];
-    let allResearch: string[] = [];
+    const allSources: { title: string; url: string }[] = [];
+    const allResearch: string[] = [];
     let currentQueries = [...state.searchQueries];
     const logParts: string[] = [];
 
@@ -345,58 +390,110 @@ function createSuggestNode(llm: ChatGoogleGenerativeAI) {
       : '';
 
     const webSourcesList = state.webSources.length > 0
-      ? `\n\nAvailable sources to reference:\n${state.webSources.map((s) => `• ${s.title} — ${s.url}`).join('\n')}`
+      ? `\n\nVerified sources (from Google Search grounding — these URLs are confirmed working):\n${state.webSources.map((s) => `• ${s.title} — ${s.url}`).join('\n')}`
       : '';
+
+    const existingRefsContext = state.existingReferences.length > 0
+      ? `\n\nExisting references in the article:\n${state.existingReferences.map((r) => `${r.marker} ${r.title} — ${r.url}`).join('\n')}`
+      : '';
+
+    const metaContext = `\nArticle title: "${state.articleTitle}"${state.articleExcerpt ? `\nExcerpt: "${state.articleExcerpt}"` : ''}${state.articleTags.length > 0 ? `\nTags: ${state.articleTags.join(', ')}` : ''}`;
 
     // Provide full article (up to 20k chars) for large edit support
     const articleText = state.articleContent.slice(0, 20000);
 
     const suggestPrompt = `You are an expert editorial assistant. The user wants you to edit a blog article.
 
-Target keyword: "${state.targetKeyword}"
+Target keyword: "${state.targetKeyword}"${metaContext}
 
 Current article:
 ---
 ${articleText}
 ---
+${existingRefsContext}
 
 User request: "${userText}"
 
 Your analysis: ${state.analysisSummary}${webContext}${webSourcesList}
 
-Generate specific edit suggestions. For each edit, output EXACTLY this JSON format — one JSON array, nothing else:
+Generate a JSON response with edit suggestions and optionally new references and metadata changes.
 
-[
-  {
-    "original": "exact text from the article to replace",
-    "replacement": "the new text",
-    "reason": "brief explanation"
-  }
-]
+Respond with ONLY this JSON format (no markdown fences):
+
+{
+  "edits": [
+    {
+      "original": "exact text from the article to replace",
+      "replacement": "the new text",
+      "reason": "brief explanation"
+    }
+  ],
+  "new_references": [
+    {
+      "title": "Page Title",
+      "url": "https://verified-url.com/page"
+    }
+  ],
+  "metadata_updates": [
+    {
+      "field": "title" or "excerpt" or "tags" or "slug",
+      "value": "new value (string for title/excerpt/slug, comma-separated for tags)",
+      "reason": "brief explanation"
+    }
+  ]
+}
 
 Rules:
-- The "original" field MUST be an exact substring of the article content — copy it precisely
-- You can suggest edits of any size: from a single word to entire paragraphs or sections
-- When adding references/links, use markdown: [text](url)
-- REFERENCES: The article may have a "## References" or "## Sources" section at the end. When adding new references:
-  - Add the inline citation in the body text as one edit
-  - Add the reference entry to the References section as a separate edit
-  - Check existing references first — NEVER add a duplicate URL
-- Return valid JSON only, no markdown fences, no extra text`;
+- "edits": The "original" field MUST be an exact substring of the article content — copy it precisely. You can suggest edits of any size.
+- "new_references": ONLY use URLs from the "Verified sources" list above — these come from Google Search grounding and are confirmed working. NEVER invent or hallucinate URLs. NEVER add a URL that already exists in the existing references. Each reference gets an auto-assigned marker like [1], [2], etc.
+- "metadata_updates": Only include if the user asked to change the title, excerpt, tags, or slug. For tags, provide comma-separated string.
+- When adding inline citations in article text, reference the marker number (e.g. "according to a recent study [3]") and add the corresponding entry in new_references.
+- Return valid JSON only`;
 
     const response = await llm.invoke([new HumanMessage(suggestPrompt)]);
     const raw = typeof response.content === 'string' ? response.content : '';
 
     let edits: EditSuggestion[] = [];
+    const newReferences: Reference[] = [];
+    let metadataUpdates: MetadataUpdate[] = [];
+
     try {
       const cleaned = raw.replace(/```json\n?/g, '').replace(/```\n?$/g, '').trim();
-      edits = JSON.parse(cleaned);
-      edits = edits.filter(
-        (e) =>
+      const parsed = JSON.parse(cleaned);
+
+      // Handle both old format (plain array) and new format (object with edits/new_references/metadata_updates)
+      const rawEdits = Array.isArray(parsed) ? parsed : (parsed.edits || []);
+      edits = rawEdits.filter(
+        (e: EditSuggestion) =>
           typeof e.original === 'string' &&
           typeof e.replacement === 'string' &&
           typeof e.reason === 'string' &&
           e.original.length > 0,
+      );
+
+      // Parse new references — assign markers based on existing count
+      const existingUrls = new Set(state.existingReferences.map((r) => r.url));
+      const rawRefs = parsed.new_references || [];
+      let nextMarker = state.existingReferences.length + 1;
+      for (const ref of rawRefs) {
+        if (ref.url && ref.title && !existingUrls.has(ref.url)) {
+          newReferences.push({
+            marker: `[${nextMarker}]`,
+            title: ref.title,
+            url: ref.url,
+          });
+          existingUrls.add(ref.url);
+          nextMarker++;
+        }
+      }
+
+      // Parse metadata updates
+      const rawMeta = parsed.metadata_updates || [];
+      metadataUpdates = rawMeta.filter(
+        (m: MetadataUpdate) =>
+          ['title', 'excerpt', 'tags', 'slug'].includes(m.field) &&
+          m.value !== undefined &&
+          m.reason,
       );
     } catch {
       edits = [];
@@ -404,6 +501,8 @@ Rules:
 
     return {
       edits,
+      newReferences,
+      metadataUpdates,
       agentStatus: 'suggesting' as AgentStatus,
     };
   };
@@ -424,8 +523,13 @@ function createRespondNode(llm: ChatGoogleGenerativeAI) {
       : '';
 
     let systemPrompt: string;
-    if (state.edits.length > 0) {
-      systemPrompt = `You are a concise editorial assistant. You suggested ${state.edits.length} edit(s) shown in the editor. Reply in 1 sentence MAX explaining what you changed. Do NOT list or repeat the edits.`;
+    const hasChanges = state.edits.length > 0 || state.newReferences.length > 0 || state.metadataUpdates.length > 0;
+    if (hasChanges) {
+      const changeParts: string[] = [];
+      if (state.edits.length > 0) changeParts.push(`${state.edits.length} edit(s)`);
+      if (state.newReferences.length > 0) changeParts.push(`${state.newReferences.length} reference(s)`);
+      if (state.metadataUpdates.length > 0) changeParts.push(`metadata update(s): ${state.metadataUpdates.map((m) => m.field).join(', ')}`);
+      systemPrompt = `You are a concise editorial assistant. You suggested ${changeParts.join(', ')} shown in the editor. Reply in 1 sentence MAX explaining what you changed. Do NOT list or repeat the changes.`;
     } else {
       systemPrompt = `You are a concise editorial assistant. Answer in 1-2 sentences MAX. Be direct.${webSourcesList}`;
     }
@@ -494,6 +598,10 @@ export interface ReviewAgentInput {
   targetKeyword: string;
   history: { role: 'user' | 'assistant'; content: string }[];
   model?: string;
+  references?: Reference[];
+  articleTitle?: string;
+  articleExcerpt?: string;
+  articleTags?: string[];
 }
 
 export interface ReviewAgentResult {
@@ -539,6 +647,12 @@ export async function runReviewAgent(
       webResearch: '',
       webSources: [],
       searchLog: '',
+      existingReferences: input.references || [],
+      newReferences: [],
+      metadataUpdates: [],
+      articleTitle: input.articleTitle || '',
+      articleExcerpt: input.articleExcerpt || '',
+      articleTags: input.articleTags || [],
     },
     { streamMode: 'updates' },
   );
@@ -612,6 +726,12 @@ export async function* streamReviewAgent(
     webResearch: '',
     webSources: [],
     searchLog: '',
+    existingReferences: input.references || [],
+    newReferences: [],
+    metadataUpdates: [],
+    articleTitle: input.articleTitle || '',
+    articleExcerpt: input.articleExcerpt || '',
+    articleTags: input.articleTags || [],
   };
 
   // ── 1. Analyze ──
@@ -643,8 +763,8 @@ export async function* streamReviewAgent(
       const ai = new GoogleGenAI({ apiKey: geminiApiKey });
       const MAX_ITERATIONS = 5;
 
-      let allSources: { title: string; url: string }[] = [];
-      let allResearch: string[] = [];
+      const allSources: { title: string; url: string }[] = [];
+      const allResearch: string[] = [];
       let currentQueries = [...state.searchQueries];
 
       for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
@@ -760,12 +880,28 @@ Rules:
 
     if (state.edits.length > 0) {
       yield { type: 'edits', data: state.edits };
+    }
+    if (state.newReferences.length > 0) {
+      yield { type: 'references', data: state.newReferences };
+    }
+    if (state.metadataUpdates.length > 0) {
+      yield { type: 'metadata', data: state.metadataUpdates };
+    }
+
+    const detailParts: string[] = [];
+    if (state.edits.length > 0) {
+      detailParts.push(`${state.edits.length} edit(s):\n${state.edits.map((e, i) => `${i + 1}. ${e.reason}`).join('\n')}`);
+    }
+    if (state.newReferences.length > 0) {
+      detailParts.push(`${state.newReferences.length} new reference(s):\n${state.newReferences.map((r) => `${r.marker} ${r.title}`).join('\n')}`);
+    }
+    if (state.metadataUpdates.length > 0) {
+      detailParts.push(`Metadata: ${state.metadataUpdates.map((m) => `${m.field} → ${m.reason}`).join(', ')}`);
+    }
+    if (detailParts.length > 0) {
       yield {
         type: 'stage_detail',
-        data: {
-          stage: 'suggesting',
-          detail: `${state.edits.length} edit(s):\n${state.edits.map((e, i) => `${i + 1}. ${e.reason}`).join('\n')}`,
-        },
+        data: { stage: 'suggesting', detail: detailParts.join('\n\n') },
       };
     }
   }

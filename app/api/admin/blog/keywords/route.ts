@@ -39,7 +39,31 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ keywords: data });
+  // Fetch latest generation job for each keyword
+  const keywordIds = (data || []).map((k: { id: string }) => k.id);
+  const jobsByKeyword: Record<string, any> = {};
+
+  if (keywordIds.length > 0) {
+    const { data: jobs } = await supabase
+      .from('blog_generation_jobs')
+      .select('id, keyword_id, status, model, steps_completed, error_message, total_tokens, total_cost, created_at')
+      .in('keyword_id', keywordIds)
+      .order('created_at', { ascending: false });
+
+    // Keep only the latest job per keyword
+    for (const job of jobs || []) {
+      if (!jobsByKeyword[job.keyword_id]) {
+        jobsByKeyword[job.keyword_id] = job;
+      }
+    }
+  }
+
+  const enriched = (data || []).map((kw: any) => ({
+    ...kw,
+    job: jobsByKeyword[kw.id] || null,
+  }));
+
+  return NextResponse.json({ keywords: enriched });
 }
 
 /** POST /api/admin/blog/keywords — Add a keyword manually. */
