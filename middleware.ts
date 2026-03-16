@@ -102,19 +102,13 @@ export function middleware(request: NextRequest) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 
-  // 2. Block crawlers from entity pages
+  // 2. Block access to entity pages without verification cookie
   const ENTITY_PATHS = ['/paper/', '/author/', '/venue/', '/source/', '/topic/', '/works/'];
   const isEntityPage = ENTITY_PATHS.some((p) => pathname.startsWith(p));
   if (isEntityPage) {
-    // Require verification cookie — set on all other pages via step 5 below
     const verified = request.cookies.get('_ps_verified');
     if (!verified) {
-      // First-time visitor via shared link: redirect to homepage, then back
-      const returnUrl = request.nextUrl.clone();
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = '/';
-      redirectUrl.searchParams.set('r', returnUrl.pathname);
-      return NextResponse.redirect(redirectUrl);
+      return new NextResponse('Not Found', { status: 404 });
     }
   }
 
@@ -157,22 +151,6 @@ export function middleware(request: NextRequest) {
   }
 
   // 5. Set verification cookie on non-entity pages so real users have it
-  // If there's a return URL param, redirect back now that cookie will be set
-  const returnPath = request.nextUrl.searchParams.get('r');
-  if (returnPath && ENTITY_PATHS.some((p) => returnPath.startsWith(p))) {
-    const returnUrl = request.nextUrl.clone();
-    returnUrl.pathname = returnPath;
-    returnUrl.searchParams.delete('r');
-    const redirectResponse = NextResponse.redirect(returnUrl);
-    redirectResponse.cookies.set('_ps_verified', '1', {
-      path: '/',
-      maxAge: 86400,
-      sameSite: 'lax',
-      httpOnly: true,
-    });
-    return redirectResponse;
-  }
-
   const response = NextResponse.next();
   if (!isEntityPage && !request.cookies.get('_ps_verified')) {
     response.cookies.set('_ps_verified', '1', {
