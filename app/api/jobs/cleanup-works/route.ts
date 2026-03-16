@@ -32,17 +32,31 @@ export async function GET(request: Request) {
       { auth: { persistSession: false } }
     );
 
-    const { data, error } = await supabase.rpc('cleanup_orphaned_works', { batch_size: 5000 });
-    if (error) throw error;
+    // Loop in batches until all orphans are cleaned or we approach the timeout
+    const MAX_DURATION_MS = 50_000; // Stay under 60s Vercel timeout
+    let totalDeleted = 0;
+    let batches = 0;
 
-    const deleted = (data as number) || 0;
+    while (Date.now() - startTime < MAX_DURATION_MS) {
+      const { data, error } = await supabase.rpc('cleanup_orphaned_works', { batch_size: 2000 });
+      if (error) throw error;
 
-    console.log(`[Cleanup Works] Deleted ${deleted} orphaned works in ${Date.now() - startTime}ms`);
+      const deleted = (data as number) || 0;
+      totalDeleted += deleted;
+      batches++;
+
+      console.log(`[Cleanup Works] Batch ${batches}: deleted ${deleted} (total: ${totalDeleted})`);
+
+      if (deleted === 0) break;
+    }
+
+    console.log(`[Cleanup Works] Done: ${totalDeleted} in ${batches} batches (${Date.now() - startTime}ms)`);
 
     return NextResponse.json({
       success: true,
       timestamp: new Date().toISOString(),
-      deleted,
+      deleted: totalDeleted,
+      batches,
       duration_ms: Date.now() - startTime,
     });
   } catch (error) {
