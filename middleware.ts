@@ -104,22 +104,17 @@ export function middleware(request: NextRequest) {
 
   // 2. Block crawlers from entity pages
   const ENTITY_PATHS = ['/paper/', '/author/', '/venue/', '/source/', '/topic/', '/works/'];
-  if (ENTITY_PATHS.some((p) => pathname.startsWith(p))) {
-    // Known bots: block immediately
-    if (isBot(ua)) {
-      return new NextResponse('Forbidden', { status: 403 });
-    }
-
-    // For unknown UAs: require a JS-set cookie to prove it's a real browser
+  const isEntityPage = ENTITY_PATHS.some((p) => pathname.startsWith(p));
+  if (isEntityPage) {
+    // Require verification cookie — set on all other pages via step 5 below
     const verified = request.cookies.get('_ps_verified');
     if (!verified) {
-      return new NextResponse(
-        `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"></head><body><script>document.cookie="_ps_verified=1;path=/;max-age=86400;SameSite=Lax";location.reload();</script></body></html>`,
-        {
-          status: 200,
-          headers: { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' },
-        }
-      );
+      // First-time visitor via shared link: redirect to homepage, then back
+      const returnUrl = request.nextUrl.clone();
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = '/';
+      redirectUrl.searchParams.set('r', returnUrl.pathname);
+      return NextResponse.redirect(redirectUrl);
     }
   }
 
@@ -161,7 +156,33 @@ export function middleware(request: NextRequest) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 
-  return NextResponse.next();
+  // 5. Set verification cookie on non-entity pages so real users have it
+  // If there's a return URL param, redirect back now that cookie will be set
+  const returnPath = request.nextUrl.searchParams.get('r');
+  if (returnPath && ENTITY_PATHS.some((p) => returnPath.startsWith(p))) {
+    const returnUrl = request.nextUrl.clone();
+    returnUrl.pathname = returnPath;
+    returnUrl.searchParams.delete('r');
+    const redirectResponse = NextResponse.redirect(returnUrl);
+    redirectResponse.cookies.set('_ps_verified', '1', {
+      path: '/',
+      maxAge: 86400,
+      sameSite: 'lax',
+      httpOnly: true,
+    });
+    return redirectResponse;
+  }
+
+  const response = NextResponse.next();
+  if (!isEntityPage && !request.cookies.get('_ps_verified')) {
+    response.cookies.set('_ps_verified', '1', {
+      path: '/',
+      maxAge: 86400,
+      sameSite: 'lax',
+      httpOnly: true,
+    });
+  }
+  return response;
 }
 
 export const config = {
