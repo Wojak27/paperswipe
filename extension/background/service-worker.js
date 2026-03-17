@@ -573,10 +573,183 @@ async function handleMessage(request) {
       await chrome.storage.local.set({ autoSaveSettings: request.settings });
       return { success: true };
 
+    case 'getCachedPaper': {
+      // Return pre-fetched paper data for the given tab
+      const cached = tabPaperCache.get(request.tabId);
+      if (!cached) return { hit: false };
+      // Wait for the pre-fetch to finish if still pending (max 3s timeout)
+      if (cached.status === 'pending' && cached.promise) {
+        await Promise.race([
+          cached.promise,
+          new Promise(r => setTimeout(r, 3000)),
+        ]);
+      }
+      if (cached.status !== 'ready') return { hit: false };
+      return {
+        hit: true,
+        paperInfo: cached.paperInfo,
+        openalexData: cached.openalexData,
+      };
+    }
+
     default:
       throw new Error(`Unknown action: ${request.action}`);
   }
 }
+
+// ──────────────────────────────────────────────────
+// Dynamic Icon + Background Pre-fetch
+// ──────────────────────────────────────────────────
+
+function setIconForTab(tabId, paperDetected) {
+  if (paperDetected) {
+    chrome.action.setBadgeText({ text: '+', tabId }).catch(() => {});
+    chrome.action.setBadgeBackgroundColor({ color: '#16a34a', tabId }).catch(() => {});
+  } else {
+    chrome.action.setBadgeText({ text: '', tabId }).catch(() => {});
+  }
+}
+
+// Per-tab cache for pre-fetched paper data
+// { tabId: { paperInfo, openalexData, status: 'pending'|'ready'|'error', promise } }
+const tabPaperCache = new Map();
+
+// Clean up cache when tabs close
+chrome.tabs.onRemoved.addListener((tabId) => {
+  tabPaperCache.delete(tabId);
+});
+
+/**
+ * Get paper info from content script, injecting if needed.
+ */
+async function getPaperInfoFromTab(tabId) {
+  try {
+    return await chrome.tabs.sendMessage(tabId, { action: 'getPaperInfo' });
+  } catch {
+    // Content script not loaded, inject and retry
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId },
+        files: ['content-scripts/paper-detector.js'],
+      });
+      await new Promise(r => setTimeout(r, 300));
+      return await chrome.tabs.sendMessage(tabId, { action: 'getPaperInfo' });
+    } catch {
+      return null;
+    }
+  }
+}
+
+/**
+ * Resolve IEEE article/arnumber types to DOI by fetching the document page.
+ */
+async function resolveIEEEPaperInfo(paperInfo) {
+  if (paperInfo.type !== 'ieee_article' && paperInfo.type !== 'ieee_arnumber') {
+    return paperInfo;
+  }
+  try {
+    const docUrl = `https://ieeexplore.ieee.org/document/${paperInfo.id}`;
+    const res = await fetch(docUrl);
+    if (res.ok) {
+      const html = await res.text();
+      const doiMatch = html.match(/<meta\s+name="citation_doi"\s+content="([^"]+)"/i)
+        || html.match(/"doi":"(10\.[^"]+)"/);
+      if (doiMatch) {
+        const doi = doiMatch[1].replace(/^https?:\/\/doi\.org\//, '');
+        if (doi.startsWith('10.')) {
+          return { type: 'doi', id: doi, source: 'ieee', url: docUrl };
+        }
+      }
+      // DOI not found, try title
+      const titleMatch = html.match(/<meta\s+name="citation_title"\s+content="([^"]+)"/i);
+      if (titleMatch && titleMatch[1].length > 10) {
+        return { type: 'title_search', id: titleMatch[1], source: 'ieee', url: docUrl, metadata: { title: titleMatch[1] } };
+      }
+    }
+  } catch (e) {
+    console.error('[Paperswipe] IEEE document page fetch failed:', e);
+  }
+  return paperInfo;
+}
+
+/**
+ * Pre-fetch OpenAlex data in the background for a detected paper.
+ */
+async function prefetchPaperData(tabId, paperInfo) {
+  const cacheEntry = { paperInfo, openalexData: null, status: 'pending', promise: null };
+
+  // Create the fetch promise
+  cacheEntry.promise = (async () => {
+    try {
+      // Resolve IEEE types first
+      const resolved = await resolveIEEEPaperInfo(paperInfo);
+      cacheEntry.paperInfo = resolved;
+
+      // Skip OpenAlex lookup for title-only (popup shows search UI instead)
+      if (resolved.type === 'title_search') {
+        cacheEntry.status = 'ready';
+        return;
+      }
+
+      const openalexData = await lookupPaperOA(resolved);
+      cacheEntry.openalexData = openalexData;
+      cacheEntry.status = 'ready';
+    } catch (e) {
+      console.error('[Paperswipe] Background pre-fetch failed:', e);
+      cacheEntry.status = 'error';
+    }
+  })();
+
+  tabPaperCache.set(tabId, cacheEntry);
+}
+
+// Detect papers on every tab load, update icon, and pre-fetch metadata
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+  if (changeInfo.status !== 'complete') return;
+  if (!tab.url || !tab.url.startsWith('http')) return;
+
+  // Clear stale cache for this tab
+  tabPaperCache.delete(tabId);
+
+  try {
+    const paperInfo = await getPaperInfoFromTab(tabId);
+    setIconForTab(tabId, !!paperInfo);
+
+    // Pre-fetch OpenAlex metadata in background if paper detected
+    if (paperInfo) {
+      prefetchPaperData(tabId, paperInfo);
+    }
+  } catch {
+    setIconForTab(tabId, false);
+  }
+});
+
+// Update icon when switching tabs (cache already populated)
+chrome.tabs.onActivated.addListener(async ({ tabId }) => {
+  const cached = tabPaperCache.get(tabId);
+  if (cached) {
+    setIconForTab(tabId, true);
+    return;
+  }
+  // No cache — check content script directly
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    if (!tab.url || !tab.url.startsWith('http')) {
+      setIconForTab(tabId, false);
+      return;
+    }
+    let paperInfo;
+    try {
+      paperInfo = await chrome.tabs.sendMessage(tabId, { action: 'getPaperInfo' });
+    } catch {
+      setIconForTab(tabId, false);
+      return;
+    }
+    setIconForTab(tabId, !!paperInfo);
+  } catch {
+    setIconForTab(tabId, false);
+  }
+});
 
 // ──────────────────────────────────────────────────
 // Auto-Save
@@ -610,10 +783,18 @@ function setBadge(tabId, type) {
 }
 
 function clearBadge(tabId) {
-  chrome.action.setBadgeText({ text: '', tabId });
+  // Restore the "+" badge if a paper is still cached for this tab
+  const cached = tabPaperCache.get(tabId);
+  if (cached) {
+    chrome.action.setBadgeText({ text: '+', tabId });
+    chrome.action.setBadgeBackgroundColor({ color: '#16a34a', tabId });
+  } else {
+    chrome.action.setBadgeText({ text: '', tabId });
+  }
 }
 
 // Listen for tab loads to auto-save detected papers
+// Uses the pre-fetched cache from icon detection instead of re-detecting
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (changeInfo.status !== 'complete') return;
   if (!tab.url || !tab.url.startsWith('http')) return;
@@ -637,29 +818,22 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
     const auth = await checkAuth();
     if (!auth.authenticated) return;
 
-    // Get paper info from content script
-    let paperInfo;
-    try {
-      paperInfo = await chrome.tabs.sendMessage(tabId, { action: 'getPaperInfo' });
-    } catch {
-      // Content script not loaded, inject and retry
-      try {
-        await chrome.scripting.executeScript({
-          target: { tabId },
-          files: ['content-scripts/paper-detector.js'],
-        });
-        await new Promise(r => setTimeout(r, 300));
-        paperInfo = await chrome.tabs.sendMessage(tabId, { action: 'getPaperInfo' });
-      } catch {
-        return;
-      }
+    // Wait for pre-fetched cache (set by the icon detection listener)
+    const cached = tabPaperCache.get(tabId);
+    let paperInfo, openalexData;
+    if (cached) {
+      if (cached.status === 'pending' && cached.promise) await cached.promise;
+      paperInfo = cached.paperInfo;
+      openalexData = cached.openalexData;
     }
 
     // Only auto-save confident detections (not title-only or arnumber-only)
     if (!paperInfo || paperInfo.type === 'title_search' || paperInfo.type === 'ieee_arnumber') return;
 
-    // Look up in OpenAlex
-    const openalexData = await lookupPaperOA(paperInfo);
+    // Use cached OpenAlex data, or look up fresh
+    if (!openalexData) {
+      openalexData = await lookupPaperOA(paperInfo);
+    }
     if (!openalexData) return;
 
     const paperId = getShortIdFromOA(openalexData.id);

@@ -162,27 +162,44 @@ async function init() {
     });
     state.isOnPdfPage = pdfCheck?.isPdf || false;
 
-    // Try to get paper info from content script
+    // Try background pre-fetched cache first (instant if available)
     try {
-      console.log('[Paperswipe] Requesting paper info from tab:', tab.id, tab.url);
-      state.paperInfo = await chrome.tabs.sendMessage(tab.id, { action: 'getPaperInfo' });
-      console.log('[Paperswipe] Got paper info:', state.paperInfo);
-    } catch (error) {
-      // Content script not loaded - try to inject it
-      console.log('[Paperswipe] Content script not loaded, injecting...', error.message);
+      const cached = await chrome.runtime.sendMessage({
+        action: 'getCachedPaper',
+        tabId: tab.id,
+      });
+      if (cached?.hit) {
+        console.log('[Paperswipe] Using pre-fetched cache');
+        state.paperInfo = cached.paperInfo;
+        state.openalexData = cached.openalexData;
+      }
+    } catch (e) {
+      console.log('[Paperswipe] Cache lookup failed, will detect fresh:', e.message);
+    }
+
+    // If no cache hit, fall back to content script detection
+    if (!state.paperInfo) {
       try {
-        await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
-          files: ['content-scripts/paper-detector.js']
-        });
-        // Wait a moment for the script to initialize
-        await new Promise(resolve => setTimeout(resolve, 200));
-        // Try again
+        console.log('[Paperswipe] Requesting paper info from tab:', tab.id, tab.url);
         state.paperInfo = await chrome.tabs.sendMessage(tab.id, { action: 'getPaperInfo' });
-        console.log('[Paperswipe] Got paper info after injection:', state.paperInfo);
-      } catch (injectError) {
-        console.log('[Paperswipe] Injection failed:', injectError.message);
-        state.paperInfo = null;
+        console.log('[Paperswipe] Got paper info:', state.paperInfo);
+      } catch (error) {
+        // Content script not loaded - try to inject it
+        console.log('[Paperswipe] Content script not loaded, injecting...', error.message);
+        try {
+          await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            files: ['content-scripts/paper-detector.js']
+          });
+          // Wait a moment for the script to initialize
+          await new Promise(resolve => setTimeout(resolve, 200));
+          // Try again
+          state.paperInfo = await chrome.tabs.sendMessage(tab.id, { action: 'getPaperInfo' });
+          console.log('[Paperswipe] Got paper info after injection:', state.paperInfo);
+        } catch (injectError) {
+          console.log('[Paperswipe] Injection failed:', injectError.message);
+          state.paperInfo = null;
+        }
       }
     }
 
@@ -204,7 +221,8 @@ async function init() {
     }
 
     // IEEE article: fetch the document page to resolve DOI, then look up normally
-    if (state.paperInfo.type === 'ieee_article' || state.paperInfo.type === 'ieee_arnumber') {
+    // (skip if cache already resolved this)
+    if ((state.paperInfo.type === 'ieee_article' || state.paperInfo.type === 'ieee_arnumber') && !state.openalexData) {
       try {
         const docUrl = `https://ieeexplore.ieee.org/document/${state.paperInfo.id}`;
         const res = await fetch(docUrl);
@@ -249,9 +267,11 @@ async function init() {
       return;
     }
 
-    // Look up paper in OpenAlex
-    console.log('[Paperswipe] Looking up paper:', state.paperInfo);
-    state.openalexData = await lookupPaper(state.paperInfo);
+    // Look up paper in OpenAlex (skip if already have pre-fetched data)
+    if (!state.openalexData) {
+      console.log('[Paperswipe] Looking up paper:', state.paperInfo);
+      state.openalexData = await lookupPaper(state.paperInfo);
+    }
     console.log('[Paperswipe] OpenAlex result:', state.openalexData);
 
     if (!state.openalexData) {
