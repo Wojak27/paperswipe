@@ -17,6 +17,7 @@ import {
 } from "@/components/shared-ui/JsonLd";
 import MicrosoftClarity from "@/components/shared-ui/MicrosoftClarity";
 import { ThemeProvider } from "@/components/shared-ui/ThemeProvider";
+import VerifyCookie from "@/components/shared-ui/VerifyCookie";
 
 const dmSans = DM_Sans({
   subsets: ["latin"],
@@ -170,6 +171,7 @@ export default function RootLayout({
         <Analytics />
         <SpeedInsights />
         <MicrosoftClarity />
+        <VerifyCookie />
       </body>
     </html>
   );

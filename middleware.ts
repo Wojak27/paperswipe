@@ -150,17 +150,8 @@ export function middleware(request: NextRequest) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 
-  // 5. Set verification cookie on non-entity pages so real users have it
-  const response = NextResponse.next();
-  if (!isEntityPage && !request.cookies.get('_ps_verified')) {
-    response.cookies.set('_ps_verified', '1', {
-      path: '/',
-      maxAge: 86400,
-      sameSite: 'lax',
-      httpOnly: true,
-    });
-  }
-  return response;
+  // 5. Cookie is now set client-side (VerifyCookie component) so Vercel CDN can cache responses
+  return NextResponse.next();
 }
 
 export const config = {
