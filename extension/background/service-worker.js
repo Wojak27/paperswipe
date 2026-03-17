@@ -655,8 +655,8 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
       }
     }
 
-    // Only auto-save confident detections (not title-only)
-    if (!paperInfo || paperInfo.type === 'title_search') return;
+    // Only auto-save confident detections (not title-only or arnumber-only)
+    if (!paperInfo || paperInfo.type === 'title_search' || paperInfo.type === 'ieee_arnumber') return;
 
     // Look up in OpenAlex
     const openalexData = await lookupPaperOA(paperInfo);

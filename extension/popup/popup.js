@@ -204,7 +204,7 @@ async function init() {
     }
 
     // IEEE article: fetch the document page to resolve DOI, then look up normally
-    if (state.paperInfo.type === 'ieee_article') {
+    if (state.paperInfo.type === 'ieee_article' || state.paperInfo.type === 'ieee_arnumber') {
       try {
         const docUrl = `https://ieeexplore.ieee.org/document/${state.paperInfo.id}`;
         const res = await fetch(docUrl);
@@ -218,7 +218,7 @@ async function init() {
               state.paperInfo = { type: 'doi', id: doi, source: 'ieee', url: docUrl };
             }
           }
-          if (state.paperInfo.type === 'ieee_article') {
+          if (state.paperInfo.type === 'ieee_article' || state.paperInfo.type === 'ieee_arnumber') {
             // DOI not found, try title
             const titleMatch = html.match(/<meta\s+name="citation_title"\s+content="([^"]+)"/i);
             if (titleMatch && titleMatch[1].length > 10) {

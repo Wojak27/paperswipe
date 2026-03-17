@@ -492,36 +492,108 @@
 
   /**
    * Extract from IEEE Xplore (ieeexplore.ieee.org)
-   * Handles document pages and stamp.jsp (PDF viewer).
-   * The arnumber in the URL doesn't directly map to a DOI, so we use meta tags or title.
+   * IEEE is a JavaScript SPA — standard meta tags are NOT in the initial HTML.
+   * The metadata is embedded in `xplGlobal.document.metadata` (or sometimes
+   * `global.document.metadata`) JS object inside a <script> tag.
    */
   function detectIEEE(url) {
-    // Try DOI from meta tags first (works on document pages, not stamp.jsp)
+    // 1. Try arnumber from URL to construct DOI directly (IEEE DOIs follow 10.1109/*)
+    const arnumberMatch = url.match(/arnumber=(\d+)|\/document\/(\d+)/);
+    const arnumber = arnumberMatch?.[1] || arnumberMatch?.[2];
+
+    // 2. Parse the embedded xplGlobal.document.metadata JSON (most reliable)
+    const ieeeData = parseIEEEMetadata();
+    if (ieeeData) {
+      const doi = ieeeData.doi;
+      const metadata = {
+        title: ieeeData.title || null,
+        authors: ieeeData.authors?.map(a =>
+          [a.firstName, a.lastName].filter(Boolean).join(' ')
+        ) || null,
+        publicationDate: ieeeData.publicationDate || ieeeData.insertDate || null,
+        journal: ieeeData.publicationTitle || null,
+        volume: ieeeData.volume || null,
+        issue: ieeeData.issue || null,
+        pages: ieeeData.startPage && ieeeData.endPage
+          ? `${ieeeData.startPage}-${ieeeData.endPage}` : null,
+        abstract: ieeeData.abstract?.slice(0, 1000) || null,
+        pdfUrl: ieeeData.pdfUrl || null,
+      };
+      if (doi) {
+        return { type: 'doi', id: doi, source: 'ieee', url, metadata };
+      }
+      if (metadata.title && metadata.title.length > 10) {
+        return { type: 'title_search', id: metadata.title, source: 'ieee', url, metadata };
+      }
+    }
+
+    // 2. Fallback: try meta tags (may work after SPA has rendered)
     const metaDoi = detectDoiFromMeta();
     if (metaDoi) {
       metaDoi.source = 'ieee';
       return metaDoi;
     }
 
-    // Try citation meta tags (document pages have these)
     const citationMeta = detectFromCitationMeta();
     if (citationMeta) {
       citationMeta.source = 'ieee';
       return citationMeta;
     }
 
-    // On stamp.jsp, try to build a DOI from the arnumber
-    // IEEE DOIs are typically 10.1109/{arnumber} but this isn't always reliable
-    // Better to use title from the page if available
-    const titleEl = document.querySelector('.document-title, h1.document-title, meta[name="citation_title"]');
-    const title = titleEl?.textContent?.trim() || titleEl?.getAttribute('content')?.trim();
+    // 3. Fallback: try the SPA-rendered DOM title
+    const titleEl = document.querySelector('.document-title, h1.document-title');
+    const title = titleEl?.textContent?.trim();
     if (title && title.length > 10) {
-      return {
-        type: 'title_search', id: title, source: 'ieee',
-        url, metadata: { title },
-      };
+      return { type: 'title_search', id: title, source: 'ieee', url, metadata: { title } };
     }
 
+    // 4. Last resort: if we have an arnumber, use IEEE's BibTeX API endpoint
+    // The popup/service-worker can resolve this
+    if (arnumber) {
+      return { type: 'ieee_arnumber', id: arnumber, source: 'ieee', url };
+    }
+
+    return null;
+  }
+
+  /**
+   * Parse IEEE's embedded metadata from the xplGlobal.document.metadata JS variable.
+   * (Older pages may use global.document.metadata instead.)
+   * This is in a <script> tag in the initial HTML, before the SPA renders.
+   */
+  function parseIEEEMetadata() {
+    // Search ALL script tags — don't filter by type attribute
+    const scripts = document.querySelectorAll('script');
+    // Try both variable names — xplGlobal is used on current IEEE pages
+    const varNames = ['xplGlobal.document.metadata', 'global.document.metadata'];
+    for (const script of scripts) {
+      const text = script.textContent || '';
+      for (const varName of varNames) {
+        if (!text.includes(varName)) continue;
+        try {
+          // Find the variable assignment and extract JSON using brace matching
+          const start = text.indexOf(varName);
+          const eqIdx = text.indexOf('=', start + varName.length);
+          if (eqIdx === -1) continue;
+          const braceStart = text.indexOf('{', eqIdx);
+          if (braceStart === -1) continue;
+          // Match the closing brace by counting depth
+          let depth = 0;
+          let end = braceStart;
+          for (let i = braceStart; i < text.length; i++) {
+            if (text[i] === '{') depth++;
+            else if (text[i] === '}') {
+              depth--;
+              if (depth === 0) { end = i + 1; break; }
+            }
+          }
+          if (depth !== 0) continue; // unbalanced braces
+          return JSON.parse(text.slice(braceStart, end));
+        } catch {
+          // Try next varName or script block
+        }
+      }
+    }
     return null;
   }
 
