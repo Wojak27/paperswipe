@@ -9,7 +9,7 @@
 <body>
   <div id="app">
     <!-- Settings toggle (top-right) -->
-    <button id="settings-toggle" class="settings-toggle" title="Auto-save settings">⚙</button>
+    <button id="settings-toggle" class="settings-toggle" title="Auto-save settings"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="3" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="8" cy="13" r="1.5"/></svg></button>
 
     <!-- Settings Panel -->
     <div id="settings-panel" class="settings-panel hidden">
@@ -41,15 +41,15 @@
 
     <!-- Not Logged In State -->
     <div id="not-logged-in" class="state hidden">
-      <div class="icon">🔒</div>
+      <div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
       <h2>Sign in required</h2>
-      <p>Connect your Tinder for arXiv account to save papers.</p>
+      <p>Connect your PaperSwipe account to save papers.</p>
       <button id="login-btn" class="btn btn-primary">Sign In</button>
     </div>
 
     <!-- No Paper Detected State - Show Search -->
     <div id="no-paper" class="state hidden">
-      <div class="icon">🤷</div>
+      <div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg></div>
       <h2>No paper found on this page</h2>
       <p>Search by DOI, arXiv ID, title, or URL</p>
       <div class="search-section">
@@ -63,11 +63,12 @@
     <div id="paper-found" class="state hidden">
       <div class="paper-info">
         <h2 id="paper-title">Loading...</h2>
-        <p id="paper-authors" class="authors">—</p>
-        <p id="paper-meta" class="meta">—</p>
+        <p id="paper-authors" class="authors"></p>
+        <div id="paper-details" class="paper-details"></div>
       </div>
 
       <div id="citation-export" class="citation-export hidden">
+        <span class="citation-label">Export</span>
         <div class="citation-buttons">
           <button id="copy-bibtex-btn" class="btn btn-sm btn-secondary" title="Copy BibTeX to clipboard">
             <span class="label">BibTeX</span>
@@ -85,11 +86,11 @@
       <div class="actions">
         <div class="action-buttons">
           <button id="hot-btn" class="btn btn-hot">
-            <span class="icon">📝</span>
+            <svg class="btn-icon-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
             <span class="label">Review</span>
           </button>
           <button id="bookmark-btn" class="btn btn-bookmark">
-            <span class="icon">🔖</span>
+            <svg class="btn-icon-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
             <span class="label">Bookmark</span>
           </button>
         </div>
@@ -109,7 +110,7 @@
         <!-- PDF Upload Section -->
         <div id="pdf-upload-section" class="pdf-upload-section hidden">
           <button id="upload-pdf-btn" class="btn btn-secondary">
-            <span class="icon">📄</span>
+            <svg class="btn-icon-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
             <span class="label">Upload PDF</span>
           </button>
           <div id="upload-progress" class="upload-progress hidden">
@@ -121,6 +122,15 @@
         </div>
       </div>
 
+      <!-- Sign-in prompt (shown when paper found but not logged in) -->
+      <div id="sign-in-banner" class="sign-in-banner hidden">
+        <p class="sign-in-text">Sign in to review, save, annotate and chat with your papers!</p>
+        <button id="banner-login-btn" class="btn sign-in-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          Sign In
+        </button>
+      </div>
+
       <div id="quota-info" class="quota hidden">
         <span id="quota-text"></span>
       </div>
@@ -128,7 +138,7 @@
 
     <!-- Error State -->
     <div id="error" class="state hidden">
-      <div class="icon">⚠️</div>
+      <div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
       <h2>Something went wrong</h2>
       <p id="error-message">Please try again.</p>
       <button id="retry-btn" class="btn btn-secondary">Retry</button>

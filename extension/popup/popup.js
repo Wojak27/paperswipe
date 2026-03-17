@@ -1,6 +1,6 @@
 // Popup UI logic
 
-import { lookupPaper, lookupByDoi, getShortId, formatAuthors, formatPublicationInfo, searchOpenAlex } from '../lib/openalex.js';
+import { lookupPaper, lookupByDoi, getShortId, formatAuthors, searchOpenAlex } from '../lib/openalex.js';
 import { CONFIG } from '../lib/config.js';
 import { generateBibTeX, generateRIS } from '../lib/citation-export.js';
 
@@ -28,7 +28,7 @@ const elements = {
   retryBtn: document.getElementById('retry-btn'),
   paperTitle: document.getElementById('paper-title'),
   paperAuthors: document.getElementById('paper-authors'),
-  paperMeta: document.getElementById('paper-meta'),
+  paperDetails: document.getElementById('paper-details'),
   currentStatus: document.getElementById('current-status'),
   statusText: document.getElementById('status-text'),
   hotBtn: document.getElementById('hot-btn'),
@@ -147,12 +147,7 @@ async function init() {
     state.authenticated = authResult.authenticated;
     state.user = authResult.user;
 
-    if (!state.authenticated) {
-      showState('notLoggedIn');
-      return;
-    }
-
-    // Get paper info from current tab
+    // Get paper info from current tab (even if not authenticated)
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
     // Check if we're on a PDF page
@@ -214,9 +209,13 @@ async function init() {
     }
 
     if (!state.paperInfo) {
-      showState('noPaper');
-      // Load projects for search results
-      await loadProjects();
+      // No paper found: show login screen if not authenticated, otherwise search UI
+      if (!state.authenticated) {
+        showState('notLoggedIn');
+      } else {
+        showState('noPaper');
+        await loadProjects();
+      }
       return;
     }
 
@@ -252,6 +251,10 @@ async function init() {
     // Title-only detection: show search results for user to confirm
     if (state.paperInfo.type === 'title_search') {
       console.log('[Paperswipe] Title-only detection, showing results for confirmation');
+      if (!state.authenticated) {
+        showState('notLoggedIn');
+        return;
+      }
       const results = await searchOpenAlex(state.paperInfo.id);
       if (results.length > 0) {
         showState('noPaper');
@@ -283,11 +286,18 @@ async function init() {
       displayPaperFromOpenAlex();
     }
 
-    // Load projects and current status in parallel
-    await Promise.all([loadProjects(), loadInteractionStatus(), loadQuota()]);
-
-    // Check if we're on a PDF page and can upload
-    await checkPdfUploadEligibility();
+    if (state.authenticated) {
+      // Load projects and current status in parallel
+      await Promise.all([loadProjects(), loadInteractionStatus(), loadQuota()]);
+      // Check if we're on a PDF page and can upload
+      await checkPdfUploadEligibility();
+    } else {
+      // Not authenticated: show paper but disable actions, show sign-in banner
+      const actionsEl = document.querySelector('.actions');
+      if (actionsEl) actionsEl.classList.add('disabled-actions');
+      const banner = document.getElementById('sign-in-banner');
+      if (banner) banner.classList.remove('hidden');
+    }
 
     showState('paperFound');
   } catch (error) {
@@ -298,13 +308,40 @@ async function init() {
 }
 
 /**
+ * Create a tag element for paper details
+ */
+function createTag(text, className, svgIcon) {
+  const tag = document.createElement('span');
+  tag.className = `paper-tag ${className}`;
+  if (svgIcon) tag.innerHTML = svgIcon + ' ';
+  tag.appendChild(document.createTextNode(text));
+  return tag;
+}
+
+/**
+ * Render paper detail tags into the details container
+ */
+function renderPaperDetails(tags) {
+  elements.paperDetails.innerHTML = '';
+  tags.forEach(t => elements.paperDetails.appendChild(t));
+}
+
+/**
  * Display paper info from page metadata (fallback)
  */
 function displayPaperFromMetadata() {
   const meta = state.paperInfo?.metadata || {};
   elements.paperTitle.textContent = meta.title || 'Unknown title';
   elements.paperAuthors.textContent = meta.authors?.join(', ') || 'Unknown authors';
-  elements.paperMeta.textContent = `${state.paperInfo?.source || 'Unknown'} • ${meta.publicationDate || 'Unknown date'}`;
+
+  const tags = [];
+  if (state.paperInfo?.source) {
+    tags.push(createTag(state.paperInfo.source, 'tag-venue'));
+  }
+  if (meta.publicationDate) {
+    tags.push(createTag(meta.publicationDate.slice(0, 4), 'tag-year'));
+  }
+  renderPaperDetails(tags);
 }
 
 /**
@@ -314,13 +351,10 @@ function displayPaperFromOpenAlex() {
   const work = state.openalexData;
   const meta = state.paperInfo?.metadata || {};
 
-  console.log('[Paperswipe] Displaying paper - work.title:', work.title, 'meta.title:', meta.title);
+  // Title
+  elements.paperTitle.textContent = work.title || meta.title || 'Unknown title';
 
-  // Use OpenAlex title, fall back to metadata
-  const title = work.title || meta.title;
-  elements.paperTitle.textContent = title || 'Unknown title';
-
-  // Use OpenAlex authors, fall back to metadata
+  // Authors
   const authors = formatAuthors(work.authorships);
   if (authors === 'Unknown authors' && meta.authors?.length > 0) {
     elements.paperAuthors.textContent = meta.authors.join(', ');
@@ -328,8 +362,102 @@ function displayPaperFromOpenAlex() {
     elements.paperAuthors.textContent = authors;
   }
 
-  const pubInfo = formatPublicationInfo(work);
-  elements.paperMeta.textContent = pubInfo || `${state.paperInfo?.source || 'Unknown'} • ${meta.publicationDate || 'Unknown date'}`;
+  // Build detail tags
+  const tags = [];
+
+  // Venue / source — prefer journal over repository
+  const primaryVenue = work.primary_location?.source?.display_name
+    || work.host_venue?.display_name;
+  const locations = work.locations || [];
+  const journalLoc = locations.find(l => l.source?.type === 'journal' && l.source?.display_name);
+  const venue = journalLoc?.source?.display_name || primaryVenue;
+  if (venue) {
+    const svgJournal = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
+    tags.push(createTag(venue, 'tag-venue', svgJournal));
+  }
+
+  // Year
+  if (work.publication_year) {
+    tags.push(createTag(String(work.publication_year), 'tag-year'));
+  }
+
+  // Paper type (only if not a generic "article")
+  const typeLabels = {
+    'journal-article': null, // skip, it's the default
+    'proceedings-article': 'Conference',
+    'posted-content': 'Preprint',
+    'book-chapter': 'Book Chapter',
+    'book': 'Book',
+    'dissertation': 'Thesis',
+    'dataset': 'Dataset',
+    'report': 'Report',
+    'review': 'Review',
+    'editorial': 'Editorial',
+    'letter': 'Letter',
+    'erratum': 'Erratum',
+  };
+  const typeLabel = typeLabels[work.type];
+  if (typeLabel) {
+    tags.push(createTag(typeLabel, 'tag-type'));
+  }
+
+  // Citations
+  if (work.cited_by_count > 0) {
+    const svgCite = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V21z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 5v3z"/></svg>';
+    const count = work.cited_by_count >= 1000
+      ? `${(work.cited_by_count / 1000).toFixed(1)}k`
+      : String(work.cited_by_count);
+    tags.push(createTag(`${count} cited`, 'tag-citations', svgCite));
+  }
+
+  // Open access
+  if (work.open_access?.is_oa) {
+    const svgOA = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>';
+    const oaLabel = work.open_access.oa_status === 'gold' ? 'Fully Open Access'
+      : work.open_access.oa_status === 'green' ? 'Open Access (Repository)'
+      : work.open_access.oa_status === 'hybrid' ? 'Open Access (Hybrid)'
+      : work.open_access.oa_status === 'bronze' ? 'Free to Read'
+      : 'Open Access';
+    tags.push(createTag(oaLabel, 'tag-oa', svgOA));
+  }
+
+  // Version info — check if current page is a preprint but a published version exists
+  const hasJournal = locations.some(l =>
+    l.source?.type === 'journal' && l.source?.display_name
+  );
+  const hasRepository = locations.some(l =>
+    l.source?.type === 'repository'
+    || l.source?.display_name?.toLowerCase().includes('arxiv')
+  );
+  if (hasJournal && hasRepository && state.paperInfo?.source) {
+    const src = state.paperInfo.source.toLowerCase();
+    if (['arxiv', 'biorxiv', 'medrxiv', 'ssrn'].includes(src)) {
+      const journalLoc = locations.find(l => l.source?.type === 'journal');
+      const journalName = journalLoc?.source?.display_name;
+      if (journalName && journalName !== venue) {
+        const svgLink = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
+        tags.push(createTag(`Also in ${journalName}`, 'tag-version', svgLink));
+      }
+    }
+  }
+
+  // Volume / issue / pages
+  const biblio = work.biblio;
+  if (biblio) {
+    const parts = [];
+    if (biblio.volume) parts.push(`Vol. ${biblio.volume}`);
+    if (biblio.issue) parts.push(`No. ${biblio.issue}`);
+    if (biblio.first_page) {
+      parts.push(biblio.last_page && biblio.last_page !== biblio.first_page
+        ? `pp. ${biblio.first_page}–${biblio.last_page}`
+        : `p. ${biblio.first_page}`);
+    }
+    if (parts.length > 0) {
+      tags.push(createTag(parts.join(', '), 'tag-year'));
+    }
+  }
+
+  renderPaperDetails(tags);
 
   // Show citation export buttons
   if (elements.citationExport) {
@@ -938,6 +1066,7 @@ function updateUploadProgress(percent, status) {
 
 // Event listeners
 elements.loginBtn.addEventListener('click', handleLogin);
+document.getElementById('banner-login-btn')?.addEventListener('click', handleLogin);
 elements.retryBtn.addEventListener('click', handleRetry);
 elements.hotBtn.addEventListener('click', handleHotClick);
 elements.bookmarkBtn.addEventListener('click', handleBookmarkClick);
