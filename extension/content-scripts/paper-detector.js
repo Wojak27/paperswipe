@@ -83,6 +83,189 @@
       if (neuripsResult) return neuripsResult;
     }
 
+    // --- Additional academic publishers & databases ---
+
+    // JSTOR
+    if (hostname.includes('jstor.org')) {
+      const r = detectJSTOR(url);
+      if (r) return r;
+    }
+    // ACM Digital Library
+    if (hostname.includes('dl.acm.org')) {
+      const r = detectACM(url);
+      if (r) return r;
+    }
+    // Taylor & Francis
+    if (hostname.includes('tandfonline.com')) {
+      const r = detectTaylorFrancis(url);
+      if (r) return r;
+    }
+    // SAGE Journals
+    if (hostname.includes('sagepub.com')) {
+      const r = detectSAGE(url);
+      if (r) return r;
+    }
+    // Oxford Academic (OUP)
+    if (hostname.includes('academic.oup.com')) {
+      const r = detectOxfordAcademic(url);
+      if (r) return r;
+    }
+    // Cambridge University Press
+    if (hostname.includes('cambridge.org')) {
+      const r = detectCambridge(url);
+      if (r) return r;
+    }
+    // ACS Publications (American Chemical Society)
+    if (hostname.includes('pubs.acs.org')) {
+      const r = detectACS(url);
+      if (r) return r;
+    }
+    // RSC Publishing (Royal Society of Chemistry)
+    if (hostname.includes('pubs.rsc.org')) {
+      const r = detectRSC(url);
+      if (r) return r;
+    }
+    // APS (Physical Review / American Physical Society)
+    if (hostname.includes('journals.aps.org')) {
+      const r = detectAPS(url);
+      if (r) return r;
+    }
+    // Science / AAAS
+    if (hostname.includes('science.org') || hostname.includes('sciencemag.org')) {
+      const r = detectScience(url);
+      if (r) return r;
+    }
+    // Cell Press (cell.com, including Lancet)
+    if (hostname.includes('cell.com') || hostname.includes('thelancet.com')) {
+      const r = detectCellPress(url);
+      if (r) return r;
+    }
+    // PNAS
+    if (hostname.includes('pnas.org')) {
+      const r = detectPNAS(url);
+      if (r) return r;
+    }
+    // Frontiers
+    if (hostname.includes('frontiersin.org')) {
+      const r = detectFrontiers(url);
+      if (r) return r;
+    }
+    // MDPI
+    if (hostname.includes('mdpi.com')) {
+      const r = detectMDPI(url);
+      if (r) return r;
+    }
+    // Annual Reviews
+    if (hostname.includes('annualreviews.org')) {
+      const r = detectAnnualReviews(url);
+      if (r) return r;
+    }
+    // NEJM (New England Journal of Medicine)
+    if (hostname.includes('nejm.org')) {
+      const r = detectNEJM(url);
+      if (r) return r;
+    }
+    // BMJ
+    if (hostname.includes('bmj.com')) {
+      const r = detectBMJ(url);
+      if (r) return r;
+    }
+    // ResearchGate
+    if (hostname.includes('researchgate.net')) {
+      const r = detectResearchGate(url);
+      if (r) return r;
+    }
+    // SSRN
+    if (hostname.includes('ssrn.com')) {
+      const r = detectSSRN(url);
+      if (r) return r;
+    }
+    // OpenReview
+    if (hostname.includes('openreview.net')) {
+      const r = detectOpenReview(url);
+      if (r) return r;
+    }
+    // AIP / Scitation
+    if (hostname.includes('aip.scitation.org') || hostname.includes('pubs.aip.org')) {
+      const r = detectAIP(url);
+      if (r) return r;
+    }
+    // IOP Science
+    if (hostname.includes('iopscience.iop.org')) {
+      const r = detectIOP(url);
+      if (r) return r;
+    }
+    // EuropePMC
+    if (hostname.includes('europepmc.org')) {
+      const r = detectEuropePMC(url);
+      if (r) return r;
+    }
+    // De Gruyter
+    if (hostname.includes('degruyter.com')) {
+      const r = detectDeGruyter(url);
+      if (r) return r;
+    }
+    // Project MUSE
+    if (hostname.includes('muse.jhu.edu')) {
+      const r = detectProjectMUSE(url);
+      if (r) return r;
+    }
+    // Emerald Insight
+    if (hostname.includes('emerald.com')) {
+      const r = detectEmerald(url);
+      if (r) return r;
+    }
+    // Karger
+    if (hostname.includes('karger.com')) {
+      const r = detectKarger(url);
+      if (r) return r;
+    }
+    // Thieme
+    if (hostname.includes('thieme-connect.com') || hostname.includes('thieme.com')) {
+      const r = detectThieme(url);
+      if (r) return r;
+    }
+    // BioOne
+    if (hostname.includes('bioone.org')) {
+      const r = detectBioOne(url);
+      if (r) return r;
+    }
+    // Scopus
+    if (hostname.includes('scopus.com')) {
+      const r = detectScopus(url);
+      if (r) return r;
+    }
+    // arXiv Vanity / ar5iv (rendered arXiv papers)
+    if (hostname.includes('arxiv-vanity.com') || hostname.includes('ar5iv')) {
+      const r = detectArxivVanity(url);
+      if (r) return r;
+    }
+    // DOAJ (Directory of Open Access Journals)
+    if (hostname.includes('doaj.org')) {
+      const r = detectDOAJ(url);
+      if (r) return r;
+    }
+    // Hindawi (now part of Wiley)
+    if (hostname.includes('hindawi.com')) {
+      const r = detectHindawi(url);
+      if (r) return r;
+    }
+    // Ingenta Connect
+    if (hostname.includes('ingentaconnect.com')) {
+      const r = detectIngenta(url);
+      if (r) return r;
+    }
+    // Mary Ann Liebert
+    if (hostname.includes('liebertpub.com')) {
+      const r = detectLiebert(url);
+      if (r) return r;
+    }
+    // Wolters Kluwer / LWW (Lippincott)
+    if (hostname.includes('lww.com') || hostname.includes('wkhealth.com')) {
+      const r = detectLWW(url);
+      if (r) return r;
+    }
+
     // Try generic DOI detection from URL
     const urlDoi = detectDoiFromUrl(url);
     if (urlDoi) return urlDoi;
@@ -490,6 +673,416 @@
       };
     }
 
+    return null;
+  }
+
+  // =========================================================================
+  // Additional academic publisher & database detectors
+  // =========================================================================
+
+  /**
+   * Helper: extract DOI from a URL path segment like /doi/10.xxxx/yyyy
+   * Works for most publishers using DOI-based URLs.
+   */
+  function extractDoiFromPath(url, source) {
+    const match = url.match(/\/doi\/(?:abs\/|full\/|epdf\/|pdf\/|figure\/|epub\/|suppl\/)?(10\.\d{4,}\/[^\s?#]+)/);
+    if (match) {
+      return { type: 'doi', id: cleanDoi(decodeURIComponent(match[1])), source, url };
+    }
+    return null;
+  }
+
+  /**
+   * Strip common non-DOI URL path suffixes that get captured by greedy regexes.
+   * Real DOI path segments never equal these values.
+   */
+  function cleanDoi(doi) {
+    return doi
+      .replace(/\/(full|html|abstract|pdf|epdf|epub|summary|suppl|ref|figures?|metrics|peer-review|related|citations|permissions|reprints)\b.*$/i, '')
+      .replace(/\/+$/, '');
+  }
+
+  /** JSTOR — jstor.org/stable/{id} or /doi/ pages */
+  function detectJSTOR(url) {
+    // /stable/ URLs contain a JSTOR stable ID; meta tags have the DOI
+    const stableMatch = url.match(/jstor\.org\/stable\/(10\.\d{4,}\/[^\s?#]+|\d+|[a-z]\d+)/);
+    if (stableMatch) {
+      const metaDoi = detectDoiFromMeta('jstor');
+      if (metaDoi) return metaDoi;
+      // Stable IDs can also be DOIs
+      const id = decodeURIComponent(stableMatch[1]);
+      if (id.startsWith('10.')) {
+        return { type: 'doi', id, source: 'jstor', url };
+      }
+      // Fallback: the numeric stable ID — use meta tags for DOI
+      return detectFromCitationMeta() || null;
+    }
+    return detectDoiFromMeta('jstor');
+  }
+
+  /** ACM Digital Library — dl.acm.org/doi/10.xxxx */
+  function detectACM(url) {
+    const r = extractDoiFromPath(url, 'acm');
+    if (r) return r;
+    return detectDoiFromMeta('acm');
+  }
+
+  /** Taylor & Francis — tandfonline.com/doi/10.xxxx */
+  function detectTaylorFrancis(url) {
+    const r = extractDoiFromPath(url, 'taylor_francis');
+    if (r) return r;
+    return detectDoiFromMeta('taylor_francis');
+  }
+
+  /** SAGE Journals — journals.sagepub.com/doi/10.xxxx */
+  function detectSAGE(url) {
+    const r = extractDoiFromPath(url, 'sage');
+    if (r) return r;
+    return detectDoiFromMeta('sage');
+  }
+
+  /** Oxford Academic — academic.oup.com/journal/article/doi or article-lookup */
+  function detectOxfordAcademic(url) {
+    // OUP article URLs: /journal-name/article/doi/10.xxxx
+    const doiMatch = url.match(/\/article(?:-abstract)?\/doi\/(10\.\d{4,}\/[^\s?#]+)/);
+    if (doiMatch) {
+      return { type: 'doi', id: cleanDoi(decodeURIComponent(doiMatch[1])), source: 'oxford', url };
+    }
+    // Also handles /article-lookup/doi/10.xxxx
+    const lookupMatch = url.match(/\/article-lookup\/doi\/(10\.\d{4,}\/[^\s?#]+)/);
+    if (lookupMatch) {
+      return { type: 'doi', id: cleanDoi(decodeURIComponent(lookupMatch[1])), source: 'oxford', url };
+    }
+    return detectDoiFromMeta('oxford');
+  }
+
+  /** Cambridge University Press — cambridge.org/core/journals/.../article/... */
+  function detectCambridge(url) {
+    // CUP article URLs contain DOI in meta tags; URL has /article/ with a slug
+    const r = extractDoiFromPath(url, 'cambridge');
+    if (r) return r;
+    return detectDoiFromMeta('cambridge');
+  }
+
+  /** ACS Publications — pubs.acs.org/doi/10.xxxx */
+  function detectACS(url) {
+    const r = extractDoiFromPath(url, 'acs');
+    if (r) return r;
+    return detectDoiFromMeta('acs');
+  }
+
+  /** RSC Publishing — pubs.rsc.org/en/content/articlelanding/... */
+  function detectRSC(url) {
+    // RSC DOIs typically in meta tags; URLs use /content/articlelanding/year/doi_suffix
+    const r = extractDoiFromPath(url, 'rsc');
+    if (r) return r;
+    return detectDoiFromMeta('rsc');
+  }
+
+  /** APS (Physical Review) — journals.aps.org/prl/abstract/10.xxxx */
+  function detectAPS(url) {
+    const match = url.match(/journals\.aps\.org\/\w+\/abstract\/(10\.\d{4,}\/[^\s?#]+)/);
+    if (match) {
+      return { type: 'doi', id: cleanDoi(decodeURIComponent(match[1])), source: 'aps', url };
+    }
+    return detectDoiFromMeta('aps');
+  }
+
+  /** Science / AAAS — science.org/doi/10.xxxx */
+  function detectScience(url) {
+    const r = extractDoiFromPath(url, 'science');
+    if (r) return r;
+    return detectDoiFromMeta('science');
+  }
+
+  /** Cell Press — cell.com/journal/fulltext/S0092-... or /doi/ */
+  function detectCellPress(url) {
+    // Cell uses PII identifiers in URL, but DOI is in meta tags
+    const r = extractDoiFromPath(url, 'cell');
+    if (r) return r;
+    // PII-based URLs: /fulltext/S0092-8674(24)xxxxx
+    if (/\/fulltext\/S\d{4}/.test(url) || /\/abstract\/S\d{4}/.test(url)) {
+      const metaDoi = detectDoiFromMeta('cell');
+      if (metaDoi) return metaDoi;
+    }
+    return detectDoiFromMeta('cell');
+  }
+
+  /** PNAS — pnas.org/doi/10.xxxx */
+  function detectPNAS(url) {
+    const r = extractDoiFromPath(url, 'pnas');
+    if (r) return r;
+    return detectDoiFromMeta('pnas');
+  }
+
+  /** Frontiers — frontiersin.org/journals/.../articles/10.3389/... */
+  function detectFrontiers(url) {
+    const match = url.match(/frontiersin\.org\/(?:journals\/[^/]+\/)?articles\/(10\.\d{4,}\/[^\s?#]+)/);
+    if (match) {
+      return { type: 'doi', id: cleanDoi(decodeURIComponent(match[1])), source: 'frontiers', url };
+    }
+    // Older URL format: /article/10.3389/...
+    const match2 = url.match(/frontiersin\.org\/article\/(10\.\d{4,}\/[^\s?#]+)/);
+    if (match2) {
+      return { type: 'doi', id: cleanDoi(decodeURIComponent(match2[1])), source: 'frontiers', url };
+    }
+    return detectDoiFromMeta('frontiers');
+  }
+
+  /** MDPI — mdpi.com/journal-id/volume/issue/article-number */
+  function detectMDPI(url) {
+    // MDPI articles: /2227-7390/12/3/456 or /journal-slug/volume/issue/number
+    // DOI is always in meta tags
+    return detectDoiFromMeta('mdpi');
+  }
+
+  /** Annual Reviews — annualreviews.org/doi/10.xxxx */
+  function detectAnnualReviews(url) {
+    const r = extractDoiFromPath(url, 'annual_reviews');
+    if (r) return r;
+    return detectDoiFromMeta('annual_reviews');
+  }
+
+  /** NEJM — nejm.org/doi/full/10.xxxx */
+  function detectNEJM(url) {
+    const r = extractDoiFromPath(url, 'nejm');
+    if (r) return r;
+    return detectDoiFromMeta('nejm');
+  }
+
+  /** BMJ — bmj.com/content/volume/issue or /lookup/doi */
+  function detectBMJ(url) {
+    const r = extractDoiFromPath(url, 'bmj');
+    if (r) return r;
+    // BMJ content URLs: /content/380/bmj.p123
+    const lookupMatch = url.match(/\/lookup\/doi\/(10\.\d{4,}\/[^\s?#]+)/);
+    if (lookupMatch) {
+      return { type: 'doi', id: cleanDoi(decodeURIComponent(lookupMatch[1])), source: 'bmj', url };
+    }
+    return detectDoiFromMeta('bmj');
+  }
+
+  /** ResearchGate — researchgate.net/publication/{id}_Title */
+  function detectResearchGate(url) {
+    // RG has DOI in meta tags when available
+    const metaDoi = detectDoiFromMeta('researchgate');
+    if (metaDoi) return metaDoi;
+    // Extract RG publication ID as fallback for title search
+    const match = url.match(/researchgate\.net\/publication\/(\d+)/);
+    if (match) {
+      // Try to get title from the page
+      const titleEl = document.querySelector('h1, [itemprop="headline"], .research-detail-header-section__title');
+      const title = titleEl?.textContent?.trim();
+      if (title && title.length > 10) {
+        return { type: 'title_search', id: title, source: 'researchgate', url, metadata: { title } };
+      }
+    }
+    return null;
+  }
+
+  /** SSRN — ssrn.com/abstract={id} or papers.ssrn.com/sol3/papers.cfm?abstract_id={id} */
+  function detectSSRN(url) {
+    const metaDoi = detectDoiFromMeta('ssrn');
+    if (metaDoi) return metaDoi;
+    // SSRN abstract IDs
+    const match = url.match(/abstract_id[=](\d+)/) || url.match(/abstract[=](\d+)/);
+    if (match) {
+      // SSRN DOIs follow pattern 10.2139/ssrn.{id}
+      return { type: 'doi', id: `10.2139/ssrn.${match[1]}`, source: 'ssrn', url };
+    }
+    return null;
+  }
+
+  /** OpenReview — openreview.net/forum?id=xxx or /pdf?id=xxx */
+  function detectOpenReview(url) {
+    const metaDoi = detectDoiFromMeta('openreview');
+    if (metaDoi) return metaDoi;
+    const match = url.match(/openreview\.net\/(?:forum|pdf)\?id=([a-zA-Z0-9_-]+)/);
+    if (match) {
+      // Try title from page
+      const titleEl = document.querySelector('h2.citation_title, .note-content-title, h4 > a');
+      const title = titleEl?.textContent?.trim();
+      if (title && title.length > 10) {
+        return { type: 'title_search', id: title, source: 'openreview', url, metadata: { title } };
+      }
+    }
+    return null;
+  }
+
+  /** AIP / Scitation — aip.scitation.org/doi/10.xxxx or pubs.aip.org/journal/article */
+  function detectAIP(url) {
+    const r = extractDoiFromPath(url, 'aip');
+    if (r) return r;
+    // pubs.aip.org uses /journal/article/doi paths
+    const match = url.match(/pubs\.aip\.org\/\w+\/article(?:-abstract)?\/(?:doi\/)?(10\.\d{4,}\/[^\s?#]+)/);
+    if (match) {
+      return { type: 'doi', id: cleanDoi(decodeURIComponent(match[1])), source: 'aip', url };
+    }
+    return detectDoiFromMeta('aip');
+  }
+
+  /** IOP Science — iopscience.iop.org/article/10.xxxx */
+  function detectIOP(url) {
+    const match = url.match(/iopscience\.iop\.org\/article\/(10\.\d{4,}\/[^\s?#]+)/);
+    if (match) {
+      return { type: 'doi', id: cleanDoi(decodeURIComponent(match[1])), source: 'iop', url };
+    }
+    return detectDoiFromMeta('iop');
+  }
+
+  /** EuropePMC — europepmc.org/article/med/{pmid} or /pmc/{pmcid} */
+  function detectEuropePMC(url) {
+    const metaDoi = detectDoiFromMeta('europepmc');
+    if (metaDoi) return metaDoi;
+    // PMID from URL
+    const pmidMatch = url.match(/europepmc\.org\/article\/med\/(\d+)/i);
+    if (pmidMatch) {
+      return { type: 'pmid', id: pmidMatch[1], source: 'europepmc', url };
+    }
+    // PMC ID
+    const pmcMatch = url.match(/europepmc\.org\/article\/pmc\/PMC(\d+)/i);
+    if (pmcMatch) {
+      return { type: 'pmcid', id: `PMC${pmcMatch[1]}`, source: 'europepmc', url };
+    }
+    return null;
+  }
+
+  /** De Gruyter — degruyter.com/document/doi/10.xxxx */
+  function detectDeGruyter(url) {
+    const match = url.match(/degruyter\.com\/document\/doi\/(10\.\d{4,}\/[^\s?#/]+(?:\/[^\s?#/]+)*)/);
+    if (match) {
+      return { type: 'doi', id: cleanDoi(decodeURIComponent(match[1])), source: 'degruyter', url };
+    }
+    return detectDoiFromMeta('degruyter');
+  }
+
+  /** Project MUSE — muse.jhu.edu/article/{id} */
+  function detectProjectMUSE(url) {
+    const metaDoi = detectDoiFromMeta('muse');
+    if (metaDoi) return metaDoi;
+    const match = url.match(/muse\.jhu\.edu\/article\/(\d+)/);
+    if (match) {
+      // MUSE DOIs are typically in meta tags; fallback to citation meta
+      const cm = detectFromCitationMeta();
+      if (cm) { cm.source = 'muse'; return cm; }
+    }
+    return null;
+  }
+
+  /** Emerald Insight — emerald.com/insight/content/doi/10.xxxx */
+  function detectEmerald(url) {
+    const match = url.match(/emerald\.com\/insight\/content\/doi\/(10\.\d{4,}\/[^\s?#]+)/);
+    if (match) {
+      return { type: 'doi', id: cleanDoi(decodeURIComponent(match[1])), source: 'emerald', url };
+    }
+    return detectDoiFromMeta('emerald');
+  }
+
+  /** Karger — karger.com/journal/article-abstract/doi */
+  function detectKarger(url) {
+    const r = extractDoiFromPath(url, 'karger');
+    if (r) return r;
+    return detectDoiFromMeta('karger');
+  }
+
+  /** Thieme — thieme-connect.com/products/ejournals/abstract/10.xxxx */
+  function detectThieme(url) {
+    const match = url.match(/thieme[^/]*\.com\/(?:products\/ejournals\/(?:abstract|html|pdf)|DOI(?:\/DOI)?)\/(10\.\d{4,}\/[^\s?#]+)/);
+    if (match) {
+      return { type: 'doi', id: cleanDoi(decodeURIComponent(match[1])), source: 'thieme', url };
+    }
+    return detectDoiFromMeta('thieme');
+  }
+
+  /** BioOne — bioone.org/journals/.../article/doi */
+  function detectBioOne(url) {
+    const r = extractDoiFromPath(url, 'bioone');
+    if (r) return r;
+    // BioOne also uses /doi/abs/10.xxxx
+    const match = url.match(/bioone\.org\/doi\/(?:abs|full)\/(10\.\d{4,}\/[^\s?#]+)/);
+    if (match) {
+      return { type: 'doi', id: cleanDoi(decodeURIComponent(match[1])), source: 'bioone', url };
+    }
+    return detectDoiFromMeta('bioone');
+  }
+
+  /** Scopus — scopus.com/record/display.uri?eid=2-s2.0-{id} */
+  function detectScopus(url) {
+    const metaDoi = detectDoiFromMeta('scopus');
+    if (metaDoi) return metaDoi;
+    // Try to get DOI from page content
+    const contentDoi = detectDoiFromContent();
+    if (contentDoi) {
+      contentDoi.source = 'scopus';
+      return contentDoi;
+    }
+    // Scopus EID
+    const eidMatch = url.match(/eid=(2-s2\.0-\d+)/);
+    if (eidMatch) {
+      const titleEl = document.querySelector('h2.title, .documentTitle h2, #recordPageTitle');
+      const title = titleEl?.textContent?.trim();
+      if (title && title.length > 10) {
+        return { type: 'title_search', id: title, source: 'scopus', url, metadata: { title } };
+      }
+    }
+    return null;
+  }
+
+  /** arXiv Vanity / ar5iv — rendered arXiv papers preserving the arXiv ID */
+  function detectArxivVanity(url) {
+    const match = url.match(/(?:arxiv-vanity\.com\/papers|ar5iv\.labs\.arxiv\.org\/abs)\/(\d{4}\.\d{4,5}(?:v\d+)?)/);
+    if (match) {
+      const id = match[1].replace(/v\d+$/, '');
+      return { type: 'arxiv', id, source: 'arxiv_vanity', url };
+    }
+    return null;
+  }
+
+  /** DOAJ — doaj.org/article/{id} */
+  function detectDOAJ(url) {
+    const metaDoi = detectDoiFromMeta('doaj');
+    if (metaDoi) return metaDoi;
+    // DOAJ article pages link to DOI
+    const contentDoi = detectDoiFromContent();
+    if (contentDoi) {
+      contentDoi.source = 'doaj';
+      return contentDoi;
+    }
+    return null;
+  }
+
+  /** Hindawi — hindawi.com/journals/journal-slug/{id} */
+  function detectHindawi(url) {
+    // Hindawi is now part of Wiley; old URLs may redirect
+    const metaDoi = detectDoiFromMeta('hindawi');
+    if (metaDoi) return metaDoi;
+    return detectDoiFromMeta('hindawi');
+  }
+
+  /** Ingenta Connect — ingentaconnect.com/content/... */
+  function detectIngenta(url) {
+    const r = extractDoiFromPath(url, 'ingenta');
+    if (r) return r;
+    return detectDoiFromMeta('ingenta');
+  }
+
+  /** Mary Ann Liebert — liebertpub.com/doi/10.xxxx */
+  function detectLiebert(url) {
+    const r = extractDoiFromPath(url, 'liebert');
+    if (r) return r;
+    return detectDoiFromMeta('liebert');
+  }
+
+  /** Wolters Kluwer / LWW — journals.lww.com/journal/abstract/... */
+  function detectLWW(url) {
+    const metaDoi = detectDoiFromMeta('lww');
+    if (metaDoi) return metaDoi;
+    // LWW pages often have DOI in page content
+    const contentDoi = detectDoiFromContent();
+    if (contentDoi) {
+      contentDoi.source = 'lww';
+      return contentDoi;
+    }
     return null;
   }
 
