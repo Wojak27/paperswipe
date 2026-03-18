@@ -15,6 +15,7 @@
     "https://api.openalex.org/*",
     "https://paperswipe.co/*",
     "https://*.paperswipe.co/*",
+    "http://127.0.0.1:23119/*",
     "<all_urls>"
   ],
   "action": {

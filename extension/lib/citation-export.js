@@ -123,3 +123,53 @@ function sanitizeRIS(str) {
   if (!str) return '';
   return str.replace(/\n/g, ' ').replace(/\r/g, '').trim();
 }
+
+/**
+ * Generate a Zotero-compatible payload for the /connector/saveItems endpoint
+ * @param {Object} work - OpenAlex work object
+ * @returns {Object} Zotero save payload
+ */
+export function generateZoteroPayload(work) {
+  const typeMap = {
+    'journal-article': 'journalArticle',
+    'proceedings-article': 'conferencePaper',
+    'posted-content': 'preprint',
+    'preprint': 'preprint',
+    'article': 'journalArticle',
+    'book-chapter': 'bookSection',
+    'book': 'book',
+    'dissertation': 'thesis',
+    'dataset': 'document',
+    'report': 'report',
+    'review': 'journalArticle',
+    'editorial': 'journalArticle',
+  };
+
+  const doi = work.doi?.replace(/^https?:\/\/doi\.org\//, '') || '';
+
+  return {
+    items: [{
+      itemType: typeMap[work.type] || 'journalArticle',
+      title: work.title || '',
+      creators: (work.authorships || []).map(a => {
+        const parts = (a.author?.display_name || '').trim().split(/\s+/);
+        return {
+          firstName: parts.slice(0, -1).join(' '),
+          lastName: parts[parts.length - 1] || '',
+          creatorType: 'author',
+        };
+      }),
+      date: String(work.publication_year || ''),
+      DOI: doi,
+      url: work.doi || work.open_access?.oa_url || '',
+      publicationTitle: work.primary_location?.source?.display_name || '',
+      volume: work.biblio?.volume || '',
+      issue: work.biblio?.issue || '',
+      pages: work.biblio?.first_page
+        ? (work.biblio.last_page
+          ? `${work.biblio.first_page}-${work.biblio.last_page}`
+          : work.biblio.first_page)
+        : '',
+    }],
+  };
+}

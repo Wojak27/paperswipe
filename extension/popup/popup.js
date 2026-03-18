@@ -2,7 +2,7 @@
 
 import { lookupPaper, lookupByDoi, getShortId, formatAuthors, searchOpenAlex } from '../lib/openalex.js';
 import { CONFIG } from '../lib/config.js';
-import { generateBibTeX, generateRIS } from '../lib/citation-export.js';
+import { generateBibTeX, generateRIS, generateZoteroPayload } from '../lib/citation-export.js';
 
 // State
 let state = {
@@ -20,11 +20,9 @@ let state = {
 // DOM elements
 const elements = {
   loading: document.getElementById('loading'),
-  notLoggedIn: document.getElementById('not-logged-in'),
   noPaper: document.getElementById('no-paper'),
   paperFound: document.getElementById('paper-found'),
   error: document.getElementById('error'),
-  loginBtn: document.getElementById('login-btn'),
   retryBtn: document.getElementById('retry-btn'),
   paperTitle: document.getElementById('paper-title'),
   paperAuthors: document.getElementById('paper-authors'),
@@ -33,9 +31,15 @@ const elements = {
   statusText: document.getElementById('status-text'),
   hotBtn: document.getElementById('hot-btn'),
   bookmarkBtn: document.getElementById('bookmark-btn'),
+  paperVersions: document.getElementById('paper-versions'),
   citationExport: document.getElementById('citation-export'),
   copyBibtexBtn: document.getElementById('copy-bibtex-btn'),
   copyRisBtn: document.getElementById('copy-ris-btn'),
+  zoteroSave: document.getElementById('zotero-save'),
+  librarySelect: document.getElementById('library-select'),
+  librarySaveBtn: document.getElementById('library-save-btn'),
+  localSaveMessage: document.getElementById('local-save-message'),
+  localSaveMessageText: document.getElementById('local-save-message-text'),
   newProjectBtn: document.getElementById('new-project-btn'),
   newProjectForm: document.getElementById('new-project-form'),
   newProjectName: document.getElementById('new-project-name'),
@@ -47,11 +51,6 @@ const elements = {
   searchInput: document.getElementById('search-input'),
   searchBtn: document.getElementById('search-btn'),
   searchResults: document.getElementById('search-results'),
-  settingsToggle: document.getElementById('settings-toggle'),
-  settingsPanel: document.getElementById('settings-panel'),
-  autosaveEnabled: document.getElementById('autosave-enabled'),
-  autosaveOptions: document.getElementById('autosave-options'),
-  autosaveProjectSelect: document.getElementById('autosave-project-select'),
   pdfUploadSection: document.getElementById('pdf-upload-section'),
   uploadPdfBtn: document.getElementById('upload-pdf-btn'),
   uploadProgress: document.getElementById('upload-progress'),
@@ -127,7 +126,11 @@ function detectPaperFromPdfUrl(url) {
  * Show a specific state and hide others
  */
 function showState(stateName) {
-  ['loading', 'notLoggedIn', 'noPaper', 'paperFound', 'error'].forEach((name) => {
+  // Always hide sign-in banner on state change (shown explicitly when needed)
+  const banner = document.getElementById('sign-in-banner');
+  if (banner) banner.classList.add('hidden');
+
+  ['loading', 'noPaper', 'paperFound', 'error'].forEach((name) => {
     const el = elements[name];
     if (el) {
       el.classList.toggle('hidden', name !== stateName);
@@ -209,11 +212,12 @@ async function init() {
     }
 
     if (!state.paperInfo) {
-      // No paper found: show login screen if not authenticated, otherwise search UI
+      // No paper found: show search UI + sign-in banner if not authenticated
+      showState('noPaper');
       if (!state.authenticated) {
-        showState('notLoggedIn');
+        const banner = document.getElementById('sign-in-banner');
+        if (banner) banner.classList.remove('hidden');
       } else {
-        showState('noPaper');
         await loadProjects();
       }
       return;
@@ -248,26 +252,30 @@ async function init() {
       }
     }
 
-    // Title-only detection: show search results for user to confirm
+    // Title-only detection: auto-resolve if cache hit, otherwise show search
     if (state.paperInfo.type === 'title_search') {
-      console.log('[Paperswipe] Title-only detection, showing results for confirmation');
-      if (!state.authenticated) {
-        showState('notLoggedIn');
-        return;
-      }
-      const results = await searchOpenAlex(state.paperInfo.id);
-      if (results.length > 0) {
+      console.log('[Paperswipe] Title-only detection');
+      // If the service worker already resolved this to OpenAlex data, use it
+      if (state.openalexData) {
+        console.log('[Paperswipe] Cache resolved title_search, displaying directly');
+        // Fall through to normal display below
+      } else {
+        // No pre-resolved data — show search results for user to confirm
         showState('noPaper');
         elements.searchInput.value = state.paperInfo.id;
-        displaySearchResults(results);
-        elements.searchResults.classList.remove('hidden');
-        await loadProjects();
+        if (!state.authenticated) {
+          const banner = document.getElementById('sign-in-banner');
+          if (banner) banner.classList.remove('hidden');
+        } else {
+          const results = await searchOpenAlex(`"${state.paperInfo.id}"`);
+          if (results.length > 0) {
+            displaySearchResults(results);
+            elements.searchResults.classList.remove('hidden');
+          }
+          await loadProjects();
+        }
         return;
       }
-      showState('noPaper');
-      elements.searchInput.value = state.paperInfo.id;
-      await loadProjects();
-      return;
     }
 
     // Look up paper in OpenAlex (skip if already have pre-fetched data)
@@ -286,6 +294,8 @@ async function init() {
       displayPaperFromOpenAlex();
     }
 
+    showState('paperFound');
+
     if (state.authenticated) {
       // Load projects and current status in parallel
       await Promise.all([loadProjects(), loadInteractionStatus(), loadQuota()]);
@@ -298,8 +308,6 @@ async function init() {
       const banner = document.getElementById('sign-in-banner');
       if (banner) banner.classList.remove('hidden');
     }
-
-    showState('paperFound');
   } catch (error) {
     console.error('Initialization error:', error);
     elements.errorMessage.textContent = error.message;
@@ -327,6 +335,54 @@ function renderPaperDetails(tags) {
 }
 
 /**
+ * Render authors with "show all" toggle if more than 3
+ */
+function renderAuthors(authorships, fallbackAuthors) {
+  const container = elements.paperAuthors;
+  container.innerHTML = '';
+
+  let names = (authorships || []).map(a => a.author?.display_name).filter(Boolean);
+  if (names.length === 0 && fallbackAuthors?.length > 0) {
+    names = fallbackAuthors;
+  }
+  if (names.length === 0) {
+    container.textContent = 'Unknown authors';
+    return;
+  }
+
+  const MAX_SHOWN = 3;
+  if (names.length <= MAX_SHOWN) {
+    container.textContent = names.join(', ');
+    return;
+  }
+
+  const shortText = names.slice(0, MAX_SHOWN).join(', ');
+  const fullText = names.join(', ');
+
+  const textSpan = document.createElement('span');
+  textSpan.textContent = shortText + ' ';
+
+  const toggleBtn = document.createElement('button');
+  toggleBtn.className = 'authors-toggle';
+  toggleBtn.textContent = `+${names.length - MAX_SHOWN} more`;
+  let expanded = false;
+
+  toggleBtn.addEventListener('click', () => {
+    expanded = !expanded;
+    if (expanded) {
+      textSpan.textContent = fullText + ' ';
+      toggleBtn.textContent = 'show less';
+    } else {
+      textSpan.textContent = shortText + ' ';
+      toggleBtn.textContent = `+${names.length - MAX_SHOWN} more`;
+    }
+  });
+
+  container.appendChild(textSpan);
+  container.appendChild(toggleBtn);
+}
+
+/**
  * Display paper info from page metadata (fallback)
  */
 function displayPaperFromMetadata() {
@@ -345,47 +401,40 @@ function displayPaperFromMetadata() {
 }
 
 /**
- * Display paper info from OpenAlex data
+ * Build detail tags and render paper metadata
  */
-function displayPaperFromOpenAlex() {
-  const work = state.openalexData;
-  const meta = state.paperInfo?.metadata || {};
-
-  // Title
-  elements.paperTitle.textContent = work.title || meta.title || 'Unknown title';
-
-  // Authors
-  const authors = formatAuthors(work.authorships);
-  if (authors === 'Unknown authors' && meta.authors?.length > 0) {
-    elements.paperAuthors.textContent = meta.authors.join(', ');
-  } else {
-    elements.paperAuthors.textContent = authors;
-  }
-
-  // Build detail tags
+function buildAndRenderTags(work, publishedVersion) {
+  const enriched = publishedVersion || work;
+  const allLocations = mergeLocations(work.locations || [], publishedVersion?.locations || []);
   const tags = [];
 
-  // Venue / source — prefer journal over repository
-  const primaryVenue = work.primary_location?.source?.display_name
+  // Venue / source — prefer journal/conference over repository
+  const journalLoc = allLocations.find(l =>
+    (l.source?.type === 'journal' || l.source?.type === 'conference')
+    && l.source?.display_name
+  );
+  const venue = journalLoc?.source?.display_name
+    || enriched.primary_location?.source?.display_name
+    || work.primary_location?.source?.display_name
     || work.host_venue?.display_name;
-  const locations = work.locations || [];
-  const journalLoc = locations.find(l => l.source?.type === 'journal' && l.source?.display_name);
-  const venue = journalLoc?.source?.display_name || primaryVenue;
   if (venue) {
     const svgJournal = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
     tags.push(createTag(venue, 'tag-venue', svgJournal));
   }
 
-  // Year
-  if (work.publication_year) {
-    tags.push(createTag(String(work.publication_year), 'tag-year'));
+  // Year — prefer published version year
+  const year = enriched.publication_year || work.publication_year;
+  if (year) {
+    tags.push(createTag(String(year), 'tag-year'));
   }
 
-  // Paper type (only if not a generic "article")
+  // Paper type — skip if venue already shown for conference/journal types
   const typeLabels = {
-    'journal-article': null, // skip, it's the default
-    'proceedings-article': 'Conference',
+    'journal-article': null,
+    'proceedings-article': 'Conference Paper',
+    'article': null,
     'posted-content': 'Preprint',
+    'preprint': 'Preprint',
     'book-chapter': 'Book Chapter',
     'book': 'Book',
     'dissertation': 'Thesis',
@@ -396,53 +445,37 @@ function displayPaperFromOpenAlex() {
     'letter': 'Letter',
     'erratum': 'Erratum',
   };
-  const typeLabel = typeLabels[work.type];
-  if (typeLabel) {
+  const displayType = publishedVersion ? enriched.type : work.type;
+  const typeLabel = typeLabels[displayType];
+  // Don't show "Conference Paper" if venue is already displayed
+  if (typeLabel && !(venue && typeLabel === 'Conference Paper')) {
     tags.push(createTag(typeLabel, 'tag-type'));
   }
 
-  // Citations
-  if (work.cited_by_count > 0) {
+  // Citations — use whichever version has more
+  const citations = Math.max(work.cited_by_count || 0, enriched.cited_by_count || 0);
+  if (citations > 0) {
     const svgCite = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V21z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 5v3z"/></svg>';
-    const count = work.cited_by_count >= 1000
-      ? `${(work.cited_by_count / 1000).toFixed(1)}k`
-      : String(work.cited_by_count);
+    const count = citations >= 1000
+      ? `${(citations / 1000).toFixed(1)}k`
+      : String(citations);
     tags.push(createTag(`${count} cited`, 'tag-citations', svgCite));
   }
 
   // Open access
-  if (work.open_access?.is_oa) {
+  const oa = work.open_access || enriched.open_access;
+  if (oa?.is_oa) {
     const svgOA = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>';
-    const oaLabel = work.open_access.oa_status === 'gold' ? 'Fully Open Access'
-      : work.open_access.oa_status === 'green' ? 'Open Access (Repository)'
-      : work.open_access.oa_status === 'hybrid' ? 'Open Access (Hybrid)'
-      : work.open_access.oa_status === 'bronze' ? 'Free to Read'
+    const oaLabel = oa.oa_status === 'gold' ? 'Fully Open Access'
+      : oa.oa_status === 'green' ? 'Open Access (Repository)'
+      : oa.oa_status === 'hybrid' ? 'Open Access (Hybrid)'
+      : oa.oa_status === 'bronze' ? 'Free to Read'
       : 'Open Access';
     tags.push(createTag(oaLabel, 'tag-oa', svgOA));
   }
 
-  // Version info — check if current page is a preprint but a published version exists
-  const hasJournal = locations.some(l =>
-    l.source?.type === 'journal' && l.source?.display_name
-  );
-  const hasRepository = locations.some(l =>
-    l.source?.type === 'repository'
-    || l.source?.display_name?.toLowerCase().includes('arxiv')
-  );
-  if (hasJournal && hasRepository && state.paperInfo?.source) {
-    const src = state.paperInfo.source.toLowerCase();
-    if (['arxiv', 'biorxiv', 'medrxiv', 'ssrn'].includes(src)) {
-      const journalLoc = locations.find(l => l.source?.type === 'journal');
-      const journalName = journalLoc?.source?.display_name;
-      if (journalName && journalName !== venue) {
-        const svgLink = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
-        tags.push(createTag(`Also in ${journalName}`, 'tag-version', svgLink));
-      }
-    }
-  }
-
-  // Volume / issue / pages
-  const biblio = work.biblio;
+  // Volume / issue / pages — prefer published version biblio
+  const biblio = enriched.biblio || work.biblio;
   if (biblio) {
     const parts = [];
     if (biblio.volume) parts.push(`Vol. ${biblio.volume}`);
@@ -458,11 +491,227 @@ function displayPaperFromOpenAlex() {
   }
 
   renderPaperDetails(tags);
+  renderVersions(allLocations, work, publishedVersion);
+}
 
-  // Show citation export buttons
-  if (elements.citationExport) {
-    elements.citationExport.classList.remove('hidden');
+/**
+ * Display paper info from OpenAlex data.
+ * Renders immediately, then refines with published version search for preprints.
+ */
+function displayPaperFromOpenAlex() {
+  const work = state.openalexData;
+  const meta = state.paperInfo?.metadata || {};
+
+  // Title
+  elements.paperTitle.textContent = work.title || meta.title || 'Unknown title';
+
+  // Authors — expandable if more than 3
+  renderAuthors(work.authorships, meta.authors);
+
+  // Render immediately with what we have
+  buildAndRenderTags(work, null);
+
+  // Show optional sections based on settings
+  showOptionalSections();
+
+  // For preprints, search for published version in background
+  const isPreprint = work.type === 'preprint' || work.type === 'posted-content';
+  if (isPreprint && work.title) {
+    searchOpenAlex(work.title).then(results => {
+      const publishedVersion = results.find(r =>
+        r.id !== work.id
+        && r.type !== 'preprint'
+        && r.type !== 'posted-content'
+        && r.title?.toLowerCase() === work.title.toLowerCase()
+      );
+      if (publishedVersion) {
+        console.log('[Paperswipe] Found published version:', publishedVersion.primary_location?.source?.display_name);
+        buildAndRenderTags(work, publishedVersion);
+      }
+    }).catch(e => {
+      console.warn('[Paperswipe] Refinement search failed:', e);
+    });
   }
+}
+
+/**
+ * Merge locations from two OpenAlex work objects, deduplicating by source name
+ */
+function mergeLocations(locs1, locs2) {
+  // Deduplicate by source name, then also by URL to avoid duplicate links
+  const byName = new Map();
+  for (const loc of [...locs1, ...locs2]) {
+    const name = loc.source?.display_name || deriveSourceName(loc);
+    if (!name) continue;
+    const existing = byName.get(name);
+    if (!existing
+      || (!existing.landing_page_url && loc.landing_page_url)
+      || (existing.version === 'submittedVersion' && loc.version === 'publishedVersion')) {
+      byName.set(name, loc);
+    }
+  }
+  // Also deduplicate by landing_page_url to remove duplicate links
+  const byUrl = new Map();
+  for (const loc of byName.values()) {
+    const url = loc.landing_page_url;
+    if (url) {
+      const existing = byUrl.get(url);
+      if (existing) {
+        // Keep the one with a more specific source type
+        const priority = { journal: 0, conference: 1, repository: 2 };
+        if ((priority[loc.source?.type] ?? 3) < (priority[existing.source?.type] ?? 3)) {
+          // Remove the less specific one from byName
+          const existingName = existing.source?.display_name || deriveSourceName(existing);
+          byName.delete(existingName);
+          byUrl.set(url, loc);
+        } else {
+          const locName = loc.source?.display_name || deriveSourceName(loc);
+          byName.delete(locName);
+        }
+        continue;
+      }
+      byUrl.set(url, loc);
+    }
+  }
+  return [...byName.values()];
+}
+
+/**
+ * Derive a source name from a location's URL when source.display_name is missing
+ */
+function deriveSourceName(loc) {
+  const url = loc.landing_page_url || loc.pdf_url || '';
+  if (!url) return null;
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, '');
+    const known = {
+      'arxiv.org': 'arXiv',
+      'biorxiv.org': 'bioRxiv',
+      'medrxiv.org': 'medRxiv',
+      'pubmed.ncbi.nlm.nih.gov': 'PubMed',
+      'ncbi.nlm.nih.gov': 'PubMed Central',
+      'semanticscholar.org': 'Semantic Scholar',
+      'europepmc.org': 'Europe PMC',
+      'hal.science': 'HAL',
+    };
+    return known[host] || host;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Render the versions/locations section
+ */
+function renderVersions(locations, work, publishedVersion) {
+  const container = elements.paperVersions;
+  if (!container) return;
+
+  // Locations are already deduplicated by mergeLocations
+  const uniqueLocs = locations.filter(loc =>
+    loc.source?.display_name || deriveSourceName(loc)
+  );
+  if (uniqueLocs.length === 0) {
+    container.classList.add('hidden');
+    return;
+  }
+
+  // Sort: published version first, then accepted, then submitted
+  const versionOrder = { publishedVersion: 0, acceptedVersion: 1, submittedVersion: 2 };
+  uniqueLocs.sort((a, b) =>
+    (versionOrder[a.version] ?? 3) - (versionOrder[b.version] ?? 3)
+  );
+
+  // Build a map of source name → cited_by_count from work objects
+  const citationsBySource = new Map();
+  if (work) {
+    for (const loc of work.locations || []) {
+      const name = loc.source?.display_name || deriveSourceName(loc);
+      if (name && !citationsBySource.has(name)) {
+        citationsBySource.set(name, work.cited_by_count || 0);
+      }
+    }
+  }
+  if (publishedVersion) {
+    for (const loc of publishedVersion.locations || []) {
+      const name = loc.source?.display_name || deriveSourceName(loc);
+      if (name) {
+        citationsBySource.set(name, publishedVersion.cited_by_count || 0);
+      }
+    }
+  }
+
+  container.innerHTML = '';
+  const header = document.createElement('span');
+  header.className = 'versions-label';
+  header.textContent = 'Available versions';
+  container.appendChild(header);
+
+  const list = document.createElement('div');
+  list.className = 'versions-list';
+
+  const externalLinkSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
+
+  for (const loc of uniqueLocs) {
+    const sourceName = loc.source?.display_name || deriveSourceName(loc) || 'Unknown';
+    const sourceType = loc.source?.type;
+    const version = loc.version;
+
+    // Version badge text
+    let badge = 'Source';
+    if (version === 'publishedVersion') badge = 'Published';
+    else if (version === 'acceptedVersion') badge = 'Accepted';
+    else if (version === 'submittedVersion') badge = 'Preprint';
+    else if (sourceType === 'journal') badge = 'Published';
+    else if (sourceType === 'repository') badge = 'Repository';
+
+    const row = document.createElement('a');
+    row.className = 'version-row';
+    if (loc.landing_page_url) {
+      row.href = loc.landing_page_url;
+      row.target = '_blank';
+      row.rel = 'noopener';
+    } else {
+      row.classList.add('no-link');
+    }
+
+    const badgeEl = document.createElement('span');
+    badgeEl.className = `version-badge version-${badge.toLowerCase()}`;
+    badgeEl.textContent = badge;
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'version-name';
+    nameEl.textContent = sourceName;
+
+    // Citation count for this version's source
+    const citations = citationsBySource.get(sourceName) || 0;
+    if (citations > 0) {
+      const citeEl = document.createElement('span');
+      citeEl.className = 'version-citations';
+      const count = citations >= 1000
+        ? `${(citations / 1000).toFixed(1)}k`
+        : String(citations);
+      citeEl.textContent = `${count} cited`;
+      row.appendChild(badgeEl);
+      row.appendChild(nameEl);
+      row.appendChild(citeEl);
+    } else {
+      row.appendChild(badgeEl);
+      row.appendChild(nameEl);
+    }
+
+    if (loc.landing_page_url) {
+      const linkEl = document.createElement('span');
+      linkEl.className = 'version-link-icon';
+      linkEl.innerHTML = externalLinkSvg;
+      row.appendChild(linkEl);
+    }
+
+    list.appendChild(row);
+  }
+
+  container.appendChild(list);
+  container.classList.remove('hidden');
 }
 
 /**
@@ -1065,7 +1314,6 @@ function updateUploadProgress(percent, status) {
 }
 
 // Event listeners
-elements.loginBtn.addEventListener('click', handleLogin);
 document.getElementById('banner-login-btn')?.addEventListener('click', handleLogin);
 elements.retryBtn.addEventListener('click', handleRetry);
 elements.hotBtn.addEventListener('click', handleHotClick);
@@ -1086,6 +1334,147 @@ if (elements.copyRisBtn) {
     const ris = generateRIS(state.openalexData);
     await navigator.clipboard.writeText(ris);
     showCopyFeedback(elements.copyRisBtn, 'Copied!');
+  });
+}
+
+// Show optional sections (export, zotero, related) based on settings
+async function showOptionalSections() {
+  const settings = await chrome.storage.local.get({
+    exportEnabled: true,
+    zoteroEnabled: true,
+  });
+
+  if (settings.exportEnabled && elements.citationExport) {
+    elements.citationExport.classList.remove('hidden');
+  }
+  if (settings.zoteroEnabled) {
+    showZoteroSection();
+  }
+}
+
+// Zotero import — auto-fetch libraries when section is shown
+function showZoteroMessage(text) {
+  if (!elements.localSaveMessage) return;
+  elements.localSaveMessageText.textContent = text;
+  elements.localSaveMessage.classList.remove('hidden');
+  setTimeout(() => {
+    elements.localSaveMessage.classList.add('hidden');
+  }, 5000);
+}
+
+async function showZoteroSection() {
+  if (!elements.zoteroSave) return;
+
+  // Check if Zotero integration is enabled
+  const { zoteroEnabled } = await chrome.storage.local.get({ zoteroEnabled: true });
+  if (!zoteroEnabled) return;
+
+  elements.zoteroSave.classList.remove('hidden');
+
+  try {
+    // Ping Zotero
+    const ping = await fetch('http://127.0.0.1:23119/connector/ping').catch(() => null);
+    if (!ping || !ping.ok) {
+      elements.librarySelect.innerHTML = '';
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = 'Zotero is not running';
+      opt.disabled = true;
+      elements.librarySelect.appendChild(opt);
+      elements.librarySaveBtn.disabled = true;
+      return;
+    }
+
+    // Fetch libraries and collections
+    const res = await fetch('http://127.0.0.1:23119/connector/getSelectedCollection', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+
+    if (!res.ok) {
+      elements.librarySelect.innerHTML = '<option disabled>Could not load libraries</option>';
+      elements.librarySaveBtn.disabled = true;
+      return;
+    }
+
+    const data = await res.json();
+    const targets = data.targets || [];
+    if (targets.length === 0) {
+      elements.librarySelect.innerHTML = '<option disabled>No editable libraries</option>';
+      elements.librarySaveBtn.disabled = true;
+      return;
+    }
+
+    // Determine currently selected target ID
+    const selectedTargetId = data.id ? `C${data.id}` : `L${data.libraryID}`;
+
+    // Populate dropdown
+    const select = elements.librarySelect;
+    select.innerHTML = '';
+    for (const target of targets) {
+      const option = document.createElement('option');
+      option.value = target.id;
+      const indent = '\u00A0\u00A0'.repeat(target.level || 0);
+      option.textContent = indent + target.name;
+      if (target.id === selectedTargetId) option.selected = true;
+      select.appendChild(option);
+    }
+    elements.librarySaveBtn.disabled = false;
+  } catch {
+    elements.librarySelect.innerHTML = '<option disabled>Zotero is not running</option>';
+    elements.librarySaveBtn.disabled = true;
+  }
+}
+
+// Library save button
+if (elements.librarySaveBtn) {
+  elements.librarySaveBtn.addEventListener('click', async () => {
+    if (!state.openalexData) return;
+    const targetId = elements.librarySelect.value;
+    if (!targetId) return;
+
+    const btn = elements.librarySaveBtn;
+    const originalText = btn.textContent;
+    btn.textContent = 'Saving...';
+    btn.disabled = true;
+
+    try {
+      const sessionID = crypto.randomUUID();
+      const payload = generateZoteroPayload(state.openalexData);
+      payload.sessionID = sessionID;
+      payload.uri = state.openalexData.doi || state.openalexData.id || '';
+
+      const res = await fetch('http://127.0.0.1:23119/connector/saveItems', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        showZoteroMessage('Failed to save to Zotero.');
+        return;
+      }
+
+      // Move to selected library/collection
+      await fetch('http://127.0.0.1:23119/connector/updateSession', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionID, target: targetId }),
+      });
+
+      btn.textContent = 'Saved!';
+      btn.classList.add('success');
+      setTimeout(() => {
+        btn.textContent = originalText;
+        btn.classList.remove('success');
+      }, 2000);
+    } catch {
+      showZoteroMessage('Failed to save. Is Zotero running?');
+    } finally {
+      btn.disabled = false;
+      if (btn.textContent === 'Saving...') btn.textContent = originalText;
+    }
   });
 }
 
@@ -1118,89 +1507,49 @@ if (elements.searchInput) {
   });
 }
 
-// ── Auto-save settings ──
+// Settings panel
+const settingsBtn = document.getElementById('settings-btn');
+const settingsPanel = document.getElementById('settings-panel');
+const exportEnabledCheckbox = document.getElementById('export-enabled');
+const zoteroEnabledCheckbox = document.getElementById('zotero-enabled');
 
-async function loadAutoSaveSettings() {
-  try {
-    const settings = await chrome.runtime.sendMessage({ action: 'getAutoSaveSettings' });
-    elements.autosaveEnabled.checked = settings.enabled || false;
-    elements.autosaveOptions.classList.toggle('hidden', !settings.enabled);
+if (settingsBtn && settingsPanel) {
+  settingsBtn.addEventListener('click', () => {
+    settingsPanel.classList.toggle('hidden');
+  });
+}
 
-    // Set target radio
-    const targetRadio = document.querySelector(`input[name="autosave-target"][value="${settings.target || 'hot'}"]`);
-    if (targetRadio) targetRadio.checked = true;
+// Load persisted settings
+chrome.storage.local.get({ exportEnabled: true, zoteroEnabled: true }, (result) => {
+  if (exportEnabledCheckbox) exportEnabledCheckbox.checked = result.exportEnabled;
+  if (zoteroEnabledCheckbox) zoteroEnabledCheckbox.checked = result.zoteroEnabled;
+});
 
-    // Show project dropdown if target is project
-    elements.autosaveProjectSelect.classList.toggle('hidden', settings.target !== 'project');
-
-    // Populate project dropdown
-    if (state.projects.length > 0) {
-      populateAutoSaveProjectSelect(settings.projectId);
+// Export toggle
+if (exportEnabledCheckbox) {
+  exportEnabledCheckbox.addEventListener('change', () => {
+    const enabled = exportEnabledCheckbox.checked;
+    chrome.storage.local.set({ exportEnabled: enabled });
+    if (elements.citationExport) {
+      elements.citationExport.classList.toggle('hidden', !enabled || !state.openalexData);
     }
-  } catch (error) {
-    console.error('Failed to load auto-save settings:', error);
-  }
-}
-
-function populateAutoSaveProjectSelect(selectedId) {
-  elements.autosaveProjectSelect.innerHTML = '<option value="">Select project...</option>';
-  state.projects.forEach(project => {
-    const option = document.createElement('option');
-    option.value = project.id;
-    option.textContent = project.name + (project.is_default ? ' (default)' : '');
-    if (project.id === selectedId) option.selected = true;
-    elements.autosaveProjectSelect.appendChild(option);
   });
 }
 
-async function saveAutoSaveSettings() {
-  const enabled = elements.autosaveEnabled.checked;
-  const targetRadio = document.querySelector('input[name="autosave-target"]:checked');
-  const target = targetRadio?.value || 'hot';
-  const projectId = elements.autosaveProjectSelect.value || null;
-  const selectedProject = state.projects.find(p => p.id === projectId);
-
-  await chrome.runtime.sendMessage({
-    action: 'setAutoSaveSettings',
-    settings: {
-      enabled,
-      target,
-      projectId,
-      projectName: selectedProject?.name || null,
-    },
-  });
-}
-
-// Settings toggle
-elements.settingsToggle.addEventListener('click', () => {
-  elements.settingsPanel.classList.toggle('hidden');
-  if (!elements.settingsPanel.classList.contains('hidden')) {
-    loadAutoSaveSettings();
-  }
-});
-
-// Auto-save enabled toggle
-elements.autosaveEnabled.addEventListener('change', () => {
-  elements.autosaveOptions.classList.toggle('hidden', !elements.autosaveEnabled.checked);
-  saveAutoSaveSettings();
-});
-
-// Target radio change
-document.querySelectorAll('input[name="autosave-target"]').forEach(radio => {
-  radio.addEventListener('change', () => {
-    const isProject = radio.value === 'project';
-    elements.autosaveProjectSelect.classList.toggle('hidden', !isProject);
-    if (isProject && state.projects.length > 0) {
-      populateAutoSaveProjectSelect(null);
+// Zotero toggle
+if (zoteroEnabledCheckbox) {
+  zoteroEnabledCheckbox.addEventListener('change', () => {
+    const enabled = zoteroEnabledCheckbox.checked;
+    chrome.storage.local.set({ zoteroEnabled: enabled });
+    if (elements.zoteroSave) {
+      if (enabled && state.openalexData) {
+        showZoteroSection();
+      } else {
+        elements.zoteroSave.classList.add('hidden');
+      }
     }
-    saveAutoSaveSettings();
   });
-});
-
-// Project dropdown change
-elements.autosaveProjectSelect.addEventListener('change', () => {
-  saveAutoSaveSettings();
-});
+}
 
 // Initialize on load
 init();
