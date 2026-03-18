@@ -403,9 +403,18 @@ function displayPaperFromMetadata() {
 /**
  * Build detail tags and render paper metadata
  */
-function buildAndRenderTags(work, publishedVersion) {
+function buildAndRenderTags(work, publishedVersion, allOtherVersions) {
   const enriched = publishedVersion || work;
-  const allLocations = mergeLocations(work.locations || [], publishedVersion?.locations || []);
+  // Merge locations from the current work and ALL other versions
+  let combinedLocs = [...(work.locations || [])];
+  if (allOtherVersions) {
+    for (const v of allOtherVersions) {
+      combinedLocs.push(...(v.locations || []));
+    }
+  } else if (publishedVersion) {
+    combinedLocs.push(...(publishedVersion.locations || []));
+  }
+  const allLocations = mergeLocations(combinedLocs, []);
   const tags = [];
 
   // Venue / source — prefer journal/conference over repository
@@ -415,7 +424,9 @@ function buildAndRenderTags(work, publishedVersion) {
   );
   const venue = journalLoc?.source?.display_name
     || enriched.primary_location?.source?.display_name
+    || enriched.primary_location?.raw_source_name
     || work.primary_location?.source?.display_name
+    || work.primary_location?.raw_source_name
     || work.host_venue?.display_name;
   if (venue) {
     const svgJournal = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
@@ -491,7 +502,7 @@ function buildAndRenderTags(work, publishedVersion) {
   }
 
   renderPaperDetails(tags);
-  renderVersions(allLocations, work, publishedVersion);
+  renderVersions(allLocations, work, allOtherVersions || (publishedVersion ? [publishedVersion] : []));
 }
 
 /**
@@ -514,20 +525,28 @@ function displayPaperFromOpenAlex() {
   // Show optional sections based on settings
   showOptionalSections();
 
-  // For preprints, search for published version in background
-  const isPreprint = work.type === 'preprint' || work.type === 'posted-content';
-  if (isPreprint && work.title) {
-    searchOpenAlex(work.title).then(results => {
-      const publishedVersion = results.find(r =>
+  // Search for all versions of this paper (preprint ↔ published) in background
+  if (work.title) {
+    searchOpenAlex(`"${work.title}"`).then(results => {
+      // Find all other works with the exact same title
+      const otherVersions = results.filter(r =>
         r.id !== work.id
-        && r.type !== 'preprint'
-        && r.type !== 'posted-content'
         && r.title?.toLowerCase() === work.title.toLowerCase()
       );
-      if (publishedVersion) {
-        console.log('[Paperswipe] Found published version:', publishedVersion.primary_location?.source?.display_name);
-        buildAndRenderTags(work, publishedVersion);
-      }
+      if (otherVersions.length === 0) return;
+
+      // Pick the best "other" version for metadata enrichment:
+      // prefer published over preprint
+      const publishedVersion = otherVersions.find(r =>
+        r.type !== 'preprint' && r.type !== 'posted-content'
+      );
+      const bestOther = publishedVersion || otherVersions[0];
+
+      console.log('[Paperswipe] Found other version(s):', otherVersions.map(r =>
+        r.primary_location?.source?.display_name || r.type
+      ));
+
+      buildAndRenderTags(work, bestOther, otherVersions);
     }).catch(e => {
       console.warn('[Paperswipe] Refinement search failed:', e);
     });
@@ -577,13 +596,19 @@ function mergeLocations(locs1, locs2) {
 }
 
 /**
- * Derive a source name from a location's URL when source.display_name is missing
+ * Derive a source name from a location when source.display_name is missing.
+ * Uses raw_source_name (OpenAlex fallback) before URL-based guessing.
  */
 function deriveSourceName(loc) {
+  // OpenAlex provides raw_source_name when source is null
+  if (loc.raw_source_name) return loc.raw_source_name;
+
   const url = loc.landing_page_url || loc.pdf_url || '';
   if (!url) return null;
   try {
     const host = new URL(url).hostname.replace(/^www\./, '');
+    // Skip DOI redirects — they're not actual sources
+    if (host === 'doi.org' || host === 'dx.doi.org') return null;
     const known = {
       'arxiv.org': 'arXiv',
       'biorxiv.org': 'bioRxiv',
@@ -593,6 +618,14 @@ function deriveSourceName(loc) {
       'semanticscholar.org': 'Semantic Scholar',
       'europepmc.org': 'Europe PMC',
       'hal.science': 'HAL',
+      'openaccess.thecvf.com': 'CVF Open Access',
+      'ieeexplore.ieee.org': 'IEEE Xplore',
+      'dl.acm.org': 'ACM Digital Library',
+      'link.springer.com': 'Springer',
+      'sciencedirect.com': 'ScienceDirect',
+      'nature.com': 'Nature',
+      'science.org': 'Science',
+      'pnas.org': 'PNAS',
     };
     return known[host] || host;
   } catch {
@@ -603,7 +636,7 @@ function deriveSourceName(loc) {
 /**
  * Render the versions/locations section
  */
-function renderVersions(locations, work, publishedVersion) {
+function renderVersions(locations, work, otherVersions) {
   const container = elements.paperVersions;
   if (!container) return;
 
@@ -622,21 +655,16 @@ function renderVersions(locations, work, publishedVersion) {
     (versionOrder[a.version] ?? 3) - (versionOrder[b.version] ?? 3)
   );
 
-  // Build a map of source name → cited_by_count from work objects
+  // Build a map of source name → cited_by_count from all work objects
   const citationsBySource = new Map();
-  if (work) {
-    for (const loc of work.locations || []) {
-      const name = loc.source?.display_name || deriveSourceName(loc);
-      if (name && !citationsBySource.has(name)) {
-        citationsBySource.set(name, work.cited_by_count || 0);
-      }
-    }
-  }
-  if (publishedVersion) {
-    for (const loc of publishedVersion.locations || []) {
+  const allWorks = [work, ...(otherVersions || [])].filter(Boolean);
+  for (const w of allWorks) {
+    for (const loc of w.locations || []) {
       const name = loc.source?.display_name || deriveSourceName(loc);
       if (name) {
-        citationsBySource.set(name, publishedVersion.cited_by_count || 0);
+        // Use the highest citation count for this source
+        const existing = citationsBySource.get(name) || 0;
+        citationsBySource.set(name, Math.max(existing, w.cited_by_count || 0));
       }
     }
   }
@@ -662,7 +690,7 @@ function renderVersions(locations, work, publishedVersion) {
     if (version === 'publishedVersion') badge = 'Published';
     else if (version === 'acceptedVersion') badge = 'Accepted';
     else if (version === 'submittedVersion') badge = 'Preprint';
-    else if (sourceType === 'journal') badge = 'Published';
+    else if (sourceType === 'journal' || sourceType === 'conference') badge = 'Published';
     else if (sourceType === 'repository') badge = 'Repository';
 
     const row = document.createElement('a');
