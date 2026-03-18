@@ -128,6 +128,57 @@ function detectPaperFromPdfUrl(url) {
 }
 
 /**
+ * Derive the direct PDF URL from a page URL.
+ * For known sites (arXiv, bioRxiv, etc.) converts abstract pages to PDF links.
+ * If already a PDF URL or unknown site, returns as-is.
+ */
+function derivePdfUrl(url) {
+  if (!url) return null;
+  // Already a PDF URL
+  if (/\.pdf($|\?|#)/i.test(url)) return url;
+  // arXiv: /abs/2301.12345 → /pdf/2301.12345
+  const arxiv = url.match(/arxiv\.org\/abs\/(\d{4}\.\d{4,5}(?:v\d+)?)/i);
+  if (arxiv) return `https://arxiv.org/pdf/${arxiv[1]}`;
+  // bioRxiv/medRxiv: abstract page → .full.pdf
+  const biorxiv = url.match(/(https?:\/\/(?:www\.)?(?:bio|med)rxiv\.org\/content\/[^?#]+)/i);
+  if (biorxiv) return `${biorxiv[1].replace(/\.full$/, '')}.full.pdf`;
+  // For other URLs, return as-is — Zotero will handle it
+  return url;
+}
+
+/**
+ * Download a PDF and upload it to Zotero via the saveAttachment endpoint.
+ * Mirrors the Zotero Connector's two-step flow: fetch binary, then POST it.
+ */
+async function uploadPdfToZotero(pdfUrl, sessionID) {
+  const response = await fetch(pdfUrl);
+  if (!response.ok) {
+    console.warn('[Paperswipe] Failed to fetch PDF for Zotero:', response.status, pdfUrl);
+    return;
+  }
+  const pdfData = await response.arrayBuffer();
+
+  const metadata = JSON.stringify({
+    url: pdfUrl,
+    contentType: 'application/pdf',
+    title: 'Full Text PDF',
+  });
+
+  const attachRes = await fetch(`http://127.0.0.1:23119/connector/saveAttachment?sessionID=${sessionID}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/pdf',
+      'X-Metadata': metadata,
+    },
+    body: pdfData,
+  });
+
+  if (!attachRes.ok) {
+    console.warn('[Paperswipe] Zotero saveAttachment failed:', attachRes.status);
+  }
+}
+
+/**
  * Show a specific state and hide others
  */
 function showState(stateName) {
@@ -1310,9 +1361,10 @@ async function selectSearchResult(index) {
     const s2Result = await chrome.runtime.sendMessage({
       action: 'fetchS2Data',
       paperInfo: paper.doi
-        ? { type: 'doi', id: paper.doi.replace(/^https?:\/\/doi\.org\//, '') }
+        ? { type: 'doi', id: paper.doi.replace(/^https?:\/\/doi\.org\//, ''), title: paper.title }
         : { type: 'title_search', id: paper.title },
       doi: paper.doi || null,
+      title: paper.title || null,
     });
     state.s2Data = s2Result?.s2Data || null;
     state.s2RateLimited = s2Result?.rateLimited || false;
@@ -1441,7 +1493,7 @@ elements.bookmarkBtn.addEventListener('click', handleBookmarkClick);
 if (elements.copyBibtexBtn) {
   elements.copyBibtexBtn.addEventListener('click', async () => {
     if (!state.openalexData) return;
-    const bibtex = generateBibTeX(state.openalexData);
+    const bibtex = generateBibTeX(state.openalexData, state.s2Data);
     await navigator.clipboard.writeText(bibtex);
     showCopyFeedback(elements.copyBibtexBtn, 'Copied!');
   });
@@ -1449,7 +1501,7 @@ if (elements.copyBibtexBtn) {
 if (elements.copyRisBtn) {
   elements.copyRisBtn.addEventListener('click', async () => {
     if (!state.openalexData) return;
-    const ris = generateRIS(state.openalexData);
+    const ris = generateRIS(state.openalexData, state.s2Data);
     await navigator.clipboard.writeText(ris);
     showCopyFeedback(elements.copyRisBtn, 'Copied!');
   });
@@ -1559,9 +1611,14 @@ if (elements.librarySaveBtn) {
 
     try {
       const sessionID = crypto.randomUUID();
-      const payload = generateZoteroPayload(state.openalexData);
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      const pageUrl = tab?.url || '';
+      const pdfUrl = derivePdfUrl(pageUrl);
+
+      // 1. Save item metadata (no PDF attachment — we upload it separately)
+      const payload = generateZoteroPayload(state.openalexData, state.s2Data);
       payload.sessionID = sessionID;
-      payload.uri = state.openalexData.doi || state.openalexData.id || '';
+      payload.uri = pageUrl;
 
       const res = await fetch('http://127.0.0.1:23119/connector/saveItems', {
         method: 'POST',
@@ -1574,12 +1631,19 @@ if (elements.librarySaveBtn) {
         return;
       }
 
-      // Move to selected library/collection
+      // 2. Move to selected library/collection
       await fetch('http://127.0.0.1:23119/connector/updateSession', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sessionID, target: targetId }),
       });
+
+      // 3. Download and attach PDF (non-blocking — item already saved)
+      if (pdfUrl) {
+        uploadPdfToZotero(pdfUrl, sessionID).catch(e =>
+          console.warn('[Paperswipe] PDF attachment failed:', e)
+        );
+      }
 
       btn.textContent = 'Saved!';
       btn.classList.add('success');
