@@ -3,11 +3,16 @@
 import { lookupPaper, lookupByDoi, getShortId, formatAuthors, searchOpenAlex } from '../lib/openalex.js';
 import { CONFIG } from '../lib/config.js';
 import { generateBibTeX, generateRIS, generateZoteroPayload } from '../lib/citation-export.js';
+import { shortenVenueName } from '../lib/venue-names.js';
 
 // State
 let state = {
   paperInfo: null,
   openalexData: null,
+  otherVersions: null,
+  s2Data: null,
+  s2Tried: false,
+  s2RateLimited: false,
   currentAction: null,
   projects: [],
   authenticated: false,
@@ -170,6 +175,10 @@ async function init() {
         console.log('[Paperswipe] Using pre-fetched cache');
         state.paperInfo = cached.paperInfo;
         state.openalexData = cached.openalexData;
+        state.otherVersions = cached.otherVersions || null;
+        state.s2Data = cached.s2Data || null;
+        state.s2Tried = cached.s2Tried || false;
+        state.s2RateLimited = cached.s2RateLimited || false;
       }
     } catch (e) {
       console.log('[Paperswipe] Cache lookup failed, will detect fresh:', e.message);
@@ -283,6 +292,23 @@ async function init() {
       console.log('[Paperswipe] Looking up paper:', state.paperInfo);
       state.openalexData = await lookupPaper(state.paperInfo);
     }
+    // Fetch S2 data via service worker if never tried (avoid duplicate calls on rate limit)
+    if (!state.s2Data && !state.s2Tried) {
+      try {
+        const s2Result = await chrome.runtime.sendMessage({
+          action: 'fetchS2Data',
+          paperInfo: state.paperInfo,
+          doi: state.openalexData?.doi || null,
+          title: state.openalexData?.title || null,
+          tabId: tab?.id,
+        });
+        state.s2Data = s2Result?.s2Data || null;
+        state.s2RateLimited = s2Result?.rateLimited || false;
+        state.s2Tried = true;
+      } catch (e) {
+        console.warn('[Paperswipe] S2 fetch via service worker failed:', e);
+      }
+    }
     console.log('[Paperswipe] OpenAlex result:', state.openalexData);
 
     if (!state.openalexData) {
@@ -392,7 +418,7 @@ function displayPaperFromMetadata() {
 
   const tags = [];
   if (state.paperInfo?.source) {
-    tags.push(createTag(state.paperInfo.source, 'tag-venue'));
+    tags.push(createTag(shortenVenueName(state.paperInfo.source), 'tag-venue'));
   }
   if (meta.publicationDate) {
     tags.push(createTag(meta.publicationDate.slice(0, 4), 'tag-year'));
@@ -417,21 +443,40 @@ function buildAndRenderTags(work, publishedVersion, allOtherVersions) {
   const allLocations = mergeLocations(combinedLocs, []);
   const tags = [];
 
-  // Venue / source — prefer journal/conference over repository
-  const journalLoc = allLocations.find(l =>
-    (l.source?.type === 'journal' || l.source?.type === 'conference')
-    && l.source?.display_name
-  );
-  const venue = journalLoc?.source?.display_name
-    || enriched.primary_location?.source?.display_name
-    || enriched.primary_location?.raw_source_name
-    || work.primary_location?.source?.display_name
-    || work.primary_location?.raw_source_name
-    || work.host_venue?.display_name;
-  if (venue) {
-    const svgJournal = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
-    tags.push(createTag(venue, 'tag-venue', svgJournal));
+  // Venue / source — prefer Semantic Scholar, fall back to OpenAlex when S2 has no data
+  const s2 = state.s2Data;
+  const usingOaFallback = !s2;
+  let venueTag = null;
+  if (s2) {
+    const s2VenueRaw = s2.venueShort || s2.venue;
+    const s2VenueFull = s2.venue;
+    const s2Venue = s2VenueRaw ? shortenVenueName(s2VenueRaw) : null;
+    if (s2Venue && s2Venue.length > 1) {
+      const svgJournal = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
+      const pubYear = enriched.publication_year || work.publication_year;
+      const displayVenue = (pubYear && !s2Venue.includes(String(pubYear)))
+        ? `${s2Venue} ${pubYear}`
+        : s2Venue;
+      venueTag = createTag(displayVenue, 'tag-venue', svgJournal);
+      if (s2VenueFull && displayVenue !== s2VenueFull) venueTag.title = s2VenueFull;
+    }
+  } else if (usingOaFallback) {
+    // OpenAlex fallback for venue
+    const oaVenueRaw = enriched.primary_location?.source?.display_name
+      || work.primary_location?.source?.display_name;
+    if (oaVenueRaw) {
+      const svgJournal = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
+      const oaVenue = shortenVenueName(oaVenueRaw);
+      const pubYear = enriched.publication_year || work.publication_year;
+      const displayVenue = (pubYear && !oaVenue.includes(String(pubYear)))
+        ? `${oaVenue} ${pubYear}`
+        : oaVenue;
+      venueTag = createTag(displayVenue, 'tag-venue', svgJournal);
+      if (oaVenueRaw !== displayVenue) venueTag.title = oaVenueRaw;
+    }
   }
+  if (venueTag) tags.push(venueTag);
+  const displayedVenue = venueTag?.textContent;
 
   // Year — prefer published version year
   const year = enriched.publication_year || work.publication_year;
@@ -459,12 +504,14 @@ function buildAndRenderTags(work, publishedVersion, allOtherVersions) {
   const displayType = publishedVersion ? enriched.type : work.type;
   const typeLabel = typeLabels[displayType];
   // Don't show "Conference Paper" if venue is already displayed
-  if (typeLabel && !(venue && typeLabel === 'Conference Paper')) {
+  if (typeLabel && !(displayedVenue && typeLabel === 'Conference Paper')) {
     tags.push(createTag(typeLabel, 'tag-type'));
   }
 
-  // Citations — use whichever version has more
-  const citations = Math.max(work.cited_by_count || 0, enriched.cited_by_count || 0);
+  // Citations — prefer Semantic Scholar, fall back to OpenAlex when S2 has no data
+  const citations = s2 ? (s2.citationCount || 0)
+    : usingOaFallback ? (enriched.cited_by_count || work.cited_by_count || 0)
+    : 0;
   if (citations > 0) {
     const svgCite = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V21z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 5v3z"/></svg>';
     const count = citations >= 1000
@@ -502,7 +549,16 @@ function buildAndRenderTags(work, publishedVersion, allOtherVersions) {
   }
 
   renderPaperDetails(tags);
-  renderVersions(allLocations, work, allOtherVersions || (publishedVersion ? [publishedVersion] : []));
+
+  // Show rate-limit notice only when S2 was actually rate-limited
+  if (state.s2RateLimited) {
+    const notice = document.createElement('div');
+    notice.className = 's2-rate-notice';
+    notice.textContent = 'Data from OpenAlex (Semantic Scholar rate limited, resets in ~5 min)';
+    elements.paperDetails.appendChild(notice);
+  }
+
+  renderVersions(allLocations);
 }
 
 /**
@@ -519,37 +575,40 @@ function displayPaperFromOpenAlex() {
   // Authors — expandable if more than 3
   renderAuthors(work.authorships, meta.authors);
 
-  // Render immediately with what we have
-  buildAndRenderTags(work, null);
-
   // Show optional sections based on settings
   showOptionalSections();
 
-  // Search for all versions of this paper (preprint ↔ published) in background
-  if (work.title) {
-    searchOpenAlex(`"${work.title}"`).then(results => {
-      // Find all other works with the exact same title
-      const otherVersions = results.filter(r =>
-        r.id !== work.id
-        && r.title?.toLowerCase() === work.title.toLowerCase()
-      );
-      if (otherVersions.length === 0) return;
+  // Use pre-fetched versions if available, otherwise fetch in popup
+  const otherVersions = state.otherVersions;
+  if (otherVersions && otherVersions.length > 0) {
+    console.log('[Paperswipe] Using pre-fetched versions:', otherVersions.length);
+    const publishedVersion = otherVersions.find(r =>
+      r.type !== 'preprint' && r.type !== 'posted-content'
+    );
+    const bestOther = publishedVersion || otherVersions[0];
+    buildAndRenderTags(work, bestOther, otherVersions);
+  } else {
+    // Render immediately with what we have
+    buildAndRenderTags(work, null);
 
-      // Pick the best "other" version for metadata enrichment:
-      // prefer published over preprint
-      const publishedVersion = otherVersions.find(r =>
-        r.type !== 'preprint' && r.type !== 'posted-content'
-      );
-      const bestOther = publishedVersion || otherVersions[0];
+    // Fallback: fetch versions in popup if not pre-fetched (e.g., from search result selection)
+    if (work.title && !otherVersions) {
+      searchOpenAlex(`"${work.title}"`).then(results => {
+        const versions = results.filter(r =>
+          r.id !== work.id
+          && r.title?.toLowerCase() === work.title.toLowerCase()
+        );
+        if (versions.length === 0) return;
 
-      console.log('[Paperswipe] Found other version(s):', otherVersions.map(r =>
-        r.primary_location?.source?.display_name || r.type
-      ));
-
-      buildAndRenderTags(work, bestOther, otherVersions);
-    }).catch(e => {
-      console.warn('[Paperswipe] Refinement search failed:', e);
-    });
+        const publishedVersion = versions.find(r =>
+          r.type !== 'preprint' && r.type !== 'posted-content'
+        );
+        const bestOther = publishedVersion || versions[0];
+        buildAndRenderTags(work, bestOther, versions);
+      }).catch(e => {
+        console.warn('[Paperswipe] Refinement search failed:', e);
+      });
+    }
   }
 }
 
@@ -636,15 +695,19 @@ function deriveSourceName(loc) {
 /**
  * Render the versions/locations section
  */
-function renderVersions(locations, work, otherVersions) {
+function renderVersions(locations) {
   const container = elements.paperVersions;
   if (!container) return;
 
   // Locations are already deduplicated by mergeLocations
-  const uniqueLocs = locations.filter(loc =>
-    loc.source?.display_name || deriveSourceName(loc)
-  );
-  if (uniqueLocs.length === 0) {
+  // Filter out Semantic Scholar from OA locations — we add our own S2 row with richer data
+  const uniqueLocs = locations.filter(loc => {
+    const name = loc.source?.display_name || deriveSourceName(loc);
+    if (!name) return false;
+    if (state.s2Data?.url && name === 'Semantic Scholar') return false;
+    return true;
+  });
+  if (uniqueLocs.length === 0 && !state.s2Data?.url) {
     container.classList.add('hidden');
     return;
   }
@@ -654,20 +717,6 @@ function renderVersions(locations, work, otherVersions) {
   uniqueLocs.sort((a, b) =>
     (versionOrder[a.version] ?? 3) - (versionOrder[b.version] ?? 3)
   );
-
-  // Build a map of source name → cited_by_count from all work objects
-  const citationsBySource = new Map();
-  const allWorks = [work, ...(otherVersions || [])].filter(Boolean);
-  for (const w of allWorks) {
-    for (const loc of w.locations || []) {
-      const name = loc.source?.display_name || deriveSourceName(loc);
-      if (name) {
-        // Use the highest citation count for this source
-        const existing = citationsBySource.get(name) || 0;
-        citationsBySource.set(name, Math.max(existing, w.cited_by_count || 0));
-      }
-    }
-  }
 
   container.innerHTML = '';
   const header = document.createElement('span');
@@ -681,7 +730,8 @@ function renderVersions(locations, work, otherVersions) {
   const externalLinkSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
 
   for (const loc of uniqueLocs) {
-    const sourceName = loc.source?.display_name || deriveSourceName(loc) || 'Unknown';
+    const sourceNameFull = loc.source?.display_name || deriveSourceName(loc) || 'Unknown';
+    const sourceName = shortenVenueName(sourceNameFull);
     const sourceType = loc.source?.type;
     const version = loc.version;
 
@@ -710,23 +760,10 @@ function renderVersions(locations, work, otherVersions) {
     const nameEl = document.createElement('span');
     nameEl.className = 'version-name';
     nameEl.textContent = sourceName;
+    if (sourceName !== sourceNameFull) nameEl.title = sourceNameFull;
 
-    // Citation count for this version's source
-    const citations = citationsBySource.get(sourceName) || 0;
-    if (citations > 0) {
-      const citeEl = document.createElement('span');
-      citeEl.className = 'version-citations';
-      const count = citations >= 1000
-        ? `${(citations / 1000).toFixed(1)}k`
-        : String(citations);
-      citeEl.textContent = `${count} cited`;
-      row.appendChild(badgeEl);
-      row.appendChild(nameEl);
-      row.appendChild(citeEl);
-    } else {
-      row.appendChild(badgeEl);
-      row.appendChild(nameEl);
-    }
+    row.appendChild(badgeEl);
+    row.appendChild(nameEl);
 
     if (loc.landing_page_url) {
       const linkEl = document.createElement('span');
@@ -736,6 +773,44 @@ function renderVersions(locations, work, otherVersions) {
     }
 
     list.appendChild(row);
+  }
+
+  // Add Semantic Scholar row if S2 data available
+  const s2 = state.s2Data;
+  if (s2?.url) {
+    const s2Row = document.createElement('a');
+    s2Row.className = 'version-row';
+    s2Row.href = s2.url;
+    s2Row.target = '_blank';
+    s2Row.rel = 'noopener';
+
+    const s2Badge = document.createElement('span');
+    s2Badge.className = 'version-badge version-source';
+    s2Badge.textContent = 'Source';
+
+    const s2Name = document.createElement('span');
+    s2Name.className = 'version-name';
+    s2Name.textContent = 'Semantic Scholar';
+
+    s2Row.appendChild(s2Badge);
+    s2Row.appendChild(s2Name);
+
+    if (s2.citationCount > 0) {
+      const s2Cite = document.createElement('span');
+      s2Cite.className = 'version-citations';
+      const cnt = s2.citationCount >= 1000
+        ? `${(s2.citationCount / 1000).toFixed(1)}k`
+        : String(s2.citationCount);
+      s2Cite.textContent = `${cnt} cited`;
+      s2Row.appendChild(s2Cite);
+    }
+
+    const s2Link = document.createElement('span');
+    s2Link.className = 'version-link-icon';
+    s2Link.innerHTML = externalLinkSvg;
+    s2Row.appendChild(s2Link);
+
+    list.appendChild(s2Row);
   }
 
   container.appendChild(list);
@@ -1229,6 +1304,21 @@ async function selectSearchResult(index) {
     source: 'search',
     url: window.location.href,
   };
+
+  // Fetch S2 data for the selected paper (use DOI or title)
+  try {
+    const s2Result = await chrome.runtime.sendMessage({
+      action: 'fetchS2Data',
+      paperInfo: paper.doi
+        ? { type: 'doi', id: paper.doi.replace(/^https?:\/\/doi\.org\//, '') }
+        : { type: 'title_search', id: paper.title },
+      doi: paper.doi || null,
+    });
+    state.s2Data = s2Result?.s2Data || null;
+    state.s2RateLimited = s2Result?.rateLimited || false;
+  } catch (e) {
+    console.warn('[Paperswipe] S2 fetch for search result failed:', e);
+  }
 
   displayPaperFromOpenAlex();
   await Promise.all([loadInteractionStatus(), loadQuota()]);

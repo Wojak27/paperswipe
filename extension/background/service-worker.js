@@ -2,6 +2,7 @@
 
 import { CONFIG, getApiUrl } from '../lib/config.js';
 import { lookupPaper as lookupPaperOA, searchOpenAlex } from '../lib/openalex.js';
+import { lookupS2 } from '../lib/semantic-scholar.js';
 
 // Storage keys
 const STORAGE_KEYS = {
@@ -571,11 +572,11 @@ async function handleMessage(request) {
       await cacheRestored;
       const cached = tabPaperCache.get(request.tabId);
       if (!cached) return { hit: false };
-      // Wait for the pre-fetch to finish if still pending (max 3s timeout)
+      // Wait for the pre-fetch to finish if still pending (max 5s timeout)
       if (cached.status === 'pending' && cached.promise) {
         await Promise.race([
           cached.promise,
-          new Promise(r => setTimeout(r, 3000)),
+          new Promise(r => setTimeout(r, 5000)),
         ]);
       }
       if (cached.status !== 'ready') return { hit: false };
@@ -583,7 +584,54 @@ async function handleMessage(request) {
         hit: true,
         paperInfo: cached.paperInfo,
         openalexData: cached.openalexData,
+        otherVersions: cached.otherVersions || null,
+        s2Data: cached.s2Data || null,
+        s2Tried: cached.s2Tried || false,
+        s2RateLimited: cached.s2RateLimited || false,
       };
+    }
+
+    case 'fetchS2Data': {
+      // Popup requests S2 data for a paper (when cache missed S2)
+      let s2Result = null;
+      let rateLimited = false;
+      try {
+        s2Result = await lookupS2(request.paperInfo);
+      } catch (e) {
+        if (e?.message === 'S2_RATE_LIMITED') rateLimited = true;
+        else console.warn('[Paperswipe] fetchS2Data lookup failed:', e);
+      }
+      // Try DOI fallback if initial lookup failed and not rate-limited
+      if (!s2Result && !rateLimited && request.doi) {
+        const doi = request.doi.replace(/^https?:\/\/doi\.org\//, '');
+        if (doi.startsWith('10.')) {
+          try {
+            s2Result = await lookupS2({ type: 'doi', id: doi, title: request.title });
+          } catch (e) {
+            if (e?.message === 'S2_RATE_LIMITED') rateLimited = true;
+            else console.warn('[Paperswipe] fetchS2Data DOI retry failed:', e);
+          }
+        }
+      }
+      // Try title search as last resort (uses separate rate limit pool)
+      if (!s2Result && !rateLimited && request.title) {
+        try {
+          s2Result = await lookupS2({ type: 'title_search', id: request.title });
+        } catch (e) {
+          if (e?.message === 'S2_RATE_LIMITED') rateLimited = true;
+          else console.warn('[Paperswipe] fetchS2Data title retry failed:', e);
+        }
+      }
+      // Update tab cache if available
+      if (s2Result && request.tabId) {
+        const entry = tabPaperCache.get(request.tabId);
+        if (entry) {
+          entry.s2Data = s2Result;
+          entry.s2Tried = true;
+          persistCache();
+        }
+      }
+      return { s2Data: s2Result, rateLimited };
     }
 
     default:
@@ -613,7 +661,7 @@ async function persistCache() {
   const data = {};
   for (const [tabId, entry] of tabPaperCache) {
     if (entry.status === 'ready') {
-      data[tabId] = { paperInfo: entry.paperInfo, openalexData: entry.openalexData };
+      data[tabId] = { paperInfo: entry.paperInfo, openalexData: entry.openalexData, otherVersions: entry.otherVersions || null, s2Data: entry.s2Data || null, s2Tried: entry.s2Tried || false };
     }
   }
   await chrome.storage.session.set({ tabPaperCache: data }).catch(() => {});
@@ -630,6 +678,9 @@ const cacheRestored = (async () => {
         tabPaperCache.set(id, {
           paperInfo: entry.paperInfo,
           openalexData: entry.openalexData,
+          otherVersions: entry.otherVersions || null,
+          s2Data: entry.s2Data || null,
+          s2Tried: entry.s2Tried || false,
           status: 'ready',
           promise: null,
         });
@@ -727,7 +778,7 @@ async function resolveIEEEPaperInfo(paperInfo) {
  * Pre-fetch OpenAlex data in the background for a detected paper.
  */
 async function prefetchPaperData(tabId, paperInfo) {
-  const cacheEntry = { paperInfo, openalexData: null, status: 'pending', promise: null };
+  const cacheEntry = { paperInfo, openalexData: null, otherVersions: null, s2Data: null, s2Tried: false, s2RateLimited: false, status: 'pending', promise: null };
 
   // Create the fetch promise
   cacheEntry.promise = (async () => {
@@ -736,22 +787,80 @@ async function prefetchPaperData(tabId, paperInfo) {
       const resolved = await resolveIEEEPaperInfo(paperInfo);
       cacheEntry.paperInfo = resolved;
 
-      let openalexData;
+      // Run OpenAlex + S2 lookups in parallel so both are ready before popup renders
+      const oaPromise = (async () => {
+        if (resolved.type === 'title_search') {
+          const results = await searchOpenAlex(`"${resolved.id}"`);
+          const match = results.find(r =>
+            r.title?.toLowerCase() === resolved.id.toLowerCase()
+          ) || null;
+          console.log('[Paperswipe] Title search resolved:', match ? match.title : 'no exact match');
+          return match;
+        }
+        return lookupPaperOA(resolved);
+      })();
 
-      if (resolved.type === 'title_search') {
-        // Search by exact quoted title and pick the first exact match
-        const results = await searchOpenAlex(`"${resolved.id}"`);
-        openalexData = results.find(r =>
-          r.title?.toLowerCase() === resolved.id.toLowerCase()
-        ) || null;
-        console.log('[Paperswipe] Title search resolved:', openalexData ? openalexData.title : 'no exact match');
-      } else {
-        openalexData = await lookupPaperOA(resolved);
+      let s2RateLimited = false;
+      const s2Promise = lookupS2(resolved).catch(e => {
+        if (e?.message === 'S2_RATE_LIMITED') s2RateLimited = true;
+        else console.warn('[Paperswipe] S2 lookup failed:', e);
+        return null;
+      });
+
+      let [openalexData, s2Data] = await Promise.all([oaPromise, s2Promise]);
+
+      // If S2 missed but not rate-limited, retry with DOI or title from OpenAlex
+      if (!s2Data && !s2RateLimited && openalexData) {
+        // Try DOI first
+        if (openalexData.doi) {
+          const doi = openalexData.doi.replace(/^https?:\/\/doi\.org\//, '');
+          if (doi.startsWith('10.')) {
+            try {
+              s2Data = await lookupS2({ type: 'doi', id: doi, title: openalexData.title });
+            } catch (e) {
+              if (e?.message === 'S2_RATE_LIMITED') s2RateLimited = true;
+              else console.warn('[Paperswipe] S2 DOI retry failed:', e);
+            }
+          }
+        }
+        // If DOI retry also missed, try title search (uses separate rate limit pool)
+        if (!s2Data && !s2RateLimited && openalexData.title) {
+          try {
+            s2Data = await lookupS2({ type: 'title_search', id: openalexData.title });
+          } catch (e) {
+            if (e?.message === 'S2_RATE_LIMITED') s2RateLimited = true;
+            else console.warn('[Paperswipe] S2 title retry failed:', e);
+          }
+        }
       }
 
       cacheEntry.openalexData = openalexData;
+      // If rate-limited, leave s2Tried false so popup can retry after cooldown
+      cacheEntry.s2Tried = !s2RateLimited;
+      cacheEntry.s2RateLimited = s2RateLimited;
+      if (s2Data) {
+        cacheEntry.s2Data = s2Data;
+        console.log('[Paperswipe] S2 enriched:', s2Data.venueShort || s2Data.venue || 'no venue', '| citations:', s2Data.citationCount);
+      } else {
+        console.log('[Paperswipe] S2 returned no data', s2RateLimited ? '(rate limited, will retry)' : '');
+      }
       cacheEntry.status = 'ready';
       persistCache();
+
+      // Enrich in background: other versions (refinement search)
+      if (openalexData?.title) {
+        searchOpenAlex(`"${openalexData.title}"`).then(results => {
+          const otherVersions = results.filter(r =>
+            r.id !== openalexData.id
+            && r.title?.toLowerCase() === openalexData.title.toLowerCase()
+          );
+          if (otherVersions.length > 0) {
+            cacheEntry.otherVersions = otherVersions;
+            console.log('[Paperswipe] Pre-fetched', otherVersions.length, 'other version(s)');
+            persistCache();
+          }
+        }).catch(e => console.warn('[Paperswipe] Version pre-fetch failed:', e));
+      }
     } catch (e) {
       console.error('[Paperswipe] Background pre-fetch failed:', e);
       cacheEntry.status = 'error';

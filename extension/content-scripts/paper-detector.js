@@ -1797,12 +1797,14 @@
       paperInfo.metadata = paperInfo.metadata || getPageMetadata();
     }
 
-    // Store paper info for popup to retrieve
-    if (paperInfo) {
-      chrome.storage.session.set({ currentPaper: paperInfo });
-    } else {
-      chrome.storage.session.remove('currentPaper');
-    }
+    // Store paper info for popup to retrieve (may fail on PDF pages)
+    try {
+      if (paperInfo) {
+        chrome.storage.session.set({ currentPaper: paperInfo });
+      } else {
+        chrome.storage.session.remove('currentPaper');
+      }
+    } catch { /* storage not available in PDF viewer context */ }
   }
 
   // Listen for messages from popup

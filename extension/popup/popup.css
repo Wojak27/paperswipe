@@ -229,6 +229,13 @@ body {
   color: var(--muted-foreground);
 }
 
+.s2-rate-notice {
+  width: 100%;
+  font-size: 10px;
+  color: var(--muted-foreground);
+  font-style: italic;
+  margin-top: 2px;
+}
 
 /* Status Bar */
 .status-bar {
