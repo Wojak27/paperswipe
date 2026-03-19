@@ -5,6 +5,7 @@ import { Loader2, Save, FileText, Trash2, Eye, Edit3, PenLine } from 'lucide-rea
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import MarkdownRenderer from '@/components/markdown-editor/MarkdownRenderer';
+import StyledMarkdownEditor, { type EditorHandle } from '@/components/markdown-editor/StyledMarkdownEditor';
 import SketchPad from '@/components/pdf-viewer/SketchPad';
 import { type Stroke } from '@/lib/drawing';
 import { getWorkCache, setWorkCache } from '@/lib/workCache';
@@ -50,7 +51,7 @@ export default function PaperNotes({
   const [isExampleNote, setIsExampleNote] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<EditorHandle>(null);
   const [activeTab, setActiveTab] = useState<'text' | 'sketch'>('text');
   const [sketchStrokes, setSketchStrokes] = useState<Stroke[]>([]);
   const [hasLoadedSketch, setHasLoadedSketch] = useState(false);
@@ -425,7 +426,7 @@ export default function PaperNotes({
           isReadOnly ? (
             <div className="h-full overflow-y-auto p-3">
               {content ? (
-                <MarkdownRenderer content={content} />
+                <MarkdownRenderer content={content} className="notes-preview-compact" />
               ) : (
                 <p className="text-sm text-muted-foreground italic">
                   No notes yet. Click the edit button to add notes.
@@ -433,18 +434,12 @@ export default function PaperNotes({
               )}
             </div>
           ) : (
-            <textarea
+            <StyledMarkdownEditor
               ref={textareaRef}
               value={content}
-              onChange={(e) => handleContentChange(e.target.value)}
-              onBlur={handleBlur}
-              placeholder="Add your notes about this paper...&#10;&#10;Supports full markdown: headings, bold, italic, lists, code blocks, links, and more."
-              className={cn(
-                'w-full h-full p-3 resize-none',
-                'bg-transparent border-0 focus:outline-none focus:ring-0',
-                'text-sm font-mono',
-                'placeholder:text-muted-foreground/50'
-              )}
+              onChange={(val) => handleContentChange(val)}
+              placeholder="Add your notes about this paper... Supports full markdown."
+              className="p-0"
             />
           )
         ) : (

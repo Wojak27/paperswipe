@@ -1442,7 +1442,7 @@ function ArticleEditor({
                 ) : (
                   <StyledMarkdownEditor
                     value={content}
-                    onChange={(e) => setContent(e.target.value)}
+                    onChange={(val) => setContent(val)}
                     placeholder="Start writing..."
                   />
                 )}

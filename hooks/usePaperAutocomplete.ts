@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { getCaretCoordinates } from "@/lib/getCaretCoordinates";
+import type { EditorHandle } from "@/components/markdown-editor/StyledMarkdownEditor";
 
 export interface PaperSuggestion {
   id: string; // OpenAlex work ID, e.g. "W2741809807"
@@ -25,7 +25,7 @@ const INITIAL_STATE: AutocompleteState = {
 };
 
 export function usePaperAutocomplete(
-  textareaRef: React.RefObject<HTMLTextAreaElement | null>,
+  textareaRef: React.RefObject<EditorHandle | null>,
   allPapers: PaperSuggestion[],
   editContent: string,
   setEditContent: (content: string) => void,
@@ -59,7 +59,11 @@ export function usePaperAutocomplete(
     }
 
     const query = textBetween;
-    const coords = getCaretCoordinates(ta, lastOpen);
+    const coords = ta.coordsAtPos(lastOpen);
+    if (!coords) {
+      if (stateRef.current.isOpen) close();
+      return;
+    }
 
     // Filter project papers by query (case-insensitive substring)
     const q = query.toLowerCase();
@@ -115,7 +119,7 @@ export function usePaperAutocomplete(
 
   // Handle keyboard navigation within dropdown
   const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    (e: { key: string; preventDefault: () => void }): boolean => {
       const s = stateRef.current;
       if (!s.isOpen) return false;
 

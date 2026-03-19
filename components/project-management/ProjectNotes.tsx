@@ -37,7 +37,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import MarkdownRenderer from "@/components/markdown-editor/MarkdownRenderer";
-import StyledMarkdownEditor from "@/components/markdown-editor/StyledMarkdownEditor";
+import StyledMarkdownEditor, { type EditorHandle } from "@/components/markdown-editor/StyledMarkdownEditor";
 import { usePaperAutocomplete, type PaperSuggestion } from "@/hooks/usePaperAutocomplete";
 import { cn } from "@/lib/utils";
 
@@ -227,7 +227,7 @@ export default function ProjectNotes({
 
   const { showToast } = useToast();
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<EditorHandle>(null);
 
   // Stable paper list for autocomplete
   const paperSuggestions = useMemo<PaperSuggestion[]>(
@@ -242,18 +242,14 @@ export default function ProjectNotes({
     setEditContent,
   );
 
-  // Detect indent mode based on cursor position (used by keyboard handler)
-  const detectIndentMode = useCallback((_el: HTMLTextAreaElement) => {
-    // Styling is now handled by StyledMarkdownEditor
-  }, []);
-
   // Obsidian-style key bindings for the markdown editor
   const handleEditorKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    (e: KeyboardEvent) => {
       // Let autocomplete handle keyboard events first
       if (autocomplete.handleKeyDown(e)) return;
 
-      const ta = e.currentTarget;
+      const ta = textareaRef.current;
+      if (!ta) return;
       const { selectionStart, selectionEnd, value } = ta;
       const mod = e.metaKey || e.ctrlKey;
 
@@ -994,9 +990,8 @@ export default function ProjectNotes({
               </div>
             </div>
 
-            {/* Formatting toolbar */}
-            {!showPreview && (
-              <div className="border-b px-3 py-1.5 flex items-center gap-0.5 flex-wrap bg-muted/20">
+            {/* Formatting toolbar — always rendered to prevent layout shift */}
+              <div className={cn("border-b px-3 py-1.5 flex items-center gap-0.5 flex-wrap bg-muted/20", showPreview && "opacity-40 pointer-events-none")}>
                 {(
                   [
                     { action: "bold", icon: Bold, title: "Bold (Cmd+B)" },
@@ -1100,14 +1095,14 @@ export default function ProjectNotes({
                   </button>
                 ))}
               </div>
-            )}
 
             {/* Editor or preview */}
             <div className="flex-1 overflow-hidden relative">
               {showPreview ? (
-                <div className="h-full overflow-y-auto p-4">
+                <div className="h-full overflow-y-auto py-4 px-4">
                   <MarkdownRenderer
                     content={editContent}
+                    className="notes-preview-compact"
                     onPaperClick={(paperId) => onSelectPaper?.(paperId)}
                   />
                 </div>
@@ -1116,14 +1111,11 @@ export default function ProjectNotes({
                   <StyledMarkdownEditor
                     ref={textareaRef}
                     value={editContent}
-                    onChange={(e) => {
-                      setEditContent(e.target.value);
-                      detectIndentMode(e.target);
+                    onChange={(val) => {
+                      setEditContent(val);
                       requestAnimationFrame(() => autocomplete.checkForTrigger());
                     }}
                     onKeyDown={handleEditorKeyDown}
-                    onSelect={(e) => detectIndentMode(e.currentTarget)}
-                    onClick={(e) => detectIndentMode(e.currentTarget)}
                     placeholder="Write your notes here... Supports full markdown formatting. Type [[ to reference papers."
                   />
                   {autocomplete.isOpen && (
