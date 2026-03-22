@@ -140,7 +140,7 @@ export function middleware(request: NextRequest) {
     }
 
     // For authenticated-only pages, return 401 for bots
-    if (pathname.startsWith('/me/') || pathname.startsWith('/deck')) {
+    if (pathname.startsWith('/console/') || pathname.startsWith('/console/deck')) {
       return new NextResponse('Unauthorized', { status: 401 });
     }
   }

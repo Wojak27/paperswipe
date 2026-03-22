@@ -378,7 +378,7 @@ export default function SavedPapersView({
               : "Start bookmarking papers you want to save for later"}
           </p>
         </div>
-        <Button size="lg" onClick={() => (window.location.href = "/deck")}>
+        <Button size="lg" onClick={() => (window.location.href = "/console/deck")}>
           Find more papers
         </Button>
       </div>

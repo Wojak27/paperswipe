@@ -110,7 +110,7 @@ export default function EmailPreferencesPage() {
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
       <button
-        onClick={() => router.push('/me/settings')}
+        onClick={() => router.push('/console/settings')}
         className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6"
       >
         <ArrowLeft className="w-4 h-4" />

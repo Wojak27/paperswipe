@@ -73,7 +73,7 @@ export default function LandingPage() {
           {/* Single CTA */}
           <div className="flex flex-col items-center gap-3">
             <Link
-              href="/deck"
+              href="/console/deck"
               onClick={() => trackEvent("hero_cta_clicked")}
               className="group inline-flex items-center gap-2 px-8 py-3.5 rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 text-white font-semibold shadow-lg shadow-slate-800/20 hover:shadow-xl hover:shadow-slate-800/25 active:scale-95 sm:hover:scale-105 transition-all"
             >
@@ -676,7 +676,7 @@ export default function LandingPage() {
                 ))}
               </ul>
               <Link
-                href="/deck"
+                href="/console/deck"
                 className="block w-full text-center py-3 rounded-xl border border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 font-semibold hover:border-gray-400 dark:hover:border-gray-500 hover:text-gray-900 dark:hover:text-white transition-all"
               >
                 Start browsing papers
@@ -747,7 +747,7 @@ export default function LandingPage() {
               you find something worth saving.
             </p>
             <Link
-              href="/deck"
+              href="/console/deck"
               onClick={() => trackEvent("footer_cta_clicked")}
               className="inline-flex items-center gap-2 px-10 py-4 rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 text-white font-semibold text-lg shadow-lg shadow-slate-800/20 hover:shadow-xl hover:shadow-slate-800/25 hover:scale-105 transition-all"
             >

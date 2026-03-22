@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Discover Research Papers | PaperSwipe",
     description: "Swipe through curated research papers with AI-powered recommendations. Find your next breakthrough paper.",
-    url: "https://paperswipe.co/deck",
+    url: "https://paperswipe.co/console/deck",
     siteName: "PaperSwipe",
     type: "website",
   },

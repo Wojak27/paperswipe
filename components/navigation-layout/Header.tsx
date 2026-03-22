@@ -35,6 +35,8 @@ export default function Header() {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
+  const isLandingPage = pathname === "/";
+  const isConsolePage = pathname?.startsWith("/console");
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -136,7 +138,7 @@ export default function Header() {
     <>
       <header
         className={`fixed left-0 right-0 z-40 transition-all duration-300 ${
-          pathname === "/" && !isAuthenticated
+          isLandingPage
             ? headerHovered
               ? "bg-background/95 backdrop-blur-md border-b border-border"
               : "bg-transparent border-b border-transparent"
@@ -147,7 +149,7 @@ export default function Header() {
         onMouseLeave={() => setHeaderHovered(false)}
       >
         <div className={`max-w-screen-xl mx-auto px-4 h-14 flex items-center justify-between transition-opacity duration-300 ${
-          pathname === "/" && !isAuthenticated && !headerHovered ? "opacity-40" : "opacity-100"
+          isLandingPage && !headerHovered ? "opacity-40" : "opacity-100"
         }`}>
           {/* Left section - Logo and some nav items */}
           <div className="hidden md:flex items-center gap-4 flex-1">
@@ -155,23 +157,23 @@ export default function Header() {
               <div className="h-7 w-7">
                 <img src="/icon-192.png" alt="PaperSwipe" className="dark:invert dark:brightness-200" />
               </div>
-              <span className="font-semibold tracking-tight">PaperSwipe</span>
+              {!isConsolePage && <span className="font-semibold tracking-tight">PaperSwipe</span>}
             </Link>
-            {isAuthenticated && (
+            {isAuthenticated && isConsolePage && (
               <>
                 <StreakDisplay />
                 <Button
                   asChild
                   size="sm"
                   className={`bg-gradient-to-br from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 dark:from-slate-700 dark:to-slate-600 dark:hover:from-slate-600 dark:hover:to-slate-500 text-white shadow-md hover:shadow-lg transition-all ${
-                    pathname === "/deck"
+                    pathname === "/console/deck"
                       ? "ring-2 ring-white ring-offset-2"
                       : ""
                   }`}
                 >
-                  <Link href="/deck" className="flex items-center gap-1.5">
+                  <Link href="/console/deck" className="flex items-center gap-1.5">
                     <Layers className="h-4 w-4" />
-                    <span className={`${pathname === "/deck" ? "" : "hidden lg:inline"}`}>Decks</span>
+                    <span className={`${pathname === "/console/deck" ? "" : "hidden lg:inline"}`}>Decks</span>
                   </Link>
                 </Button>
               </>
@@ -186,11 +188,11 @@ export default function Header() {
             <div className="h-7 w-7">
               <img src="/icon-192.png" alt="PaperSwipe" className="dark:invert dark:brightness-200" />
             </div>
-            <span className="font-semibold tracking-tight text-sm">PaperSwipe</span>
+            {!isConsolePage && <span className="font-semibold tracking-tight text-sm">PaperSwipe</span>}
           </Link>
 
-          {/* Center section - Search bar (desktop, authenticated only) */}
-          {isAuthenticated && (
+          {/* Center section - Search bar (desktop, authenticated only, not on landing) */}
+          {isAuthenticated && isConsolePage && (
             <div className="hidden md:flex justify-center flex-1 mx-2">
               <SearchBar />
             </div>
@@ -198,17 +200,17 @@ export default function Header() {
 
           {/* Right section - Desktop Navigation */}
           <div className="hidden md:flex items-center gap-4 flex-1 justify-end">
-            {isAuthenticated ? (
+            {isAuthenticated && isConsolePage ? (
               <>
                 <Link
-                  href="/me/saved"
+                  href="/console/saved"
                   className={`text-sm hover:underline flex items-center gap-1.5 ${
-                    pathname === "/me/saved" ? "underline font-semibold" : ""
+                    pathname === "/console/saved" ? "underline font-semibold" : ""
                   }`}
                   title="Review"
                 >
                   <Hourglass className="h-4 w-4" />
-                  <span className={`${pathname === "/me/saved" ? "" : "hidden lg:inline"}`}>Review</span>
+                  <span className={`${pathname === "/console/saved" ? "" : "hidden lg:inline"}`}>Review</span>
                   {hotCount > 0 && (
                     <span className="bg-red-500 text-white text-xs font-medium px-1.5 py-0.5 rounded-full">
                       {hotCount}
@@ -216,16 +218,16 @@ export default function Header() {
                   )}
                 </Link>
                 <Link
-                  href="/me/projects"
+                  href="/console/projects"
                   className={`text-sm hover:underline flex items-center gap-1.5 ${
-                    pathname?.startsWith("/me/projects")
+                    pathname?.startsWith("/console/projects")
                       ? "underline font-semibold"
                       : ""
                   }`}
                   title="Projects"
                 >
                   <FolderOpen className="h-4 w-4" />
-                  <span className={`${pathname?.startsWith("/me/projects") ? "" : "hidden lg:inline"}`}>Projects</span>
+                  <span className={`${pathname?.startsWith("/console/projects") ? "" : "hidden lg:inline"}`}>Projects</span>
                 </Link>
                 <ThemeToggle />
                 <div className="relative" ref={userMenuRef}>
@@ -254,7 +256,7 @@ export default function Header() {
                         </Link>
                       )}
                       <Link
-                        href="/me/settings"
+                        href="/console/settings"
                         className="block px-4 py-2 text-sm hover:bg-accent transition-colors"
                         onClick={() => setShowUserMenu(false)}
                       >
@@ -277,7 +279,7 @@ export default function Header() {
               </>
             ) : (
               <>
-                {pathname !== "/" && (
+                {!isLandingPage && (
                   <Link href="/" className="text-sm hover:underline">
                     Try now
                   </Link>
@@ -307,13 +309,23 @@ export default function Header() {
                   Contact
                 </Link>
                 <ThemeToggle />
-                <Button
-                  variant="default"
-                  size="sm"
-                  onClick={() => setShowAuthModal(true)}
-                >
-                  Sign in
-                </Button>
+                {isAuthenticated ? (
+                  <Button
+                    asChild
+                    size="sm"
+                    className="bg-gradient-to-br from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 dark:from-slate-700 dark:to-slate-600 dark:hover:from-slate-600 dark:hover:to-slate-500 text-white shadow-md hover:shadow-lg transition-all"
+                  >
+                    <Link href="/console">Go to Console</Link>
+                  </Button>
+                ) : (
+                  <Button
+                    variant="default"
+                    size="sm"
+                    onClick={() => setShowAuthModal(true)}
+                  >
+                    Sign in
+                  </Button>
+                )}
               </>
             )}
           </div>
@@ -352,7 +364,7 @@ export default function Header() {
                 </button>
               </div>
 
-              {isAuthenticated ? (
+              {isAuthenticated && isConsolePage ? (
                 <>
                   {/* Search */}
                   <div className="p-3 border-b border-border">
@@ -362,7 +374,7 @@ export default function Header() {
                   {/* Primary Nav */}
                   <div className="flex flex-col p-2">
                     <Link
-                      href="/deck"
+                      href="/console/deck"
                       className="flex items-center justify-center gap-2 bg-gradient-to-br from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 dark:from-slate-700 dark:to-slate-600 dark:hover:from-slate-600 dark:hover:to-slate-500 text-white shadow-md hover:shadow-lg transition-all w-full h-11 rounded-md text-sm font-medium"
                       onClick={closeMobileMenu}
                     >
@@ -372,9 +384,9 @@ export default function Header() {
                   </div>
                   <div className="flex flex-col">
                     <Link
-                      href="/me/saved"
+                      href="/console/saved"
                       className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
-                        pathname === "/me/saved"
+                        pathname === "/console/saved"
                           ? "font-semibold text-primary bg-primary/5"
                           : ""
                       }`}
@@ -389,9 +401,9 @@ export default function Header() {
                       )}
                     </Link>
                     <Link
-                      href="/me/projects"
+                      href="/console/projects"
                       className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
-                        pathname?.startsWith("/me/projects")
+                        pathname?.startsWith("/console/projects")
                           ? "font-semibold text-primary bg-primary/5"
                           : ""
                       }`}
@@ -408,9 +420,9 @@ export default function Header() {
                   {/* Secondary Nav */}
                   <div className="flex flex-col">
                     <Link
-                      href="/me/settings"
+                      href="/console/settings"
                       className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
-                        pathname === "/me/settings"
+                        pathname === "/console/settings"
                           ? "font-semibold text-primary bg-primary/5"
                           : ""
                       }`}
@@ -456,9 +468,9 @@ export default function Header() {
                 </>
               ) : (
                 <>
-                  {/* Unauthenticated Nav */}
+                  {/* Marketing Nav (unauthenticated, or authenticated on landing page) */}
                   <div className="flex flex-col">
-                    {pathname !== "/" && (
+                    {!isLandingPage && (
                       <Link
                         href="/"
                         className="flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors"
@@ -536,17 +548,27 @@ export default function Header() {
 
                   {/* Footer */}
                   <div className="mt-auto border-t border-border p-4">
-                    <Button
-                      variant="default"
-                      size="sm"
-                      onClick={() => {
-                        setShowAuthModal(true);
-                        closeMobileMenu();
-                      }}
-                      className="w-full"
-                    >
-                      Sign in
-                    </Button>
+                    {isAuthenticated ? (
+                      <Link
+                        href="/console"
+                        className="flex items-center justify-center gap-2 bg-gradient-to-br from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 dark:from-slate-700 dark:to-slate-600 dark:hover:from-slate-600 dark:hover:to-slate-500 text-white shadow-md hover:shadow-lg transition-all w-full h-11 rounded-md text-sm font-medium"
+                        onClick={closeMobileMenu}
+                      >
+                        Go to Console
+                      </Link>
+                    ) : (
+                      <Button
+                        variant="default"
+                        size="sm"
+                        onClick={() => {
+                          setShowAuthModal(true);
+                          closeMobileMenu();
+                        }}
+                        className="w-full"
+                      >
+                        Sign in
+                      </Button>
+                    )}
                   </div>
                 </>
               )}

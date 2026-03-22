@@ -13,7 +13,7 @@ export function BreadcrumbJsonLd() {
         "@type": "ListItem",
         "position": 2,
         "name": "Discover Papers",
-        "item": "https://paperswipe.co/deck"
+        "item": "https://paperswipe.co/console/deck"
       },
       {
         "@type": "ListItem",

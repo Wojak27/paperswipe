@@ -26,7 +26,7 @@ export default async function StripeSuccessPage({
 
   if (!sessionId) {
     // No session ID, redirect to settings
-    redirect('/me/settings?success=true');
+    redirect('/console/settings?success=true');
   }
 
   // Retrieve the checkout session from Stripe
@@ -35,12 +35,12 @@ export default async function StripeSuccessPage({
   // Verify the session belongs to this user
   if (session.metadata?.supabase_user_id !== user.id) {
     console.error('[Success Page] Session does not belong to user');
-    redirect('/me/settings?pending=true');
+    redirect('/console/settings?pending=true');
   }
 
   if (session.payment_status !== 'paid') {
     console.error('[Success Page] Payment not completed:', session.payment_status);
-    redirect('/me/settings?pending=true');
+    redirect('/console/settings?pending=true');
   }
 
   console.log(`[Success Page] Updating user ${user.id} to pro tier`);
@@ -60,19 +60,19 @@ export default async function StripeSuccessPage({
   if (updateError) {
     console.error('[Success Page] Error updating profile:', updateError);
     console.error('[Success Page] Update error details:', JSON.stringify(updateError, null, 2));
-    redirect('/me/settings?pending=true');
+    redirect('/console/settings?pending=true');
   }
 
   if (!updateData || updateData.length === 0) {
     console.error('[Success Page] No rows updated - profile may not exist');
-    redirect('/me/settings?pending=true');
+    redirect('/console/settings?pending=true');
   }
 
   console.log(`[Success Page] User ${user.id} upgraded to pro successfully`);
   console.log(`[Success Page] Updated profile:`, JSON.stringify(updateData[0], null, 2));
 
   // Revalidate the settings page to show updated tier
-  revalidatePath('/me/settings');
+  revalidatePath('/console/settings');
 
-  redirect('/me/settings?success=true');
+  redirect('/console/settings?success=true');
 }

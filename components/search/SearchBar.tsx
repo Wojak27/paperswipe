@@ -262,7 +262,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
         setShowResults(false);
         setQuery('');
         const mode = deckId.startsWith('search:') ? 'relevant' : 'new';
-        router.push(`/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([deckQuery]))}&mode=${mode}`);
+        router.push(`/console/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([deckQuery]))}&mode=${mode}`);
       } else {
         showToast({ message: 'Failed to create deck', type: 'error' });
       }

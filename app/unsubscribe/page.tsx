@@ -41,7 +41,7 @@ function UnsubscribeContent() {
             </p>
             <p className="text-sm text-muted-foreground">
               Changed your mind? You can re-enable emails in your{' '}
-              <a href="/me/settings/email" className="underline hover:text-foreground">
+              <a href="/console/settings/email" className="underline hover:text-foreground">
                 email preferences
               </a>.
             </p>

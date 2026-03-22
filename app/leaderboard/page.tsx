@@ -502,7 +502,7 @@ export default async function LeaderboardPage({ searchParams }: PageProps) {
             Start swiping through papers and find your next research
             breakthrough
           </p>
-          <Link href="/deck">
+          <Link href="/console/deck">
             <Button
               size="lg"
               className="bg-gradient-to-r from-teal-600 to-emerald-500 hover:from-teal-700 hover:to-emerald-600"

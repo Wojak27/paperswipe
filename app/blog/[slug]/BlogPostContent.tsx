@@ -115,7 +115,7 @@ export default function BlogPostContent({ post }: { post: BlogPost }) {
             build your reading list, and stay ahead of the curve.
           </p>
           <Link
-            href="/deck"
+            href="/console/deck"
             className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-foreground text-background font-semibold shadow-lg hover:opacity-90 hover:scale-105 transition-all text-sm"
           >
             Start Swiping

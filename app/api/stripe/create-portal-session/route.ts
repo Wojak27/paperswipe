@@ -36,7 +36,7 @@ export async function POST() {
 
     const session = await stripe.billingPortal.sessions.create({
       customer: profile.stripe_customer_id,
-      return_url: `${appUrl}/me/settings`,
+      return_url: `${appUrl}/console/settings`,
     });
 
     return NextResponse.json({ url: session.url });

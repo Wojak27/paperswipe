@@ -867,7 +867,7 @@ export default function DeckLoader({
         console.log(`[DeckSmartLoader] Deck ${tab} deleted`);
         clearCache(deckId);
         // Navigate to deck page without tab param
-        window.location.href = "/deck";
+        window.location.href = "/console/deck";
       }
     } catch (error) {
       console.error("[DeckSmartLoader] Error deleting deck:", error);

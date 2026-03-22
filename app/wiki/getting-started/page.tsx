@@ -18,8 +18,8 @@ export default function GettingStartedPage() {
       <h2>1. Browse without an account</h2>
       <p>
         You don&rsquo;t need an account to start using PaperSwipe. Head to{" "}
-        <Link href="/deck" className="text-teal-600 dark:text-teal-400">
-          /deck
+        <Link href="/console/deck" className="text-teal-600 dark:text-teal-400">
+          /console/deck
         </Link>{" "}
         and you can immediately swipe through abstracts from arXiv, bioRxiv, medRxiv, and thousands of other sources. An account is only required when you want to save papers to a project.
       </p>
@@ -32,7 +32,7 @@ export default function GettingStartedPage() {
       <h2>3. Your first swipe</h2>
       <p>
         Go to the{" "}
-        <Link href="/deck" className="text-teal-600 dark:text-teal-400">
+        <Link href="/console/deck" className="text-teal-600 dark:text-teal-400">
           Deck
         </Link>{" "}
         and start reading abstracts. Click <strong>SAVE</strong> or <strong>REVIEW</strong> to add a paper to your 24-hour review queue, or <strong>SKIP</strong> to move on. You can go through 50 papers in under 10 minutes.

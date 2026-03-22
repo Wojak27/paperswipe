@@ -232,7 +232,7 @@ const SmartSearchInput = forwardRef<SmartSearchInputHandle, SmartSearchInputProp
         const defaultMode = 'relevant';
         params.set('mode', defaultMode);
 
-        router.push(`/deck?${params.toString()}`);
+        router.push(`/console/deck?${params.toString()}`);
     }
   };
 

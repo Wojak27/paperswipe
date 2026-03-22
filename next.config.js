@@ -8,6 +8,13 @@ const nextConfig = {
       bodySizeLimit: '2mb',
     },
   },
+  async redirects() {
+    return [
+      { source: '/deck', destination: '/console/deck', permanent: true },
+      { source: '/deck/:path*', destination: '/console/deck/:path*', permanent: true },
+      { source: '/me/:path*', destination: '/console/:path*', permanent: true },
+    ];
+  },
   // Transpile react-pdf-highlighter-plus to fix EventBus import issues
   transpilePackages: ['react-pdf-highlighter-plus'],
   webpack: (config, { isServer }) => {

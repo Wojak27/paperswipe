@@ -25,7 +25,7 @@ export default function Footer() {
 
   const links = [
     { href: '/blog', label: 'Blog', icon: BookOpen },
-    { href: '/me/settings', label: 'Settings', icon: Settings },
+    { href: '/console/settings', label: 'Settings', icon: Settings },
     { href: '/privacy', label: 'Privacy', icon: Shield },
     { href: '/terms', label: 'Terms', icon: FileText },
   ];

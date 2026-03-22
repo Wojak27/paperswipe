@@ -162,7 +162,7 @@ export default function BookmarkedPapersList({ papers: initialPapers }: Bookmark
         </div>
         <Button
           size="lg"
-          onClick={() => window.location.href = '/deck'}
+          onClick={() => window.location.href = '/console/deck'}
         >
           Find more papers
         </Button>

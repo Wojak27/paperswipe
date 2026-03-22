@@ -86,7 +86,7 @@ export default async function SettingsPage() {
 
       {/* Email Preferences */}
       <Link
-        href="/me/settings/email"
+        href="/console/settings/email"
         className="mb-8 p-6 bg-card border border-border rounded-lg flex items-center justify-between hover:bg-muted/50 transition-colors"
       >
         <div className="flex items-center gap-3">

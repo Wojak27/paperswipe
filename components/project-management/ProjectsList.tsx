@@ -71,7 +71,7 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
     try {
       const lastProjectId = localStorage.getItem('paperswipe-last-visited-project');
       if (lastProjectId && initialProjects.some(p => p.id === lastProjectId)) {
-        router.replace(`/me/projects/${lastProjectId}`);
+        router.replace(`/console/projects/${lastProjectId}`);
       }
     } catch {}
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -180,7 +180,7 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
           projects.map((project) => (
             <Link
               key={project.id}
-              href={`/me/projects/${project.id}`}
+              href={`/console/projects/${project.id}`}
               onClick={() => setLoadingProjectId(project.id)}
               className="block p-6 bg-card border border-border rounded-lg hover:border-primary transition-colors relative overflow-hidden"
             >

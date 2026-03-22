@@ -112,7 +112,7 @@ export default function BetaWelcomePopup() {
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
       const { error } = await supabase.auth.signInWithOtp({
         email,
-        options: { emailRedirectTo: `${appUrl}/deck`, shouldCreateUser: true },
+        options: { emailRedirectTo: `${appUrl}/console/deck`, shouldCreateUser: true },
       });
       if (error) {
         showToast({ message: error.message, type: 'error' });
@@ -140,7 +140,7 @@ export default function BetaWelcomePopup() {
       } else {
         showToast({ message: 'Successfully signed in!', type: 'success' });
         handleClose();
-        window.location.href = '/deck';
+        window.location.href = '/console/deck';
       }
     } catch {
       showToast({ message: 'Failed to verify code', type: 'error' });
@@ -157,7 +157,7 @@ export default function BetaWelcomePopup() {
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: `${appUrl}/deck` },
+        options: { redirectTo: `${appUrl}/console/deck` },
       });
       if (error) {
         showToast({ message: error.message, type: 'error' });

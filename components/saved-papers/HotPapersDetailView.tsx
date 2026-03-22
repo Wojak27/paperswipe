@@ -233,7 +233,7 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
         </div>
         <Button
           size="lg"
-          onClick={() => window.location.href = '/deck'}
+          onClick={() => window.location.href = '/console/deck'}
         >
           Find more papers
         </Button>

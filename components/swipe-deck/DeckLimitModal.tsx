@@ -23,7 +23,7 @@ export default function DeckLimitModal({ open, onClose }: DeckLimitModalProps) {
 
   const handleManageDecks = () => {
     onClose();
-    router.push('/deck?tab=new-deck');
+    router.push('/console/deck?tab=new-deck');
   };
 
   const handleUpgrade = () => {

@@ -189,14 +189,14 @@ export class EmailTemplates {
       </div>
 
       <a href="${this.escapeHtml(paper.arxivUrl)}" class="cta-button">Read on arXiv →</a>
-      <a href="${this.appUrl}/deck?highlight=${paper.paperId}" class="cta-button" style="background-color: #2196F3;">View in PaperSwipe →</a>
+      <a href="${this.appUrl}/console/deck?highlight=${paper.paperId}" class="cta-button" style="background-color: #2196F3;">View in PaperSwipe →</a>
     </div>
     `
       )
       .join('')}
 
     <div style="text-align: center; margin: 30px 0;">
-      <a href="${this.appUrl}/deck" class="cta-button" style="font-size: 16px; padding: 12px 30px;">
+      <a href="${this.appUrl}/console/deck" class="cta-button" style="font-size: 16px; padding: 12px 30px;">
         Discover More Papers →
       </a>
     </div>
@@ -237,13 +237,13 @@ ${index + 1}. ${paper.title}
    Categories: ${paper.categories.join(', ')}
 
    Read on arXiv: ${paper.arxivUrl}
-   View in PaperSwipe: ${this.appUrl}/deck?highlight=${paper.paperId}
+   View in PaperSwipe: ${this.appUrl}/console/deck?highlight=${paper.paperId}
 
 `
   )
   .join('\n---\n')}
 
-Discover more papers: ${this.appUrl}/deck
+Discover more papers: ${this.appUrl}/console/deck
 
 ---
 You're receiving this because you subscribed to weekly recommendations on PaperSwipe.
@@ -366,7 +366,7 @@ PaperSwipe © ${new Date().getFullYear()}
     </div>
 
     <div style="text-align: center;">
-      <a href="${this.appUrl}/deck" class="cta-button">
+      <a href="${this.appUrl}/console/deck" class="cta-button">
         Explore Papers →
       </a>
     </div>
@@ -396,7 +396,7 @@ Category: ${tipOfTheWeek.category}
 
 ${tipOfTheWeek.content}
 
-Explore more papers: ${this.appUrl}/deck
+Explore more papers: ${this.appUrl}/console/deck
 
 ---
 You're receiving this weekly digest from PaperSwipe.
@@ -526,7 +526,7 @@ PaperSwipe © ${new Date().getFullYear()}
       .join('')}
 
     <div style="text-align: center;">
-      <a href="${this.appUrl}/deck" class="cta-button">
+      <a href="${this.appUrl}/console/deck" class="cta-button">
         Start Swiping Again →
       </a>
     </div>
@@ -564,7 +564,7 @@ ${index + 1}. ${paper.title}
   )
   .join('\n')}
 
-Start swiping again: ${this.appUrl}/deck
+Start swiping again: ${this.appUrl}/console/deck
 
 ---
 Manage Preferences: ${preferencesUrl || this.appUrl + '/settings/email'}

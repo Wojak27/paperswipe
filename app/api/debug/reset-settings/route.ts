@@ -88,11 +88,11 @@ export async function GET() {
 
       // Show success message
       document.getElementById('result').innerHTML =
-        '<div class="success">✓ Settings reset successfully!<br><br>Please refresh the /deck page to see papers.</div>';
+        '<div class="success">✓ Settings reset successfully!<br><br>Please refresh the /console/deck page to see papers.</div>';
 
       // Auto-redirect after 2 seconds
       setTimeout(() => {
-        window.location.href = '/deck';
+        window.location.href = '/console/deck';
       }, 2000);
     }
   </script>

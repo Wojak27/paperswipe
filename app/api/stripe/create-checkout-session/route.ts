@@ -112,7 +112,7 @@ export async function POST(request: Request) {
         },
       ],
       success_url: `${appUrl}/stripe/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${appUrl}/me/settings?canceled=true`,
+      cancel_url: `${appUrl}/console/settings?canceled=true`,
       metadata: {
         supabase_user_id: user.id,
         purchase_type: 'beta_pro',

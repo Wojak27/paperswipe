@@ -1743,7 +1743,7 @@ export default function ProjectDetailContent({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Link
-            href="/me/projects"
+            href="/console/projects"
             onClick={() => {
               try {
                 localStorage.removeItem("paperswipe-last-visited-project");

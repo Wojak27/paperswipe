@@ -79,7 +79,7 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
 
   const shortId = authorId?.replace('https://openalex.org/', '') || '';
   const { isAuthenticated } = useAuthStore();
-  const browseUrl = `/deck?queries=${encodeURIComponent(JSON.stringify([`author:${shortId}`]))}&mode=new`;
+  const browseUrl = `/console/deck?queries=${encodeURIComponent(JSON.stringify([`author:${shortId}`]))}&mode=new`;
 
   // Top paper (works come sorted by cited_by_count desc from API)
   const topPaper = initialData.works[0] || null;
@@ -131,7 +131,7 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
 
       if (response.ok) {
         const { deck } = await response.json();
-        router.push(`/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([`author:${shortId}`]))}&mode=new`);
+        router.push(`/console/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([`author:${shortId}`]))}&mode=new`);
       } else {
         showToast({ message: 'Failed to create deck', type: 'error' });
       }
@@ -157,7 +157,7 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
         <div className="text-center">
           <h1 className="text-2xl font-bold mb-2">Author Not Found</h1>
           <p className="text-muted-foreground mb-4">The requested author could not be found.</p>
-          <Link href="/deck" className="text-primary hover:underline">
+          <Link href="/console/deck" className="text-primary hover:underline">
             Back to Deck
           </Link>
         </div>
@@ -428,7 +428,7 @@ export default function AuthorPageClient({ initialData, authorId }: { initialDat
                 PaperSwipe learns what you like and surfaces the best papers. Start swiping — it&apos;s free.
               </p>
               <Link
-                href="/deck"
+                href="/console/deck"
                 className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 text-white font-semibold shadow-lg shadow-slate-800/20 transition-all"
               >
                 Start swiping — it&apos;s free

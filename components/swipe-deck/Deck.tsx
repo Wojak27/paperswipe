@@ -562,7 +562,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
     }
 
     // Navigate to update the URL and trigger a re-fetch with the new sortBy
-    router.push(`/deck?${params.toString()}`);
+    router.push(`/console/deck?${params.toString()}`);
 
     let modeLabel = "newest papers";
     if (newMode === 'relevant') modeLabel = "most cited papers";
@@ -650,7 +650,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
             params.set('tab', match.id);
             params.set('queries', JSON.stringify(match.queries || queries));
             params.set('mode', newMode);
-            router.push(`/deck?${params.toString()}`);
+            router.push(`/console/deck?${params.toString()}`);
             return;
           }
         }
@@ -724,7 +724,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
           params.set('seed', filteredPapers[currentIndex].id);
         }
 
-        router.push(`/deck?${params.toString()}`);
+        router.push(`/console/deck?${params.toString()}`);
 
         showToast({
           message: `Created new deck: ${deckName}`,

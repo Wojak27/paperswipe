@@ -25,10 +25,10 @@ const faqs: FAQItem[] = [
         Getting started is easy:
         <ol className="list-decimal list-inside mt-2 space-y-1">
           <li>Sign up with your email or Google account</li>
-          <li>Go to the <Link href="/deck" className="text-teal-600 dark:text-teal-400 hover:underline">Deck</Link> to start swiping through papers</li>
+          <li>Go to the <Link href="/console/deck" className="text-teal-600 dark:text-teal-400 hover:underline">Deck</Link> to start swiping through papers</li>
           <li>Swipe right (Hot) on papers you like, left (Skip) on others</li>
           <li>Our AI learns your preferences and personalizes your feed</li>
-          <li>Check <Link href="/me/saved" className="text-teal-600 dark:text-teal-400 hover:underline">Hot</Link> to review your saved papers</li>
+          <li>Check <Link href="/console/saved" className="text-teal-600 dark:text-teal-400 hover:underline">Hot</Link> to review your saved papers</li>
         </ol>
       </>
     )
@@ -72,7 +72,7 @@ const faqs: FAQItem[] = [
     question: 'How do I change my email preferences?',
     answer: (
       <>
-        Go to your <Link href="/me/settings" className="text-teal-600 dark:text-teal-400 hover:underline">Settings</Link> page and navigate to the Email Preferences section. You can control:
+        Go to your <Link href="/console/settings" className="text-teal-600 dark:text-teal-400 hover:underline">Settings</Link> page and navigate to the Email Preferences section. You can control:
         <ul className="list-disc list-inside mt-2 space-y-1">
           <li>Newsletter subscriptions</li>
           <li>Weekly paper recommendations</li>
@@ -312,7 +312,7 @@ export default function FAQPage() {
               Start swiping through papers and let AI help you find the good stuff.
             </p>
             <Link
-              href="/deck"
+              href="/console/deck"
               className="inline-block bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 text-white px-8 py-3 rounded-lg font-semibold transition-all shadow-lg shadow-slate-800/20"
             >
               Start Swiping

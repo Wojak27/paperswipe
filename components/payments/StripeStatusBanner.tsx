@@ -36,7 +36,7 @@ export default function StripeStatusBanner() {
   const handleClose = () => {
     setShow(false);
     // Clean up URL parameters
-    router.replace('/me/settings', { scroll: false });
+    router.replace('/console/settings', { scroll: false });
   };
 
   if (!show || !status) return null;

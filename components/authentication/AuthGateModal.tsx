@@ -59,7 +59,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
       const { error } = await supabase.auth.signInWithOtp({
         email,
         options: {
-          emailRedirectTo: `${appUrl}/deck${window.location.search}`,
+          emailRedirectTo: `${appUrl}/console/deck${window.location.search}`,
           shouldCreateUser: true,
         },
       });
@@ -101,7 +101,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
 
         handleClose();
         // Redirect to deck
-        window.location.href = '/deck';
+        window.location.href = '/console/deck';
       }
     } catch (error) {
       console.error('Error verifying OTP:', error);
@@ -132,7 +132,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${appUrl}/deck${window.location.search}`,
+          redirectTo: `${appUrl}/console/deck${window.location.search}`,
         },
       });
 
@@ -157,7 +157,7 @@ export default function AuthGateModal({ open, onClose }: AuthGateModalProps) {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'azure',
         options: {
-          redirectTo: `${appUrl}/deck${window.location.search}`,
+          redirectTo: `${appUrl}/console/deck${window.location.search}`,
           scopes: 'email',
         },
       });

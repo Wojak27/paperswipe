@@ -123,7 +123,7 @@ export default async function BlogPage() {
             and build your reading list.
           </p>
           <Link
-            href="/deck"
+            href="/console/deck"
             className="inline-flex items-center gap-2 px-8 py-3 rounded-xl bg-foreground text-background font-semibold shadow-lg hover:opacity-90 hover:scale-105 transition-all"
           >
             Start Swiping

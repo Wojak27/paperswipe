@@ -576,7 +576,7 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
       // Use provided mode, or fall back to cached mode for this tab, or default to 'new'
       params.set('mode', mode || getTabMode(deckId));
     }
-    return `/deck?${params.toString()}`;
+    return `/console/deck?${params.toString()}`;
   };
 
   // Load decks from database on mount

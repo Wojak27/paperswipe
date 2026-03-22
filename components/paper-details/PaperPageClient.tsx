@@ -66,17 +66,17 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
   // Build topic-based deck URL for "discover more" CTA
   const topicId = paper.primary_topic?.id?.replace('https://openalex.org/', '');
   const discoverUrl = topicId
-    ? `/deck?queries=${encodeURIComponent(JSON.stringify([`topic:${topicId}`]))}&mode=new`
-    : '/deck';
+    ? `/console/deck?queries=${encodeURIComponent(JSON.stringify([`topic:${topicId}`]))}&mode=new`
+    : '/console/deck';
 
   // Build related works deck URL
   const relatedDeckUrl = paper.primary_topic
-    ? `/deck?queries=${encodeURIComponent(JSON.stringify([`topic:${topicId}`]))}&mode=new`
-    : '/deck';
+    ? `/console/deck?queries=${encodeURIComponent(JSON.stringify([`topic:${topicId}`]))}&mode=new`
+    : '/console/deck';
 
   // Build references deck URL
   const paperShortId = paper.id?.replace('https://openalex.org/', '') || '';
-  const refDeckUrl = `/deck?queries=${encodeURIComponent(JSON.stringify([`cited_by:${paperShortId}`]))}&mode=new`;
+  const refDeckUrl = `/console/deck?queries=${encodeURIComponent(JSON.stringify([`cited_by:${paperShortId}`]))}&mode=new`;
 
   // Fetch batch of works
   const fetchWorks = useCallback(async (ids: string[], offset: number, count: number): Promise<ReferenceWork[]> => {
@@ -213,7 +213,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
 
       if (response.ok) {
         const { deck } = await response.json();
-        router.push(`/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([`topic:${topicId}`]))}&mode=new`);
+        router.push(`/console/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([`topic:${topicId}`]))}&mode=new`);
       } else {
         showToast({ message: 'Failed to create deck', type: 'error' });
       }
@@ -245,7 +245,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
 
       if (response.ok) {
         const { deck } = await response.json();
-        router.push(`/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([`cited_by:${paperShortId}`]))}&mode=new`);
+        router.push(`/console/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([`cited_by:${paperShortId}`]))}&mode=new`);
       } else {
         showToast({ message: 'Failed to create deck', type: 'error' });
       }
@@ -478,7 +478,7 @@ export default function PaperPageClient({ paper }: PaperPageClientProps) {
           {interactionStatus === 'hot' && (
             <p className="text-sm text-muted-foreground mt-2">
               This paper has been added to your Review list. Visit{' '}
-              <a href="/me/saved" className="underline hover:text-foreground">
+              <a href="/console/saved" className="underline hover:text-foreground">
                 your saved papers
               </a>{' '}
               to review it.

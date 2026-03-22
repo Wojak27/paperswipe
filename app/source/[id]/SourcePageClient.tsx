@@ -89,7 +89,7 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
   const [isCreatingDeck, setIsCreatingDeck] = useState(false);
 
   const shortId = sourceId?.replace('https://openalex.org/', '') || '';
-  const browseUrl = `/deck?queries=${encodeURIComponent(JSON.stringify([`source:${shortId}`]))}&mode=new`;
+  const browseUrl = `/console/deck?queries=${encodeURIComponent(JSON.stringify([`source:${shortId}`]))}&mode=new`;
 
   const handleAddToHot = async (work: Work) => {
     try {
@@ -186,7 +186,7 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
 
       if (response.ok) {
         const { deck } = await response.json();
-        router.push(`/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([`source:${shortId}`]))}&mode=new`);
+        router.push(`/console/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([`source:${shortId}`]))}&mode=new`);
       } else {
         showToast({ message: 'Failed to create deck', type: 'error' });
       }
@@ -318,7 +318,7 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
         <div className="text-center">
           <h1 className="text-2xl font-bold mb-2">Source Not Found</h1>
           <p className="text-muted-foreground mb-4">The requested venue or journal could not be found.</p>
-          <Link href="/deck" className="text-primary hover:underline">
+          <Link href="/console/deck" className="text-primary hover:underline">
             Back to Deck
           </Link>
         </div>
@@ -669,7 +669,7 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
                 PaperSwipe learns what you like and surfaces the best papers. Start swiping — it&apos;s free.
               </p>
               <Link
-                href="/deck"
+                href="/console/deck"
                 className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 text-white font-semibold shadow-lg shadow-slate-800/20 transition-all"
               >
                 Start swiping — it&apos;s free

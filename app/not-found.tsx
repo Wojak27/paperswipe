@@ -39,7 +39,7 @@ export default function NotFound() {
             Back to Home
           </Link>
           <Link
-            href="/deck"
+            href="/console/deck"
             className="px-6 py-3 border border-border hover:bg-accent rounded-lg font-medium transition-colors"
           >
             Go to Deck
