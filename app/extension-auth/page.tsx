@@ -5,8 +5,8 @@ import { createClient } from '@/lib/supabase/client';
 import AuthGateModal from '@/components/authentication/AuthGateModal';
 
 export default function ExtensionAuthPage() {
-  const [status, setStatus] = useState<'loading' | 'success' | 'error' | 'needs-auth'>('loading');
-  const [message, setMessage] = useState('Connecting to extension...');
+  const [status, setStatus] = useState<'loading' | 'success' | 'error' | 'needs-auth'>('needs-auth');
+  const [message, setMessage] = useState('Sign in to connect the Paperswipe extension.');
   const [showAuthModal, setShowAuthModal] = useState(false);
 
   useEffect(() => {
