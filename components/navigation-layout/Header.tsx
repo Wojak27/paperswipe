@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthStore, useQuotaStore } from "@/lib/store";
@@ -13,13 +13,10 @@ import {
   X,
   Layers,
   Hourglass,
-  ChevronDown,
   Settings,
   Crown,
   FolderOpen,
-  User,
 } from "lucide-react";
-import StreakDisplay from "@/components/shared-ui/StreakDisplay";
 import SearchBar from "@/components/search/SearchBar";
 import ThemeToggle from "@/components/shared-ui/ThemeToggle";
 import { Sheet, SheetContent } from '@/components/ui/sheet';
@@ -31,66 +28,18 @@ export default function Header() {
   const [headerHovered, setHeaderHovered] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [hotCount, setHotCount] = useState(0);
-  const [showUserMenu, setShowUserMenu] = useState(false);
-  const userMenuRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const isLandingPage = pathname === "/";
   const isConsolePage = pathname?.startsWith("/console");
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      setHotCount(0);
-      return;
-    }
+    if (!isAuthenticated) return;
 
     const controller = new AbortController();
-    fetchHotCount(controller.signal);
     fetchUserTier(controller.signal);
 
     return () => controller.abort();
   }, [isAuthenticated]);
-
-  // Optimistically increment hot count when user likes an article (no extra API call)
-  useEffect(() => {
-    const handleHotInteraction = () => {
-      setHotCount((prev) => prev + 1);
-    };
-
-    window.addEventListener("hot-interaction-success", handleHotInteraction);
-    return () =>
-      window.removeEventListener(
-        "hot-interaction-success",
-        handleHotInteraction
-      );
-  }, []);
-
-  // Click outside handler for user menu dropdown
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        userMenuRef.current &&
-        !userMenuRef.current.contains(event.target as Node)
-      ) {
-        setShowUserMenu(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const fetchHotCount = async (signal?: AbortSignal) => {
-    try {
-      const response = await fetch("/api/interactions/hot-count", { signal });
-      if (signal?.aborted) return;
-      const data = await response.json();
-      setHotCount(data.count || 0);
-    } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") return;
-      console.error("Error fetching hot count:", error);
-    }
-  };
 
   const fetchUserTier = async (signal?: AbortSignal) => {
     if (!user?.id) return;
@@ -143,7 +92,7 @@ export default function Header() {
               ? "bg-background/95 backdrop-blur-md border-b border-border"
               : "bg-transparent border-b border-transparent"
             : "bg-background border-b border-border"
-        }`}
+        } ${isConsolePage ? "md:pl-12" : ""}`}
         style={{ top: "var(--header-top, 0px)" }}
         onMouseEnter={() => setHeaderHovered(true)}
         onMouseLeave={() => setHeaderHovered(false)}
@@ -151,33 +100,14 @@ export default function Header() {
         <div className={`max-w-screen-xl mx-auto px-4 h-14 flex items-center justify-between transition-opacity duration-300 ${
           isLandingPage && !headerHovered ? "opacity-40" : "opacity-100"
         }`}>
-          {/* Left section - Logo and some nav items */}
-          <div className="hidden md:flex items-center gap-4 flex-1">
+          {/* Left section - Logo (hidden on desktop console pages since sidebar has it) */}
+          <div className={`hidden md:flex items-center gap-4 flex-1 ${isConsolePage ? 'invisible' : ''}`}>
             <Link href="/" className="flex items-center gap-2">
               <div className="h-7 w-7">
                 <img src="/icon-192.png" alt="PaperSwipe" className="dark:invert dark:brightness-200" />
               </div>
-              {!isConsolePage && <span className="font-semibold tracking-tight">PaperSwipe</span>}
+              <span className="font-semibold tracking-tight">PaperSwipe</span>
             </Link>
-            {isAuthenticated && isConsolePage && (
-              <>
-                <StreakDisplay />
-                <Button
-                  asChild
-                  size="sm"
-                  className={`bg-gradient-to-br from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 dark:from-slate-700 dark:to-slate-600 dark:hover:from-slate-600 dark:hover:to-slate-500 text-white shadow-md hover:shadow-lg transition-all ${
-                    pathname === "/console/deck"
-                      ? "ring-2 ring-white ring-offset-2"
-                      : ""
-                  }`}
-                >
-                  <Link href="/console/deck" className="flex items-center gap-1.5">
-                    <Layers className="h-4 w-4" />
-                    <span className={`${pathname === "/console/deck" ? "" : "hidden lg:inline"}`}>Decks</span>
-                  </Link>
-                </Button>
-              </>
-            )}
           </div>
 
           {/* Mobile Logo */}
@@ -200,84 +130,7 @@ export default function Header() {
 
           {/* Right section - Desktop Navigation */}
           <div className="hidden md:flex items-center gap-4 flex-1 justify-end">
-            {isAuthenticated && isConsolePage ? (
-              <>
-                <Link
-                  href="/console/saved"
-                  className={`text-sm hover:underline flex items-center gap-1.5 ${
-                    pathname === "/console/saved" ? "underline font-semibold" : ""
-                  }`}
-                  title="Review"
-                >
-                  <Hourglass className="h-4 w-4" />
-                  <span className={`${pathname === "/console/saved" ? "" : "hidden lg:inline"}`}>Review</span>
-                  {hotCount > 0 && (
-                    <span className="bg-red-500 text-white text-xs font-medium px-1.5 py-0.5 rounded-full">
-                      {hotCount}
-                    </span>
-                  )}
-                </Link>
-                <Link
-                  href="/console/projects"
-                  className={`text-sm hover:underline flex items-center gap-1.5 ${
-                    pathname?.startsWith("/console/projects")
-                      ? "underline font-semibold"
-                      : ""
-                  }`}
-                  title="Projects"
-                >
-                  <FolderOpen className="h-4 w-4" />
-                  <span className={`${pathname?.startsWith("/console/projects") ? "" : "hidden lg:inline"}`}>Projects</span>
-                </Link>
-                <ThemeToggle />
-                <div className="relative" ref={userMenuRef}>
-                  <button
-                    onClick={() => setShowUserMenu(!showUserMenu)}
-                    className="flex items-center gap-1 p-1.5 rounded-full hover:bg-accent transition-colors"
-                    aria-label="User menu"
-                  >
-                    <User className="h-5 w-5 text-muted-foreground" />
-                    <ChevronDown className="h-3 w-3 text-muted-foreground" />
-                  </button>
-
-                  {showUserMenu && (
-                    <div className="absolute top-full right-0 mt-2 w-52 bg-popover border rounded-lg shadow-lg py-1 z-50">
-                      <div className="px-4 py-2 border-b border-border">
-                        <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
-                      </div>
-                      {subscriptionTier === "free" && (
-                        <Link
-                          href="/pricing"
-                          className="block mx-2 my-2 px-4 py-2 text-sm text-center rounded bg-gradient-to-r from-teal-600 to-emerald-500 hover:from-teal-700 hover:to-emerald-600 text-white font-medium transition-all"
-                          onClick={() => setShowUserMenu(false)}
-                        >
-                          <Crown className="h-4 w-4 inline mr-2" />
-                          Get Pro
-                        </Link>
-                      )}
-                      <Link
-                        href="/console/settings"
-                        className="block px-4 py-2 text-sm hover:bg-accent transition-colors"
-                        onClick={() => setShowUserMenu(false)}
-                      >
-                        <Settings className="h-4 w-4 inline mr-2" />
-                        Settings
-                      </Link>
-                      <button
-                        onClick={() => {
-                          handleLogout();
-                          setShowUserMenu(false);
-                        }}
-                        className="w-full text-left px-4 py-2 text-sm hover:bg-accent transition-colors text-red-600"
-                      >
-                        <LogOut className="h-4 w-4 inline mr-2" />
-                        Logout
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </>
-            ) : (
+            {(!isAuthenticated || !isConsolePage) && (
               <>
                 {!isLandingPage && (
                   <Link href="/" className="text-sm hover:underline">
@@ -332,7 +185,6 @@ export default function Header() {
 
           {/* Mobile Menu Button */}
           <div className="md:hidden flex items-center gap-2">
-            {isAuthenticated && <StreakDisplay />}
             <button
               className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center"
               onClick={() => setMobileMenuOpen(true)}
@@ -394,11 +246,6 @@ export default function Header() {
                     >
                       <Hourglass className="h-4 w-4" />
                       Review
-                      {hotCount > 0 && (
-                        <span className="bg-red-500 text-white text-xs font-medium px-1.5 py-0.5 rounded-full ml-auto">
-                          {hotCount}
-                        </span>
-                      )}
                     </Link>
                     <Link
                       href="/console/projects"

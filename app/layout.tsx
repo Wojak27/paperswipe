@@ -18,6 +18,7 @@ import {
 import MicrosoftClarity from "@/components/shared-ui/MicrosoftClarity";
 import { ThemeProvider } from "@/components/shared-ui/ThemeProvider";
 import VerifyCookie from "@/components/shared-ui/VerifyCookie";
+import ConsoleSidebar from "@/components/console/sidebar/ConsoleSidebar";
 
 const dmSans = DM_Sans({
   subsets: ["latin"],
@@ -156,6 +157,7 @@ export default function RootLayout({
           <AuthProvider>
             <ToastProvider>
               <Header />
+              <ConsoleSidebar />
               <AlphaBanner />
               <main
                 className="pt-14 min-h-screen"

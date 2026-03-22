@@ -7,10 +7,10 @@ export const metadata: Metadata = {
   },
 };
 
-export default function MeLayout({
+export default function ConsoleLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return children;
+  return <div className="md:pl-12">{children}</div>;
 }
