@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { paperId, action, paper } = body;
+    const { paperId, action, paper, s2Data } = body;
 
     if (!paperId || !action) {
       return NextResponse.json(
@@ -63,6 +63,18 @@ export async function POST(request: NextRequest) {
 
     // First, ensure the work exists in the database
     if (paper) {
+      // Merge S2 data into openalex_data for enriched storage
+      const strippedData = stripOpenAlexData(paper);
+      const enrichedData = s2Data
+        ? { ...strippedData, s2: s2Data }
+        : strippedData;
+
+      // Use higher citation count between OpenAlex and S2
+      const citedByCount = Math.max(
+        paper.cited_by_count || 0,
+        s2Data?.citationCount || 0
+      );
+
       const { error: workError } = await supabaseAdmin
         .from('works')
         .upsert({
@@ -74,13 +86,13 @@ export async function POST(request: NextRequest) {
           publication_year: paper.publication_year || null,
           type: paper.type || null,
           language: paper.language || null,
-          cited_by_count: paper.cited_by_count || 0,
+          cited_by_count: citedByCount,
           is_retracted: paper.is_retracted || false,
           is_oa: paper.open_access?.is_oa || false,
           oa_status: paper.open_access?.oa_status || null,
           oa_url: paper.open_access?.oa_url || null,
           pdf_url: paper.primary_location?.pdf_url || paper.open_access?.oa_url || null,
-          openalex_data: stripOpenAlexData(paper),
+          openalex_data: enrichedData,
           last_updated_at: new Date().toISOString(),
         }, {
           onConflict: 'id',

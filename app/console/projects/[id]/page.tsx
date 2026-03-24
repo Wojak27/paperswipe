@@ -1,7 +1,25 @@
 import { redirect, notFound } from "next/navigation";
+import { Metadata } from "next";
 import { createClient, getAdminClient } from "@/lib/supabase/server";
 import ProjectDetailContent from "@/components/project-management/ProjectDetailContent";
 import { DBPaper, transformWorkToDBPaper, fetchById } from "@/lib/papers";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: { id: string };
+}): Promise<Metadata> {
+  const supabase = await createClient();
+  const { data: project } = await supabase
+    .from("projects")
+    .select("name")
+    .eq("id", params.id)
+    .single();
+
+  return {
+    title: project?.name ? `Project: ${project.name}` : "Project",
+  };
+}
 
 interface ProjectWork {
   work_id: string;

@@ -18,8 +18,6 @@ let state = {
   authenticated: false,
   user: null,
   isOnPdfPage: false,
-  canUploadPdf: false,
-  uploadInProgress: false,
 };
 
 // DOM elements
@@ -56,11 +54,6 @@ const elements = {
   searchInput: document.getElementById('search-input'),
   searchBtn: document.getElementById('search-btn'),
   searchResults: document.getElementById('search-results'),
-  pdfUploadSection: document.getElementById('pdf-upload-section'),
-  uploadPdfBtn: document.getElementById('upload-pdf-btn'),
-  uploadProgress: document.getElementById('upload-progress'),
-  progressFill: document.getElementById('progress-fill'),
-  uploadStatus: document.getElementById('upload-status'),
 };
 
 /**
@@ -361,8 +354,6 @@ async function init() {
     if (state.authenticated) {
       // Load projects and current status in parallel
       await Promise.all([loadProjects(), loadInteractionStatus(), loadQuota()]);
-      // Check if we're on a PDF page and can upload
-      await checkPdfUploadEligibility();
     } else {
       // Not authenticated: show paper but disable actions, show sign-in banner
       const actionsEl = document.querySelector('.actions');
@@ -959,13 +950,11 @@ async function toggleProjectMembership(row) {
         projectId,
         paperId,
         paper: state.openalexData,
+        s2Data: state.s2Data || undefined,
       });
       row.classList.add('active');
       row.querySelector('.project-check').textContent = '✓';
       row.querySelector('.project-action').textContent = '−';
-
-      // Auto-upload PDF if on a PDF page
-      await tryAutoUploadPdf();
 
       // Remember last-used project
       await chrome.storage.local.set({ lastUsedProjectId: projectId });
@@ -1091,11 +1080,10 @@ async function handleHotClick() {
         paperId,
         interactionAction: 'hot',
         paper: state.openalexData,
+        s2Data: state.s2Data || undefined,
       });
       state.currentAction = 'hot';
 
-      // Auto-upload PDF if on a PDF page
-      await tryAutoUploadPdf();
     }
     updateStatusDisplay();
     await loadQuota(); // Refresh quota
@@ -1131,10 +1119,10 @@ async function handleBookmarkClick() {
         paperId,
         interactionAction: 'bookmark',
         paper: state.openalexData,
+        s2Data: state.s2Data || undefined,
       });
       state.currentAction = 'bookmark';
 
-      await tryAutoUploadPdf();
     }
     updateStatusDisplay();
     await loadQuota();
@@ -1194,41 +1182,6 @@ async function handleCreateProject() {
  * Try to automatically upload PDF if on a PDF page
  * This runs silently in the background after saving a paper
  */
-async function tryAutoUploadPdf() {
-  // Only try if we're on a PDF page and have OpenAlex data
-  if (!state.isOnPdfPage || !state.openalexData?.id) {
-    return;
-  }
-
-  try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab?.url) return;
-
-    // Check if upload is allowed (work exists in DB, no existing PDF)
-    const canUploadResult = await chrome.runtime.sendMessage({
-      action: 'checkCanUpload',
-      workId: state.openalexData.id,
-    });
-
-    if (!canUploadResult?.canUpload) {
-      return; // Can't upload, silently skip
-    }
-
-    // Upload the PDF in the background
-    const result = await chrome.runtime.sendMessage({
-      action: 'uploadPdf',
-      workId: state.openalexData.id,
-      pdfUrl: tab.url,
-    });
-
-    if (result.success) {
-    }
-  } catch (error) {
-    // Silently fail - PDF upload is a nice-to-have, not critical
-    console.error('Auto PDF upload failed:', error);
-  }
-}
-
 /**
  * Handle login button click
  */
@@ -1366,103 +1319,6 @@ function escapeHtml(text) {
   const div = document.createElement('div');
   div.textContent = text;
   return div.innerHTML;
-}
-
-/**
- * Check if we're on a PDF page and show status
- */
-async function checkPdfUploadEligibility() {
-  // If we're on a PDF page with OpenAlex data, show PDF status
-  if (state.isOnPdfPage && state.openalexData?.id) {
-    try {
-      const canUploadResult = await chrome.runtime.sendMessage({
-        action: 'checkCanUpload',
-        workId: state.openalexData.id,
-      });
-
-      state.canUploadPdf = canUploadResult?.canUpload || false;
-
-      // Show PDF status section
-      elements.pdfUploadSection.classList.remove('hidden');
-
-      if (state.canUploadPdf) {
-        // PDF will be uploaded when saving
-        elements.uploadPdfBtn.querySelector('.label').textContent = 'PDF will be saved';
-        elements.uploadPdfBtn.disabled = true;
-        elements.uploadPdfBtn.classList.add('info');
-      } else if (canUploadResult?.existingPdf) {
-        // PDF already uploaded
-        elements.uploadPdfBtn.querySelector('.label').textContent = 'PDF already saved';
-        elements.uploadPdfBtn.disabled = true;
-        elements.uploadPdfBtn.classList.add('success');
-      }
-    } catch (error) {
-      console.error('Failed to check upload eligibility:', error);
-      state.canUploadPdf = false;
-    }
-  }
-}
-
-/**
- * Handle PDF upload button click
- */
-async function handlePdfUpload() {
-  if (state.uploadInProgress || !state.canUploadPdf) return;
-
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  const workId = state.openalexData?.id;
-
-  if (!workId || !tab.url) {
-    alert('Cannot upload: missing paper or PDF information');
-    return;
-  }
-
-  state.uploadInProgress = true;
-  elements.uploadPdfBtn.disabled = true;
-  elements.uploadProgress.classList.remove('hidden');
-  updateUploadProgress(10, 'Fetching PDF...');
-
-  try {
-    updateUploadProgress(30, 'Compressing...');
-
-    const result = await chrome.runtime.sendMessage({
-      action: 'uploadPdf',
-      workId: workId,
-      pdfUrl: tab.url,
-    });
-
-    if (result.error) {
-      throw new Error(result.error);
-    }
-
-    updateUploadProgress(100, 'Upload complete!');
-    elements.uploadStatus.classList.add('upload-success');
-
-    // Disable the button after successful upload
-    elements.uploadPdfBtn.querySelector('.label').textContent = 'PDF Uploaded';
-    state.canUploadPdf = false;
-
-    // Show compression info if significant
-    if (result.compressionRatio && result.compressionRatio < 0.9) {
-      const savedPercent = Math.round((1 - result.compressionRatio) * 100);
-      elements.uploadStatus.textContent = `Uploaded! (${savedPercent}% smaller)`;
-    }
-  } catch (error) {
-    console.error('PDF upload failed:', error);
-    elements.uploadStatus.textContent = error.message || 'Upload failed';
-    elements.uploadStatus.classList.add('upload-error');
-    elements.uploadPdfBtn.disabled = false;
-  } finally {
-    state.uploadInProgress = false;
-  }
-}
-
-/**
- * Update upload progress display
- */
-function updateUploadProgress(percent, status) {
-  elements.progressFill.style.width = `${percent}%`;
-  elements.uploadStatus.textContent = status;
 }
 
 // Event listeners
@@ -1653,11 +1509,6 @@ elements.createProjectBtn.addEventListener('click', handleCreateProject);
 elements.newProjectName.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') handleCreateProject();
 });
-
-// PDF upload event listener
-if (elements.uploadPdfBtn) {
-  elements.uploadPdfBtn.addEventListener('click', handlePdfUpload);
-}
 
 // Search event listeners
 if (elements.searchBtn) {

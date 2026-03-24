@@ -1039,6 +1039,15 @@ export default function DeckTabs({ hasQueries = false }: DeckTabsProps) {
 
   const activeDeck = decks.find((d) => d.id === activeTab);
 
+  // Update browser tab title based on active deck
+  useEffect(() => {
+    if (activeTab === 'new-deck') {
+      document.title = 'New Deck | PaperSwipe';
+    } else if (activeDeck) {
+      document.title = `Deck: ${activeDeck.name} | PaperSwipe`;
+    }
+  }, [activeTab, activeDeck]);
+
   // Separate sortable decks from "New Deck" tab
   const sortableDecks = decks.filter(d => d.id !== 'new-deck');
   const newDeckTab = decks.find(d => d.id === 'new-deck');

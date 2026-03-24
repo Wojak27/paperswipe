@@ -428,6 +428,7 @@ async function handleMessage(request) {
           paperId: request.paperId,
           action: request.interactionAction,
           paper: request.paper,
+          s2Data: request.s2Data || undefined,
         }),
       });
       if (!saveResponse.ok) {
@@ -451,6 +452,7 @@ async function handleMessage(request) {
         body: JSON.stringify({
           paperId: request.paperId,
           paper: request.paper,
+          s2Data: request.s2Data || undefined,
         }),
       });
       if (!addResponse.ok) {

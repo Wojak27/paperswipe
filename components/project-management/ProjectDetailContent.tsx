@@ -918,29 +918,6 @@ export default function ProjectDetailContent({
     }
   };
 
-  const handleShare = async (paper: UserSavedDBPaper) => {
-    const shareText = `${paper.title}\n\nRead on PaperSwipe:\n${process.env.NEXT_PUBLIC_APP_URL}/paper/${paper.id}`;
-
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: paper.title,
-          text: shareText,
-        });
-      } catch (error) {
-        console.error("Error sharing:", error);
-      }
-    } else {
-      // Fallback: copy to clipboard
-      try {
-        await navigator.clipboard.writeText(shareText);
-        showToast({ message: "Link copied to clipboard", type: "success" });
-      } catch (error) {
-        showToast({ message: "Failed to copy link", type: "error" });
-      }
-    }
-  };
-
   const handleDelete = (paper: UserSavedDBPaper) => {
     setPaperToDelete(paper);
     setShowDeleteDialog(true);
@@ -1715,7 +1692,7 @@ export default function ProjectDetailContent({
                 onSelectPaper={setSelectedPaper}
                 onAddToProject={handleAddToProject}
                 onAddToBookmarks={handleAddToBookmarks}
-                onShare={handleShare}
+
                 onDelete={handleDelete}
                 deletingPaper={deletingPaper}
                 hideProjectActions
@@ -1973,7 +1950,7 @@ export default function ProjectDetailContent({
               }}
               onAddToProject={handleAddToProject}
               onAddToBookmarks={handleAddToBookmarks}
-              onShare={handleShare}
+
               onDelete={handleDelete}
               deletingPaper={deletingPaper}
               hideProjectActions
