@@ -34,13 +34,11 @@ export async function lookupS2(paperInfo) {
 
   // Fallback: try title search via the search/match endpoint (separate rate limit)
   if (paperInfo.title && Date.now() >= rateLimitUntil.search) {
-    console.log('[Paperswipe] S2 direct lookup missed, trying title search fallback');
     return searchS2ByTitle(paperInfo.title);
   }
 
   // Both endpoints exhausted
   if (Date.now() < rateLimitUntil.paper && Date.now() < rateLimitUntil.search) {
-    console.log('[Paperswipe] S2 both endpoints rate-limited');
     throw new Error('S2_RATE_LIMITED');
   }
 
@@ -55,7 +53,6 @@ async function searchS2ByTitle(title) {
   if (!title || title.length < 5) return null;
 
   if (Date.now() < rateLimitUntil.search) {
-    console.log('[Paperswipe] S2 search skipped (cooldown)');
     throw new Error('S2_RATE_LIMITED');
   }
 
@@ -69,11 +66,9 @@ async function searchS2ByTitle(title) {
  */
 async function fetchS2Paper(url, endpoint = 'paper') {
   try {
-    console.log('[Paperswipe] S2 fetch:', url);
     const response = await fetch(url);
 
     if (response.status === 404) {
-      console.log('[Paperswipe] S2 paper not found (404)');
       return null;
     }
     if (response.status === 429) {
@@ -91,7 +86,6 @@ async function fetchS2Paper(url, endpoint = 'paper') {
     // Unwrap search/match response: { data: [paper, ...] } → paper
     const paper = json.data ? json.data[0] : json;
     if (!paper || !paper.paperId) {
-      console.log('[Paperswipe] S2 response has no paper data');
       return null;
     }
 
@@ -102,7 +96,6 @@ async function fetchS2Paper(url, endpoint = 'paper') {
 
     const s2Url = `https://www.semanticscholar.org/paper/${paper.paperId}`;
 
-    console.log('[Paperswipe] S2 result:', paper.title, '| citations:', paper.citationCount, '| venue:', venueShort || venueFull || 'none');
 
     return {
       citationCount: paper.citationCount ?? 0,

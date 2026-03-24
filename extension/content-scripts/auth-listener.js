@@ -20,7 +20,6 @@
           refreshToken,
           expiresAt: expiresAt || null,
         }).then(() => {
-          console.log('Auth tokens saved to extension');
         }).catch((error) => {
           console.error('Failed to save auth tokens:', error);
         });
@@ -43,7 +42,6 @@
             refreshToken,
             expiresAt: expiresAt || null,
           }).then(() => {
-            console.log('Auth tokens saved from localStorage');
             // Clean up
             localStorage.removeItem('paperswipe_extension_auth');
           }).catch((error) => {

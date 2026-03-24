@@ -223,7 +223,6 @@ async function init() {
         tabId: tab.id,
       });
       if (cached?.hit) {
-        console.log('[Paperswipe] Using pre-fetched cache');
         state.paperInfo = cached.paperInfo;
         state.openalexData = cached.openalexData;
         state.otherVersions = cached.otherVersions || null;
@@ -232,18 +231,14 @@ async function init() {
         state.s2RateLimited = cached.s2RateLimited || false;
       }
     } catch (e) {
-      console.log('[Paperswipe] Cache lookup failed, will detect fresh:', e.message);
     }
 
     // If no cache hit, fall back to content script detection
     if (!state.paperInfo) {
       try {
-        console.log('[Paperswipe] Requesting paper info from tab:', tab.id, tab.url);
         state.paperInfo = await chrome.tabs.sendMessage(tab.id, { action: 'getPaperInfo' });
-        console.log('[Paperswipe] Got paper info:', state.paperInfo);
       } catch (error) {
         // Content script not loaded - try to inject it
-        console.log('[Paperswipe] Content script not loaded, injecting...', error.message);
         try {
           await chrome.scripting.executeScript({
             target: { tabId: tab.id },
@@ -253,9 +248,7 @@ async function init() {
           await new Promise(resolve => setTimeout(resolve, 200));
           // Try again
           state.paperInfo = await chrome.tabs.sendMessage(tab.id, { action: 'getPaperInfo' });
-          console.log('[Paperswipe] Got paper info after injection:', state.paperInfo);
         } catch (injectError) {
-          console.log('[Paperswipe] Injection failed:', injectError.message);
           state.paperInfo = null;
         }
       }
@@ -265,9 +258,7 @@ async function init() {
     if (!state.paperInfo && tab.url) {
       const isPdf = tab.url.match(/\.pdf(\?|#|$)/i) || state.isOnPdfPage;
       if (isPdf) {
-        console.log('[Paperswipe] PDF page detected, trying URL-based detection');
         state.paperInfo = detectPaperFromPdfUrl(tab.url);
-        console.log('[Paperswipe] PDF URL detection result:', state.paperInfo);
       }
     }
 
@@ -314,10 +305,8 @@ async function init() {
 
     // Title-only detection: auto-resolve if cache hit, otherwise show search
     if (state.paperInfo.type === 'title_search') {
-      console.log('[Paperswipe] Title-only detection');
       // If the service worker already resolved this to OpenAlex data, use it
       if (state.openalexData) {
-        console.log('[Paperswipe] Cache resolved title_search, displaying directly');
         // Fall through to normal display below
       } else {
         // No pre-resolved data — show search results for user to confirm
@@ -340,7 +329,6 @@ async function init() {
 
     // Look up paper in OpenAlex (skip if already have pre-fetched data)
     if (!state.openalexData) {
-      console.log('[Paperswipe] Looking up paper:', state.paperInfo);
       state.openalexData = await lookupPaper(state.paperInfo);
     }
     // Fetch S2 data via service worker if never tried (avoid duplicate calls on rate limit)
@@ -360,14 +348,11 @@ async function init() {
         console.warn('[Paperswipe] S2 fetch via service worker failed:', e);
       }
     }
-    console.log('[Paperswipe] OpenAlex result:', state.openalexData);
 
     if (!state.openalexData) {
       // Paper not found in OpenAlex, use page metadata
-      console.log('[Paperswipe] Using page metadata:', state.paperInfo?.metadata);
       displayPaperFromMetadata();
     } else {
-      console.log('[Paperswipe] Using OpenAlex data, title:', state.openalexData.title);
       displayPaperFromOpenAlex();
     }
 
@@ -632,7 +617,6 @@ function displayPaperFromOpenAlex() {
   // Use pre-fetched versions if available, otherwise fetch in popup
   const otherVersions = state.otherVersions;
   if (otherVersions && otherVersions.length > 0) {
-    console.log('[Paperswipe] Using pre-fetched versions:', otherVersions.length);
     const publishedVersion = otherVersions.find(r =>
       r.type !== 'preprint' && r.type !== 'posted-content'
     );
@@ -1231,7 +1215,6 @@ async function tryAutoUploadPdf() {
     }
 
     // Upload the PDF in the background
-    console.log('Auto-uploading PDF...');
     const result = await chrome.runtime.sendMessage({
       action: 'uploadPdf',
       workId: state.openalexData.id,
@@ -1239,7 +1222,6 @@ async function tryAutoUploadPdf() {
     });
 
     if (result.success) {
-      console.log('PDF auto-uploaded successfully');
     }
   } catch (error) {
     // Silently fail - PDF upload is a nice-to-have, not critical

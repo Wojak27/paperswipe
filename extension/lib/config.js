@@ -1,7 +1,7 @@
 // Extension configuration
 // Set DEV_MODE to true when developing locally
 
-const DEV_MODE = true; // Set to false for production
+const DEV_MODE = false; // Set to false for production
 
 export const CONFIG = {
   // The main app URL

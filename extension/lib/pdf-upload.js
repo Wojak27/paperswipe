@@ -220,7 +220,6 @@ export async function compressPdf(blob) {
     const compressedBlob = new Blob([new Uint8Array(compressedBytes)], { type: 'application/pdf' });
     const compressedSize = compressedBytes.length;
 
-    console.log(`PDF compression: ${(originalSize / 1024).toFixed(1)}KB -> ${(compressedSize / 1024).toFixed(1)}KB (${((1 - compressedSize / originalSize) * 100).toFixed(1)}% reduction, ${imagesProcessed} images recompressed, ${(bytesSaved / 1024).toFixed(1)}KB saved from images)`);
 
     // Only return compressed version if it's actually smaller
     if (compressedSize >= originalSize) {

@@ -17,17 +17,13 @@ export async function lookupByArxiv(arxivId) {
   // Try the direct ID format first
   let filter = `ids.arxiv:${cleanId}`;
   let url = `${OPENALEX_API}/works?filter=${encodeURIComponent(filter)}&mailto=${MAILTO}`;
-  console.log('[Paperswipe] arXiv lookup URL (short):', url);
 
   try {
     let response = await fetch(url);
-    console.log('[Paperswipe] arXiv lookup response status:', response.status);
 
     if (response.ok) {
       const data = await response.json();
-      console.log('[Paperswipe] arXiv lookup results count:', data.results?.length || 0);
       if (data.results && data.results.length > 0) {
-        console.log('[Paperswipe] Found paper:', data.results[0].title);
         return data.results[0];
       }
     }
@@ -35,14 +31,11 @@ export async function lookupByArxiv(arxivId) {
     // Try with full URL format as fallback
     filter = `ids.arxiv:https://arxiv.org/abs/${cleanId}`;
     url = `${OPENALEX_API}/works?filter=${encodeURIComponent(filter)}&mailto=${MAILTO}`;
-    console.log('[Paperswipe] arXiv lookup URL (full):', url);
 
     response = await fetch(url);
     if (response.ok) {
       const data = await response.json();
-      console.log('[Paperswipe] arXiv lookup (full) results count:', data.results?.length || 0);
       if (data.results && data.results.length > 0) {
-        console.log('[Paperswipe] Found paper (full):', data.results[0].title);
         return data.results[0];
       }
     }
@@ -50,14 +43,11 @@ export async function lookupByArxiv(arxivId) {
     // Try via arXiv DOI (10.48550/arXiv.XXXX.XXXXX) as final fallback
     const arxivDoi = `10.48550/arXiv.${cleanId}`;
     url = `${OPENALEX_API}/works?filter=doi:${encodeURIComponent(arxivDoi)}&mailto=${MAILTO}`;
-    console.log('[Paperswipe] arXiv DOI lookup URL:', url);
 
     response = await fetch(url);
     if (response.ok) {
       const data = await response.json();
-      console.log('[Paperswipe] arXiv DOI lookup results count:', data.results?.length || 0);
       if (data.results && data.results.length > 0) {
-        console.log('[Paperswipe] Found paper (DOI):', data.results[0].title);
         return data.results[0];
       }
     }
@@ -79,11 +69,9 @@ export async function lookupByDoi(doi) {
   const cleanDoi = doi.replace(/^https?:\/\/doi\.org\//, '');
   // Use filter API for DOI lookup as it handles encoding better
   const url = `${OPENALEX_API}/works?filter=doi:${encodeURIComponent(cleanDoi)}&mailto=${MAILTO}`;
-  console.log('[Paperswipe] DOI lookup URL:', url);
 
   try {
     const response = await fetch(url);
-    console.log('[Paperswipe] DOI lookup response status:', response.status);
     if (!response.ok) {
       if (response.status === 404) {
         return null; // Paper not in OpenAlex
@@ -93,9 +81,7 @@ export async function lookupByDoi(doi) {
     }
 
     const data = await response.json();
-    console.log('[Paperswipe] DOI lookup results count:', data.results?.length || 0);
     if (data.results && data.results.length > 0) {
-      console.log('[Paperswipe] Found paper:', data.results[0].title);
       return data.results[0];
     }
     return null;
@@ -135,10 +121,8 @@ export async function lookupById(openalexId) {
  * @returns {Promise<Object|null>} OpenAlex work object or null
  */
 export async function lookupPaper(paperInfo) {
-  console.log('[Paperswipe] lookupPaper called with:', paperInfo);
 
   if (!paperInfo || !paperInfo.type || !paperInfo.id) {
-    console.log('[Paperswipe] Invalid paperInfo, returning null');
     return null;
   }
 
@@ -146,30 +130,24 @@ export async function lookupPaper(paperInfo) {
 
   switch (paperInfo.type) {
     case 'arxiv':
-      console.log('[Paperswipe] Looking up by arXiv ID:', paperInfo.id);
       result = await lookupByArxiv(paperInfo.id);
       break;
     case 'doi':
-      console.log('[Paperswipe] Looking up by DOI:', paperInfo.id);
       result = await lookupByDoi(paperInfo.id);
       break;
     case 'openalex':
-      console.log('[Paperswipe] Looking up by OpenAlex ID:', paperInfo.id);
       result = await lookupById(paperInfo.id);
       break;
     case 'pmid':
-      console.log('[Paperswipe] Looking up by PMID:', paperInfo.id);
       result = await lookupByPmid(paperInfo.id);
       break;
     case 'title_search':
-      console.log('[Paperswipe] Looking up by title search:', paperInfo.id);
       const titleResults = await searchOpenAlex(paperInfo.id);
       result = titleResults.length > 0 ? titleResults[0] : null;
       break;
     default:
       // Try DOI as fallback for unknown types
       if (paperInfo.id.startsWith('10.')) {
-        console.log('[Paperswipe] Unknown type, trying DOI:', paperInfo.id);
         result = await lookupByDoi(paperInfo.id);
       } else {
         console.warn('[Paperswipe] Unknown paper type:', paperInfo.type);
@@ -178,11 +156,9 @@ export async function lookupPaper(paperInfo) {
 
   // If DOI lookup failed and we have an arXiv ID fallback, try that
   if (!result && paperInfo.arxivId) {
-    console.log('[Paperswipe] Primary lookup failed, trying arXiv fallback:', paperInfo.arxivId);
     result = await lookupByArxiv(paperInfo.arxivId);
   }
 
-  console.log('[Paperswipe] Lookup result:', result ? 'Found paper' : 'No result');
   return result;
 }
 

@@ -12,14 +12,11 @@
     const url = window.location.href;
     const hostname = window.location.hostname;
 
-    console.log('[Paperswipe] Detecting paper on:', hostname, url);
 
     // URL-based detection first (fast and reliable)
     // For arXiv (both PDF and abstract pages)
     if (hostname.includes('arxiv.org')) {
-      console.log('[Paperswipe] Detected arXiv domain, running detectArxiv');
       const arxivResult = detectArxiv(url);
-      console.log('[Paperswipe] arXiv detection result:', arxivResult);
       if (arxivResult) return arxivResult;
     }
     if (hostname.includes('biorxiv.org')) {
@@ -65,9 +62,7 @@
     // These site-specific detectors fall through to generic detection if they return null,
     // since many of these sites DO have standard citation meta tags as well.
     if (hostname.includes('thecvf.com')) {
-      console.log('[Paperswipe] Detected CVF domain, running detectCVF');
       const cvfResult = detectCVF(url);
-      console.log('[Paperswipe] CVF detection result:', cvfResult);
       if (cvfResult) return cvfResult;
     }
     if (hostname.includes('aclanthology.org')) {
@@ -1809,18 +1804,14 @@
 
   // Listen for messages from popup
   chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-    console.log('[Paperswipe] Content script received message:', request.action);
     if (request.action === 'getPaperInfo') {
-      console.log('[Paperswipe] Current paperInfo:', paperInfo);
       // If not yet initialized, detect now
       if (paperInfo === null) {
-        console.log('[Paperswipe] Paper info is null, detecting...');
         detectPaper().then((info) => {
           paperInfo = info;
           if (paperInfo) {
             paperInfo.metadata = paperInfo.metadata || getPageMetadata();
           }
-          console.log('[Paperswipe] Detected paper info:', paperInfo);
           sendResponse(paperInfo);
         }).catch((error) => {
           console.error('[Paperswipe] Detection error:', error);

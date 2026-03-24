@@ -194,7 +194,6 @@ function scheduleTokenRefresh(expiresIn) {
 // Listen for alarm events (proactive token refresh)
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === 'token-refresh') {
-    console.log('[Paperswipe] Proactive token refresh triggered');
     const refreshed = await refreshAccessToken();
     if (!refreshed) {
       console.warn('[Paperswipe] Proactive token refresh failed, will retry on next API call');
@@ -794,7 +793,6 @@ async function prefetchPaperData(tabId, paperInfo) {
           const match = results.find(r =>
             r.title?.toLowerCase() === resolved.id.toLowerCase()
           ) || null;
-          console.log('[Paperswipe] Title search resolved:', match ? match.title : 'no exact match');
           return match;
         }
         return lookupPaperOA(resolved);
@@ -840,9 +838,7 @@ async function prefetchPaperData(tabId, paperInfo) {
       cacheEntry.s2RateLimited = s2RateLimited;
       if (s2Data) {
         cacheEntry.s2Data = s2Data;
-        console.log('[Paperswipe] S2 enriched:', s2Data.venueShort || s2Data.venue || 'no venue', '| citations:', s2Data.citationCount);
       } else {
-        console.log('[Paperswipe] S2 returned no data', s2RateLimited ? '(rate limited, will retry)' : '');
       }
       cacheEntry.status = 'ready';
       persistCache();
@@ -856,7 +852,6 @@ async function prefetchPaperData(tabId, paperInfo) {
           );
           if (otherVersions.length > 0) {
             cacheEntry.otherVersions = otherVersions;
-            console.log('[Paperswipe] Pre-fetched', otherVersions.length, 'other version(s)');
             persistCache();
           }
         }).catch(e => console.warn('[Paperswipe] Version pre-fetch failed:', e));
