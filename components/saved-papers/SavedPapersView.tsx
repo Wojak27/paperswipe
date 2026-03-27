@@ -14,6 +14,7 @@ import PaperList from "@/components/paper-details/PaperList";
 import SwappableResizableLayout from "@/components/navigation-layout/SwappableResizableLayout";
 import { UserSavedDBPaper } from "@/components/saved-papers/HotPapersList";
 import ConfirmDeleteDialog from "@/components/shared-ui/ConfirmDeleteDialog";
+import { useConsoleCache } from "@/lib/consoleCacheStore";
 interface SavedPapersViewProps {
   papers: UserSavedDBPaper[];
   type: "hot" | "bookmark";
@@ -27,6 +28,7 @@ export default function SavedPapersView({
 }: SavedPapersViewProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const clearProjectDetail = useConsoleCache((s) => s.clearProjectDetail);
   const [papers, setPapers] = useState(initialPapers);
   const [selectedPaper, setSelectedPaper] = useState<UserSavedDBPaper | null>(
     initialPapers[0] || null,
@@ -120,15 +122,11 @@ export default function SavedPapersView({
     }
   }, []);
 
-  // Handle PDF load complete - trigger fadeout animation
+  // Handle PDF load complete - hide skeleton instantly
   const handlePdfLoaded = useCallback(() => {
     setIsPdfLoading(false);
-    setIsSkeletonHiding(true);
-    // Remove skeleton after fadeout animation completes
-    setTimeout(() => {
-      setShowSkeleton(false);
-      setIsSkeletonHiding(false);
-    }, 300);
+    setShowSkeleton(false);
+    setIsSkeletonHiding(false);
   }, []);
 
   // Handle no PDF available - keep skeleton visible with message
@@ -196,6 +194,9 @@ export default function SavedPapersView({
             return updated;
           });
         }
+
+        // Invalidate cached project detail so it refetches on next visit
+        clearProjectDetail(projectId);
 
         showToast({
           message: "Paper added to project",

@@ -159,7 +159,100 @@ export async function lookupPaper(paperInfo) {
     result = await lookupByArxiv(paperInfo.arxivId);
   }
 
+  // If OpenAlex doesn't have this arXiv paper yet, fall back to the arXiv API
+  if (!result) {
+    const arxivId = paperInfo.type === 'arxiv' ? paperInfo.id : paperInfo.arxivId;
+    if (arxivId) {
+      result = await lookupByArxivApi(arxivId);
+    }
+  }
+
   return result;
+}
+
+/**
+ * Fetch paper metadata from the arXiv Atom API as a fallback
+ * when OpenAlex hasn't indexed a new paper yet.
+ * Returns a synthetic work object matching the OpenAlex shape.
+ * @param {string} arxivId - e.g., "2501.12345"
+ * @returns {Promise<Object|null>} Synthetic work object or null
+ */
+export async function lookupByArxivApi(arxivId) {
+  const cleanId = arxivId.replace(/v\d+$/, '');
+  const url = `https://export.arxiv.org/api/query?id_list=${cleanId}`;
+
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return null;
+
+    const xml = await response.text();
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(xml, 'text/xml');
+
+    const entry = doc.querySelector('entry');
+    if (!entry) return null;
+
+    // Check for error (arXiv returns an entry with no title for invalid IDs)
+    const title = entry.querySelector('title')?.textContent?.trim();
+    if (!title || title === 'Error') return null;
+
+    const abstract = entry.querySelector('summary')?.textContent?.trim() || null;
+    const published = entry.querySelector('published')?.textContent?.trim() || null;
+
+    // Parse authors
+    const authorEls = entry.querySelectorAll('author');
+    const authorships = Array.from(authorEls).map((el, i) => ({
+      author_position: i === 0 ? 'first' : (i === authorEls.length - 1 ? 'last' : 'middle'),
+      author: {
+        id: null,
+        display_name: el.querySelector('name')?.textContent?.trim() || 'Unknown',
+      },
+      institutions: [],
+    }));
+
+    // Parse categories
+    const categoryEls = entry.querySelectorAll('category');
+    const categories = Array.from(categoryEls).map(el => el.getAttribute('term')).filter(Boolean);
+
+    // Build a synthetic OpenAlex-shaped work object
+    return {
+      id: `https://openalex.org/arxiv:${cleanId}`,
+      doi: `https://doi.org/10.48550/arXiv.${cleanId}`,
+      title,
+      abstract,
+      publication_date: published ? published.split('T')[0] : null,
+      publication_year: published ? parseInt(published.slice(0, 4)) : null,
+      type: 'preprint',
+      language: 'en',
+      cited_by_count: 0,
+      is_retracted: false,
+      open_access: {
+        is_oa: true,
+        oa_status: 'green',
+        oa_url: `https://arxiv.org/pdf/${cleanId}`,
+      },
+      primary_location: {
+        source: { display_name: 'arXiv', type: 'repository' },
+        pdf_url: `https://arxiv.org/pdf/${cleanId}`,
+        version: 'submittedVersion',
+      },
+      locations: [{
+        source: { display_name: 'arXiv', type: 'repository' },
+        pdf_url: `https://arxiv.org/pdf/${cleanId}`,
+        landing_page_url: `https://arxiv.org/abs/${cleanId}`,
+        is_oa: true,
+        version: 'submittedVersion',
+      }],
+      authorships,
+      topics: categories.map(c => ({ display_name: c })),
+      referenced_works: [],
+      related_works: [],
+      _source: 'arxiv_api',
+    };
+  } catch (error) {
+    console.error('[Paperswipe] arXiv API lookup failed:', error);
+    return null;
+  }
 }
 
 /**

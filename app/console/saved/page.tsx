@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import SavedPapersView from '@/components/saved-papers/SavedPapersView';
 import { Tabs, TabsContent, TabsTrigger } from '@/components/ui/tabs';
@@ -10,14 +10,32 @@ import { transformWorkToDBPaper } from '@/lib/papers';
 import { usePdfVisibility } from '@/hooks/usePdfVisibility';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import PullToRefresh from '@/components/navigation-layout/PullToRefresh';
+import { useConsoleCache } from '@/lib/consoleCacheStore';
 
 export default function SavedPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { showPdf, togglePdf } = usePdfVisibility();
+
+  // Read cache for instant restoration (null until Zustand hydrates from sessionStorage)
+  const cached = useConsoleCache((s) => s.savedPapers);
+  const setSavedPapers = useConsoleCache((s) => s.setSavedPapers);
+
   const [hot, setHot] = useState<UserSavedDBPaper[]>([]);
   const [bookmarked, setBookmarked] = useState<UserSavedDBPaper[]>([]);
-  const [loading, setLoading] = useState(true);
-  const { showPdf, togglePdf } = usePdfVisibility();
+  const [isFirstLoad, setIsFirstLoad] = useState(true);
+
+  // Restore from cache after Zustand persist hydrates from sessionStorage
+  const cacheRestoredRef = useRef(false);
+  useEffect(() => {
+    if (cached && !cacheRestoredRef.current) {
+      cacheRestoredRef.current = true;
+      setHot(cached.hot);
+      setBookmarked(cached.bookmarked);
+      setIsFirstLoad(false);
+    }
+  }, [cached]);
+
   const [activeTab, setActiveTab] = useState(() => {
     const tabParam = searchParams.get("tab");
     return tabParam === "bookmarks" ? "bookmarks" : "hot";
@@ -41,13 +59,20 @@ export default function SavedPage() {
     router.replace(`?${params.toString()}`, { scroll: false });
   };
 
+  // Track if component is still mounted to avoid state updates after unmount
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
   const fetchPapers = useCallback(async () => {
     try {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
 
       if (!user) {
-        router.push('/try');
+        router.push('/');
         return;
       }
 
@@ -63,9 +88,11 @@ export default function SavedPage() {
         .order('created_at', { ascending: false });
 
       if (!interactions || interactions.length === 0) {
+        if (!mountedRef.current) return;
         setHot([]);
         setBookmarked([]);
-        setLoading(false);
+        setSavedPapers([], []);
+        setIsFirstLoad(false);
         return;
       }
 
@@ -105,37 +132,23 @@ export default function SavedPage() {
         })
         .filter((p) => p?.id);
 
+      if (!mountedRef.current) return;
       setHot(hotPapers as UserSavedDBPaper[]);
       setBookmarked(bookmarkedPapers as UserSavedDBPaper[]);
+      setSavedPapers(hotPapers as UserSavedDBPaper[], bookmarkedPapers as UserSavedDBPaper[]);
     } catch (error) {
       console.error('Error fetching papers:', error);
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setIsFirstLoad(false);
     }
-  }, [router]);
+  }, [router, setSavedPapers]);
 
+  // Fetch on mount (silently updates behind cached data)
   useEffect(() => {
     fetchPapers();
   }, [fetchPapers]);
 
-  // Refetch when navigating back to this tab (debounced to avoid rapid refetches)
-  useEffect(() => {
-    let debounceTimer: ReturnType<typeof setTimeout>;
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(fetchPapers, 2000);
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => {
-      clearTimeout(debounceTimer);
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
-  }, [fetchPapers]);
-
-  if (loading) {
+  if (isFirstLoad) {
     return (
       <div
         className="w-full h-[calc(100vh-var(--header-offset,3.5rem))] px-4 py-4 flex flex-col gap-4"

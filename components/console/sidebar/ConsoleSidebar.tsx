@@ -11,7 +11,6 @@ import {
   FolderOpen,
   Settings,
   LogOut,
-  User,
   Crown,
 } from 'lucide-react';
 import ThemeToggle from '@/components/shared-ui/ThemeToggle';
@@ -38,7 +37,7 @@ function SidebarItem({
           : 'text-muted-foreground hover:text-foreground hover:bg-accent'
       }`}
     >
-      <Icon className="h-5 w-5" />
+      <Icon className="h-[22px] w-[22px]" />
       {badge != null && badge > 0 && (
         <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-medium min-w-[18px] h-[18px] flex items-center justify-center rounded-full px-1">
           {badge}
@@ -108,7 +107,7 @@ export default function ConsoleSidebar() {
         href="/"
         className="group relative flex items-center justify-center w-10 h-10 rounded-md mb-2 hover:bg-accent transition-colors"
       >
-        <div className="h-6 w-6">
+        <div className="h-7 w-7">
           <img src="/icon-192.png" alt="PaperSwipe" className="dark:invert dark:brightness-200" />
         </div>
         <span className="pointer-events-none absolute left-full ml-2 px-2 py-1 rounded bg-popover border border-border text-xs text-foreground whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-50 shadow-md">
@@ -157,14 +156,20 @@ export default function ConsoleSidebar() {
         <div className="relative" ref={userMenuRef}>
           <button
             onClick={() => setShowUserMenu(!showUserMenu)}
-            className={`group relative flex items-center justify-center w-10 h-10 rounded-md transition-colors ${
-              showUserMenu
-                ? 'bg-accent text-foreground'
-                : 'text-muted-foreground hover:text-foreground hover:bg-accent'
-            }`}
+            className="group relative flex items-center justify-center w-10 h-10 rounded-md transition-colors"
             aria-label="User menu"
           >
-            <User className="h-5 w-5" />
+            <span
+              className={`flex items-center justify-center w-8 h-8 rounded-full text-xs font-semibold select-none transition-colors ${
+                showUserMenu
+                  ? 'bg-foreground text-background'
+                  : 'bg-muted-foreground/20 text-foreground hover:bg-muted-foreground/30'
+              }`}
+            >
+              {user?.email
+                ? user.email.slice(0, 2).toUpperCase()
+                : '?'}
+            </span>
             <span className="pointer-events-none absolute left-full ml-2 px-2 py-1 rounded bg-popover border border-border text-xs text-foreground whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-50 shadow-md">
               Account
             </span>

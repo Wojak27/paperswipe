@@ -516,7 +516,9 @@ async function handleMessage(request) {
                    url.includes('.pdf?') ||
                    url.includes('arxiv.org/pdf/') ||
                    (url.includes('biorxiv.org') && url.includes('.full.pdf')) ||
-                   (url.includes('medrxiv.org') && url.includes('.full.pdf'));
+                   (url.includes('medrxiv.org') && url.includes('.full.pdf')) ||
+                   (url.includes('neurips.cc') && url.includes('/file/')) ||
+                   (url.includes('nips.cc') && url.includes('/file/'));
       return { isPdf };
 
     case 'uploadPdf':
@@ -719,6 +721,9 @@ function detectPaperFromPdfUrl(url) {
   // IEEE Xplore
   const ieee = url.match(/ieeexplore\.ieee\.org\/.*?\/(\d{7,})\.pdf/i);
   if (ieee) return { type: 'ieee_article', id: ieee[1].replace(/^0+/, ''), source: 'pdf_url' };
+  // NeurIPS / NIPS
+  const neurips = url.match(/(?:proceedings\.neurips\.cc|papers\.nips\.cc)\/paper_files\/paper\/(\d{4})\/file\/([a-f0-9]+)/i);
+  if (neurips) return { type: 'neurips_pdf', id: neurips[2], year: neurips[1], source: 'pdf_url' };
   return null;
 }
 
@@ -776,6 +781,40 @@ async function resolveIEEEPaperInfo(paperInfo) {
 }
 
 /**
+ * Resolve NeurIPS PDF types to DOI/title by fetching the abstract page.
+ */
+async function resolveNeurIPSPaperInfo(paperInfo) {
+  if (paperInfo.type !== 'neurips_pdf') return paperInfo;
+  try {
+    const hash = paperInfo.id;
+    const year = paperInfo.year;
+    for (const suffix of ['Abstract-Conference.html', 'Abstract.html']) {
+      const absUrl = `https://proceedings.neurips.cc/paper_files/paper/${year}/hash/${hash}-${suffix}`;
+      const res = await fetch(absUrl);
+      if (res.ok) {
+        const html = await res.text();
+        const doiMatch = html.match(/<meta\s+name="citation_doi"\s+content="([^"]+)"/i);
+        if (doiMatch) {
+          const doi = doiMatch[1].replace(/^https?:\/\/doi\.org\//, '');
+          if (doi.startsWith('10.')) {
+            return { type: 'doi', id: doi, source: 'neurips', url: absUrl };
+          }
+        }
+        const titleMatch = html.match(/<meta\s+name="citation_title"\s+content="([^"]+)"/i)
+          || html.match(/<title>([^<]+)<\/title>/i);
+        if (titleMatch && titleMatch[1].length > 10) {
+          const title = titleMatch[1].replace(/\s*\|\s*NeurIPS.*$/i, '').trim();
+          return { type: 'title_search', id: title, source: 'neurips', url: absUrl, metadata: { title } };
+        }
+      }
+    }
+  } catch (e) {
+    console.error('[Paperswipe] NeurIPS abstract page fetch failed:', e);
+  }
+  return paperInfo;
+}
+
+/**
  * Pre-fetch OpenAlex data in the background for a detected paper.
  */
 async function prefetchPaperData(tabId, paperInfo) {
@@ -784,8 +823,9 @@ async function prefetchPaperData(tabId, paperInfo) {
   // Create the fetch promise
   cacheEntry.promise = (async () => {
     try {
-      // Resolve IEEE types first
-      const resolved = await resolveIEEEPaperInfo(paperInfo);
+      // Resolve special types (IEEE, NeurIPS) to DOI/title first
+      let resolved = await resolveIEEEPaperInfo(paperInfo);
+      resolved = await resolveNeurIPSPaperInfo(resolved);
       cacheEntry.paperInfo = resolved;
 
       // Run OpenAlex + S2 lookups in parallel so both are ready before popup renders

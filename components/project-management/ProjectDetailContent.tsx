@@ -71,6 +71,7 @@ import { DBPaper } from "@/lib/papers";
 import { UserSavedDBPaper } from "@/components/saved-papers/HotPapersList";
 import ConfirmDeleteDialog from "@/components/shared-ui/ConfirmDeleteDialog";
 import ZoteroImportDialog from "./ZoteroImportDialog";
+import { useConsoleCache } from "@/lib/consoleCacheStore";
 
 interface ProjectPaper extends DBPaper {
   added_at?: string;
@@ -90,7 +91,7 @@ type SortPreference =
 
 interface ProjectDetailContentProps {
   projectId: string;
-  papers: ProjectPaper[];
+  papers?: ProjectPaper[];
   projectName?: string;
   isDefault?: boolean;
   isPublic?: boolean;
@@ -107,48 +108,56 @@ export default function ProjectDetailContent({
   slug,
   initialSortPreference = "least_read",
 }: ProjectDetailContentProps) {
-  // Transform papers to match PaperListPaper format
-  // Use added_at (when paper was added to project) as saved_at
-  const papersWithSavedAt: UserSavedDBPaper[] = initialPapers.map((p) => ({
-    ...p,
-    saved_at: p.added_at || new Date().toISOString(), // Use added_at from project_works
-  }));
-
   // Project selection persistence
   const { saveSelection, getSavedPaperId } = useProjectSelection(projectId);
   const router = useRouter();
 
-  const [papers, setPapers] = useState<UserSavedDBPaper[]>(papersWithSavedAt);
+  // Cache for instant restoration on return visits
+  const cachedDetail = useConsoleCache((s) => s.projectDetails[projectId]);
+  const setProjectDetailCache = useConsoleCache((s) => s.setProjectDetail);
+  const updateProjectDetailExtra = useConsoleCache((s) => s.updateProjectDetailExtra);
 
-  // Sync papers when server re-renders with fresh data (e.g. after router.refresh())
-  const initialPaperIds = initialPapers
-    .map((p) => p.id)
-    .sort()
-    .join(",");
-  useEffect(() => {
-    setPapers(
-      initialPapers.map((p) => ({
-        ...p,
-        saved_at: p.added_at || new Date().toISOString(),
-      })),
-    );
-  }, [initialPaperIds]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Transform server-provided papers (if any)
+  const serverPapers: UserSavedDBPaper[] = (initialPapers ?? []).map((p) => ({
+    ...p,
+    saved_at: p.added_at || new Date().toISOString(),
+  }));
 
-  // Refetch when navigating back to this tab (debounced)
+  // Initialize from: server props → cache → empty (will fetch client-side)
+  const [papers, setPapers] = useState<UserSavedDBPaper[]>(
+    serverPapers.length > 0 ? serverPapers : (cachedDetail?.papers ?? []),
+  );
+
+  // Client-side paper fetch — fires when no server props and no cache
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const handleVisibility = () => {
-      if (document.visibilityState === "visible") {
-        clearTimeout(timer);
-        timer = setTimeout(() => router.refresh(), 2000);
+    // If server already provided papers, just cache them
+    if (serverPapers.length > 0) {
+      setProjectDetailCache(projectId, serverPapers);
+      return;
+    }
+    // If cache already has data, skip the fetch
+    if (cachedDetail?.papers && cachedDetail.papers.length > 0) return;
+    // Fetch papers from API
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/projects/${projectId}/papers`);
+        if (!res.ok || cancelled) return;
+        const { papers: fetched } = await res.json();
+        const transformed: UserSavedDBPaper[] = (fetched ?? []).map((p: ProjectPaper) => ({
+          ...p,
+          saved_at: p.added_at || new Date().toISOString(),
+        }));
+        if (!cancelled) {
+          setPapers(transformed);
+          setProjectDetailCache(projectId, transformed);
+        }
+      } catch (err) {
+        console.error("Failed to fetch project papers:", err);
       }
-    };
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", handleVisibility);
-    };
-  }, [router]);
+    })();
+    return () => { cancelled = true; };
+  }, [projectId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sortPreference, setSortPreference] = useState<SortPreference>(
     initialSortPreference,
   );
@@ -157,45 +166,54 @@ export default function ProjectDetailContent({
   const [editingName, setEditingName] = useState(projectName || "");
   const nameInputRef = useRef<HTMLInputElement>(null);
 
-  // Reading progress state
+  // Reading progress state (restore from cache if available)
   const [readingProgressMap, setReadingProgressMap] = useState<
     Record<
       string,
       { maxPageReached: number; totalPages: number; currentPage: number }
     >
-  >({});
+  >(cachedDetail?.readingProgress ?? {});
   const progressSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Fetch reading progress for all papers
+  // Stable key for paper IDs (used as dependency for reading progress fetch)
+  const paperIdsKey = useMemo(() => papers.map((p) => p.id).sort().join(","), [papers]);
+
+  // Fetch reading progress for all papers (skip if cached)
   useEffect(() => {
     if (papers.length === 0) return;
+    // Skip fetch if we already have cached reading progress
+    if (cachedDetail?.readingProgress && Object.keys(cachedDetail.readingProgress).length > 0) return;
+    let cancelled = false;
     const fetchProgress = async () => {
       try {
         const workIds = papers.map((p) => p.id).join(",");
         const res = await fetch(
           `/api/reading-progress?workIds=${encodeURIComponent(workIds)}`,
         );
-        if (res.ok) {
-          const { progress } = await res.json();
-          const map: Record<
-            string,
-            { maxPageReached: number; totalPages: number; currentPage: number }
-          > = {};
-          for (const item of progress) {
-            map[item.work_id] = {
-              maxPageReached: item.max_page_reached,
-              totalPages: item.total_pages,
-              currentPage: item.current_page || 1,
-            };
-          }
+        if (!res.ok || cancelled) return;
+        const { progress } = await res.json();
+        const map: Record<
+          string,
+          { maxPageReached: number; totalPages: number; currentPage: number }
+        > = {};
+        for (const item of progress) {
+          map[item.work_id] = {
+            maxPageReached: item.max_page_reached,
+            totalPages: item.total_pages,
+            currentPage: item.current_page || 1,
+          };
+        }
+        if (!cancelled) {
           setReadingProgressMap(map);
+          updateProjectDetailExtra(projectId, { readingProgress: map });
         }
       } catch (err) {
         console.error("Failed to fetch reading progress:", err);
       }
     };
     fetchProgress();
-  }, [papers]);
+    return () => { cancelled = true; };
+  }, [paperIdsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sortPapers = useCallback(
     (list: UserSavedDBPaper[], sort: SortPreference) => {
@@ -297,7 +315,17 @@ export default function ProjectDetailContent({
     reorderTags,
     assignTag,
     removeTag,
-  } = useTags(workIds);
+  } = useTags(workIds, {
+    initialTags: cachedDetail?.tags,
+    initialWorkTagMap: cachedDetail?.workTagMap,
+  });
+  // Sync tags & workTagMap to cache when they arrive from the network
+  useEffect(() => {
+    if (tags.length > 0) {
+      updateProjectDetailExtra(projectId, { tags, workTagMap });
+    }
+  }, [tags, workTagMap]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const [showTagDialog, setShowTagDialog] = useState(false);
   const [filterTagIds, setFilterTagIds] = useState<string[]>([]);
 
@@ -423,7 +451,7 @@ export default function ProjectDetailContent({
   // Always initialize to first paper to match SSR (no localStorage on server).
   // Restoration from URL/localStorage happens in useEffect after hydration.
   const [selectedPaper, setSelectedPaperState] =
-    useState<UserSavedDBPaper | null>(papersWithSavedAt[0] || null);
+    useState<UserSavedDBPaper | null>(papers[0] || null);
 
   // Memoized wrapper to save selection when paper changes — skeleton controlled by pool status
   const setSelectedPaper = useCallback(
@@ -543,7 +571,7 @@ export default function ProjectDetailContent({
       const fullId = paperParam.startsWith("http")
         ? paperParam
         : `https://openalex.org/${paperParam}`;
-      const urlPaper = papersWithSavedAt.find((p) => p.id === fullId);
+      const urlPaper = papers.find((p) => p.id === fullId);
       if (urlPaper) {
         setSelectedPaperState(urlPaper);
         saveSelection(urlPaper.id);
@@ -554,7 +582,7 @@ export default function ProjectDetailContent({
     if (!restored) {
       const savedPaperId = getSavedPaperId();
       if (savedPaperId) {
-        const savedPaper = papersWithSavedAt.find((p) => p.id === savedPaperId);
+        const savedPaper = papers.find((p) => p.id === savedPaperId);
         if (savedPaper) {
           setSelectedPaperState(savedPaper);
         }
@@ -585,15 +613,11 @@ export default function ProjectDetailContent({
       );
   }, [projectId]);
 
-  // Handle PDF load complete - trigger fadeout animation
+  // Handle PDF load complete - hide skeleton instantly (no slow fadeout)
   const handlePdfLoaded = useCallback(() => {
     setIsPdfLoading(false);
-    setIsSkeletonHiding(true);
-    // Remove skeleton after fadeout animation completes
-    setTimeout(() => {
-      setShowSkeleton(false);
-      setIsSkeletonHiding(false);
-    }, 300);
+    setShowSkeleton(false);
+    setIsSkeletonHiding(false);
   }, []);
 
   // Handle no PDF available - keep skeleton visible with message
@@ -638,8 +662,8 @@ export default function ProjectDetailContent({
     }
     return null;
   });
-  const [userTier, setUserTier] = useState<"free" | "pro" | "lifetime" | "ultra">("free");
-  const [loadingTier, setLoadingTier] = useState(true);
+  // User tier comes from the global Zustand store (populated by Header on auth)
+  const userTier = useQuotaStore((s) => s.subscriptionTier);
   const [notesVersion, setNotesVersion] = useState(0);
 
   // Silently sync URL params when tab, note, or agent session changes.
@@ -696,27 +720,6 @@ export default function ProjectDetailContent({
     "bibtex" | "ris" | null
   >(null);
 
-  // Fetch user subscription tier
-  useEffect(() => {
-    const fetchUserTier = async () => {
-      try {
-        const response = await fetch("/api/profile");
-        if (response.ok) {
-          const data = await response.json();
-          setUserTier(data.subscription_tier || "free");
-        }
-      } catch (error) {
-        console.error(
-          "[ProjectDetailContent] Error fetching user tier:",
-          error,
-        );
-      } finally {
-        setLoadingTier(false);
-      }
-    };
-
-    fetchUserTier();
-  }, []);
 
   // (Citation extraction trigger removed — was a no-op)
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
@@ -756,7 +759,7 @@ export default function ProjectDetailContent({
   const [isSkeletonHiding, setIsSkeletonHiding] = useState(false);
   // Start with skeleton visible if we have a paper selected (for initial load)
   const [showSkeleton, setShowSkeleton] = useState(
-    () => papersWithSavedAt.length > 0,
+    () => papers.length > 0,
   );
   const [noPdfInfo, setNoPdfInfo] = useState<NoPdfInfo | null>(null);
   const { layout, swapLayout } = useLayoutPreference();
@@ -876,6 +879,16 @@ export default function ProjectDetailContent({
       throw error;
     }
   };
+
+  // Hard refresh: clear cache and refetch server data
+  const clearProjectDetail = useConsoleCache((s) => s.clearProjectDetail);
+  const [refreshing, setRefreshing] = useState(false);
+  const handleRefresh = useCallback(() => {
+    setRefreshing(true);
+    clearProjectDetail(projectId);
+    router.refresh();
+    setTimeout(() => setRefreshing(false), 1500);
+  }, [projectId, router, clearProjectDetail]);
 
   // Handle graph toggle with automatic citation extraction
   const handleGraphToggle = async () => {
@@ -1257,31 +1270,25 @@ export default function ProjectDetailContent({
       {/* Render content based on active tab */}
       {activeTab === "notes" ? (
         <div className="flex-1 overflow-hidden">
-          {loadingTier ? (
-            <div className="flex items-center justify-center h-full">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : (
-            <ProjectNotes
-              projectId={projectId}
-              userTier={userTier}
-              initialNoteId={selectedNoteId}
-              onNoteSelect={setSelectedNoteId}
-              pinnedPapers={pinnedPapers.map((p) => ({
-                id: p.id,
-                title: p.title,
-              }))}
-              selectedPaperId={selectedPaper?.id}
-              onSelectPaper={(id) => {
-                const paper = papers.find((p) => p.id === id);
-                if (paper) setSelectedPaper(paper);
-              }}
-              onUnpinPaper={(id) => handleTogglePin(id)}
-              onPinPaper={(id) => handleTogglePin(id)}
-              allPapers={papers.map((p) => ({ id: p.id, title: p.title }))}
-              refreshTrigger={notesVersion}
-            />
-          )}
+          <ProjectNotes
+            projectId={projectId}
+            userTier={userTier}
+            initialNoteId={selectedNoteId}
+            onNoteSelect={setSelectedNoteId}
+            pinnedPapers={pinnedPapers.map((p) => ({
+              id: p.id,
+              title: p.title,
+            }))}
+            selectedPaperId={selectedPaper?.id}
+            onSelectPaper={(id) => {
+              const paper = papers.find((p) => p.id === id);
+              if (paper) setSelectedPaper(paper);
+            }}
+            onUnpinPaper={(id) => handleTogglePin(id)}
+            onPinPaper={(id) => handleTogglePin(id)}
+            allPapers={papers.map((p) => ({ id: p.id, title: p.title }))}
+            refreshTrigger={notesVersion}
+          />
         </div>
       ) : activeTab === "graph" ? (
         <>
@@ -1428,33 +1435,22 @@ export default function ProjectDetailContent({
         </>
       ) : activeTab === "agent" ? (
         <div className="flex-1 min-h-0 overflow-hidden">
-          {loadingTier ? (
-            <div className="flex items-center justify-center h-full">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : (
-            <ProjectAgent
-              projectId={projectId}
-              userTier={userTier}
-              papers={papers}
-              projectName={displayName}
-              onNoteSaved={handleNoteSaved}
-              currentPaperId={selectedPaper?.id ?? null}
-              initialSessionId={agentSessionId}
-              onSessionChange={setAgentSessionId}
-            />
-          )}
+          <ProjectAgent
+            projectId={projectId}
+            userTier={userTier}
+            papers={papers}
+            projectName={displayName}
+            onNoteSaved={handleNoteSaved}
+            currentPaperId={selectedPaper?.id ?? null}
+            initialSessionId={agentSessionId}
+            onSessionChange={setAgentSessionId}
+          />
         </div>
       ) : (
         <>
           {/* Integrated controls bar for papers tab */}
           <div className="flex items-center justify-between mb-3 pb-2 border-b">
             <div className="flex items-center gap-2">
-              {(hasActiveFilters || searchQuery.trim()) && (
-                <span className="text-xs text-muted-foreground">
-                  {searchFilteredPapers.length} of {papers.length} papers
-                </span>
-              )}
               {papers.length > 1 && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -1583,6 +1579,12 @@ export default function ProjectDetailContent({
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
+              <span className="text-xs text-muted-foreground">
+                {(hasActiveFilters || searchQuery.trim())
+                  ? `${searchFilteredPapers.length} of ${papers.length}`
+                  : papers.length}{" "}
+                {papers.length === 1 ? "paper" : "papers"}
+              </span>
             </div>
 
             <DropdownMenu>
@@ -1780,9 +1782,14 @@ export default function ProjectDetailContent({
             {isDefault && (
               <span className="text-xs text-muted-foreground">(Default)</span>
             )}
-            <span className="text-sm text-muted-foreground">
-              {papers.length} {papers.length === 1 ? "paper" : "papers"}
-            </span>
+            <button
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+              title="Refresh project"
+            >
+              <RotateCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+            </button>
           </div>
         </div>
         <>

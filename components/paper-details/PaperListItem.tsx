@@ -323,7 +323,7 @@ export default function PaperListItem({
               {copied ? <Check className="h-3 w-3 text-green-600" /> : <Copy className="h-3 w-3" />}
               <span className="text-xs">{copied ? 'Copied' : 'Copy'}</span>
             </Button>
-            {allTags && allTags.filter(t => t.name !== '__show__').length > 0 && onToggleTag && (
+            {onToggleTag && (
               <div className="relative" ref={tagDropdownRef}>
                 <Button
                   size="sm"
@@ -337,7 +337,7 @@ export default function PaperListItem({
                 </Button>
                 {showTagDropdown && (
                   <div className="absolute bottom-full mb-1 left-0 z-50 bg-background border rounded-lg p-1.5 shadow-lg min-w-[160px]">
-                    {allTags.filter(t => t.name !== '__show__').map(tag => {
+                    {(allTags ?? []).filter(t => t.name !== '__show__').map(tag => {
                       const assigned = paperTags?.some(t => t.id === tag.id) ?? false;
                       return (
                         <label

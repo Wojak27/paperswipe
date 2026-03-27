@@ -93,7 +93,20 @@ function detectPaperFromPdfUrl(url) {
     }
   }
 
-  // 5. IEEE Xplore PDF URLs: ieeexplore.ieee.org/ielx7/{pub}/{issue}/{article}.pdf
+  // 5. NeurIPS / NIPS PDF URLs
+  // e.g. proceedings.neurips.cc/paper_files/paper/2024/file/{hash}-Paper-Conference.pdf
+  // or   papers.nips.cc/paper_files/paper/2023/file/{hash}-Paper.pdf
+  const neuripsMatch = url.match(/(?:proceedings\.neurips\.cc|papers\.nips\.cc)\/paper_files\/paper\/(\d{4})\/file\/([a-f0-9]+)/i);
+  if (neuripsMatch) {
+    return {
+      type: 'neurips_pdf',
+      id: neuripsMatch[2],
+      year: neuripsMatch[1],
+      source: 'pdf_url',
+    };
+  }
+
+  // 6. IEEE Xplore PDF URLs: ieeexplore.ieee.org/ielx7/{pub}/{issue}/{article}.pdf
   const ieeeMatch = url.match(/ieeexplore\.ieee\.org\/.*?\/(\d{7,})\.pdf/i);
   if (ieeeMatch) {
     const articleNumber = ieeeMatch[1].replace(/^0+/, ''); // strip leading zeros
@@ -293,6 +306,44 @@ async function init() {
         }
       } catch (e) {
         console.error('[Paperswipe] IEEE document page fetch failed:', e);
+      }
+    }
+
+    // NeurIPS PDF: fetch the abstract page to resolve title/DOI
+    if (state.paperInfo.type === 'neurips_pdf' && !state.openalexData) {
+      try {
+        const hash = state.paperInfo.id;
+        const year = state.paperInfo.year;
+        // Try both Abstract-Conference.html and Abstract.html patterns
+        for (const suffix of ['Abstract-Conference.html', 'Abstract.html']) {
+          const absUrl = `https://proceedings.neurips.cc/paper_files/paper/${year}/hash/${hash}-${suffix}`;
+          const res = await fetch(absUrl);
+          if (res.ok) {
+            const html = await res.text();
+            // Try DOI first
+            const doiMatch = html.match(/<meta\s+name="citation_doi"\s+content="([^"]+)"/i);
+            if (doiMatch) {
+              const doi = doiMatch[1].replace(/^https?:\/\/doi\.org\//, '');
+              if (doi.startsWith('10.')) {
+                state.paperInfo = { type: 'doi', id: doi, source: 'neurips', url: absUrl };
+                break;
+              }
+            }
+            // Fall back to title
+            const titleMatch = html.match(/<meta\s+name="citation_title"\s+content="([^"]+)"/i)
+              || html.match(/<title>([^<]+)<\/title>/i);
+            if (titleMatch && titleMatch[1].length > 10) {
+              const title = titleMatch[1].replace(/\s*\|\s*NeurIPS.*$/i, '').trim();
+              state.paperInfo = {
+                type: 'title_search', id: title, source: 'neurips',
+                url: absUrl, metadata: { title },
+              };
+              break;
+            }
+          }
+        }
+      } catch (e) {
+        console.error('[Paperswipe] NeurIPS abstract page fetch failed:', e);
       }
     }
 

@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import ConfirmDeleteDialog from '@/components/shared-ui/ConfirmDeleteDialog';
 import { useToast } from '@/components/ui/toast';
+import { useConsoleCache } from '@/lib/consoleCacheStore';
 
 interface Project {
   id: string;
@@ -36,7 +37,9 @@ interface ProjectsListProps {
 
 export default function ProjectsList({ initialProjects, tier }: ProjectsListProps) {
   const router = useRouter();
-  const [projects, setProjects] = useState(initialProjects);
+  const cached = useConsoleCache((s) => s.projectsList);
+  const setProjectsListCache = useConsoleCache((s) => s.setProjectsList);
+  const [projects, setProjects] = useState(cached?.projects ?? initialProjects);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [projectName, setProjectName] = useState('');
   const [creating, setCreating] = useState(false);
@@ -45,28 +48,14 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
   const [deleting, setDeleting] = useState(false);
   const { showToast } = useToast();
 
-  // Sync state when server re-renders with fresh data
-  useEffect(() => {
-    setProjects(initialProjects);
-  }, [initialProjects]);
+  // Redirect to last visited project — check synchronously to avoid flash
+  const [redirecting] = useState(() => {
+    try {
+      const lastProjectId = localStorage.getItem('paperswipe-last-visited-project');
+      return !!(lastProjectId && initialProjects.some(p => p.id === lastProjectId));
+    } catch { return false; }
+  });
 
-  // Refetch when navigating back to this tab (debounced)
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        clearTimeout(timer);
-        timer = setTimeout(() => router.refresh(), 2000);
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
-  }, [router]);
-
-  // Redirect to last visited project if one exists
   useEffect(() => {
     try {
       const lastProjectId = localStorage.getItem('paperswipe-last-visited-project');
@@ -75,6 +64,12 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
       }
     } catch {}
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Sync state when server re-renders with fresh data and update cache
+  useEffect(() => {
+    setProjects(initialProjects);
+    setProjectsListCache(initialProjects, tier);
+  }, [initialProjects, tier, setProjectsListCache]);
 
   const customProjectsCount = projects.filter(p => !p.is_default).length;
   const canCreateMore = tier === 'pro' || tier === 'lifetime' || customProjectsCount < 2;
@@ -93,7 +88,11 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
 
       if (response.ok) {
         const { project } = await response.json();
-        setProjects(prev => [...prev, { ...project, paperCount: 0 }]);
+        setProjects(prev => {
+          const updated = [...prev, { ...project, paperCount: 0 }];
+          setProjectsListCache(updated, tier);
+          return updated;
+        });
         setProjectName('');
         setShowCreateDialog(false);
         showToast({ message: 'Project created!', type: 'success' });
@@ -117,7 +116,11 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
         method: 'DELETE',
       });
       if (response.ok) {
-        setProjects(prev => prev.filter(p => p.id !== deleteTarget.id));
+        setProjects(prev => {
+          const updated = prev.filter(p => p.id !== deleteTarget.id);
+          setProjectsListCache(updated, tier);
+          return updated;
+        });
         showToast({ message: 'Project deleted', type: 'success' });
         try {
           const lastProjectId = localStorage.getItem('paperswipe-last-visited-project');
@@ -137,6 +140,9 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
       setDeleteTarget(null);
     }
   };
+
+  // Don't render the list while redirecting to last visited project
+  if (redirecting) return null;
 
   return (
     <>
