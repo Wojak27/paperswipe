@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getGeminiLLM, ChatMessage, ProjectContext, ToolHandlers } from '@/lib/llm/gemini';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getAdminClient } from '@/lib/supabase/server';
+import { writeNoteContent, projectNotePath } from '@/lib/note-storage';
 
 export async function POST(req: NextRequest) {
   try {
@@ -44,19 +45,34 @@ export async function POST(req: NextRequest) {
         toolHandlers = {
           saveNote: async (title: string, content: string) => {
             try {
-              const { error } = await supabase
+              const admin = getAdminClient();
+
+              // Insert row without content
+              const { data: note, error } = await admin
                 .from('project_notes')
                 .insert({
                   project_id: projectId,
                   user_id: user.id,
                   title,
-                  content,
-                });
+                })
+                .select('id')
+                .single();
 
               if (error) {
                 console.error('[Chat] Error saving note:', error);
                 return { success: false, error: error.message };
               }
+
+              // Write content to storage
+              if (content) {
+                const storagePath = projectNotePath(user.id, note.id);
+                await writeNoteContent(storagePath, content);
+                await admin
+                  .from('project_notes')
+                  .update({ storage_path: storagePath })
+                  .eq('id', note.id);
+              }
+
               return { success: true };
             } catch (err) {
               console.error('[Chat] Error saving note:', err);

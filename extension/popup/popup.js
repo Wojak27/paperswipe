@@ -113,7 +113,13 @@ function detectPaperFromPdfUrl(url) {
     return { type: 'ieee_article', id: articleNumber, source: 'pdf_url' };
   }
 
-  // 6. Generic: extract a meaningful title from the PDF filename
+  // 7. ScienceDirect / Elsevier (PII in URL path or query param)
+  const sdPathMatch = url.match(/sciencedirect(?:assets)?\.com\/.*?1-s2\.0-(S\d{16,})/i);
+  if (sdPathMatch) return { type: 'sciencedirect_pii', id: sdPathMatch[1], source: 'pdf_url' };
+  const sdQueryMatch = url.match(/[?&]pii=(S\d{16,})/i);
+  if (sdQueryMatch) return { type: 'sciencedirect_pii', id: sdQueryMatch[1], source: 'pdf_url' };
+
+  // 8. Generic: extract a meaningful title from the PDF filename
   try {
     const pathname = new URL(url).pathname;
     const filename = pathname.split('/').pop()?.replace(/\.pdf$/i, '');
@@ -187,6 +193,48 @@ async function uploadPdfToZotero(pdfUrl, sessionID) {
 /**
  * Show a specific state and hide others
  */
+/**
+ * Show a "scanning PDF" loading state while offscreen extraction runs.
+ */
+function showScanningState() {
+  showState('loading');
+  const loadingEl = document.getElementById('loading');
+  const p = loadingEl?.querySelector('p');
+  if (p) p.textContent = 'Scanning PDF for paper info...';
+}
+
+/**
+ * Poll extraction status (non-blocking) until PDF extraction completes or times out.
+ * Returns the cache result if found, or null.
+ */
+async function waitForPdfExtraction(tabId, maxWait = 20000) {
+  const start = Date.now();
+  const pollInterval = 1500;
+
+  while (Date.now() - start < maxWait) {
+    await new Promise(r => setTimeout(r, pollInterval));
+    try {
+      const status = await chrome.runtime.sendMessage({
+        action: 'peekExtractionStatus',
+        tabId,
+      });
+      if (status?.status === 'ready') return {
+        hit: true,
+        paperInfo: status.paperInfo,
+        openalexData: status.openalexData,
+        otherVersions: status.otherVersions,
+        s2Data: status.s2Data,
+        s2Tried: status.s2Tried,
+        s2RateLimited: status.s2RateLimited,
+      };
+      if (status?.status !== 'extracting') return null; // failed or gone
+    } catch {
+      return null;
+    }
+  }
+  return null; // timed out
+}
+
 function showState(stateName) {
   // Always hide sign-in banner on state change (shown explicitly when needed)
   const banner = document.getElementById('sign-in-banner');
@@ -223,6 +271,7 @@ async function init() {
     state.isOnPdfPage = pdfCheck?.isPdf || false;
 
     // Try background pre-fetched cache first (instant if available)
+    let extractionInProgress = false;
     try {
       const cached = await chrome.runtime.sendMessage({
         action: 'getCachedPaper',
@@ -235,12 +284,14 @@ async function init() {
         state.s2Data = cached.s2Data || null;
         state.s2Tried = cached.s2Tried || false;
         state.s2RateLimited = cached.s2RateLimited || false;
+      } else if (cached?.extracting) {
+        extractionInProgress = true;
       }
     } catch (e) {
     }
 
     // If no cache hit, fall back to content script detection
-    if (!state.paperInfo) {
+    if (!state.paperInfo && !extractionInProgress) {
       try {
         state.paperInfo = await chrome.tabs.sendMessage(tab.id, { action: 'getPaperInfo' });
       } catch (error) {
@@ -261,10 +312,24 @@ async function init() {
     }
 
     // If content script returned nothing, try URL-based detection for PDFs
-    if (!state.paperInfo && tab.url) {
+    if (!state.paperInfo && !extractionInProgress && tab.url) {
       const isPdf = tab.url.match(/\.pdf(\?|#|$)/i) || state.isOnPdfPage;
       if (isPdf) {
         state.paperInfo = detectPaperFromPdfUrl(tab.url);
+      }
+    }
+
+    // PDF extraction in progress: show scanning state and poll for completion
+    if (!state.paperInfo && extractionInProgress) {
+      showScanningState();
+      const result = await waitForPdfExtraction(tab.id);
+      if (result) {
+        state.paperInfo = result.paperInfo;
+        state.openalexData = result.openalexData;
+        state.otherVersions = result.otherVersions || null;
+        state.s2Data = result.s2Data || null;
+        state.s2Tried = result.s2Tried || false;
+        state.s2RateLimited = result.s2RateLimited || false;
       }
     }
 
@@ -344,6 +409,32 @@ async function init() {
         }
       } catch (e) {
         console.error('[Paperswipe] NeurIPS abstract page fetch failed:', e);
+      }
+    }
+
+    // ScienceDirect PII: fetch article page to resolve DOI
+    if (state.paperInfo.type === 'sciencedirect_pii' && !state.openalexData) {
+      try {
+        const articleUrl = `https://www.sciencedirect.com/science/article/pii/${state.paperInfo.id}`;
+        const res = await fetch(articleUrl);
+        if (res.ok) {
+          const html = await res.text();
+          const doiMatch = html.match(/<meta\s+name="citation_doi"\s+content="([^"]+)"/i);
+          if (doiMatch) {
+            const doi = doiMatch[1].replace(/^https?:\/\/doi\.org\//, '');
+            if (doi.startsWith('10.')) {
+              state.paperInfo = { type: 'doi', id: doi, source: 'sciencedirect', url: articleUrl };
+            }
+          }
+          if (state.paperInfo.type === 'sciencedirect_pii') {
+            const titleMatch = html.match(/<meta\s+name="citation_title"\s+content="([^"]+)"/i);
+            if (titleMatch && titleMatch[1].length > 10) {
+              state.paperInfo = { type: 'title_search', id: titleMatch[1], source: 'sciencedirect', url: articleUrl, metadata: { title: titleMatch[1] } };
+            }
+          }
+        }
+      } catch (e) {
+        console.error('[Paperswipe] ScienceDirect article page fetch failed:', e);
       }
     }
 

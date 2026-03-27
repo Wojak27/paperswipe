@@ -518,7 +518,8 @@ async function handleMessage(request) {
                    (url.includes('biorxiv.org') && url.includes('.full.pdf')) ||
                    (url.includes('medrxiv.org') && url.includes('.full.pdf')) ||
                    (url.includes('neurips.cc') && url.includes('/file/')) ||
-                   (url.includes('nips.cc') && url.includes('/file/'));
+                   (url.includes('nips.cc') && url.includes('/file/')) ||
+                   url.includes('sciencedirectassets.com');
       return { isPdf };
 
     case 'uploadPdf':
@@ -575,13 +576,16 @@ async function handleMessage(request) {
       await cacheRestored;
       const cached = tabPaperCache.get(request.tabId);
       if (!cached) return { hit: false };
-      // Wait for the pre-fetch to finish if still pending (max 5s timeout)
-      if (cached.status === 'pending' && cached.promise) {
+      // Wait for pre-fetch or PDF extraction to finish
+      if ((cached.status === 'pending' || cached.status === 'extracting') && cached.promise) {
+        const timeout = cached.status === 'extracting' ? 15000 : 5000;
         await Promise.race([
           cached.promise,
-          new Promise(r => setTimeout(r, 5000)),
+          new Promise(r => setTimeout(r, timeout)),
         ]);
       }
+      // If still extracting after timeout, let popup know
+      if (cached.status === 'extracting') return { hit: false, extracting: true };
       if (cached.status !== 'ready') return { hit: false };
       return {
         hit: true,
@@ -592,6 +596,24 @@ async function handleMessage(request) {
         s2Tried: cached.s2Tried || false,
         s2RateLimited: cached.s2RateLimited || false,
       };
+    }
+
+    case 'peekExtractionStatus': {
+      // Non-blocking check of extraction status (no waiting on promise)
+      await cacheRestored;
+      const peeked = tabPaperCache.get(request.tabId);
+      if (!peeked) return { status: 'none' };
+      if (peeked.status === 'extracting') return { status: 'extracting' };
+      if (peeked.status === 'ready') return {
+        status: 'ready',
+        paperInfo: peeked.paperInfo,
+        openalexData: peeked.openalexData,
+        otherVersions: peeked.otherVersions || null,
+        s2Data: peeked.s2Data || null,
+        s2Tried: peeked.s2Tried || false,
+        s2RateLimited: peeked.s2RateLimited || false,
+      };
+      return { status: peeked.status };
     }
 
     case 'fetchS2Data': {
@@ -724,7 +746,44 @@ function detectPaperFromPdfUrl(url) {
   // NeurIPS / NIPS
   const neurips = url.match(/(?:proceedings\.neurips\.cc|papers\.nips\.cc)\/paper_files\/paper\/(\d{4})\/file\/([a-f0-9]+)/i);
   if (neurips) return { type: 'neurips_pdf', id: neurips[2], year: neurips[1], source: 'pdf_url' };
+  // ScienceDirect / Elsevier (PII in URL path or query param)
+  const sdPath = url.match(/sciencedirect(?:assets)?\.com\/.*?1-s2\.0-(S\d{16,})/i);
+  if (sdPath) return { type: 'sciencedirect_pii', id: sdPath[1], source: 'pdf_url' };
+  const sdQuery = url.match(/[?&]pii=(S\d{16,})/i);
+  if (sdQuery) return { type: 'sciencedirect_pii', id: sdQuery[1], source: 'pdf_url' };
   return null;
+}
+
+/**
+ * Check if a URL looks like a direct PDF link on an unrecognized host.
+ * Only called after detectPaperFromPdfUrl() already returned null.
+ * Conservative: skips non-academic domains to avoid unnecessary fetches.
+ */
+function looksLikePdfUrl(url) {
+  if (!url) return false;
+  const lower = url.toLowerCase();
+
+  const hasPdfSignal = lower.endsWith('.pdf') ||
+    lower.includes('.pdf?') ||
+    lower.includes('.pdf#') ||
+    /\/pdfs?\//.test(lower);
+
+  if (!hasPdfSignal) return false;
+
+  try {
+    const hostname = new URL(url).hostname;
+    const blocklist = [
+      'google.com', 'youtube.com', 'amazon.com', 'facebook.com',
+      'twitter.com', 'x.com', 'reddit.com', 'instagram.com',
+      'linkedin.com', 'apple.com', 'microsoft.com', 'github.com',
+      'stackoverflow.com', 'wikipedia.org', 'dropbox.com',
+    ];
+    if (blocklist.some(d => hostname === d || hostname.endsWith('.' + d))) return false;
+  } catch {
+    return false;
+  }
+
+  return true;
 }
 
 /**
@@ -815,6 +874,34 @@ async function resolveNeurIPSPaperInfo(paperInfo) {
 }
 
 /**
+ * Resolve ScienceDirect PII types to DOI by fetching the article page.
+ */
+async function resolveScienceDirectPaperInfo(paperInfo) {
+  if (paperInfo.type !== 'sciencedirect_pii') return paperInfo;
+  try {
+    const articleUrl = `https://www.sciencedirect.com/science/article/pii/${paperInfo.id}`;
+    const res = await fetch(articleUrl);
+    if (res.ok) {
+      const html = await res.text();
+      const doiMatch = html.match(/<meta\s+name="citation_doi"\s+content="([^"]+)"/i);
+      if (doiMatch) {
+        const doi = doiMatch[1].replace(/^https?:\/\/doi\.org\//, '');
+        if (doi.startsWith('10.')) {
+          return { type: 'doi', id: doi, source: 'sciencedirect', url: articleUrl };
+        }
+      }
+      const titleMatch = html.match(/<meta\s+name="citation_title"\s+content="([^"]+)"/i);
+      if (titleMatch && titleMatch[1].length > 10) {
+        return { type: 'title_search', id: titleMatch[1], source: 'sciencedirect', url: articleUrl, metadata: { title: titleMatch[1] } };
+      }
+    }
+  } catch (e) {
+    console.error('[Paperswipe] ScienceDirect article page fetch failed:', e);
+  }
+  return paperInfo;
+}
+
+/**
  * Pre-fetch OpenAlex data in the background for a detected paper.
  */
 async function prefetchPaperData(tabId, paperInfo) {
@@ -823,9 +910,10 @@ async function prefetchPaperData(tabId, paperInfo) {
   // Create the fetch promise
   cacheEntry.promise = (async () => {
     try {
-      // Resolve special types (IEEE, NeurIPS) to DOI/title first
+      // Resolve special types (IEEE, NeurIPS, ScienceDirect) to DOI/title first
       let resolved = await resolveIEEEPaperInfo(paperInfo);
       resolved = await resolveNeurIPSPaperInfo(resolved);
+      resolved = await resolveScienceDirectPaperInfo(resolved);
       cacheEntry.paperInfo = resolved;
 
       // Run OpenAlex + S2 lookups in parallel so both are ready before popup renders
@@ -907,6 +995,102 @@ async function prefetchPaperData(tabId, paperInfo) {
   tabPaperCache.set(tabId, cacheEntry);
 }
 
+/**
+ * Extract paper metadata from an unrecognized PDF URL via the offscreen document,
+ * then pre-fetch OpenAlex/S2 data if a paper identifier is found.
+ */
+async function extractPdfAndPrefetch(tabId, pdfUrl) {
+  const cacheEntry = {
+    paperInfo: null, openalexData: null, otherVersions: null,
+    s2Data: null, s2Tried: false, s2RateLimited: false,
+    status: 'extracting', promise: null,
+  };
+
+  cacheEntry.promise = (async () => {
+    try {
+      // Step 1: Extract metadata from the PDF via offscreen document
+      const result = await sendToOffscreen({
+        action: 'extractPdfMetadata',
+        url: pdfUrl,
+      });
+
+      const paperInfo = result?.paperInfo;
+      if (!paperInfo) {
+        cacheEntry.status = 'error';
+        return;
+      }
+
+      cacheEntry.paperInfo = paperInfo;
+      setIconForTab(tabId, true);
+
+      // Step 2: Resolve special types (IEEE, NeurIPS) to DOI/title
+      let resolved = await resolveIEEEPaperInfo(paperInfo);
+      resolved = await resolveNeurIPSPaperInfo(resolved);
+      cacheEntry.paperInfo = resolved;
+
+      // Step 3: Run OpenAlex + S2 lookups in parallel
+      const oaPromise = (async () => {
+        if (resolved.type === 'title_search') {
+          const results = await searchOpenAlex(`"${resolved.id}"`);
+          return results.find(r =>
+            r.title?.toLowerCase() === resolved.id.toLowerCase()
+          ) || null;
+        }
+        return lookupPaperOA(resolved);
+      })();
+
+      let s2RateLimited = false;
+      const s2Promise = lookupS2(resolved).catch(e => {
+        if (e?.message === 'S2_RATE_LIMITED') s2RateLimited = true;
+        return null;
+      });
+
+      let [openalexData, s2Data] = await Promise.all([oaPromise, s2Promise]);
+
+      // S2 retry with DOI or title from OpenAlex
+      if (!s2Data && !s2RateLimited && openalexData) {
+        if (openalexData.doi) {
+          const doi = openalexData.doi.replace(/^https?:\/\/doi\.org\//, '');
+          if (doi.startsWith('10.')) {
+            try { s2Data = await lookupS2({ type: 'doi', id: doi, title: openalexData.title }); }
+            catch (e) { if (e?.message === 'S2_RATE_LIMITED') s2RateLimited = true; }
+          }
+        }
+        if (!s2Data && !s2RateLimited && openalexData.title) {
+          try { s2Data = await lookupS2({ type: 'title_search', id: openalexData.title }); }
+          catch (e) { if (e?.message === 'S2_RATE_LIMITED') s2RateLimited = true; }
+        }
+      }
+
+      cacheEntry.openalexData = openalexData;
+      cacheEntry.s2Tried = !s2RateLimited;
+      cacheEntry.s2RateLimited = s2RateLimited;
+      if (s2Data) cacheEntry.s2Data = s2Data;
+      cacheEntry.status = 'ready';
+      persistCache();
+
+      // Enrich: other versions
+      if (openalexData?.title) {
+        searchOpenAlex(`"${openalexData.title}"`).then(results => {
+          const otherVersions = results.filter(r =>
+            r.id !== openalexData.id
+            && r.title?.toLowerCase() === openalexData.title.toLowerCase()
+          );
+          if (otherVersions.length > 0) {
+            cacheEntry.otherVersions = otherVersions;
+            persistCache();
+          }
+        }).catch(() => {});
+      }
+    } catch (e) {
+      console.error('[Paperswipe] PDF extraction + prefetch failed:', e);
+      cacheEntry.status = 'error';
+    }
+  })();
+
+  tabPaperCache.set(tabId, cacheEntry);
+}
+
 // Detect papers on every tab load, update icon, and pre-fetch metadata
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (changeInfo.status !== 'complete') return;
@@ -928,6 +1112,9 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
     // Pre-fetch OpenAlex metadata in background if paper detected
     if (paperInfo) {
       prefetchPaperData(tabId, paperInfo);
+    } else if (looksLikePdfUrl(tab.url)) {
+      // Unrecognized PDF: extract metadata via offscreen document
+      extractPdfAndPrefetch(tabId, tab.url);
     }
   } catch {
     setIconForTab(tabId, false);

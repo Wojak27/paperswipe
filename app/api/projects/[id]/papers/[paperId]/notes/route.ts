@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getAdminClient } from '@/lib/supabase/server';
+import { readNoteContent, writeNoteContent, deleteNoteFile, paperNotePath } from '@/lib/note-storage';
 
 export const runtime = 'nodejs';
 
@@ -32,7 +33,7 @@ export async function GET(
     // Get note for this paper
     const { data: note, error: noteError } = await supabase
       .from('paper_notes')
-      .select('*')
+      .select('id, user_id, project_id, work_id, storage_path, content, created_at, updated_at')
       .eq('user_id', user.id)
       .eq('project_id', projectId)
       .eq('work_id', paperId)
@@ -43,7 +44,33 @@ export async function GET(
       throw noteError;
     }
 
-    return NextResponse.json({ note: note || null });
+    if (!note) {
+      return NextResponse.json({ note: null });
+    }
+
+    // Resolve content from storage
+    let content = '';
+    if (note.storage_path) {
+      try {
+        content = await readNoteContent(note.storage_path);
+      } catch {
+        console.error('[Paper Notes] Failed to read storage for note:', note.id);
+      }
+    } else {
+      content = note.content || '';
+    }
+
+    return NextResponse.json({
+      note: {
+        id: note.id,
+        user_id: note.user_id,
+        project_id: note.project_id,
+        work_id: note.work_id,
+        content,
+        created_at: note.created_at,
+        updated_at: note.updated_at,
+      },
+    });
   } catch (error: any) {
     console.error('[Paper Notes] Error fetching note:', error);
     return NextResponse.json(
@@ -89,27 +116,50 @@ export async function PUT(
       );
     }
 
-    // Upsert the note (create if not exists, update if exists)
-    const { data: note, error: noteError } = await supabase
+    const admin = getAdminClient();
+
+    // Upsert the DB row (without content)
+    const { data: note, error: noteError } = await admin
       .from('paper_notes')
       .upsert(
         {
           user_id: user.id,
           project_id: projectId,
           work_id: paperId,
-          content,
           updated_at: new Date().toISOString(),
         },
         {
           onConflict: 'user_id,project_id,work_id',
         }
       )
-      .select()
+      .select('id, user_id, project_id, work_id, storage_path, created_at, updated_at')
       .single();
 
     if (noteError) throw noteError;
 
-    return NextResponse.json({ note });
+    // Write content to storage
+    const storagePath = note.storage_path || paperNotePath(user.id, projectId, paperId);
+    await writeNoteContent(storagePath, content);
+
+    // Update storage_path if not set yet
+    if (!note.storage_path) {
+      await admin
+        .from('paper_notes')
+        .update({ storage_path: storagePath })
+        .eq('id', note.id);
+    }
+
+    return NextResponse.json({
+      note: {
+        id: note.id,
+        user_id: note.user_id,
+        project_id: note.project_id,
+        work_id: note.work_id,
+        content,
+        created_at: note.created_at,
+        updated_at: note.updated_at,
+      },
+    });
   } catch (error: any) {
     console.error('[Paper Notes] Error saving note:', error);
     return NextResponse.json(
@@ -133,7 +183,21 @@ export async function DELETE(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Delete the note
+    // Fetch the note to get storage_path before deleting
+    const { data: note } = await supabase
+      .from('paper_notes')
+      .select('id, storage_path')
+      .eq('user_id', user.id)
+      .eq('project_id', projectId)
+      .eq('work_id', paperId)
+      .single();
+
+    // Delete storage file if exists
+    if (note?.storage_path) {
+      await deleteNoteFile(note.storage_path);
+    }
+
+    // Delete the DB row
     const { error: deleteError } = await supabase
       .from('paper_notes')
       .delete()
