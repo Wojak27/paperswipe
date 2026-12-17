@@ -2,9 +2,12 @@
  * Returns a human-readable relative time string (e.g., "2 days ago")
  */
 export function timeAgo(date: Date | string): string {
-  const now = new Date();
   const past = typeof date === 'string' ? new Date(date) : date;
-  const diffMs = now?.getTime() - past?.getTime() || 0;
+  const pastMs = past instanceof Date ? past.getTime() : NaN;
+  // An unparseable date is unknown, not "just now".
+  if (Number.isNaN(pastMs)) return '';
+
+  const diffMs = Date.now() - pastMs;
   const diffSec = Math.floor(diffMs / 1000);
   const diffMin = Math.floor(diffSec / 60);
   const diffHour = Math.floor(diffMin / 60);
@@ -18,12 +21,15 @@ export function timeAgo(date: Date | string): string {
   if (diffHour < 24) return `${diffHour} hour${diffHour > 1 ? 's' : ''} ago`;
   if (diffDay < 7) return `${diffDay} day${diffDay > 1 ? 's' : ''} ago`;
   if (diffWeek < 5) return `${diffWeek} week${diffWeek > 1 ? 's' : ''} ago`;
-  if (diffMonth < 12) return `${diffMonth} month${diffMonth > 1 ? 's' : ''} ago`;
+  // Months are counted in 30-day blocks, so days 360-364 are "12 months" and
+  // must not fall through to the year branch (which would say "0 year ago").
+  if (diffDay < 365) return `${diffMonth} month${diffMonth > 1 ? 's' : ''} ago`;
   return `${diffYear} year${diffYear > 1 ? 's' : ''} ago`;
 }
 
 /**
- * Get today's date in YYYY-MM-DD format (local timezone)
+ * Get today's date in YYYY-MM-DD format, in UTC.
+ * Daily quotas key on this, so they reset at 00:00 UTC for every user.
  */
 export function getTodayDateString(): string {
   const now = new Date();
@@ -47,8 +53,8 @@ export function timeRemaining(savedAt: Date | string): string {
   const now = Date.now();
   const remaining = expiryTime - now;
 
-  // If expired or about to expire
-  if (remaining <= 0) return 'expired';
+  // If expired or about to expire (an unparseable date has no time left either)
+  if (Number.isNaN(remaining) || remaining <= 0) return 'expired';
   if (remaining < 60000) return '< 1m left'; // Less than 1 minute
 
   const remainingMin = Math.floor(remaining / 60000);

@@ -39,23 +39,19 @@ export function formatWebCitations(
   // Handles both single [N] and combined [N, M] / [N, M, O] forms
   const citationNumbers = new Set(citations.map((_, i) => i + 1));
 
-  // First, handle combined references like [10, 11] or [3, 5, 7]
+  // One pass for both [N] and [N, M, ...]. (Two passes double-linked groups:
+  // the second pass re-matched the "[2]" inside the "[[2]](#ref-2)" that the
+  // first pass had just produced.) Already-linked markers - preceded by "[" or
+  // followed by "(" - are left alone.
   updatedContent = updatedContent.replace(
-    /\[(\d+(?:\s*,\s*\d+)+)\](?!\()/g,
+    /(?<!\[)\[(\d+(?:\s*,\s*\d+)*)\](?!\()/g,
     (match, nums: string) => {
       const parts = nums.split(/\s*,\s*/);
       const allValid = parts.every((p) => citationNumbers.has(parseInt(p, 10)));
       if (!allValid) return match;
-      const linked = parts.map((p) => `[[${p}]](#ref-${p})`).join(' ');
-      return linked;
+      return parts.map((p) => `[[${parseInt(p, 10)}]](#ref-${parseInt(p, 10)})`).join(' ');
     },
   );
-
-  // Then, handle single references [N] (not already converted above)
-  updatedContent = updatedContent.replace(/\[(\d+)\](?!\()/g, (match, num) => {
-    const n = parseInt(num, 10);
-    return citationNumbers.has(n) ? `[[${n}]](#ref-${n})` : match;
-  });
 
   // Append References section with HTML anchor IDs so in-text links jump to them
   updatedContent += '\n\n---\n\n## References\n\n';

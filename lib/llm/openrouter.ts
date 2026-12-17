@@ -1,24 +1,10 @@
-// LLM Service using OpenRouter with Claude for email personalization
+// LLM service for email personalization (any provider; see lib/ai/config.ts)
+import { resolveLLMConfig, type LLMConfig } from '@/lib/ai/config';
+import { createChatCompletion } from './openai-compatible';
 
 interface OpenRouterMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
-}
-
-interface OpenRouterResponse {
-  id: string;
-  choices: {
-    message: {
-      content: string;
-      role: string;
-    };
-    finish_reason: string;
-  }[];
-  usage: {
-    prompt_tokens: number;
-    completion_tokens: number;
-    total_tokens: number;
-  };
 }
 
 interface LLMResponse {
@@ -27,16 +13,16 @@ interface LLMResponse {
   cost: number;
 }
 
+/**
+ * Email-personalization LLM. Despite the historical name it works with any
+ * provider: configured via AI_EMAIL_PROVIDER / AI_PROVIDER (lib/ai/config.ts),
+ * defaulting to OpenRouter + Claude 3.5 Sonnet.
+ */
 export class OpenRouterLLM {
-  private apiKey: string;
-  private baseUrl = 'https://openrouter.ai/api/v1/chat/completions';
-  private model = 'anthropic/claude-3.5-sonnet'; // Use Claude 3.5 Sonnet
+  private cfg: LLMConfig;
 
-  constructor(apiKey?: string) {
-    this.apiKey = apiKey || process.env.OPENROUTER_API_KEY || '';
-    if (!this.apiKey) {
-      throw new Error('OpenRouter API key not configured');
-    }
+  constructor() {
+    this.cfg = resolveLLMConfig('email');
   }
 
   async chat(
@@ -47,44 +33,23 @@ export class OpenRouterLLM {
     }
   ): Promise<LLMResponse> {
     try {
-      const response = await fetch(this.baseUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.apiKey}`,
-          'HTTP-Referer': process.env.NEXT_PUBLIC_APP_URL || 'https://paperswipe.co',
-          'X-Title': 'PaperSwipe',
-        },
-        body: JSON.stringify({
-          model: this.model,
-          messages,
-          temperature: options?.temperature ?? 0.7,
-          max_tokens: options?.maxTokens ?? 2000,
-        }),
+      const result = await createChatCompletion(this.cfg, messages, {
+        temperature: options?.temperature ?? 0.7,
+        maxTokens: options?.maxTokens ?? 2000,
       });
 
-      if (!response.ok) {
-        const error = await response.text();
-        throw new Error(`OpenRouter API error: ${response.status} - ${error}`);
-      }
-
-      const data: OpenRouterResponse = await response.json();
-
-      const content = data.choices[0]?.message?.content || '';
-      const tokens = data.usage.total_tokens;
-
-      // Estimate cost: Claude 3.5 Sonnet on OpenRouter
-      // ~$3 per million input tokens, ~$15 per million output tokens
-      // Rough average: $10 per million tokens
-      const cost = (tokens / 1000000) * 10;
+      const tokens = result.tokens;
+      // Rough cost estimate (~$10 per million tokens, a hosted mid-tier model).
+      // Local engines cost nothing.
+      const cost = this.cfg.local ? 0 : (tokens / 1000000) * 10;
 
       return {
-        content,
+        content: result.text,
         tokens,
         cost,
       };
     } catch (error) {
-      console.error('OpenRouter LLM error:', error);
+      console.error(`Email LLM error (${this.cfg.provider}):`, error);
       throw error;
     }
   }

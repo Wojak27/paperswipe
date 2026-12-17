@@ -6,18 +6,10 @@
  * generates relevant search queries to find similar papers.
  */
 
-import { ChatOpenAI } from '@langchain/openai';
-import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import { complete } from './llm/openai-compatible';
 import { DBPaper } from './papers';
 
-const model = new ChatOpenAI({
-  modelName: 'x-ai/grok-4.1-fast',
-  temperature: 0.7,
-  maxTokens: 500,
-  configuration: {
-    baseURL: 'https://openrouter.ai/api/v1',
-  },
-});
+// Provider/model come from AI_SEED_PROVIDER / AI_PROVIDER (see lib/ai/config.ts).
 
 /**
  * Generate arXiv search queries from seed papers
@@ -58,13 +50,11 @@ ${i + 1}. Title: ${s.title}
 Generate 5-7 arXiv search queries to find similar papers:`;
 
   try {
-    const messages = [
-      new SystemMessage(systemPrompt),
-      new HumanMessage(humanPrompt),
-    ];
-
-    const response = await model.invoke(messages);
-    const content = response.content.toString();
+    const { text: content } = await complete(
+      'seed',
+      { system: systemPrompt, user: humanPrompt },
+      { temperature: 0.7, maxTokens: 500 }
+    );
 
     // Parse queries from response (one per line)
     const queries = content

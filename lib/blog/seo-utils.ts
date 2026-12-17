@@ -9,13 +9,21 @@ const RESERVED_SLUGS = new Set([
 
 /** Generate a URL-safe slug from a title, ensuring no collisions with existing slugs. */
 export function generateSlug(title: string, existingSlugs?: string[]): string {
-  const slug = title
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 80);
+  const slug =
+    title
+      // "é" -> "e" + combining accent, then drop the accents, so accented
+      // letters are transliterated rather than deleted.
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .slice(0, 80)
+      // Trim after truncating: the cut can land right after a hyphen.
+      .replace(/^-+|-+$/g, '') ||
+    // Titles with no Latin letters or digits would otherwise give "".
+    'post';
 
   const allExisting = new Set([
     ...getAllSlugs(),

@@ -34,9 +34,9 @@ export default function SearchPage() {
         The most reliable way to search by author, topic, journal, or institution is through the <strong>Deck creation</strong> flow. When you create a new deck, the search bar autocompletes to author names, topic labels, venues, and institutions — select one to build a focused deck of papers from that source.
       </p>
 
-      <h2>Searching within a project</h2>
+      <h2>Searching within a collection</h2>
       <p>
-        The search bar inside a project searches only the papers in that project. Use the top-level Deck search to search the full 474M paper database.
+        The search bar inside a collection searches only the papers in that collection. Use the top-level Deck search to search the full 474M paper database.
       </p>
 
       <WikiPagination slug="search" />

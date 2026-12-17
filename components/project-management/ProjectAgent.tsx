@@ -9,7 +9,7 @@ import {
   X,
   Check,
   Lock,
-  Sparkles,
+  ArrowUp,
   RotateCw,
   FileText,
 } from "lucide-react";
@@ -28,6 +28,8 @@ import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
 import { contextUsagePercent } from "@/lib/llm/token-estimate";
+import { usePaperAttachments } from "./usePaperAttachments";
+import { questionWithPapers, similaritySeed } from "@/lib/paper-attachments";
 import type { ProjectContext } from "@/lib/llm/gemini";
 
 interface AgentSession {
@@ -50,9 +52,12 @@ interface PendingNote {
   content: string;
 }
 
-interface ProjectAgentProps {
+export interface ProjectAgentProps {
+  readingDesk?: boolean;
+  modelId?: string;
+  onBusyChange?: (busy: boolean) => void;
   projectId: string;
-  userTier: "free" | "pro" | "lifetime" | "ultra";
+  userTier?: "free" | "pro" | "lifetime" | "ultra";
   papers: Array<{
     id: string;
     title?: string;
@@ -71,7 +76,7 @@ interface ProjectAgentProps {
 const DEFAULT_WELCOME: ChatMessage = {
   role: "assistant",
   content:
-    "Hello! I'm your project research assistant. I can help you synthesize findings across your papers, compare methodologies, identify gaps, and draft literature reviews. What would you like to explore?",
+    "Hello! I'm your collection research assistant. I can help you synthesize findings across your papers, compare methodologies, identify gaps, and draft literature reviews. What would you like to explore?",
 };
 
 function formatRelativeTime(dateStr: string): string {
@@ -128,6 +133,9 @@ function ContextUsageBar({
 
 export default function ProjectAgent({
   projectId,
+  readingDesk = false,
+  modelId,
+  onBusyChange,
   userTier,
   papers,
   projectName,
@@ -137,12 +145,13 @@ export default function ProjectAgent({
   onSessionChange,
 }: ProjectAgentProps) {
   const { showToast } = useToast();
-  const isUltra = userTier === "ultra";
+  const canChat = readingDesk || userTier === "ultra";
+  const temporary = readingDesk && !projectId;
 
   // Session state
   const [sessions, setSessions] = useState<AgentSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
-  const [sessionsLoaded, setSessionsLoaded] = useState(false);
+  const [sessionsLoaded, setSessionsLoaded] = useState(temporary);
 
   // Chat state
   const [messages, setMessages] = useState<ChatMessage[]>([DEFAULT_WELCOME]);
@@ -157,7 +166,14 @@ export default function ProjectAgent({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const attachments = usePaperAttachments(readingDesk, isLoading || !sessionsLoaded || isSummarizing);
+  const { papers: uploads, reading, clear: clearAttachments } = attachments;
+  const emptyDesk = readingDesk && messages.length === 1 && messages[0].role === "assistant";
+
+  useEffect(() => {
+    onBusyChange?.(isLoading || savingNote || isSummarizing || reading);
+  }, [isLoading, savingNote, isSummarizing, reading, onBusyChange]);
 
   // Context usage
   const contextPercent = useMemo(
@@ -168,7 +184,7 @@ export default function ProjectAgent({
   // Build project context for the LLM
   const projectContext = useMemo((): ProjectContext => {
     return {
-      projectName: projectName || "Untitled Project",
+      projectName: projectName || "Untitled Collection",
       papers: papers.map((p) => {
         const authors = (p.authorships || [])
           .slice(0, 3)
@@ -213,10 +229,10 @@ export default function ProjectAgent({
   // pushes the entire layout upward.
   useEffect(() => {
     const container = messagesContainerRef.current;
-    if (container) {
+    if (container && !emptyDesk) {
       container.scrollTop = container.scrollHeight;
     }
-  }, [messages, status]);
+  }, [messages, status, emptyDesk]);
 
   // Notify parent when active session changes (for URL sync)
   const onSessionChangeRef = useRef(onSessionChange);
@@ -227,7 +243,7 @@ export default function ProjectAgent({
 
   // Load sessions on mount
   useEffect(() => {
-    if (!isUltra || sessionsLoaded) return;
+    if (!canChat || sessionsLoaded) return;
 
     (async () => {
       try {
@@ -251,7 +267,7 @@ export default function ProjectAgent({
         setSessionsLoaded(true);
       }
     })();
-  }, [isUltra, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [canChat, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load a specific session's messages
   const loadSession = useCallback(
@@ -265,6 +281,7 @@ export default function ProjectAgent({
         const session = data?.find((s: AgentSession) => s.id === sessionId);
         if (!session) return;
 
+        clearAttachments();
         setActiveSessionId(sessionId);
         setSessionSummary(session.summary || null);
 
@@ -277,7 +294,7 @@ export default function ProjectAgent({
         console.warn("Failed to load session:", e);
       }
     },
-    [projectId],
+    [projectId, clearAttachments],
   );
 
   // Save session messages
@@ -288,13 +305,13 @@ export default function ProjectAgent({
       title?: string,
     ) => {
       try {
-        // Cache locally
-        sessionStorage.setItem(
-          `agent_session_${sessionId}`,
-          JSON.stringify(msgs),
-        );
+        sessionStorage.setItem(`agent_session_${sessionId}`, JSON.stringify(msgs));
+      } catch {
+        // Storage limits must not prevent server persistence.
+      }
 
-        await fetch("/api/agent-sessions", {
+      try {
+        const response = await fetch("/api/agent-sessions", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -303,16 +320,17 @@ export default function ProjectAgent({
             ...(title ? { title } : {}),
           }),
         });
-      } catch (e) {
-        console.warn("Failed to save agent session:", e);
+        if (!response.ok) throw new Error("Save failed");
+      } catch {
+        showToast({ message: "Couldn’t save this conversation. Copy any answers you need before leaving.", type: "error" });
       }
     },
-    [],
+    [showToast],
   );
 
   // Create a new session
   const createNewSession = useCallback(
-    async (summary?: string) => {
+    async (summary?: string, keepAttachments = false) => {
       try {
         const res = await fetch("/api/agent-sessions", {
           method: "POST",
@@ -337,6 +355,7 @@ export default function ProjectAgent({
         };
 
         setSessions((prev) => [newSession, ...prev]);
+        if (!keepAttachments) clearAttachments();
         setActiveSessionId(session.id);
         setSessionSummary(summary || null);
         setMessages([DEFAULT_WELCOME]);
@@ -349,7 +368,7 @@ export default function ProjectAgent({
         return null;
       }
     },
-    [projectId],
+    [projectId, clearAttachments],
   );
 
   // Delete a session
@@ -366,6 +385,7 @@ export default function ProjectAgent({
         sessionStorage.removeItem(`agent_session_${sessionId}`);
 
         if (activeSessionId === sessionId) {
+          clearAttachments();
           setActiveSessionId(null);
           setMessages([DEFAULT_WELCOME]);
           setSessionSummary(null);
@@ -376,45 +396,60 @@ export default function ProjectAgent({
         showToast({ message: "Failed to delete conversation", type: "error" });
       }
     },
-    [activeSessionId, showToast],
+    [activeSessionId, showToast, clearAttachments],
   );
 
   // Chat submit
   const handleSubmit = useCallback(
-    async (e?: React.FormEvent) => {
+    async (e?: React.FormEvent, action?: "similar" | "compare" | "summarize") => {
       e?.preventDefault();
-      const userMessage = input.trim();
-      if (!userMessage || isLoading) return;
+      const similar = action === "similar" || (!input.trim() && uploads.length > 0 && !action);
+      const userMessage = similar ? "Find similar papers for the attached PDFs."
+        : action === "compare" ? "Compare the attached papers’ approaches, evidence and limitations."
+        : action === "summarize" ? "Summarize the main question and findings of each attached paper."
+        : input.trim();
+      if (!userMessage || isLoading || reading) return;
+      const seeds = similar ? uploads.map(p => similaritySeed(p.text)) : undefined;
+      if (seeds?.some(seed => !seed.terms.length)) {
+        showToast({ message: "Couldn’t identify search terms. Try asking about a topic in the papers.", type: "error" });
+        return;
+      }
 
       // Create a session if needed
       let sessionId = activeSessionId;
-      if (!sessionId) {
-        sessionId = await createNewSession();
+      setIsLoading(true);
+      if (!temporary && !sessionId) {
+        sessionId = await createNewSession(undefined, true);
         if (!sessionId) {
+          setIsLoading(false);
           showToast({ message: "Failed to create conversation", type: "error" });
           return;
         }
       }
 
-      setInput("");
+      if (!action) setInput("");
       const updatedMessages: ChatMessage[] = [
         ...messages,
         { role: "user", content: userMessage },
       ];
       setMessages(updatedMessages);
-      setIsLoading(true);
-      setStatus(null);
+      setStatus(similar ? "Finding related papers…" : null);
+      const outgoing = readingDesk && updatedMessages[0]?.role === "assistant" ? updatedMessages.slice(1) : updatedMessages;
+      const question = similar ? userMessage : questionWithPapers(userMessage, uploads);
 
       try {
         const response = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            messages: updatedMessages,
+            messages: [...outgoing.slice(0, -1), { role: "user", content: question }],
+            similar: seeds,
             pdfText: pdfText || undefined,
-            projectContext,
-            projectId,
+            projectContext: temporary ? undefined : projectContext,
+            projectId: projectId || undefined,
             agentMode: true,
+            literatureSearch: readingDesk,
+            modelId,
           }),
         });
 
@@ -439,6 +474,7 @@ export default function ProjectAgent({
         const decoder = new TextDecoder();
         let done = false;
         let streamedResponse = "";
+        let answer = "";
 
         while (!done) {
           const { value, done: doneReading } = await reader.read();
@@ -474,44 +510,29 @@ export default function ProjectAgent({
             .trim();
 
           if (displayContent) {
-            setMessages((prev) => {
-              const newHistory = [...prev];
-              newHistory[newHistory.length - 1] = {
-                role: "assistant",
-                content: displayContent,
-              };
-              return newHistory;
-            });
+            answer = displayContent;
+            setMessages([...updatedMessages, { role: "assistant", content: answer }]);
           }
         }
 
         setStatus(null);
+        if (!answer) {
+          answer = "No response was returned. Please try again.";
+          setMessages([...updatedMessages, { role: "assistant", content: answer }]);
+        }
+        if (!sessionId) return;
 
-        // Save session after stream completes
-        setMessages((prev) => {
-          // Auto-title from first user message
-          const firstUserMsg = prev.find((m) => m.role === "user");
-          const autoTitle = firstUserMsg
-            ? firstUserMsg.content.slice(0, 50) +
-              (firstUserMsg.content.length > 50 ? "..." : "")
-            : undefined;
-
-          // Check if this is a new session that needs titling
-          const session = sessions.find((s) => s.id === sessionId);
-          const needsTitle = session?.title === "New conversation" && autoTitle;
-
-          saveSession(sessionId!, prev, needsTitle ? autoTitle : undefined);
-
-          if (needsTitle) {
-            setSessions((prevSessions) =>
-              prevSessions.map((s) =>
-                s.id === sessionId ? { ...s, title: autoTitle! } : s,
-              ),
-            );
-          }
-
-          return prev;
-        });
+        // Persist once, outside React's state updater (which can run twice).
+        const firstQuestion = updatedMessages.find(m => m.role === "user")?.content ?? userMessage;
+        const session = sessions.find(s => s.id === sessionId);
+        const title = !session || session.title === "New conversation"
+          ? firstQuestion.slice(0, 50) + (firstQuestion.length > 50 ? "…" : "")
+          : undefined;
+        const history: ChatMessage[] = [...updatedMessages, { role: "assistant", content: answer }];
+        await saveSession(sessionId, history, title);
+        setSessions(prev => prev.map(s => s.id === sessionId
+          ? { ...s, title: title ?? s.title, messages: history, messageCount: history.length }
+          : s));
       } catch (error) {
         console.error("Agent chat error:", error);
         const errorMessage =
@@ -530,6 +551,11 @@ export default function ProjectAgent({
     },
     [
       input,
+      uploads,
+      reading,
+      readingDesk,
+      modelId,
+      temporary,
       isLoading,
       activeSessionId,
       messages,
@@ -552,7 +578,7 @@ export default function ProjectAgent({
       const res = await fetch("/api/chat/summarize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages, projectContext }),
+        body: JSON.stringify({ messages, projectContext, modelId }),
       });
 
       if (!res.ok) throw new Error("Failed to summarize");
@@ -572,7 +598,7 @@ export default function ProjectAgent({
     } finally {
       setIsSummarizing(false);
     }
-  }, [isSummarizing, messages, projectContext, createNewSession, showToast]);
+  }, [isSummarizing, messages, projectContext, modelId, createNewSession, showToast]);
 
   // Note confirmation
   const handleConfirmSaveNote = useCallback(async () => {
@@ -588,7 +614,7 @@ export default function ProjectAgent({
         }),
       });
       if (res.ok) {
-        showToast({ message: "Note saved to project", type: "success" });
+        showToast({ message: "Note saved to collection", type: "success" });
         onNoteSaved?.();
       } else {
         const data = await res.json().catch(() => ({}));
@@ -606,13 +632,13 @@ export default function ProjectAgent({
   }, [pendingNote, projectId, showToast, onNoteSaved]);
 
   // Ultra gate
-  if (!isUltra) {
+  if (!canChat) {
     return (
       <div className="flex flex-col items-center justify-center h-full bg-background text-foreground p-6">
         <Lock className="h-10 w-10 text-muted-foreground/70 mb-3" />
         <h3 className="text-sm font-semibold mb-1">Agent is an Ultra feature</h3>
         <p className="text-xs text-muted-foreground text-center max-w-[200px]">
-          Upgrade to Ultra to access the AI research assistant for your projects.
+          Upgrade to Ultra to access the AI research assistant for your collections.
         </p>
       </div>
     );
@@ -621,15 +647,25 @@ export default function ProjectAgent({
   const activeSession = sessions.find((s) => s.id === activeSessionId);
 
   return (
-    <div className="flex flex-col h-full bg-background text-foreground rounded-lg overflow-hidden">
+    <div {...attachments.handlers} className={`relative flex flex-col h-full bg-background text-foreground rounded-lg overflow-hidden ${attachments.dragging ? "ring-2 ring-inset ring-primary" : ""}`}>
+      {attachments.dragging && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-background/95 font-medium text-primary">Drop PDFs here</div>}
       {/* Header bar */}
+      {temporary ? (
+        <div className="flex items-center justify-between gap-3 border-b px-4 py-2 text-xs text-muted-foreground">
+          <span>Temporary chat · Searches OpenAlex. This thread clears when you leave.</span>
+          <button type="button" className="shrink-0 underline" disabled={isLoading}
+            onClick={() => { clearAttachments(); setMessages([DEFAULT_WELCOME]); setInput(""); inputRef.current?.focus(); }}>
+            Clear
+          </button>
+        </div>
+      ) : (
       <div className="flex items-center gap-1 px-3 py-2 border-b border-border min-h-[40px]">
         {!sessionsLoaded ? (
           <div className="h-6 w-36 rounded bg-muted animate-pulse" />
         ) : (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="flex items-center gap-1 px-2 py-1 rounded text-xs text-foreground/80 hover:bg-muted transition-colors truncate max-w-[180px]">
+            <button disabled={isLoading} className="flex items-center gap-1 px-2 py-1 rounded text-xs text-foreground/80 hover:bg-muted transition-colors truncate max-w-[180px]">
               <ChevronDown className="h-3 w-3 flex-shrink-0" />
               <span className="truncate">
                 {activeSession?.title || "New conversation"}
@@ -675,6 +711,7 @@ export default function ProjectAgent({
         <button
           onClick={() => createNewSession()}
           className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+          disabled={isLoading || !sessionsLoaded}
           title="New conversation"
         >
           <Plus className="h-3.5 w-3.5" />
@@ -684,6 +721,7 @@ export default function ProjectAgent({
           <button
             onClick={() => deleteSession(activeSessionId)}
             className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-red-400 transition-colors"
+            disabled={isLoading}
             title="Delete conversation"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -691,15 +729,17 @@ export default function ProjectAgent({
         )}
       </div>
 
+      )}
+
       {/* Context usage bar */}
-      <ContextUsageBar
+      {!temporary && <ContextUsageBar
         percent={contextPercent}
         onSummarize={handleSummarize}
         isSummarizing={isSummarizing}
-      />
+      />}
 
       {/* Messages area */}
-      <div ref={messagesContainerRef} className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+      <div ref={messagesContainerRef} className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3" role="log" aria-label="Conversation">
         {!sessionsLoaded ? (
           <>
             {/* Shimmer message bubbles */}
@@ -728,7 +768,31 @@ export default function ProjectAgent({
           </div>
         )}
 
-        {messages.map((msg, i) => (
+        {emptyDesk && !uploads.length && (
+          <div className="space-y-3 px-1 py-2 sm:px-3">
+            <p className="font-serif text-2xl">What are you curious about?</p>
+            <div className="flex flex-wrap gap-2">
+              {(temporary ? [
+                ["Find papers", "Find three papers on "],
+                ["Compare approaches", "Compare the main research approaches to "],
+                ["Plan a literature review", "Help me plan a literature review on "],
+              ] : [
+                ["Compare methods", "Compare the methods in these papers. Flag missing evidence."],
+                ["Find related work", "Search OpenAlex for papers related to this collection."],
+                ["Draft a note", "Draft a note on open questions in this collection."],
+              ]).map(([label, prompt]) => (
+                <button key={label} type="button" className="rounded-md border px-3 py-2 text-left text-sm hover:bg-muted"
+                  onClick={() => { setInput(prompt); inputRef.current?.focus(); }}>{label}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        {emptyDesk && uploads.length > 0 && (
+          <p className="px-1 text-sm leading-6 text-muted-foreground">
+            Find similar papers by topic or ask about these PDFs. Questions send excerpts from the first 12 pages to your selected model.
+          </p>
+        )}
+        {messages.map((msg, i) => readingDesk && i === 0 && msg.role === "assistant" ? null : (
           <div
             key={i}
             className={`flex flex-col gap-0.5 ${
@@ -736,7 +800,7 @@ export default function ProjectAgent({
             }`}
           >
             <div
-              className={`rounded-lg px-3 py-2 text-xs max-w-[90%] overflow-hidden ${
+              className={`rounded-lg px-3 py-2 ${readingDesk ? "text-sm" : "text-xs"} max-w-[95%] overflow-x-auto [overflow-wrap:anywhere] ${
                 msg.role === "user"
                   ? "bg-muted text-foreground whitespace-pre-wrap"
                   : "text-foreground"
@@ -752,7 +816,7 @@ export default function ProjectAgent({
                     components={{
                       a: ({ href, children, ...props }: any) => {
                         const pageMatch = href?.match(/^#page-(\d+)$/);
-                        if (pageMatch) {
+                        if (pageMatch && !readingDesk) {
                           const pageNum = parseInt(pageMatch[1], 10);
                           return (
                             <button
@@ -808,10 +872,10 @@ export default function ProjectAgent({
 
       {/* Pending note card */}
       {pendingNote && (
-        <div className="mx-2 mb-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 overflow-hidden">
+        <div className="mx-2 mb-2 max-h-[50%] shrink-0 rounded-lg border border-emerald-500/30 bg-emerald-500/5 overflow-y-auto">
           <div className="flex items-center justify-between px-3 pt-3 pb-1">
             <span className="text-xs font-semibold text-emerald-400">
-              Save note to project?
+              Save note to collection?
             </span>
             <Button
               size="sm"
@@ -863,8 +927,16 @@ export default function ProjectAgent({
       {/* Input area */}
       <form
         onSubmit={handleSubmit}
-        className="p-2 border-t border-border bg-muted/50"
+        className="shrink-0 p-2 border-t border-border bg-muted/50"
       >
+        {attachments.list}
+        {!!uploads.length && (
+          <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs font-medium">
+            <button type="button" disabled={reading || isLoading} className="py-1 text-primary hover:underline" onClick={() => handleSubmit(undefined, "similar")}>Find similar</button>
+            {uploads.length > 1 && <button type="button" disabled={reading || isLoading} className="py-1 hover:underline" onClick={() => handleSubmit(undefined, "compare")}>Compare</button>}
+            <button type="button" disabled={reading || isLoading} className="py-1 hover:underline" onClick={() => handleSubmit(undefined, "summarize")}>Summarize</button>
+          </div>
+        )}
         {!sessionsLoaded ? (
           <div className="flex gap-2">
             <div className="flex-1 h-8 rounded-md bg-muted animate-pulse" />
@@ -872,21 +944,31 @@ export default function ProjectAgent({
           </div>
         ) : (
           <div className="flex gap-2">
-            <input
+            {attachments.button}
+            <textarea
               ref={inputRef}
-              className="flex-1 min-w-0 h-8 rounded-md border border-border bg-muted px-3 py-1 text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 font-mono"
-              placeholder="Ask about your research..."
+              rows={readingDesk ? 2 : 1}
+              aria-label="Research question"
+              className={`min-w-0 flex-1 resize-none rounded-md border bg-background px-3 focus:outline-none focus:ring-1 focus:ring-primary ${readingDesk ? "py-2 text-base" : "h-8 py-1.5 text-xs"}`}
+              placeholder={uploads.length ? "Ask about these PDFs…" : readingDesk ? "Ask a question or drop PDFs here…" : "Ask about your research…"}
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
               disabled={isLoading}
             />
             <Button
               type="submit"
+              aria-label="Send research question"
               size="sm"
-              className="h-8 px-3 bg-emerald-600 hover:bg-emerald-700 text-white"
-              disabled={isLoading || !input.trim()}
+              className={`self-end bg-[#176b60] text-white hover:bg-[#12564d] ${readingDesk ? "size-11" : "h-8 px-3"}`}
+              disabled={isLoading || reading || (!input.trim() && !uploads.length)}
             >
-              <Sparkles className="h-4 w-4" />
+              {isLoading ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
             </Button>
           </div>
         )}

@@ -32,8 +32,18 @@ export function splitIntoPageChunks(pdfText: string): PageChunk[] {
   let match: RegExpExecArray | null;
   const markers: { page: number; index: number }[] = [];
 
+  let firstMarkerStart = -1;
   while ((match = regex.exec(pdfText)) !== null) {
+    if (firstMarkerStart === -1) firstMarkerStart = match.index;
     markers.push({ page: parseInt(match[1], 10), index: match.index + match[0].length });
+  }
+
+  // Text before the first marker (or all of it, when the extractor produced no
+  // markers at all) still belongs to the paper; without this it was silently
+  // dropped and unmarked PDFs became unsearchable.
+  const preamble = (firstMarkerStart === -1 ? pdfText : pdfText.slice(0, firstMarkerStart)).trim();
+  if (preamble) {
+    chunks.push({ page: 1, text: preamble });
   }
 
   for (let i = 0; i < markers.length; i++) {

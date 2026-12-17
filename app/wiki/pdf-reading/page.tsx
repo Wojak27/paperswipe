@@ -28,7 +28,7 @@ export default function PdfReadingPage() {
 
       <h2>Opening a PDF</h2>
       <p>
-        Click any paper in your Review queue or a project to open the inline PDF viewer. Use the toolbar at the top to switch between tools:
+        Click any paper in your Review queue or a collection to open the inline PDF viewer. Use the toolbar at the top to switch between tools:
       </p>
       <ul>
         <li><strong>Select</strong> — select text to trigger the highlight toolbar.</li>
@@ -41,7 +41,7 @@ export default function PdfReadingPage() {
 
       <h2>Text highlights</h2>
       <p>
-        Select any text in the PDF using the <strong>Select</strong> tool to trigger the annotation toolbar. Choose a highlight colour and optionally add a note. All highlights are indexed and searchable across your projects.
+        Select any text in the PDF using the <strong>Select</strong> tool to trigger the annotation toolbar. Choose a highlight colour and optionally add a note. All highlights are indexed and searchable across your collections.
       </p>
 
       <h2>Drawing annotations</h2>

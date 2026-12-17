@@ -55,11 +55,24 @@ export async function getUserQuota(userId: string, supabase?: SupabaseClient): P
   };
 }
 
+const UNLIMITED_TIERS = new Set(['pro', 'lifetime', 'ultra']);
+const MAX_INCREMENT_ATTEMPTS = 5;
+
 /**
- * Increment right swipe quota.
- * Accepts an optional supabase client to reuse across calls.
+ * Count one more use of a daily quota. Returns false when a free-tier user is
+ * already at the limit (or the write fails).
+ *
+ * The write is a compare-and-set: it only applies while the stored counter still
+ * holds the value that was just read and checked. Reading, checking and then
+ * writing `read + 1` unconditionally let a burst of parallel requests all pass
+ * the check with the same stale value and bypass the limit.
  */
-export async function incrementRightQuota(userId: string, supabase?: SupabaseClient): Promise<boolean> {
+async function incrementQuota(
+  userId: string,
+  column: 'rights_used' | 'bookmarks_used',
+  limit: number,
+  supabase?: SupabaseClient
+): Promise<boolean> {
   const sb = supabase || await createClient();
   const today = getTodayDateString();
 
@@ -70,24 +83,40 @@ export async function incrementRightQuota(userId: string, supabase?: SupabaseCli
     .eq('user_id', userId)
     .single();
 
-  const isPro = profile?.subscription_tier === 'pro' || profile?.subscription_tier === 'lifetime' || profile?.subscription_tier === 'ultra';
+  // Paid tiers have unlimited quota, but usage is still tracked
+  const isUnlimited = UNLIMITED_TIERS.has(profile?.subscription_tier);
 
-  // Get current quota (reuse same client)
-  const quota = await getUserQuota(userId, sb);
+  for (let attempt = 0; attempt < MAX_INCREMENT_ATTEMPTS; attempt++) {
+    // Get current quota (reuse same client)
+    const quota = await getUserQuota(userId, sb);
+    const used = quota[column];
 
-  // Pro users have unlimited quota, but we still track usage
-  if (!isPro && quota.rights_used > QUOTA_LIMITS.rights - 1) {
-    return false; // Quota exceeded (free tier only)
+    if (!isUnlimited && used >= limit) {
+      return false; // Quota exceeded (free tier only)
+    }
+
+    const { data, error } = await sb
+      .from('user_quotas')
+      .update({ [column]: used + 1 })
+      .eq('user_id', userId)
+      .eq('date', today)
+      .eq(column, used)
+      .select(column);
+
+    if (error) return false;
+    if (data && data.length > 0) return true;
+    // Another request changed the counter in between: re-read and try again.
   }
 
-  // Increment usage counter for both free and pro
-  const { error } = await sb
-    .from('user_quotas')
-    .update({ rights_used: quota.rights_used + 1 })
-    .eq('user_id', userId)
-    .eq('date', today);
+  return false;
+}
 
-  return !error;
+/**
+ * Increment right swipe quota.
+ * Accepts an optional supabase client to reuse across calls.
+ */
+export async function incrementRightQuota(userId: string, supabase?: SupabaseClient): Promise<boolean> {
+  return incrementQuota(userId, 'rights_used', QUOTA_LIMITS.rights, supabase);
 }
 
 /**
@@ -95,32 +124,5 @@ export async function incrementRightQuota(userId: string, supabase?: SupabaseCli
  * Accepts an optional supabase client to reuse across calls.
  */
 export async function incrementBookmarkQuota(userId: string, supabase?: SupabaseClient): Promise<boolean> {
-  const sb = supabase || await createClient();
-  const today = getTodayDateString();
-
-  // Check user's subscription tier
-  const { data: profile } = await sb
-    .from('profiles')
-    .select('subscription_tier')
-    .eq('user_id', userId)
-    .single();
-
-  const isPro = profile?.subscription_tier === 'pro' || profile?.subscription_tier === 'lifetime' || profile?.subscription_tier === 'ultra';
-
-  // Get current quota (reuse same client)
-  const quota = await getUserQuota(userId, sb);
-
-  // Pro users have unlimited quota, but we still track usage
-  if (!isPro && quota.bookmarks_used > QUOTA_LIMITS.bookmarks - 1) {
-    return false; // Quota exceeded (free tier only)
-  }
-
-  // Increment usage counter for both free and pro
-  const { error } = await sb
-    .from('user_quotas')
-    .update({ bookmarks_used: quota.bookmarks_used + 1 })
-    .eq('user_id', userId)
-    .eq('date', today);
-
-  return !error;
+  return incrementQuota(userId, 'bookmarks_used', QUOTA_LIMITS.bookmarks, supabase);
 }

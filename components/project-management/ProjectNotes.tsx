@@ -61,9 +61,9 @@ function randomNoteName(): string {
 }
 
 const EXAMPLE_NOTE_TITLE = "Getting Started";
-const EXAMPLE_NOTE_CONTENT = `# Project Notes
+const EXAMPLE_NOTE_CONTENT = `# Collection Notes
 
-Welcome to your project notes! Use the toolbar or **keyboard shortcuts** to format.
+Welcome to your collection notes! Use the toolbar or **keyboard shortcuts** to format.
 
 ## Text Formatting
 - **Bold** text — Cmd/Ctrl+B
@@ -683,7 +683,7 @@ export default function ProjectNotes({
           : null;
         setSelectedNote(targetNote || data.notes[0]);
       } else if (!data.notes?.length) {
-        // Show example note for empty projects (not persisted)
+        // Show example note for empty collections (not persisted)
         setEditTitle(EXAMPLE_NOTE_TITLE);
         setEditContent(EXAMPLE_NOTE_CONTENT);
         setIsExampleNote(true);

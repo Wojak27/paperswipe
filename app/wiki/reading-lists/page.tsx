@@ -12,7 +12,7 @@ export default function ReadingListsPage() {
     <article className="prose prose-neutral dark:prose-invert max-w-none">
       <h1 className="text-3xl font-bold mb-2">Public Reading Lists</h1>
       <p className="text-muted-foreground text-base mt-0 mb-8">
-        Any project can be made public and shared as a reading list — a curated, browsable collection that anyone can view without signing in.
+        Any collection can be made public and shared as a reading list — a curated, browsable list that anyone can view without signing in.
       </p>
 
       <figure className="not-prose my-8 rounded-xl overflow-hidden border border-border shadow-sm">
@@ -26,12 +26,12 @@ export default function ReadingListsPage() {
         />
       </figure>
 
-      <h2>Making a project public</h2>
+      <h2>Making a collection public</h2>
       <p>
-        Open any project and click the <strong>Publish</strong> button in the project header. Toggle public sharing on and copy the shareable link that appears.
+        Open any collection and click the <strong>Publish</strong> button in the collection header. Toggle public sharing on and copy the shareable link that appears.
       </p>
       <p>
-        Public projects are visible to anyone with the link. They are not indexed by PaperSwipe&rsquo;s search, so the link is effectively unlisted until you share it.
+        Public collections are visible to anyone with the link. They are not indexed by PaperSwipe&rsquo;s search, so the link is effectively unlisted until you share it.
       </p>
 
       <h2>What visitors can see</h2>
@@ -57,7 +57,7 @@ export default function ReadingListsPage() {
 
       <h2>Updating a public list</h2>
       <p>
-        Changes to a public project (adding papers, reordering, updating notes) are reflected immediately for anyone viewing the shared link. You can make a project private again at any time from the project settings.
+        Changes to a public collection (adding papers, reordering, updating notes) are reflected immediately for anyone viewing the shared link. You can make a collection private again at any time from the collection settings.
       </p>
 
       <WikiPagination slug="reading-lists" />

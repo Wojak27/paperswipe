@@ -2,8 +2,10 @@
 
 import CookieConsentBanner from 'react-cookie-consent';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
 export default function CookieConsent() {
+  const isLandingPage = usePathname() === '/';
   return (
     <CookieConsentBanner
       location="bottom"
@@ -15,9 +17,12 @@ export default function CookieConsent() {
         background: 'hsl(var(--background))',
         borderTop: '1px solid hsl(var(--border))',
         color: 'hsl(var(--foreground))',
-        padding: '1rem',
+        padding: isLandingPage ? '0.5rem max(1rem, (100% - 68rem) / 2)' : '1rem',
+        position: isLandingPage ? 'static' : 'fixed',
         alignItems: 'center',
       }}
+      contentStyle={isLandingPage ? { flex: "1 1 24rem", margin: "0.5rem 0" } : {}}
+      buttonWrapperClasses="flex flex-wrap items-center"
       buttonStyle={{
         background: 'hsl(var(--primary))',
         color: 'hsl(var(--primary-foreground))',

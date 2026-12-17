@@ -2,12 +2,25 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
-import Deck from "./Deck";
+import dynamic from "next/dynamic";
 import { DBPaper } from "@/lib/papers";
 import { Sparkles } from "lucide-react";
 import { useDeckCache } from "@/lib/deckCache";
 import { createClient } from "@/lib/supabase/client";
 import PaperLoadingAnimation from "./PaperLoadingAnimation";
+
+// Deck pulls in the card renderer with pdf.js, the markdown/KaTeX pipeline and
+// confetti (~250 kB compressed). Loading it lazily keeps that out of the deck
+// page's initial JavaScript: it downloads while the papers are being fetched,
+// and not at all on the "New Deck" tab.
+const Deck = dynamic(() => import("./Deck"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full items-center justify-center">
+      <PaperLoadingAnimation />
+    </div>
+  ),
+});
 
 // Track which decks have been loaded in this page session.
 // Resets on page refresh (module re-evaluated), persists across tab switches.

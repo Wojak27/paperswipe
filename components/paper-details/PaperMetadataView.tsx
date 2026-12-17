@@ -74,7 +74,7 @@ export default function PaperMetadataView({ citationId, projectId, onClose, onPa
       });
 
       if (response.ok) {
-        showToast({ message: 'Paper added to project', type: 'success' });
+        showToast({ message: 'Paper added to collection', type: 'success' });
 
         // Call the callback to update parent component state instead of full reload
         if (onPaperAdded) {
@@ -92,7 +92,7 @@ export default function PaperMetadataView({ citationId, projectId, onClose, onPa
       }
     } catch (error) {
       console.error('Error adding paper to project:', error);
-      showToast({ message: 'Failed to add paper to project', type: 'error' });
+      showToast({ message: 'Failed to add paper to collection', type: 'error' });
     } finally {
       setAdding(false);
     }

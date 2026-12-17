@@ -4,7 +4,7 @@ import ProjectsList from '@/components/project-management/ProjectsList';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Projects',
+  title: 'Collections',
 };
 
 export default async function ProjectsPage() {

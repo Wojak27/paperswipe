@@ -1,7 +1,7 @@
 "use client";
 
 import "@/lib/polyfills";
-import { useRef, useState, useCallback, useMemo, useEffect } from "react";
+import { memo, useRef, useState, useCallback, useMemo, useEffect } from "react";
 import { useTheme } from "next-themes";
 import * as pdfjsLib from "pdfjs-dist";
 import {
@@ -46,15 +46,34 @@ interface PdfOutlineNode {
   items?: PdfOutlineNode[];
 }
 import { getWorkCache, setWorkCache } from "@/lib/workCache";
+import { PDF_WORKER_SRC } from "@/lib/pdf-viewer/worker";
 import { DBPaper } from "@/lib/papers";
 import "pdfjs-dist/web/pdf_viewer.css";
 import "react-pdf-highlighter-plus/style/style.css";
 
-// Configure PDF.js worker - local wrapper that polyfills Promise.withResolvers
-// before loading the actual worker (Web Workers don't share the main thread polyfill)
+// Configure the PDF.js worker: pdfjs-dist's own worker, served from this origin.
+// The same URL is passed to <PdfLoader> below, which would otherwise reset it
+// to a copy on unpkg.com.
 if (typeof window !== "undefined") {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = `/pdf.worker.mjs`;
+  pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER_SRC;
 }
+
+/** Let the browser paint and handle input before the next chunk of background work. */
+const whenIdle = () =>
+  new Promise<void>((resolve) => {
+    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+      window.requestIdleCallback(() => resolve(), { timeout: 300 });
+    } else {
+      setTimeout(resolve, 16);
+    }
+  });
+
+// How long the page must stay put before the parent is told about it.
+const PAGE_CHANGE_NOTIFY_DELAY = 250;
+// Wheel/pinch zoom steps are collected for this long and applied as one.
+const ZOOM_COMMIT_INTERVAL = 80;
+// Background work that competes with rendering waits this long after load.
+const TEXT_EXTRACTION_DELAY = 2000;
 
 // Eagerly import pdfjs viewer module so that the async IIFE inside
 // react-pdf-highlighter-plus resolves EventBus before PdfHighlighter renders.
@@ -217,7 +236,9 @@ function getSavedSidebarState(): SidebarState | null {
 }
 
 
-export function AnnotatedPdfViewer({
+// Memoised: the parent re-renders often (reading progress, notes, chat), and a
+// re-render here is expensive because the highlighter redraws its layers.
+export const AnnotatedPdfViewer = memo(function AnnotatedPdfViewer({
   pdfUrl,
   workId,
   projectId,
@@ -305,6 +326,19 @@ export function AnnotatedPdfViewer({
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastSavedHighlightsRef = useRef<string>("");
   const isMountedRef = useRef(true);
+  // Latest callbacks, so effects and handlers below do not depend on their identity.
+  const onLoadSuccessRef = useRef(onLoadSuccess);
+  const onPageChangeRef = useRef(onPageChange);
+  useEffect(() => {
+    onLoadSuccessRef.current = onLoadSuccess;
+    onPageChangeRef.current = onPageChange;
+  });
+  // Set once the highlighter hands over its utilities (viewer, event bus).
+  const [utilsReady, setUtilsReady] = useState(false);
+  const pageNotifyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const thumbnailsStartedRef = useRef(false);
+  const pendingScaleRef = useRef<number | null>(null);
+  const zoomTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Refs for saving view state on unmount (must use refs to avoid stale closures)
   const currentPageRef = useRef(currentPage);
@@ -757,21 +791,22 @@ export function AnnotatedPdfViewer({
     return () => window.removeEventListener('navigate-to-page', handler);
   }, [workId, goToPage, flashPageHighlight]);
 
-  // Zoom handlers
-  const handleZoomIn = useCallback(() => {
-    setPdfScaleValue((prev) => {
-      const currentScale = typeof prev === "string" ? 1 : prev;
-      return Math.min(currentScale + 0.25, 3);
-    });
+  // The scale as a number. In "page-width"/"page-fit" mode the real value comes
+  // from the viewer; assuming 1 there made the first zoom step jump.
+  const numericScale = useCallback((value: number | string): number => {
+    if (typeof value === "number") return value;
+    const live = highlighterUtilsRef.current?.getViewer?.()?.currentScale;
+    return typeof live === "number" && live > 0 ? live : 1;
   }, []);
 
+  // Zoom handlers
+  const handleZoomIn = useCallback(() => {
+    setPdfScaleValue((prev) => Math.min(Math.round((numericScale(prev) + 0.25) * 100) / 100, 3));
+  }, [numericScale]);
+
   const handleZoomOut = useCallback(() => {
-    setPdfScaleValue((prev) => {
-      const currentScale = typeof prev === "string" ? 1 : prev;
-      const newScale = currentScale - 0.25;
-      return newScale <= 0.25 ? 0.25 : newScale;
-    });
-  }, []);
+    setPdfScaleValue((prev) => Math.max(Math.round((numericScale(prev) - 0.25) * 100) / 100, 0.25));
+  }, [numericScale]);
 
   // Toggle between Cover (page-width) and Fit (page-fit)
   const handleZoomReset = useCallback(() => {
@@ -850,26 +885,36 @@ export function AnnotatedPdfViewer({
       }
     };
 
+    // Every scale change makes pdf.js lay out and redraw the pages, and a
+    // gesture fires dozens of events a second. Collect the steps and apply the
+    // result a few times a second instead of once per event.
+    const queueScale = (compute: (current: number) => number) => {
+      const current = pendingScaleRef.current ?? numericScale(pdfScaleValueRef.current);
+      pendingScaleRef.current = clampScale(compute(current));
+      if (zoomTimerRef.current === null) {
+        zoomTimerRef.current = setTimeout(() => {
+          zoomTimerRef.current = null;
+          const next = pendingScaleRef.current;
+          pendingScaleRef.current = null;
+          if (next !== null) setPdfScaleValue(next);
+        }, ZOOM_COMMIT_INTERVAL);
+      }
+    };
+
     const handleTouchMove = (e: TouchEvent) => {
       if (e.touches.length !== 2 || lastPinchDist === 0) return;
       e.preventDefault(); // prevent native browser zoom
       const dist = getDistance(e.touches[0], e.touches[1]);
       const ratio = dist / lastPinchDist;
       lastPinchDist = dist;
-      setPdfScaleValue((prev) => {
-        const current = typeof prev === "string" ? 1 : prev;
-        return clampScale(current * ratio);
-      });
+      queueScale((current) => current * ratio);
     };
 
     const handleWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault(); // prevent native browser zoom
       const delta = -e.deltaY * 0.01;
-      setPdfScaleValue((prev) => {
-        const current = typeof prev === "string" ? 1 : prev;
-        return clampScale(current + delta);
-      });
+      queueScale((current) => current + delta);
     };
 
     const handleTouchEnd = () => {
@@ -886,20 +931,30 @@ export function AnnotatedPdfViewer({
       container.removeEventListener("touchmove", handleTouchMove);
       container.removeEventListener("touchend", handleTouchEnd);
       container.removeEventListener("wheel", handleWheel);
+      if (zoomTimerRef.current !== null) {
+        clearTimeout(zoomTimerRef.current);
+        zoomTimerRef.current = null;
+      }
     };
-  }, []);
+  }, [numericScale]);
 
   // Memoized callbacks for PdfHighlighter to prevent re-renders
   const enableAreaSelection = useCallback(() => mode === "area", [mode]);
   const enableFreetextCreation = useCallback(() => mode === "freetext", [mode]);
 
-  // Generate thumbnails from PDF document
+  // Generate page thumbnails for the sidebar.
+  // Only runs once the "Pages" tab is actually open (see the effect below), and
+  // works through the document in small steps, yielding in between. It used to
+  // render every page of every document as soon as it loaded, sidebar closed or
+  // not, competing with the pages the reader was trying to look at.
   const generateThumbnails = useCallback(async (pdfDoc: pdfjsLib.PDFDocumentProxy) => {
-    if (loadingThumbnails || thumbnails.length > 0) return;
+    if (thumbnailsStartedRef.current) return;
+    thumbnailsStartedRef.current = true;
     setLoadingThumbnails(true);
 
-    const thumbs: string[] = [];
-    const scale = 0.5; // Higher resolution for crisp thumbnails
+    const thumbs: string[] = new Array(pdfDoc.numPages).fill("");
+    const scale = 0.3; // ~180px wide: enough for the sidebar, a third of the pixels of 0.5
+    const BATCH = 4; // pages between UI updates
 
     try {
       for (let i = 1; i <= pdfDoc.numPages; i++) {
@@ -937,10 +992,14 @@ export function AnnotatedPdfViewer({
         }
 
         if (!isMountedRef.current) return;
-        thumbs.push(canvas.toDataURL("image/jpeg", 0.7));
-      }
-      if (isMountedRef.current) {
-        setThumbnails(thumbs);
+        thumbs[i - 1] = canvas.toDataURL("image/jpeg", 0.7);
+
+        // Show what we have so far, then let the browser breathe.
+        if (i % BATCH === 0 || i === pdfDoc.numPages) {
+          setThumbnails([...thumbs]);
+          setLoadingThumbnails(false);
+          await whenIdle();
+        }
       }
     } catch (error) {
       // Ignore errors if component unmounted (transport destroyed)
@@ -951,7 +1010,7 @@ export function AnnotatedPdfViewer({
         setLoadingThumbnails(false);
       }
     }
-  }, [loadingThumbnails, thumbnails.length]);
+  }, []);
 
   // Extract outline from PDF document
   const extractOutline = useCallback(async (pdfDoc: pdfjsLib.PDFDocumentProxy) => {
@@ -1109,51 +1168,72 @@ export function AnnotatedPdfViewer({
     return () => container.removeEventListener("contextmenu", preventContextMenu);
   }, []);
 
-  // Track current page based on scroll position
+  // Track the current page from pdf.js itself.
+  // pdf.js already works out the visible page as it scrolls and announces
+  // changes on its event bus. The previous scroll listener measured every page
+  // (two getBoundingClientRect calls each) on every scroll event.
   useEffect(() => {
-    if (!containerRef.current || totalPages === 0) return;
+    if (!utilsReady) return;
+    const eventBus = highlighterUtilsRef.current?.getEventBus?.() as
+      | { on: (name: string, listener: (event: any) => void) => void; off: (name: string, listener: (event: any) => void) => void }
+      | undefined;
+    if (!eventBus) return;
 
-    const container = containerRef.current;
+    const onPageChanging = ({ pageNumber }: { pageNumber: number }) => {
+      // Pooled viewers that are hidden still get layout events; ignore them so
+      // a hidden paper does not lose its place.
+      if (!containerRef.current || containerRef.current.offsetParent === null) return;
 
-    const handleScroll = () => {
-      const pages = container.querySelectorAll("[data-page-number], .page");
-      if (pages.length === 0) return;
+      setCurrentPage(pageNumber);
 
-      let closestPage = 1;
-      let closestDistance = Infinity;
+      // Tell the parent once the reader settles on a page, not for every page
+      // that flies past: each notification re-renders the whole project view.
+      if (pageNotifyTimerRef.current) clearTimeout(pageNotifyTimerRef.current);
+      pageNotifyTimerRef.current = setTimeout(() => {
+        pageNotifyTimerRef.current = null;
+        const total = pdfDocumentRef.current?.numPages ?? 0;
+        if (total > 0) onPageChangeRef.current?.(pageNumber, total);
+      }, PAGE_CHANGE_NOTIFY_DELAY);
+    };
 
-      pages.forEach((page) => {
-        const rect = page.getBoundingClientRect();
-        const containerRect = container.getBoundingClientRect();
-        const distance = Math.abs(rect.top - containerRect.top);
-
-        if (distance < closestDistance) {
-          closestDistance = distance;
-          const pageNum = parseInt(
-            page.getAttribute("data-page-number") || "1",
-            10,
-          );
-          if (!isNaN(pageNum)) {
-            closestPage = pageNum;
-          }
-        }
-      });
-
-      if (closestPage !== currentPage) {
-        setCurrentPage(closestPage);
-        onPageChange?.(closestPage, totalPages);
+    eventBus.on("pagechanging", onPageChanging);
+    return () => {
+      eventBus.off("pagechanging", onPageChanging);
+      if (pageNotifyTimerRef.current) {
+        clearTimeout(pageNotifyTimerRef.current);
+        pageNotifyTimerRef.current = null;
       }
     };
+  }, [utilsReady]);
 
-    // Find the scrollable element (might be nested)
-    const scrollContainer =
-      container.querySelector(".PdfHighlighter") || container;
-    scrollContainer.addEventListener("scroll", handleScroll);
+  // Thumbnails are generated on demand, when the Pages tab is showing.
+  useEffect(() => {
+    if (showSidebar && sidebarTab === "pages" && totalPages > 0 && pdfDocumentRef.current) {
+      generateThumbnails(pdfDocumentRef.current);
+    }
+  }, [showSidebar, sidebarTab, totalPages, generateThumbnails]);
 
-    return () => {
-      scrollContainer.removeEventListener("scroll", handleScroll);
-    };
-  }, [totalPages, currentPage, onPageChange]);
+  // The selection tip and the utilities callback are passed to the highlighter,
+  // which redraws the highlight layer of every page whenever the tip element
+  // changes. Created inline, it changed on every render of this component.
+  const selectionTip = useMemo(
+    () => (
+      <SelectionTip
+        addHighlight={addHighlight}
+        selectedColor={selectedColor}
+        setSelectedColor={setSelectedColor}
+      />
+    ),
+    [addHighlight, selectedColor],
+  );
+
+  const handleUtilsRef = useCallback((utils: PdfHighlighterUtils) => {
+    highlighterUtilsRef.current = utils;
+    if (utils) {
+      setUtilsReady(true);
+      onLoadSuccessRef.current?.();
+    }
+  }, []);
 
   // Group highlights by type for sidebar
   const groupedHighlights = useMemo(() => {
@@ -1248,11 +1328,16 @@ export function AnnotatedPdfViewer({
                             : "border-border"
                         }`}
                       >
-                        <img
-                          src={thumb}
-                          alt={`Page ${index + 1}`}
-                          className="w-full h-auto"
-                        />
+                        {thumb ? (
+                          <img
+                            src={thumb}
+                            alt={`Page ${index + 1}`}
+                            className="w-full h-auto"
+                          />
+                        ) : (
+                          // Not rendered yet: hold the space so the list does not jump.
+                          <div className="w-full aspect-[1/1.3] bg-muted/40 animate-pulse" aria-hidden />
+                        )}
                         <div className={`text-xs py-1.5 text-center border-t ${
                           currentPage === index + 1
                             ? "bg-primary/10 font-medium text-primary border-primary/20"
@@ -1681,6 +1766,7 @@ export function AnnotatedPdfViewer({
 
           {!viewerReady ? <div /> : <PdfLoader
             document={pdfDocument}
+            workerSrc={PDF_WORKER_SRC}
             beforeLoad={() => <div />}
             onError={(error: Error) => {
               console.error("PDF load error:", error);
@@ -1694,9 +1780,15 @@ export function AnnotatedPdfViewer({
                 // Use queueMicrotask to defer state updates outside render cycle
                 queueMicrotask(() => {
                   setTotalPages(pdfDocument.numPages);
-                  generateThumbnails(pdfDocument);
                   extractOutline(pdfDocument);
-                  extractFullText(pdfDocument);
+                  // The text (for the agent) is not needed to read the paper.
+                  // Extract it once the first pages have had time to render,
+                  // rather than in competition with them.
+                  setTimeout(() => {
+                    if (isMountedRef.current && pdfDocumentRef.current === pdfDocument) {
+                      extractFullText(pdfDocument);
+                    }
+                  }, TEXT_EXTRACTION_DELAY);
                 });
               }
               return (
@@ -1713,19 +1805,8 @@ export function AnnotatedPdfViewer({
                   onDrawingCancel={handleDrawingCancel}
                   drawingStrokeColor={drawingColor}
                   drawingStrokeWidth={drawingStrokeWidth}
-                  selectionTip={
-                    <SelectionTip
-                      addHighlight={addHighlight}
-                      selectedColor={selectedColor}
-                      setSelectedColor={setSelectedColor}
-                    />
-                  }
-                  utilsRef={(utils) => {
-                    highlighterUtilsRef.current = utils;
-                    if (utils && onLoadSuccess) {
-                      onLoadSuccess();
-                    }
-                  }}
+                  selectionTip={selectionTip}
+                  utilsRef={handleUtilsRef}
                 >
                   <HighlightContainer
                     onUpdate={updateHighlight}
@@ -1743,7 +1824,7 @@ export function AnnotatedPdfViewer({
       </div>
     </div>
   );
-}
+});
 
 // Toolbar Button Component
 function ToolbarButton({

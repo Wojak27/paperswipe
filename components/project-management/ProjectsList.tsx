@@ -95,14 +95,14 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
         });
         setProjectName('');
         setShowCreateDialog(false);
-        showToast({ message: 'Project created!', type: 'success' });
+        showToast({ message: 'Collection created!', type: 'success' });
       } else {
         const data = await response.json();
-        showToast({ message: data.error || 'Failed to create project', type: 'error' });
+        showToast({ message: data.error || 'Failed to create collection', type: 'error' });
       }
     } catch (error) {
       console.error('Error creating project:', error);
-      showToast({ message: 'Failed to create project', type: 'error' });
+      showToast({ message: 'Failed to create collection', type: 'error' });
     } finally {
       setCreating(false);
     }
@@ -121,7 +121,7 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
           setProjectsListCache(updated, tier);
           return updated;
         });
-        showToast({ message: 'Project deleted', type: 'success' });
+        showToast({ message: 'Collection deleted', type: 'success' });
         try {
           const lastProjectId = localStorage.getItem('paperswipe-last-visited-project');
           if (lastProjectId === deleteTarget.id) {
@@ -130,11 +130,11 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
         } catch {}
       } else {
         const data = await response.json();
-        showToast({ message: data.error || 'Failed to delete project', type: 'error' });
+        showToast({ message: data.error || 'Failed to delete collection', type: 'error' });
       }
     } catch (error) {
       console.error('Error deleting project:', error);
-      showToast({ message: 'Failed to delete project', type: 'error' });
+      showToast({ message: 'Failed to delete collection', type: 'error' });
     } finally {
       setDeleting(false);
       setDeleteTarget(null);
@@ -148,17 +148,17 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
     <>
       <div className="mb-8 flex items-start justify-between">
         <div>
-          <h1 className="text-3xl font-bold mb-2">My Projects</h1>
+          <h1 className="text-3xl font-bold mb-2">My Collections</h1>
           <p className="text-muted-foreground">
-            Organize your saved papers into projects.
-            {tier === 'free' && ' Free tier: 2 custom projects + default Bookmarks.'}
-            {(tier === 'pro' || tier === 'lifetime') && ' Unlimited projects!'}
+            Organize your saved papers into collections.
+            {tier === 'free' && ' Free tier: 2 custom collections + default Bookmarks.'}
+            {(tier === 'pro' || tier === 'lifetime') && ' Unlimited collections!'}
           </p>
         </div>
         {canCreateMore && (
           <Button onClick={() => setShowCreateDialog(true)}>
             <Plus className="h-4 w-4 mr-2" />
-            New Project
+            New Collection
           </Button>
         )}
       </div>
@@ -167,11 +167,11 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
       {tier === 'free' && (
         <div className="mb-6 p-4 bg-secondary rounded-lg border border-border">
           <p className="text-sm">
-            <strong>Projects: {customProjectsCount}/2 custom projects used</strong>
+            <strong>Collections: {customProjectsCount}/2 custom collections used</strong>
             <br />
             <Link href="/pro" className="text-primary hover:underline">
               Upgrade to Pro
-            </Link> for unlimited projects.
+            </Link> for unlimited collections.
           </p>
         </div>
       )}
@@ -180,7 +180,7 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
       <div className="space-y-4">
         {projects.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground">
-            <p>No projects yet. Create your first project!</p>
+            <p>No collections yet. Create your first collection!</p>
           </div>
         ) : (
           projects.map((project) => (
@@ -253,16 +253,16 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
       <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create New Project</DialogTitle>
+            <DialogTitle>Create New Collection</DialogTitle>
             <DialogDescription>
-              Give your project a name to organize your saved papers.
+              Give your collection a name to organize your saved papers.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleCreateProject} className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-2">
-                Project Name
+                Collection Name
               </label>
               <input
                 type="text"
@@ -287,7 +287,7 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
                 Cancel
               </Button>
               <Button type="submit" disabled={creating || !projectName.trim()}>
-                {creating ? 'Creating...' : 'Create Project'}
+                {creating ? 'Creating...' : 'Create Collection'}
               </Button>
             </div>
           </form>
@@ -299,7 +299,7 @@ export default function ProjectsList({ initialProjects, tier }: ProjectsListProp
         onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
         onConfirm={handleDeleteProject}
         title={`Delete "${deleteTarget?.name}"?`}
-        description="This will permanently delete this project and all its saved papers, annotations, and files. This action cannot be undone."
+        description="This will permanently delete this collection and all its saved papers, annotations, and files. This action cannot be undone."
       />
     </>
   );

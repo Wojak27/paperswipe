@@ -28,7 +28,8 @@ import {
   Check,
   Info,
   Plus,
-  Network,
+  GitFork,
+  GitBranch,
   Globe,
   BookOpen,
   Bot,
@@ -37,6 +38,8 @@ import PublishButton from "@/components/export-sharing/PublishButton";
 import PublishReadingListDialog from "@/components/export-sharing/PublishReadingListDialog";
 import { trackEvent } from "@/lib/clarity";
 import ProjectGraphView from "./ProjectGraphView";
+import ProjectTimeline from "./ProjectTimeline";
+import { workKey } from "@/lib/projectTimeline";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -97,6 +100,7 @@ interface ProjectDetailContentProps {
   isPublic?: boolean;
   slug?: string | null;
   initialSortPreference?: SortPreference;
+  initialTimeline?: boolean;
 }
 
 export default function ProjectDetailContent({
@@ -107,6 +111,7 @@ export default function ProjectDetailContent({
   isPublic,
   slug,
   initialSortPreference = "least_read",
+  initialTimeline = false,
 }: ProjectDetailContentProps) {
   // Project selection persistence
   const { saveSelection, getSavedPaperId } = useProjectSelection(projectId);
@@ -637,8 +642,9 @@ export default function ProjectDetailContent({
     string | null
   >(null);
   const layoutRef = useRef<SwappableResizableLayoutHandle>(null);
-  const [activeTab, setActiveTab] = useState<"papers" | "notes" | "graph" | "agent">(
+  const [activeTab, setActiveTab] = useState<"papers" | "notes" | "graph" | "timeline" | "agent">(
     () => {
+      if (initialTimeline) return "timeline";
       if (typeof window !== "undefined") {
         const params = new URLSearchParams(window.location.search);
         if (params.get("tab") === "notes") return "notes";
@@ -683,8 +689,8 @@ export default function ProjectDetailContent({
     } else if (activeTab === "agent") {
       next.set("tab", "agent");
       if (agentSessionId) next.set("session", agentSessionId);
-    } else if (activeTab === "graph") {
-      next.set("view", "graph");
+    } else if (activeTab === "graph" || activeTab === "timeline") {
+      next.set("view", activeTab);
     }
     // papers tab: no extra params needed
 
@@ -958,7 +964,7 @@ export default function ProjectDetailContent({
           return updated;
         });
 
-        showToast({ message: "Paper removed from project", type: "success" });
+        showToast({ message: "Paper removed from collection", type: "success" });
       } else {
         showToast({ message: "Failed to remove paper", type: "error" });
       }
@@ -985,7 +991,7 @@ export default function ProjectDetailContent({
       });
 
       if (response.ok) {
-        showToast({ message: "Paper added to project", type: "success" });
+        showToast({ message: "Paper added to collection", type: "success" });
         // If added to the current project, update the local list
         if (targetProjectId === projectId) {
           const alreadyExists = papers.some((p) => p.id === selectedPaper.id);
@@ -1002,13 +1008,13 @@ export default function ProjectDetailContent({
           .json()
           .catch(() => ({ error: "Unknown error" }));
         showToast({
-          message: errorData.error || "Failed to add to project",
+          message: errorData.error || "Failed to add to collection",
           type: "error",
         });
       }
     } catch (error) {
       console.error("Error adding paper to project:", error);
-      showToast({ message: "Failed to add to project", type: "error" });
+      showToast({ message: "Failed to add to collection", type: "error" });
     }
   };
 
@@ -1233,8 +1239,8 @@ export default function ProjectDetailContent({
               : "bg-muted/40 text-muted-foreground border-transparent hover:bg-muted/60 hover:text-foreground"
           }`}
         >
-          <Network className="h-3 w-3" />
-          {extractingCitations ? "Loading..." : "Graph"}
+          <GitFork className="h-3 w-3 rotate-90" />
+          {extractingCitations ? "Loading..." : "Citation tree"}
         </button>
         <button
           onClick={() => {
@@ -1323,7 +1329,7 @@ export default function ProjectDetailContent({
                       className="h-4 w-4 mr-2"
                     />
                     <div className="flex flex-col">
-                      <span>Project Papers Only</span>
+                      <span>Collection Papers Only</span>
                       <span className="text-xs text-muted-foreground">
                         Direct connections only
                       </span>
@@ -1719,8 +1725,8 @@ export default function ProjectDetailContent({
   // Header component for reuse
   const headerContent = (
     <div className="flex-shrink-0 mb-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-4 [overflow-wrap:anywhere]">
           <Link
             href="/console/projects"
             onClick={() => {
@@ -1786,7 +1792,7 @@ export default function ProjectDetailContent({
               onClick={handleRefresh}
               disabled={refreshing}
               className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-              title="Refresh project"
+              title="Refresh collection"
             >
               <RotateCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
             </button>
@@ -1794,7 +1800,7 @@ export default function ProjectDetailContent({
         </div>
         <>
           {/* Pinned paper tabs */}
-          {pinnedPapersNotes && pinnedPapersNotes.length > 0 && (
+          {activeTab !== "timeline" && pinnedPapersNotes && pinnedPapersNotes.length > 0 && (
             <div className="border-b pl-1 pt-1 flex items-end gap-0 overflow-hidden">
               {pinnedPapers.map((p) => (
                 <button
@@ -1897,8 +1903,21 @@ export default function ProjectDetailContent({
           )}
         </>
 
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-3">
+          <button
+            className="inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted"
+            aria-pressed={activeTab === "timeline"}
+            onClick={() => {
+              setShowGraph(false);
+              setSelectedExternalCitation(null);
+              setActiveTab(activeTab === "timeline" ? "papers" : "timeline");
+            }}
+          >
+            <GitBranch size={16} />
+            {activeTab === "timeline" ? "Back to papers" : "Timeline"}
+          </button>
           {/* PDF visibility toggle */}
+          {activeTab !== "timeline" && (
           <label
             className="flex items-center gap-2 cursor-pointer select-none"
             onClick={(e) => {
@@ -1922,10 +1941,30 @@ export default function ProjectDetailContent({
               ></div>
             </div>
           </label>
+          )}
         </div>
       </div>
     </div>
   );
+
+  if (activeTab === "timeline") {
+    return (
+      <>
+        {headerContent}
+        <ProjectTimeline
+          key={projectId}
+          projectId={projectId}
+          papers={papers}
+          onOpen={id => {
+            const paper = papers.find(item => workKey(item.id) === id);
+            if (!paper) return;
+            setSelectedPaper(paper);
+            setActiveTab("papers");
+          }}
+        />
+      </>
+    );
+  }
 
   // Standard list view with resizable layout
   return (
@@ -1986,8 +2025,8 @@ export default function ProjectDetailContent({
           open={showDeleteDialog}
           onOpenChange={setShowDeleteDialog}
           onConfirm={confirmDelete}
-          title="Remove from project?"
-          description="This paper will be removed from this project. This action cannot be undone."
+          title="Remove from collection?"
+          description="This paper will be removed from this collection. This action cannot be undone."
           confirmText="Remove"
         />
 

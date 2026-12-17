@@ -1,7 +1,7 @@
 "use client";
 
 import "@/lib/polyfills";
-import { useState, useEffect, useCallback, useMemo, forwardRef, useImperativeHandle } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, forwardRef, useImperativeHandle } from "react";
 import dynamic from "next/dynamic";
 import {
   Loader2,
@@ -24,6 +24,8 @@ import { useApprovedSources } from "@/hooks/useApprovedSources";
 import { usePDFCache } from "@/lib/pdfCache";
 import { trackEvent } from "@/lib/clarity";
 import { reactLocalStorage } from "reactjs-localstorage";
+import { createPdfFetcher } from "@/lib/pdf-viewer/fetch-pdf";
+import { warmPdfWorker } from "@/lib/pdf-viewer/worker";
 
 function extractDomain(url?: string | null): string | null {
   if (!url) return null;
@@ -34,10 +36,16 @@ function extractDomain(url?: string | null): string | null {
   }
 }
 
+// The viewer (pdf.js, the highlighter, its CSS) is a large chunk. Keeping the
+// import in one function lets us start downloading it as soon as a paper is
+// opened, in parallel with the PDF itself, instead of only after the PDF has
+// arrived.
+const loadAnnotatedPdfViewer = () => import("./AnnotatedPdfViewer");
+
 // Dynamic import with SSR disabled to avoid window/document errors from pdfjs-dist
 // No loading fallback - parent skeleton handles the loading state
 const AnnotatedPdfViewer = dynamic(
-  () => import("./AnnotatedPdfViewer").then((mod) => mod.AnnotatedPdfViewer),
+  () => loadAnnotatedPdfViewer().then((mod) => mod.AnnotatedPdfViewer),
   { ssr: false, loading: () => null }
 );
 
@@ -130,8 +138,36 @@ const PaperPdfViewer = forwardRef<PaperPdfViewerHandle, PaperPdfViewerProps>(fun
   const [isLoading, setIsLoading] = useState(false);
   // Track if we've completed checking sources for the current paper
   const [hasCheckedSources, setHasCheckedSources] = useState(false);
+  // Bumped to remount the viewer and re-run the download (retry, new source)
+  const [retryCount, setRetryCount] = useState(0);
   // Resolved PDF URL (blob URL from cache or proxy URL)
   const [resolvedPdfUrl, setResolvedPdfUrl] = useState<string | null>(null);
+  // Where the resolved URL came from. 'cache' means the copy in IndexedDB was
+  // shown straight away, before the source checks finished.
+  const resolvedFromRef = useRef<"cache" | "network" | null>(null);
+  // Has IndexedDB been checked for this paper yet (and was it a miss)?
+  const [cacheMiss, setCacheMiss] = useState(false);
+  // Bumped when the user explicitly picks a source or uploads a file: that
+  // choice must win over whatever copy is cached.
+  const [sourceOverride, setSourceOverride] = useState(0);
+  // The publisher is rate limiting and waiting did not help.
+  const [rateLimited, setRateLimited] = useState<{ retryAfterSeconds: number } | null>(null);
+  // One download per URL for this viewer, shared between the speculative fetch
+  // and the real one.
+  const pdfFetcher = useMemo(() => createPdfFetcher(), []);
+
+  // Latest callbacks/values in refs, so the handlers given to the (memoised)
+  // viewer keep a stable identity and parent re-renders do not reach it.
+  const onPdfLoadedRef = useRef(onPdfLoaded);
+  const onPageChangeRef = useRef(onPageChange);
+  const onNoPdfRef = useRef(onNoPdf);
+  useEffect(() => {
+    onPdfLoadedRef.current = onPdfLoaded;
+    onPageChangeRef.current = onPageChange;
+    onNoPdfRef.current = onNoPdf;
+  });
+  // The page to open at only matters when the viewer mounts.
+  const initialPageRef = useRef(initialPage);
 
   // Get the work ID
   const workId = paper.id?.replace(/^https:\/\/openalex\.org\//, "") || "";
@@ -234,6 +270,9 @@ const PaperPdfViewer = forwardRef<PaperPdfViewerHandle, PaperPdfViewerProps>(fun
     setUploadedPdfUrl(null);
     setActivePdfUrl(null);
     setResolvedPdfUrl(null);
+    resolvedFromRef.current = null;
+    setCacheMiss(false);
+    setRateLimited(null);
     setTestingUrl(null);
     setIsLoading(false);
     setRetryCount(0);
@@ -255,69 +294,117 @@ const PaperPdfViewer = forwardRef<PaperPdfViewerHandle, PaperPdfViewerProps>(fun
     }
   }, [paper.id]);
 
-  // Resolve PDF: check IndexedDB cache first, then fetch from proxy and cache.
-  // IMPORTANT: wait for pdfCache.isReady before doing anything, otherwise we
-  // skip the cache check and fetch from the server unnecessarily.
-  // NOTE: showPdf is intentionally NOT a dependency here — the resolved URL
-  // persists across show/hide toggles so we never re-fetch from the proxy.
+  // Start downloading the viewer code and the pdf.js worker right away, in
+  // parallel with the PDF, rather than after it.
   useEffect(() => {
-    if (!activePdfUrl) {
-      setResolvedPdfUrl(null);
-      return;
-    }
+    if (!showPdf) return;
+    loadAnnotatedPdfViewer().catch(() => {});
+    warmPdfWorker();
+  }, [showPdf]);
 
-    // Wait for IndexedDB cache to be ready before checking/fetching
+  // 1. IndexedDB first, without waiting for anything else. A paper that was
+  //    opened before shows immediately; the upload/approved-source checks below
+  //    are only needed to decide where to download from.
+  useEffect(() => {
     if (!pdfCache.isReady) return;
-
     let cancelled = false;
-    const paperId = paper.id;
 
     (async () => {
-      // Check IndexedDB cache first
-      const cached = await pdfCache.getCache(paperId);
-      if (cached && !cancelled) {
-        const blobUrl = URL.createObjectURL(cached);
-        setResolvedPdfUrl(blobUrl);
-        return;
-      }
-
+      const cached = await pdfCache.getCache(paper.id).catch(() => null);
       if (cancelled) return;
-
-      // Not cached — fetch from proxy, cache the blob, serve as blob URL
-      const proxyUrl = getProxiedPdfUrl(paperId, activePdfUrl, paper.doi);
-      try {
-        const response = await fetch(proxyUrl);
-        if (cancelled) return;
-        if (!response.ok) {
-          // Check if this is an expected/permanent failure (blocked domain, DOI resolver, etc.)
-          // In that case, don't retry — mark as failed and clear activePdfUrl so the noPdf UI shows
-          if (response.status === 400 || response.status === 403) {
-            setSourceStatuses((prev) => ({ ...prev, [activePdfUrl]: "failed" }));
-            setActivePdfUrl(null);
-            setIsLoading(false);
-            markNoPdf(paper.id);
-          } else {
-            setResolvedPdfUrl(proxyUrl); // transient error — let pdf.js retry
-          }
-          return;
-        }
-        const blob = await response.blob();
-        if (cancelled) return;
-
-        // Cache in IndexedDB
-        pdfCache.setCache(paperId, blob).catch(() => {});
-
-        const blobUrl = URL.createObjectURL(blob);
-        setResolvedPdfUrl(blobUrl);
-      } catch {
-        if (!cancelled) setResolvedPdfUrl(proxyUrl); // network error — let pdf.js retry
+      if (cached) {
+        resolvedFromRef.current = "cache";
+        setResolvedPdfUrl(URL.createObjectURL(cached));
+      } else {
+        setCacheMiss(true);
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [activePdfUrl, paper.id, paper.doi, pdfCache.isReady]);
+  }, [paper.id, pdfCache.isReady]);
+
+  // 2. Not cached: start downloading the most likely source while the checks
+  //    are still running. Most papers have neither an upload nor an approved
+  //    source, so this is usually the download that gets used (step 3 picks the
+  //    same request up); otherwise it is simply dropped.
+  useEffect(() => {
+    if (!cacheMiss || !showPdf || activePdfUrl || !firstAvailablePdfUrl) return;
+    if (!(isCheckingUpload || loadingApproved)) return;
+    if (isCachedNoPdf(paper.id)) return;
+    pdfFetcher.fetch(getProxiedPdfUrl(paper.id, firstAvailablePdfUrl, paper.doi)).catch(() => {});
+  }, [cacheMiss, showPdf, activePdfUrl, firstAvailablePdfUrl, isCheckingUpload, loadingApproved, paper.id, paper.doi, pdfFetcher]);
+
+  // 3. The source is known: download it (or reuse the download from step 2),
+  //    store it in IndexedDB and show it.
+  // NOTE: showPdf is intentionally NOT a dependency here — the resolved URL
+  // persists across show/hide toggles so we never re-fetch from the proxy.
+  useEffect(() => {
+    if (!activePdfUrl) {
+      // Keep a copy that came from the cache: it does not depend on a source.
+      if (resolvedFromRef.current !== "cache") setResolvedPdfUrl(null);
+      return;
+    }
+
+    // Already showing the cached copy and the user has not asked for a
+    // different source: nothing to do.
+    if (resolvedFromRef.current === "cache" && sourceOverride === 0) return;
+
+    // Wait for the cache check (step 1) so we do not download what we have.
+    if (!pdfCache.isReady || (!cacheMiss && sourceOverride === 0)) return;
+
+    let cancelled = false;
+    const paperId = paper.id;
+    const proxyUrl = getProxiedPdfUrl(paperId, activePdfUrl, paper.doi);
+    setRateLimited(null);
+
+    (async () => {
+      let result;
+      try {
+        result = await pdfFetcher.fetch(proxyUrl);
+      } catch {
+        result = { kind: "failed" as const };
+      }
+      if (cancelled) return;
+
+      if (result.kind === "ok") {
+        // Cache in IndexedDB
+        pdfCache.setCache(paperId, result.blob).catch(() => {});
+        resolvedFromRef.current = "network";
+        setResolvedPdfUrl(URL.createObjectURL(result.blob));
+        return;
+      }
+
+      if (result.kind === "unavailable") {
+        // Expected/permanent failure (blocked domain, DOI resolver, etc.):
+        // mark as failed and clear activePdfUrl so the noPdf UI shows
+        setSourceStatuses((prev) => ({ ...prev, [activePdfUrl]: "failed" }));
+        setActivePdfUrl(null);
+        setIsLoading(false);
+        markNoPdf(paper.id);
+        return;
+      }
+
+      if (result.kind === "rate-limited") {
+        // Waiting did not help. Say so and offer a retry; handing the URL to
+        // pdf.js here only produced "Unexpected server response (429)".
+        setRateLimited({ retryAfterSeconds: result.retryAfterSeconds });
+        setIsLoading(false);
+        onPdfLoadedRef.current?.(); // take the loading skeleton down
+        return;
+      }
+
+      // Anything else (5xx, response too large for the host, network error):
+      // let pdf.js load it from the proxy with byte-range requests instead.
+      resolvedFromRef.current = "network";
+      setResolvedPdfUrl(proxyUrl);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activePdfUrl, paper.id, paper.doi, pdfCache.isReady, cacheMiss, sourceOverride, pdfFetcher, retryCount]);
 
   // Mark that we've completed checking sources for this paper
   useEffect(() => {
@@ -330,9 +417,9 @@ const PaperPdfViewer = forwardRef<PaperPdfViewerHandle, PaperPdfViewerProps>(fun
   useEffect(() => {
     if (!showPdf) {
       // Metadata view loads instantly
-      onPdfLoaded?.();
+      onPdfLoadedRef.current?.();
     }
-  }, [showPdf, onPdfLoaded, paper.id]);
+  }, [showPdf, paper.id]);
 
   // Call onNoPdf when we know there's no PDF available from any source
   // Only call after all checks are complete
@@ -347,7 +434,7 @@ const PaperPdfViewer = forwardRef<PaperPdfViewerHandle, PaperPdfViewerProps>(fun
 
     if (showPdf && hasNoPdf) {
       const timeoutId = setTimeout(() => {
-        onNoPdf?.({
+        onNoPdfRef.current?.({
           title: paper.title,
           locations: paper.locations,
           id: paper.id,
@@ -355,7 +442,7 @@ const PaperPdfViewer = forwardRef<PaperPdfViewerHandle, PaperPdfViewerProps>(fun
       }, 100);
       return () => clearTimeout(timeoutId);
     }
-  }, [showPdf, hasCheckedSources, isCheckingUpload, loadingApproved, activePdfUrl, uploadedPdfUrl, primarySource, firstAvailablePdfUrl, sourceStatuses, paper.title, paper.locations, paper.id, onNoPdf]);
+  }, [showPdf, hasCheckedSources, isCheckingUpload, loadingApproved, activePdfUrl, uploadedPdfUrl, primarySource, firstAvailablePdfUrl, sourceStatuses, paper.title, paper.locations, paper.id]);
 
   const handleLoadSuccess = useCallback(() => {
     setIsLoading(false);
@@ -380,8 +467,6 @@ const PaperPdfViewer = forwardRef<PaperPdfViewerHandle, PaperPdfViewerProps>(fun
     }
   };
 
-  // Retry logic
-  const [retryCount, setRetryCount] = useState(0);
 
   // Handle successful upload
   const handleUploadComplete = useCallback((newPdfUrl: string) => {
@@ -389,6 +474,7 @@ const PaperPdfViewer = forwardRef<PaperPdfViewerHandle, PaperPdfViewerProps>(fun
     setUploadedPdfUrl(newPdfUrl);
     setActivePdfUrl(newPdfUrl);
     setIsLoading(true);
+    setSourceOverride((n) => n + 1); // the upload replaces any cached copy
     setRetryCount((prev) => prev + 1);
   }, [paper.id]);
 
@@ -407,6 +493,7 @@ const PaperPdfViewer = forwardRef<PaperPdfViewerHandle, PaperPdfViewerProps>(fun
     setTestingUrl(url);
     setActivePdfUrl(url);
     setIsLoading(true);
+    setSourceOverride((n) => n + 1); // load this source, not the cached copy
     setRetryCount((prev) => prev + 1);
   }, []);
 
@@ -432,6 +519,20 @@ const PaperPdfViewer = forwardRef<PaperPdfViewerHandle, PaperPdfViewerProps>(fun
 
   // Whether we have any PDF to show
   const hasPdfToShow = !!activePdfUrl;
+
+  // Stable handlers for the memoised viewer.
+  const handleViewerLoaded = useCallback(() => {
+    setIsLoading(false);
+    onPdfLoadedRef.current?.();
+  }, []);
+  const handleViewerPageChange = useCallback((currentPage: number, totalPages: number) => {
+    onPageChangeRef.current?.(currentPage, totalPages);
+  }, []);
+  const handleRetryAfterRateLimit = useCallback(() => {
+    setRateLimited(null);
+    setIsLoading(true);
+    setRetryCount((prev) => prev + 1);
+  }, []);
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
@@ -853,19 +954,34 @@ const PaperPdfViewer = forwardRef<PaperPdfViewerHandle, PaperPdfViewerProps>(fun
           )}
 
           {/* PDF Viewer - only show if showPdf is true and we have a resolved PDF URL */}
-          {showPdf && resolvedPdfUrl && (
+          {showPdf && resolvedPdfUrl && !rateLimited && (
             <AnnotatedPdfViewer
               key={`${paper.id}-${retryCount}`}
               pdfUrl={resolvedPdfUrl}
               workId={workId}
               projectId={projectId}
-              onLoadSuccess={() => {
-                setIsLoading(false);
-                onPdfLoaded?.();
-              }}
-              onPageChange={onPageChange}
-              initialPage={initialPage}
+              onLoadSuccess={handleViewerLoaded}
+              onPageChange={handleViewerPageChange}
+              initialPage={initialPageRef.current}
             />
+          )}
+
+          {/* The publisher is rate limiting and a short wait did not clear it */}
+          {showPdf && rateLimited && (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center">
+              <p className="text-sm font-medium text-foreground">This PDF is temporarily unavailable</p>
+              <p className="max-w-sm text-sm text-muted-foreground">
+                The publisher is limiting how fast we can download from it. Try again in about{" "}
+                {rateLimited.retryAfterSeconds} seconds.
+              </p>
+              <button
+                type="button"
+                onClick={handleRetryAfterRateLimit}
+                className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-accent transition-colors"
+              >
+                Try again
+              </button>
+            </div>
           )}
         </div>
       </div>

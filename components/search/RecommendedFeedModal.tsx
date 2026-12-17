@@ -57,7 +57,7 @@ export default function RecommendedFeedModal({
     } catch (error) {
       console.error("Error fetching projects:", error);
       showToast({
-        message: "Failed to load projects",
+        message: "Failed to load collections",
         type: "error",
       });
     } finally {

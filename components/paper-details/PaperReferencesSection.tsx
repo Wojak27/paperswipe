@@ -136,7 +136,7 @@ export default function PaperReferencesSection({
       });
 
       if (response.ok) {
-        showToast({ message: 'Paper added to project', type: 'success' });
+        showToast({ message: 'Paper added to collection', type: 'success' });
         if (onAddToProject) {
           onAddToProject(paper);
         }
@@ -195,7 +195,7 @@ export default function PaperReferencesSection({
                     handleAddToProject(work);
                   }}
                   disabled={addingPaper === work.id}
-                  title="Add to project"
+                  title="Add to collection"
                 >
                   {addingPaper === work.id ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />

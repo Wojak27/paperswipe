@@ -4,23 +4,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { CampaignSender } from '@/lib/email-campaigns/campaign-sender';
-
-// Verify request is from Vercel Cron
-function verifyCronRequest(request: NextRequest): boolean {
-  const authHeader = request.headers.get('authorization');
-  const cronSecret = process.env.CRON_SECRET;
-
-  if (!cronSecret) {
-    console.warn('CRON_SECRET not set, skipping verification');
-    return true; // Allow in development
-  }
-
-  return authHeader === `Bearer ${cronSecret}`;
-}
+import { isAuthorizedCronRequest } from '@/lib/cron-auth';
 
 export async function GET(request: NextRequest) {
   // Verify this is a legitimate cron request
-  if (!verifyCronRequest(request)) {
+  if (!isAuthorizedCronRequest(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

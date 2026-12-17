@@ -2,7 +2,7 @@
 // Tests that all database triggers work correctly
 // Run with: pnpm test tests/integration/user-signup.test.ts
 
-import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;

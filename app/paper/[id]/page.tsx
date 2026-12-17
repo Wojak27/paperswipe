@@ -3,13 +3,23 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Metadata } from "next";
 import PaperPageClient from "@/components/paper-details/PaperPageClient";
-import { createClient } from "@/lib/supabase/server";
+import { cache } from "react";
+import { getPublicClient } from "@/lib/supabase/public";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 
-/** Query the works table directly instead of calling our own API route */
-async function getPaper(id: string): Promise<DBPaper | null> {
+/**
+ * Query the works table directly instead of calling our own API route.
+ *
+ * `works` is publicly readable, so this uses the cookie-less client. The
+ * cookie-based one calls `cookies()`, which made every paper page render on
+ * demand: nothing was prerendered or cached, despite `revalidate` below.
+ *
+ * Wrapped in `cache` because generateMetadata and the page both need the paper;
+ * this makes it one query per render instead of two.
+ */
+const getPaper = cache(async (id: string): Promise<DBPaper | null> => {
   try {
-    const supabase = await createClient();
+    const supabase = getPublicClient();
     const shortId = id.replace(/^https:\/\/openalex\.org\//, '');
 
     const { data: dbWork } = await supabase
@@ -25,11 +35,16 @@ async function getPaper(id: string): Promise<DBPaper | null> {
     console.error("Error fetching paper:", error);
     return null;
   }
-}
+});
+
+// Papers prerendered at build time. Everything else is rendered on first visit
+// and then cached (see dynamicParams / revalidate below), so the build does not
+// grow with the size of the works table.
+const MAX_PRERENDERED_PAPERS = 1000;
 
 /**
- * Generate static params for all papers in the database
- * This pre-renders all paper pages at build time for optimal SEO and performance
+ * Generate static params for the most-cited papers in the database.
+ * These are pre-rendered at build time for optimal SEO and performance.
  */
 export async function generateStaticParams() {
   try {
@@ -40,11 +55,12 @@ export async function generateStaticParams() {
       { auth: { persistSession: false } },
     );
 
-    // Fetch all work IDs from the database (using short OpenAlex IDs)
+    // Short OpenAlex IDs of the most-cited works
     const { data: works, error } = await supabase
       .from("works")
       .select("id")
-      .limit(10000); // Fetch up to 10k works (covers current and future growth)
+      .order("cited_by_count", { ascending: false })
+      .limit(MAX_PRERENDERED_PAPERS);
 
     if (error) {
       console.error(

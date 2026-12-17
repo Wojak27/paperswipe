@@ -28,8 +28,8 @@ export const wikiPages: WikiPage[] = [
   },
   {
     slug: "projects",
-    title: "Projects",
-    description: "Organise saved papers into projects by topic, experiment, or chapter.",
+    title: "Collections",
+    description: "Organise saved papers into collections by topic, experiment, or chapter.",
   },
   {
     slug: "pdf-reading",
@@ -39,12 +39,12 @@ export const wikiPages: WikiPage[] = [
   {
     slug: "note-taking",
     title: "Notes & Paper References",
-    description: "Write Markdown notes for any project, reference papers inline, and build a personal knowledge base.",
+    description: "Write Markdown notes for any collection, reference papers inline, and build a personal knowledge base.",
   },
   {
     slug: "progress-tracking",
     title: "Reading Progress Tracker",
-    description: "Track how far you've read each paper across all your projects.",
+    description: "Track how far you've read each paper across all your collections.",
   },
   {
     slug: "citation-graph",
@@ -66,7 +66,7 @@ export const wikiPages: WikiPage[] = [
   {
     slug: "export",
     title: "Zotero & BibTeX Export",
-    description: "Export your projects to Zotero or BibTeX for manuscript writing.",
+    description: "Export your collections to Zotero or BibTeX for manuscript writing.",
   },
   {
     slug: "search",

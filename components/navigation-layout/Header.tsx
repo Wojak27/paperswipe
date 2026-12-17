@@ -11,26 +11,42 @@ import {
   LogOut,
   Menu,
   X,
+  Home,
   Layers,
   Hourglass,
   Settings,
   Crown,
   FolderOpen,
 } from "lucide-react";
-import SearchBar from "@/components/search/SearchBar";
+import dynamic from "next/dynamic";
+
 import ThemeToggle from "@/components/shared-ui/ThemeToggle";
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { setTag } from "@/lib/clarity";
 
+// The header is on every page, but search only exists for signed-in console
+// users. Loading it on demand keeps its dependencies (framer-motion, dialogs)
+// out of the JavaScript that every visitor downloads.
+const SearchBar = dynamic(() => import("@/components/search/SearchBar"), {
+  ssr: false,
+  // Same footprint as the collapsed desktop bar, so the header does not shift.
+  loading: () => (
+    <div className="h-[38px] w-[240px] sm:w-[300px] max-w-full rounded-full border border-border" aria-hidden />
+  ),
+});
+
 export default function Header() {
   const { isAuthenticated, user, setUser } = useAuthStore();
   const { subscriptionTier, setQuota } = useQuotaStore();
-  const [headerHovered, setHeaderHovered] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
   const isLandingPage = pathname === "/";
   const isConsolePage = pathname?.startsWith("/console");
+  // Decks mode: search lives at the top of the left rail (ConsoleSidebar), which
+  // leaves nothing in the desktop header, so it is hidden to give the deck the
+  // full height. Mobile keeps the header for its menu.
+  const hideOnDesktop = isAuthenticated && pathname === "/console/deck";
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -86,22 +102,12 @@ export default function Header() {
   return (
     <>
       <header
-        className={`fixed left-0 right-0 z-40 transition-all duration-300 ${
-          isLandingPage
-            ? headerHovered
-              ? "bg-background/95 backdrop-blur-md border-b border-border"
-              : "bg-transparent border-b border-transparent"
-            : "bg-background border-b border-border"
-        } ${isConsolePage ? "md:pl-12" : ""}`}
-        style={{ top: "var(--header-top, 0px)" }}
-        onMouseEnter={() => setHeaderHovered(true)}
-        onMouseLeave={() => setHeaderHovered(false)}
+        className={`border-b ${isLandingPage ? "bg-[#f8f7f3] dark:bg-background" : "fixed left-0 right-0 z-40 bg-background"} ${isConsolePage ? "md:pl-12" : ""} ${hideOnDesktop ? "md:hidden" : ""}`}
+        style={isLandingPage ? undefined : { top: "var(--header-top, 0px)" }}
       >
-        <div className={`max-w-screen-xl mx-auto px-4 h-14 flex items-center justify-between transition-opacity duration-300 ${
-          isLandingPage && !headerHovered ? "opacity-40" : "opacity-100"
-        }`}>
+        <div className={`mx-auto flex items-center justify-between ${isLandingPage ? "min-h-14 max-w-6xl gap-5 px-5 py-2 sm:px-8" : "h-14 max-w-screen-xl px-4"}`}>
           {/* Left section - Logo (hidden on desktop console pages since sidebar has it) */}
-          <div className={`hidden md:flex items-center gap-4 flex-1 ${isConsolePage ? 'invisible' : ''}`}>
+          <div className={`hidden md:flex items-center gap-4 ${isLandingPage ? "shrink-0" : "flex-1"} ${isConsolePage ? 'invisible' : ''}`}>
             <Link href="/" className="flex items-center gap-2">
               <div className="h-7 w-7">
                 <img src="/icon-192.png" alt="PaperSwipe" className="dark:invert dark:brightness-200" />
@@ -122,16 +128,17 @@ export default function Header() {
           </Link>
 
           {/* Center section - Search bar (desktop, authenticated only, not on landing) */}
-          {isAuthenticated && isConsolePage && (
+          {isAuthenticated && isConsolePage && !hideOnDesktop && (
             <div className="hidden md:flex justify-center flex-1 mx-2">
               <SearchBar />
             </div>
           )}
 
           {/* Right section - Desktop Navigation */}
-          <div className="hidden md:flex items-center gap-4 flex-1 justify-end">
+          <div className={`hidden md:flex items-center gap-4 justify-end ${isLandingPage ? "flex-wrap" : "flex-1"}`}>
             {(!isAuthenticated || !isConsolePage) && (
               <>
+                {isLandingPage && <Link href="#workflow" className="whitespace-nowrap text-sm hover:underline">How it works</Link>}
                 {!isLandingPage && (
                   <Link href="/" className="text-sm hover:underline">
                     Try now
@@ -166,7 +173,7 @@ export default function Header() {
                   <Button
                     asChild
                     size="sm"
-                    className="bg-gradient-to-br from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 dark:from-slate-700 dark:to-slate-600 dark:hover:from-slate-600 dark:hover:to-slate-500 text-white shadow-md hover:shadow-lg transition-all"
+                    className="bg-[#176b60] text-white hover:bg-[#12564d]"
                   >
                     <Link href="/console">Go to Console</Link>
                   </Button>
@@ -227,7 +234,7 @@ export default function Header() {
                   <div className="flex flex-col p-2">
                     <Link
                       href="/console/deck"
-                      className="flex items-center justify-center gap-2 bg-gradient-to-br from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 dark:from-slate-700 dark:to-slate-600 dark:hover:from-slate-600 dark:hover:to-slate-500 text-white shadow-md hover:shadow-lg transition-all w-full h-11 rounded-md text-sm font-medium"
+                      className="flex items-center justify-center gap-2 bg-[#176b60] text-white hover:bg-[#12564d] w-full h-11 rounded-md text-sm font-medium"
                       onClick={closeMobileMenu}
                     >
                       <Layers className="h-4 w-4" />
@@ -235,6 +242,15 @@ export default function Header() {
                     </Link>
                   </div>
                   <div className="flex flex-col">
+                    <Link
+                      href="/console"
+                      aria-current={pathname === "/console" ? "page" : undefined}
+                      className="flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent aria-[current=page]:bg-accent"
+                      onClick={closeMobileMenu}
+                    >
+                      <Home className="h-4 w-4" />
+                      Home
+                    </Link>
                     <Link
                       href="/console/saved"
                       className={`flex items-center gap-3 py-3 px-4 text-sm hover:bg-accent transition-colors ${
@@ -257,7 +273,7 @@ export default function Header() {
                       onClick={closeMobileMenu}
                     >
                       <FolderOpen className="h-4 w-4" />
-                      Projects
+                      Collections
                     </Link>
                   </div>
 
@@ -398,7 +414,7 @@ export default function Header() {
                     {isAuthenticated ? (
                       <Link
                         href="/console"
-                        className="flex items-center justify-center gap-2 bg-gradient-to-br from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 dark:from-slate-700 dark:to-slate-600 dark:hover:from-slate-600 dark:hover:to-slate-500 text-white shadow-md hover:shadow-lg transition-all w-full h-11 rounded-md text-sm font-medium"
+                        className="flex items-center justify-center gap-2 bg-[#176b60] text-white hover:bg-[#12564d] w-full h-11 rounded-md text-sm font-medium"
                         onClick={closeMobileMenu}
                       >
                         Go to Console

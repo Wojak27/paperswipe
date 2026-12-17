@@ -15,7 +15,7 @@ export default function AgentPage() {
         <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20">Beta</span>
       </h1>
       <p className="text-muted-foreground text-base mt-0 mb-8">
-        The Agent is an AI research assistant built into every project. It reads your papers and the PDF you currently have open, so you can ask questions, get summaries, and draft notes — all in context.
+        The Agent is an AI research assistant built into every collection. It reads your papers and the PDF you currently have open, so you can ask questions, get summaries, and draft notes — all in context.
       </p>
 
       <figure className="not-prose my-8 rounded-xl overflow-hidden border border-border shadow-sm">
@@ -29,9 +29,17 @@ export default function AgentPage() {
         />
       </figure>
 
-      <h2>Opening the Agent</h2>
+      <h2>Chat from your reading desk</h2>
       <p>
-        Inside any project, click the <strong>Agent</strong> tab. The Agent is an Ultra feature — upgrade to Ultra to unlock it.
+        All signed-in readers can use the research agent on the welcome screen.
+        Ask it to search OpenAlex for papers or help plan a literature review.
+        The initial conversation is temporary. Select a collection before asking
+        to include its paper metadata and abstract excerpts, save conversations,
+        or draft a note for your approval.
+      </p>
+      <h2>Opening the Agent in the PDF reader</h2>
+      <p>
+        Inside any collection, click the <strong>Agent</strong> tab. The in-collection Agent tab requires Ultra.
       </p>
 
       <h2>What the Agent knows</h2>
@@ -40,7 +48,7 @@ export default function AgentPage() {
       </p>
       <ul>
         <li>
-          <strong>Project papers</strong> — titles, authors, abstracts, and topics for every paper in the current project.
+          <strong>Collection papers</strong> — titles, authors, abstracts, and topics for every paper in the current collection.
         </li>
         <li>
           <strong>Open PDF text</strong> — when you have a PDF open in the reader, the Agent can read its full extracted text and reference specific pages.
@@ -61,10 +69,10 @@ export default function AgentPage() {
           <strong>Compare papers</strong> — &ldquo;How do the methods in these papers differ?&rdquo; or &ldquo;Which paper has the strongest empirical results?&rdquo;
         </li>
         <li>
-          <strong>Find gaps</strong> — &ldquo;What limitations do the papers in this project share?&rdquo; or &ldquo;What open questions do these papers identify?&rdquo;
+          <strong>Find gaps</strong> — &ldquo;What limitations do the papers in this collection share?&rdquo; or &ldquo;What open questions do these papers identify?&rdquo;
         </li>
         <li>
-          <strong>Draft a note</strong> — &ldquo;Write a one-paragraph summary of this project&rsquo;s papers for a related work section.&rdquo; The Agent will propose saving it as a project note.
+          <strong>Draft a note</strong> — &ldquo;Write a one-paragraph summary of this collection&rsquo;s papers for a related work section.&rdquo; The Agent will propose saving it as a collection note.
         </li>
         <li>
           <strong>Explain a concept</strong> — &ldquo;Explain Mahalanobis distance as used on page 3 of the open paper.&rdquo;
@@ -73,7 +81,7 @@ export default function AgentPage() {
 
       <h2>Saving Agent responses as notes</h2>
       <p>
-        When the Agent produces a response suitable for saving — such as a literature summary or a structured outline — it will offer to save it as a <strong>Project Note</strong>. Click <strong>Save</strong> to add it to your project&rsquo;s Notes tab, or <strong>Dismiss</strong> to continue without saving.
+        When the Agent produces a response suitable for saving — such as a literature summary or a structured outline — it will offer to save it as a <strong>Collection Note</strong>. Click <strong>Save</strong> to add it to your collection&rsquo;s Notes tab, or <strong>Dismiss</strong> to continue without saving.
       </p>
 
       <h2>Conversation sessions</h2>

@@ -3,7 +3,7 @@ import { WikiPagination } from "../wiki-pagination";
 
 export const metadata: Metadata = {
   title: "Reading Progress Tracker",
-  description: "Track how far you've read each paper across all your projects.",
+  description: "Track how far you've read each paper across all your collections.",
 };
 
 export default function ProgressTrackingPage() {
@@ -21,7 +21,7 @@ export default function ProgressTrackingPage() {
 
       <h2>Where to see progress</h2>
       <p>
-        Inside any <strong>Project</strong>, each paper in the list shows a thin progress bar underneath its title. The bar fills from left to right as you read:
+        Inside any <strong>Collection</strong>, each paper in the list shows a thin progress bar underneath its title. The bar fills from left to right as you read:
       </p>
       <ul>
         <li><strong>Empty bar</strong> — paper not yet opened.</li>
@@ -36,7 +36,7 @@ export default function ProgressTrackingPage() {
 
       <h2>Sorting by progress</h2>
       <p>
-        In a project, use the <strong>Sort</strong> dropdown to order papers by:
+        In a collection, use the <strong>Sort</strong> dropdown to order papers by:
       </p>
       <ul>
         <li><strong>Most read</strong> — papers closest to 100% first. Useful for finishing things off.</li>

@@ -469,7 +469,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
           setCurrentIndex((prev) => prev + 1);
 
           showToast({
-            message: "Paper saved to project",
+            message: "Paper saved to collection",
             type: "success",
           });
         } else {
@@ -479,7 +479,7 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
             .catch(() => ({ error: "Unknown error" }));
           console.error("Failed to save paper to project:", errorData);
           showToast({
-            message: errorData.error || "Failed to save to project",
+            message: errorData.error || "Failed to save to collection",
             type: "error",
           });
         }
@@ -892,84 +892,22 @@ export default function Deck({ initialPapers, initialIndex = 0, onIndexChange, o
             </div>
           ) : null}
 
-          {/* Floating action buttons - TikTok style */}
-          {canInteract && (
-            <>
-              {/* Mobile: vertical column on right side */}
-              <div className="absolute right-3 bottom-6 z-40 flex flex-col items-center gap-3 lg:hidden">
-                <button
-                  onClick={handleHot}
-                  className="flex flex-col items-center gap-1 group"
-                >
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-slate-800 to-slate-700 flex items-center justify-center shadow-lg active:scale-90 transition-transform">
-                    <Image src="/hot-paper-icon.ico" alt="Interested" width={24} height={24} className="brightness-0 invert" />
-                  </div>
-                  <span className="text-[10px] font-bold text-foreground/70">REVIEW</span>
-                </button>
-
-                <button
-                  onClick={handleBookmark}
-                  className="flex flex-col items-center gap-1 group"
-                >
-                  <div className="w-12 h-12 rounded-full bg-background/90 border border-border flex items-center justify-center shadow-lg backdrop-blur-sm active:scale-90 transition-transform">
-                    <Bookmark className="h-6 w-6 text-blue-500" />
-                  </div>
-                  <span className="text-[10px] font-bold text-foreground/70">SAVE</span>
-                </button>
-
-                <button
-                  onClick={handleSkip}
-                  className="flex flex-col items-center gap-1 group"
-                >
-                  <div className="w-12 h-12 rounded-full bg-background/90 border border-border flex items-center justify-center shadow-lg backdrop-blur-sm active:scale-90 transition-transform">
-                    <X className="h-6 w-6 text-red-500" />
-                  </div>
-                  <span className="text-[10px] font-bold text-foreground/70">SKIP</span>
-                </button>
-              </div>
-
-              {/* Desktop: horizontal bar at bottom */}
-              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-40 hidden lg:block">
-                <div className="bg-background/95 backdrop-blur-sm border border-border rounded-2xl shadow-2xl p-3">
-                  <div className="flex items-stretch justify-center gap-3">
-                    <Button
-                      variant="outline"
-                      className="group flex flex-col items-center justify-center gap-1.5 h-16 w-24 border-2 hover:bg-red-50 hover:border-red-500 hover:text-red-500 dark:hover:bg-red-950/30 transition-all rounded-xl"
-                      onClick={handleSkip}
-                    >
-                      <X className="h-6 w-6 transition-transform group-hover:rotate-90 group-hover:scale-110" />
-                      <span className="font-bold text-[10px] uppercase tracking-wide">SKIP</span>
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      className="flex flex-col items-center justify-center gap-1.5 h-16 w-24 border-2 hover:bg-blue-50 hover:border-blue-500 hover:text-blue-600 dark:hover:bg-blue-950/30 transition-all rounded-xl"
-                      onClick={handleBookmark}
-                    >
-                      <Bookmark className="h-6 w-6" />
-                      <span className="font-bold text-[10px] uppercase tracking-wide">SAVE</span>
-                    </Button>
-
-                    <Button
-                      variant="default"
-                      className="group flex flex-col items-center justify-center gap-1.5 h-16 w-24 bg-gradient-to-br from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 dark:from-slate-700 dark:to-slate-600 text-white shadow-lg hover:shadow-xl transition-all rounded-xl border-0"
-                      onClick={handleHot}
-                    >
-                      <Image
-                        src="/hot-paper-icon.ico"
-                        alt="Interested"
-                        width={24}
-                        height={24}
-                        className="brightness-0 invert transition-transform group-hover:scale-125 group-hover:rotate-12"
-                      />
-                      <span className="font-bold text-[10px] uppercase tracking-wide">REVIEW</span>
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
         </div>
+
+        {canInteract && (
+          <div className="flex shrink-0 justify-center gap-2 border-t bg-card px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:gap-4">
+            <Button variant="ghost" className="h-11 gap-2 sm:w-28" onClick={handleSkip} title="Skip (X)">
+              <X size={17} /> Skip
+            </Button>
+            <Button variant="outline" className="h-11 gap-2 sm:w-28" onClick={handleBookmark} title="Save (S)">
+              <Bookmark size={17} /> Save
+            </Button>
+            <Button className="h-11 gap-2 bg-[#176b60] text-white hover:bg-[#12564d] sm:w-28" onClick={handleHot} title="Review (I)">
+              <Image src="/hot-paper-icon.ico" alt="" width={18} height={18} className="brightness-0 invert" />
+              Review
+            </Button>
+          </div>
+        )}
       </div>
 
       <AuthGateModal

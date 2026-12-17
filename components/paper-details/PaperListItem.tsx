@@ -295,10 +295,10 @@ export default function PaperListItem({
                 variant="outline"
                 onClick={() => onAddToProject(paper)}
                 className="h-7 px-2 gap-1"
-                title="Add to Project"
+                title="Add to Collection"
               >
                 <FolderPlus className="h-3 w-3" />
-                <span className="text-xs">Project</span>
+                <span className="text-xs">Collection</span>
               </Button>
             )}
             {!hideProjectActions && onAddToBookmarks && (

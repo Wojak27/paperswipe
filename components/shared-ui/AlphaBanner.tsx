@@ -36,32 +36,17 @@ export default function AlphaBanner() {
   if (!isVisible || pathname?.startsWith('/admin')) return null;
 
   return (
-    <div className="w-full bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-b border-blue-200 dark:border-blue-800 fixed top-0 left-0 right-0 z-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex-1 flex items-center gap-3">
-            <div className="flex-shrink-0">
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
-                Beta
-              </span>
-            </div>
-            <p className="text-sm text-gray-700 dark:text-gray-300">
-              This is a <span className="font-semibold">beta version</span> of our project.
-              Join our community on{' '}
-              <a
-                href="https://www.reddit.com/r/PaperSwipe/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline underline-offset-2"
-              >
-                r/PaperSwipe
-              </a>
-              {' '}to share feedback, request features, and connect with other researchers!
-            </p>
-          </div>
+    <div className={`${pathname === "/" ? "" : "fixed inset-x-0 top-0 z-50"} border-b bg-[#e6eee9] text-[#184f47] dark:bg-[#152723] dark:text-teal-100`}>
+      <div className="mx-auto max-w-6xl px-5 sm:px-8">
+        <div className="flex min-h-[47px] items-center justify-between gap-2">
+          <p className="text-xs sm:text-sm">
+            <span className="mr-3 font-mono uppercase tracking-wide">Beta</span>
+            <a href="https://www.reddit.com/r/PaperSwipe/" target="_blank" rel="noopener noreferrer"
+              className="underline underline-offset-2">Share feedback on r/PaperSwipe ↗</a>
+          </p>
           <button
             onClick={handleDismiss}
-            className="flex-shrink-0 p-1 rounded-md text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            className="shrink-0 p-2 hover:opacity-70"
             aria-label="Dismiss banner"
           >
             <X className="h-5 w-5" />

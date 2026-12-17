@@ -56,6 +56,10 @@ const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
 const RATE_LIMIT_WINDOW = 60_000; // 1 minute
 const RATE_LIMIT_MAX_REQUESTS = 10; // 10 requests per minute for bots
 const API_RATE_LIMIT_MAX = 30; // 30 API requests per minute per IP
+// PDF bytes are counted separately. pdf.js loads one document with dozens of
+// byte-range requests, so sharing the API budget meant that opening a single
+// PDF could exhaust it and get both the PDF and the rest of the app 429s.
+const PDF_RATE_LIMIT_MAX = 300; // PDF proxy requests per minute per IP
 
 function isRateLimited(ip: string, maxRequests: number): boolean {
   const now = Date.now();
@@ -119,9 +123,10 @@ export function middleware(request: NextRequest) {
       return new NextResponse('Forbidden', { status: 403 });
     }
 
-    // Rate limit API requests per IP
-    const apiKey = `api:${ip}`;
-    if (isRateLimited(apiKey, API_RATE_LIMIT_MAX)) {
+    // Rate limit API requests per IP (PDF bytes against their own budget)
+    const isPdfProxy = pathname === '/api/pdf-proxy';
+    const apiKey = isPdfProxy ? `pdf:${ip}` : `api:${ip}`;
+    if (isRateLimited(apiKey, isPdfProxy ? PDF_RATE_LIMIT_MAX : API_RATE_LIMIT_MAX)) {
       return new NextResponse('Too Many Requests', {
         status: 429,
         headers: { 'Retry-After': '60' },

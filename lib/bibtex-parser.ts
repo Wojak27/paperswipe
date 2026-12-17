@@ -47,9 +47,9 @@ export function parseBibTeX(content: string): BibEntry[] {
     entries.push({
       key,
       type,
-      doi: fields.doi,
+      doi: fields.doi ? normalizeDoi(fields.doi) : undefined,
       title: fields.title ? stripLaTeX(fields.title) : undefined,
-      author: fields.author,
+      author: fields.author ? stripLaTeX(fields.author) : undefined,
       year: fields.year || fields.date?.slice(0, 4),
     });
   }
@@ -133,19 +133,71 @@ function parseFields(body: string): Record<string, string> {
   return fields;
 }
 
+/** "https://doi.org/10.1/x", "doi:10.1/x" -> "10.1/x" */
+function normalizeDoi(doi: string): string {
+  return doi
+    .trim()
+    .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '')
+    .replace(/^doi:\s*/i, '');
+}
+
+// LaTeX accent command -> Unicode combining mark.
+const SYMBOL_ACCENTS: Record<string, string> = {
+  '`': '̀',
+  "'": '́',
+  '^': '̂',
+  '"': '̈',
+  '~': '̃',
+  '=': '̄',
+  '.': '̇',
+};
+const LETTER_ACCENTS: Record<string, string> = {
+  u: '̆',
+  v: '̌',
+  H: '̋',
+  c: '̧',
+  d: '̣',
+  b: '̱',
+  k: '̨',
+  r: '̊',
+};
+
 /**
- * Strip common LaTeX commands and braces from a string.
+ * Turn LaTeX markup into plain text: accents become the real characters,
+ * formatting commands are unwrapped, braces and math delimiters are dropped.
  */
 function stripLaTeX(text: string): string {
-  return text
-    // Remove LaTeX accent commands: \'{e} → e, \"{o} → o, etc.
-    .replace(/\\[`'^"~=.uvHtcdb]\{(\w)\}/g, '$1')
-    .replace(/\\[`'^"~=.uvHtcdb](\w)/g, '$1')
-    // Remove \textbf{...}, \textit{...}, \emph{...}
-    .replace(/\\(?:textbf|textit|emph)\{([^}]*)\}/g, '$1')
-    // Remove remaining braces
-    .replace(/[{}]/g, '')
-    // Collapse whitespace
-    .replace(/\s+/g, ' ')
-    .trim();
+  return (
+    text
+      // Symbol accents: \"o, \"{o}, {\"o}, \'e ...
+      .replace(/\\([`'^"~=.])\s*\{?([A-Za-z])\}?/g, (_m, accent: string, letter: string) =>
+        (letter + SYMBOL_ACCENTS[accent]).normalize('NFC'),
+      )
+      // Letter accents need braces or a space (\c{c}, \H o); otherwise "\c" would
+      // also match the start of "\cite" and "\u" the start of "\underline".
+      .replace(/\\([uvHcdbkr])(?:\{([A-Za-z])\}|\s+([A-Za-z])\b)/g, (_m, accent: string, a?: string, b?: string) =>
+        ((a || b) + LETTER_ACCENTS[accent]).normalize('NFC'),
+      )
+      // Special letters
+      .replace(/\\ss\b\s*/g, 'ß')
+      .replace(/\\o\b\s*/g, 'ø')
+      .replace(/\\O\b\s*/g, 'Ø')
+      .replace(/\\ae\b\s*/g, 'æ')
+      .replace(/\\AE\b\s*/g, 'Æ')
+      .replace(/\\aa\b\s*/g, 'å')
+      .replace(/\\AA\b\s*/g, 'Å')
+      .replace(/\\l\b\s*/g, 'ł')
+      .replace(/\\L\b\s*/g, 'Ł')
+      // Escaped characters: \& \% \_ \# \$ and "\ " (control space)
+      .replace(/\\([&%_#$ ])/g, '$1')
+      // Any other command (\textbf{x}, \emph{x}, \beta, \LaTeX): keep the argument
+      // or the name, drop the backslash.
+      .replace(/\\([A-Za-z]+)\s*(?=\{)/g, '')
+      .replace(/\\([A-Za-z]+)/g, '$1')
+      // Remove remaining braces and math delimiters
+      .replace(/[{}$]/g, '')
+      // Collapse whitespace
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
 }

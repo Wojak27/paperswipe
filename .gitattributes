@@ -1,0 +1,35 @@
+# Files marked export-ignore are left out of `git archive`, which
+# scripts/prepare-oss-release.sh uses to build the public open-source snapshot.
+# They stay in this (private) repo. Remove a line to publish that file.
+
+# Build artifacts / scratch output
+curl_output.json export-ignore
+extension.zip export-ignore
+paperswipe-extension.zip export-ignore
+
+# One-off production DB fixes and diagnostics (superseded by migrations)
+fix_profiles_rls.sql export-ignore
+supabase/fixes/ export-ignore
+supabase/check_existing_triggers.sql export-ignore
+supabase/fix_trigger_permissions.sql export-ignore
+supabase/simple_trigger_test.sql export-ignore
+supabase/test_auth_trigger.sql export-ignore
+scripts/backfill_abstracts.sql export-ignore
+scripts/fix-cited-papers-format.sql export-ignore
+scripts/strip_openalex_phase1.sql export-ignore
+scripts/strip_openalex_phase2.sql export-ignore
+
+# Ad-hoc debug / experiment scripts
+scripts/debug_*.ts export-ignore
+scripts/test_*.ts export-ignore
+scripts/test-*.ts export-ignore
+scripts/inspect-openalex-metadata.ts export-ignore
+
+# Internal analysis and incident notes
+docs/USER_CREATION_FIX.md export-ignore
+docs/discovery_analysis_and_redesign.md export-ignore
+docs/asreview_comparison.md export-ignore
+
+# Release tooling itself
+.gitattributes export-ignore
+scripts/prepare-oss-release.sh export-ignore

@@ -98,11 +98,11 @@ export default function ProjectPicker({ onSelectProject, selectedProjectId }: Pr
         onSelectProject(data.project.id);
       } else {
         const data = await response.json();
-        setError(data.error || 'Failed to create project');
+        setError(data.error || 'Failed to create collection');
       }
     } catch (error) {
       console.error('Error creating project:', error);
-      setError('Failed to create project');
+      setError('Failed to create collection');
     } finally {
       setCreating(false);
     }
@@ -112,7 +112,7 @@ export default function ProjectPicker({ onSelectProject, selectedProjectId }: Pr
 
   return (
     <div className="space-y-2">
-      <label className="text-sm font-medium">Save to project</label>
+      <label className="text-sm font-medium">Save to collection</label>
       <select
         value={selectedProjectId || ''}
         onChange={(e) => onSelectProject(e.target.value)}
@@ -123,7 +123,7 @@ export default function ProjectPicker({ onSelectProject, selectedProjectId }: Pr
           <option>Loading...</option>
         ) : (
           <>
-            {!selectedProjectId && <option value="">Select a project...</option>}
+            {!selectedProjectId && <option value="">Select a collection...</option>}
             {projects.map((project) => (
               <option key={project.id} value={project.id}>
                 {project.name} {project.is_default ? '(Default)' : ''}
@@ -141,7 +141,7 @@ export default function ProjectPicker({ onSelectProject, selectedProjectId }: Pr
           onClick={() => setShowCreateDialog(true)}
         >
           <Plus className="w-4 h-4" />
-          Create New Project
+          Create New Collection
         </Button>
       ) : (
         <div className="border border-border rounded-md p-3 space-y-3">
@@ -149,7 +149,7 @@ export default function ProjectPicker({ onSelectProject, selectedProjectId }: Pr
             type="text"
             value={newProjectName}
             onChange={(e) => setNewProjectName(e.target.value)}
-            placeholder="Project name"
+            placeholder="Collection name"
             className="w-full px-3 py-2 bg-background border border-border rounded-md text-sm"
             onKeyDown={(e) => {
               if (e.key === 'Enter') {

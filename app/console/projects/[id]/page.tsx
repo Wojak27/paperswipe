@@ -16,13 +16,15 @@ export async function generateMetadata({
     .single();
 
   return {
-    title: project?.name ? `Project: ${project.name}` : "Project",
+    title: project?.name ? `Collection: ${project.name}` : "Collection",
   };
 }
 
 export default async function ProjectDetailPage({
   params,
+  searchParams,
 }: {
+  searchParams: { view?: string };
   params: { id: string };
 }) {
   const supabase = await createClient();
@@ -53,6 +55,7 @@ export default async function ProjectDetailPage({
     <div className="project-detail-page flex flex-col h-[calc(100vh-var(--header-offset,3.5rem))] mx-auto px-4 py-4 max-w-full w-full overflow-hidden">
       <ProjectDetailContent
         projectId={params.id}
+        initialTimeline={searchParams.view === "timeline"}
         projectName={project.name}
         isDefault={project.is_default}
         isPublic={project.is_public || false}

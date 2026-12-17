@@ -1,10 +1,10 @@
 // Unit tests for Resend Client
 // Run with: pnpm test tests/unit/resend-client.test.ts
 
-import { describe, it, expect, beforeEach, jest } from '@jest/globals';
+import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 
 // Mock fetch globally
-global.fetch = jest.fn() as any;
+global.fetch = vi.fn() as any;
 
 // We need to mock the environment variable before importing
 process.env.RESEND_API_KEY = 'test-api-key';
@@ -18,7 +18,7 @@ describe('ResendClient', () => {
 
   beforeEach(() => {
     // Reset fetch mock before each test
-    (global.fetch as jest.Mock).mockReset();
+    (global.fetch as Mock).mockReset();
     client = new ResendClient();
   });
 
@@ -46,7 +46,7 @@ describe('ResendClient', () => {
 
   describe('sendEmail', () => {
     it('should send email successfully', async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: true,
         json: async () => ({ id: 'email-123' }),
       });
@@ -75,7 +75,7 @@ describe('ResendClient', () => {
     });
 
     it('should handle API errors gracefully', async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: false,
         json: async () => ({ message: 'Invalid email address' }),
       });
@@ -92,7 +92,7 @@ describe('ResendClient', () => {
     });
 
     it('should handle network errors', async () => {
-      (global.fetch as jest.Mock).mockRejectedValueOnce(new Error('Network error'));
+      (global.fetch as Mock).mockRejectedValueOnce(new Error('Network error'));
 
       const result = await client.sendEmail({
         to: 'test@example.com',
@@ -105,7 +105,7 @@ describe('ResendClient', () => {
     });
 
     it('should include tags when provided', async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: true,
         json: async () => ({ id: 'email-123' }),
       });
@@ -120,7 +120,7 @@ describe('ResendClient', () => {
         ],
       });
 
-      const callArg = (global.fetch as jest.Mock).mock.calls[0][1];
+      const callArg = (global.fetch as Mock).mock.calls[0][1];
       const body = JSON.parse(callArg.body);
 
       expect(body.tags).toEqual([
@@ -130,7 +130,7 @@ describe('ResendClient', () => {
     });
 
     it('should use custom from address when provided', async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: true,
         json: async () => ({ id: 'email-123' }),
       });
@@ -142,7 +142,7 @@ describe('ResendClient', () => {
         html: '<p>Test</p>',
       });
 
-      const callArg = (global.fetch as jest.Mock).mock.calls[0][1];
+      const callArg = (global.fetch as Mock).mock.calls[0][1];
       const body = JSON.parse(callArg.body);
 
       expect(body.from).toBe('custom@example.com');
@@ -151,7 +151,7 @@ describe('ResendClient', () => {
 
   describe('sendBatch', () => {
     it('should send multiple emails in batch', async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: true,
         json: async () => ({
           data: [
@@ -182,7 +182,7 @@ describe('ResendClient', () => {
     });
 
     it('should handle partial failures in batch', async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: true,
         json: async () => ({
           data: [
@@ -219,7 +219,7 @@ describe('ResendClient', () => {
         html: `<p>Test ${i}</p>`,
       }));
 
-      (global.fetch as jest.Mock)
+      (global.fetch as Mock)
         .mockResolvedValueOnce({
           ok: true,
           json: async () => ({
@@ -240,7 +240,7 @@ describe('ResendClient', () => {
     });
 
     it('should handle complete batch failure', async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: false,
         json: async () => ({ message: 'Rate limit exceeded' }),
       });
@@ -267,7 +267,7 @@ describe('ResendClient', () => {
 
   describe('verifyDomain', () => {
     it('should return verification status', async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: true,
         json: async () => ({
           status: 'verified',
@@ -285,7 +285,7 @@ describe('ResendClient', () => {
     });
 
     it('should handle unverified domains', async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: true,
         json: async () => ({
           status: 'pending',
@@ -299,7 +299,7 @@ describe('ResendClient', () => {
     });
 
     it('should handle verification errors', async () => {
-      (global.fetch as jest.Mock).mockRejectedValueOnce(new Error('Network error'));
+      (global.fetch as Mock).mockRejectedValueOnce(new Error('Network error'));
 
       const result = await client.verifyDomain('paperswipe.com');
 
@@ -310,7 +310,7 @@ describe('ResendClient', () => {
 
   describe('getEmailStats', () => {
     it('should retrieve email statistics', async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: true,
         json: async () => ({
           id: 'email-123',
@@ -328,7 +328,7 @@ describe('ResendClient', () => {
     });
 
     it('should handle missing email stats', async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (global.fetch as Mock).mockResolvedValueOnce({
         ok: false,
       });
 

@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type User } from '@supabase/supabase-js';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 
 // This function uses the service_role key to bypass RLS and avoid infinite recursion
@@ -74,11 +74,16 @@ export async function getAllUsers(page: number, pageSize: number) {
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   );
 
-  const { data: { users: authUsers }, error: usersError } = await supabase.auth.admin.listUsers({page, perPage: pageSize});
+  const { data: listData, error: usersError } = await supabase.auth.admin.listUsers({page, perPage: pageSize});
 
   if (usersError) {
     throw usersError;
   }
+
+  const authUsers = listData.users;
+  // listUsers reports the size of the whole user base alongside the page.
+  // (Counting the current page made totalPages always 1.)
+  const total = (listData as { total?: number }).total ?? authUsers.length;
 
   const userIds = authUsers.map(u => u.id);
 
@@ -101,10 +106,10 @@ export async function getAllUsers(page: number, pageSize: number) {
 
   return {
     users,
-    total: authUsers.length,
+    total,
     page,
     pageSize,
-    totalPages: Math.ceil(authUsers.length / pageSize),
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
   };
 }
 
@@ -114,13 +119,22 @@ export async function searchUsersByEmail(email: string) {
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   );
 
-  const { data: { users: authUsers }, error: usersError } = await supabase.auth.admin.listUsers();
+  // listUsers() only returns one page (50 users by default), so walk all pages.
+  const PER_PAGE = 1000;
+  const MAX_PAGES = 100;
+  const needle = email.trim().toLowerCase();
+  const filteredUsers: User[] = [];
 
-  if (usersError) {
-    throw usersError;
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const { data, error: usersError } = await supabase.auth.admin.listUsers({ page, perPage: PER_PAGE });
+
+    if (usersError) {
+      throw usersError;
+    }
+
+    filteredUsers.push(...data.users.filter(u => u.email?.toLowerCase().includes(needle)));
+    if (data.users.length < PER_PAGE) break;
   }
-
-  const filteredUsers = authUsers.filter(u => u.email?.includes(email));
 
   const userIds = filteredUsers.map(u => u.id);
 

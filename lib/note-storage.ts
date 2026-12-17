@@ -2,13 +2,30 @@ import { getAdminClient } from '@/lib/supabase/server';
 
 const BUCKET = 'user-notes';
 
+// Notes are read and written with the service-role client, so RLS does not
+// apply: the object key is the only thing keeping one user's notes apart from
+// another's. Ids come from request paths, so each one must be a single, plain
+// path segment (ours are UUIDs) and can never contain a separator or "..".
+const SAFE_SEGMENT = /^[A-Za-z0-9_-]+$/;
+
+function segment(value: string, name: string): string {
+  if (typeof value !== 'string' || !SAFE_SEGMENT.test(value)) {
+    throw new Error(`Invalid ${name} for note path`);
+  }
+  return value;
+}
+
 export function projectNotePath(userId: string, noteId: string): string {
-  return `project-notes/${userId}/${noteId}.md`;
+  return `project-notes/${segment(userId, 'user id')}/${segment(noteId, 'note id')}.md`;
 }
 
 export function paperNotePath(userId: string, projectId: string, workId: string): string {
-  const safeWorkId = workId.replace(/\//g, '_');
-  return `paper-notes/${userId}/${projectId}/${safeWorkId}.md`;
+  // Work ids may be full OpenAlex URLs; flatten separators into one segment.
+  const safeWorkId = (workId || '').replace(/[\\/]/g, '_');
+  if (!safeWorkId || safeWorkId === '.' || safeWorkId === '..') {
+    throw new Error('Invalid work id for note path');
+  }
+  return `paper-notes/${segment(userId, 'user id')}/${segment(projectId, 'project id')}/${safeWorkId}.md`;
 }
 
 export async function readNoteContent(storagePath: string): Promise<string> {

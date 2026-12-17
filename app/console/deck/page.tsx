@@ -101,7 +101,7 @@ export default async function DeckPage({
   const hasQueries = !!(params.query || params.queries || params.authors || params.topics || params.works || params.keywords);
 
   return (
-    <div className="h-[calc(100dvh-3.5rem)] flex flex-col">
+    <div className="h-[calc(100dvh-var(--header-offset,3.5rem))] md:group-data-[chromeless=true]/deck:h-[calc(100dvh-var(--header-top,0px))] flex flex-col">
       {/* Deck Tabs Header */}
       <DeckTabs hasQueries={hasQueries} />
 

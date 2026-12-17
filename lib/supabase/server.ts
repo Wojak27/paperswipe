@@ -80,34 +80,16 @@ export async function createClientFromRequest(request: NextRequest) {
 }
 
 /**
- * Service role client for admin operations (server-only)
+ * Service-role client for privileged server-side operations. Bypasses RLS, so
+ * callers must do their own authorization first.
+ *
+ * This used to build a cookie-aware client with the service key. When the
+ * request carried a signed-in user's session cookie, that client sent the
+ * user's JWT as the bearer token, so queries silently ran under that user's
+ * RLS instead of as the service role. It now always returns the real
+ * service-role client; it stays async so existing `await` call sites are
+ * unchanged.
  */
-export async function createServiceClient() {
-  const cookieStore = await cookies();
-
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    {
-      cookies: {
-        get(name: string) {
-          return cookieStore.get(name)?.value;
-        },
-        set(name: string, value: string, options: CookieOptions) {
-          try {
-            cookieStore.set({ name, value, ...options });
-          } catch (error) {
-            // Server component, ignore
-          }
-        },
-        remove(name: string, options: CookieOptions) {
-          try {
-            cookieStore.set({ name, value: '', ...options });
-          } catch (error) {
-            // Server component, ignore
-          }
-        },
-      },
-    }
-  );
+export async function createServiceClient(): Promise<SupabaseClient> {
+  return getAdminClient();
 }

@@ -199,7 +199,7 @@ export default function SavedPapersView({
         clearProjectDetail(projectId);
 
         showToast({
-          message: "Paper added to project",
+          message: "Paper added to collection",
           type: "success",
         });
       } else {
@@ -207,13 +207,13 @@ export default function SavedPapersView({
           .json()
           .catch(() => ({ error: "Unknown error" }));
         showToast({
-          message: errorData.error || "Failed to add to project",
+          message: errorData.error || "Failed to add to collection",
           type: "error",
         });
       }
     } catch (error) {
       console.error("Error adding paper to project:", error);
-      showToast({ message: "Failed to add to project", type: "error" });
+      showToast({ message: "Failed to add to collection", type: "error" });
     }
   };
 

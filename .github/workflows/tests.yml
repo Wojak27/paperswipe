@@ -1,0 +1,61 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Type-check
+        run: pnpm typecheck
+
+      # Unit tests never reach a real backend (see tests/setup.ts), so no secrets are needed.
+      - name: Unit tests with coverage
+        run: pnpm test:coverage
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          if [ -f COVERAGE.md ]; then cat COVERAGE.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      # COVERAGE.md, the badge and the README table are committed so coverage is
+      # visible in the repository. Flag (without failing) when they are stale.
+      - name: Check committed coverage report is current
+        if: always()
+        run: |
+          if ! git diff --quiet -- COVERAGE.md README.md .github/badges/coverage.svg; then
+            echo "::warning::Committed coverage report is out of date. Run 'pnpm test:coverage' and commit the result."
+            git diff --stat -- COVERAGE.md README.md .github/badges/coverage.svg
+          fi
+
+      - name: Upload HTML coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14

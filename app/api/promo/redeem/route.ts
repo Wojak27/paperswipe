@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getAdminClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
 
@@ -26,93 +26,45 @@ export async function POST(request: NextRequest) {
 
     const upperCode = code.trim().toUpperCase();
 
-    // Check if code exists and is valid
-    const { data: promoCode, error: promoError } = await supabase
-      .from('promo_codes')
-      .select('*')
-      .eq('code', upperCode)
-      .single();
+    // The whole redemption (validity, per-user uniqueness, max_uses, the usage
+    // counter and the upgrade) happens atomically in the database, under the
+    // service role. See supabase/migrations/100_claim_promo_code.sql.
+    const { data, error } = await getAdminClient().rpc('claim_promo_code', {
+      p_code: upperCode,
+      p_user_id: user.id,
+    });
 
-    if (promoError || !promoCode) {
-      return NextResponse.json(
-        { error: 'Invalid promo code' },
-        { status: 404 }
-      );
+    if (error) throw error;
+
+    const result = Array.isArray(data) ? data[0] : data;
+
+    switch (result?.status) {
+      case 'ok':
+        break;
+      case 'invalid':
+        return NextResponse.json({ error: 'Invalid promo code' }, { status: 404 });
+      case 'expired':
+        return NextResponse.json({ error: 'This promo code has expired' }, { status: 400 });
+      case 'exhausted':
+        return NextResponse.json({ error: 'This promo code has been fully redeemed' }, { status: 400 });
+      case 'already_redeemed':
+        return NextResponse.json({ error: 'You have already redeemed this code' }, { status: 400 });
+      default:
+        throw new Error(`Unexpected claim_promo_code result: ${JSON.stringify(result)}`);
     }
 
-    // Check if code is expired
-    if (promoCode.expires_at && new Date(promoCode.expires_at) < new Date()) {
-      return NextResponse.json(
-        { error: 'This promo code has expired' },
-        { status: 400 }
-      );
-    }
-
-    // Check if code has reached max uses
-    if (promoCode.max_uses && promoCode.current_uses >= promoCode.max_uses) {
-      return NextResponse.json(
-        { error: 'This promo code has been fully redeemed' },
-        { status: 400 }
-      );
-    }
-
-    // Check if user has already redeemed this code
-    const { data: existingRedemption } = await supabase
-      .from('user_promo_codes')
-      .select('code')
-      .eq('user_id', user.id)
-      .eq('code', upperCode)
-      .single();
-
-    if (existingRedemption) {
-      return NextResponse.json(
-        { error: 'You have already redeemed this code' },
-        { status: 400 }
-      );
-    }
-
-    // Record redemption
-    const { error: redemptionError } = await supabase
-      .from('user_promo_codes')
-      .insert({
-        user_id: user.id,
-        code: upperCode,
-      });
-
-    if (redemptionError) throw redemptionError;
-
-    // Update promo code usage count
-    const { error: updateError } = await supabase
-      .from('promo_codes')
-      .update({ current_uses: promoCode.current_uses + 1 })
-      .eq('code', upperCode);
-
-    if (updateError) throw updateError;
-
-    // Apply benefit to user profile
-    if (promoCode.type === 'free_forever') {
-      // Upgrade to pro tier
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({
-          subscription_tier: 'pro',
-          subscription_status: 'active',
-        })
-        .eq('user_id', user.id);
-
-      if (profileError) throw profileError;
-
+    if (result.promo_type === 'free_forever') {
       return NextResponse.json({
         success: true,
         message: 'Congratulations! You now have Pro access!',
         benefit: 'pro_tier',
       });
-    } else if (promoCode.type === 'discount') {
+    } else if (result.promo_type === 'discount') {
       return NextResponse.json({
         success: true,
-        message: `Discount code applied! ${promoCode.discount_percent}% off your next purchase.`,
+        message: `Discount code applied! ${result.discount_percent}% off your next purchase.`,
         benefit: 'discount',
-        discount_percent: promoCode.discount_percent,
+        discount_percent: result.discount_percent,
       });
     }
 
