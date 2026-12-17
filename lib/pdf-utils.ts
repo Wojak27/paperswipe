@@ -364,27 +364,25 @@ export async function extractPdfText(file: File, maxPages: number = 3): Promise<
   try {
     const pdfjs = await import('pdfjs-dist');
 
-    // Set worker path - use CDN to match AnnotatedPdfViewer.tsx
     if (typeof window !== 'undefined') {
-      pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.mjs`;
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
     }
 
-    const arrayBuffer = await file.arrayBuffer();
-    const pdf = await pdfjs.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
-
-    let text = '';
-    const pagesToCheck = Math.min(pdf.numPages, maxPages);
-
-    for (let i = 1; i <= pagesToCheck; i++) {
-      const page = await pdf.getPage(i);
-      const textContent = await page.getTextContent();
-      const pageText = textContent.items
-        .map(item => ('str' in item ? (item as { str: string }).str : ''))
-        .join(' ');
-      text += pageText + ' ';
+    const data = new Uint8Array(await file.arrayBuffer());
+    const task = pdfjs.getDocument({ data, isEvalSupported: false });
+    try {
+      const pdf = await task.promise;
+      const pages: string[] = [];
+      for (let i = 1; i <= Math.min(pdf.numPages, maxPages); i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        pages.push(content.items.map(item => 'str' in item ? item.str : '').join(' ').slice(0, 16000));
+        page.cleanup();
+      }
+      return pages.join(' ');
+    } finally {
+      await task.destroy();
     }
-
-    return text;
   } catch (error) {
     console.warn('Failed to extract PDF text:', error);
     return '';

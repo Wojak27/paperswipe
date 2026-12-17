@@ -28,7 +28,8 @@ import {
   Check,
   Info,
   Plus,
-  Network,
+  GitFork,
+  GitBranch,
   Globe,
   BookOpen,
   Bot,
@@ -37,6 +38,8 @@ import PublishButton from "@/components/export-sharing/PublishButton";
 import PublishReadingListDialog from "@/components/export-sharing/PublishReadingListDialog";
 import { trackEvent } from "@/lib/clarity";
 import ProjectGraphView from "./ProjectGraphView";
+import ProjectTimeline from "./ProjectTimeline";
+import { workKey } from "@/lib/projectTimeline";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -71,6 +74,7 @@ import { DBPaper } from "@/lib/papers";
 import { UserSavedDBPaper } from "@/components/saved-papers/HotPapersList";
 import ConfirmDeleteDialog from "@/components/shared-ui/ConfirmDeleteDialog";
 import ZoteroImportDialog from "./ZoteroImportDialog";
+import { useConsoleCache } from "@/lib/consoleCacheStore";
 
 interface ProjectPaper extends DBPaper {
   added_at?: string;
@@ -90,12 +94,13 @@ type SortPreference =
 
 interface ProjectDetailContentProps {
   projectId: string;
-  papers: ProjectPaper[];
+  papers?: ProjectPaper[];
   projectName?: string;
   isDefault?: boolean;
   isPublic?: boolean;
   slug?: string | null;
   initialSortPreference?: SortPreference;
+  initialTimeline?: boolean;
 }
 
 export default function ProjectDetailContent({
@@ -106,49 +111,58 @@ export default function ProjectDetailContent({
   isPublic,
   slug,
   initialSortPreference = "least_read",
+  initialTimeline = false,
 }: ProjectDetailContentProps) {
-  // Transform papers to match PaperListPaper format
-  // Use added_at (when paper was added to project) as saved_at
-  const papersWithSavedAt: UserSavedDBPaper[] = initialPapers.map((p) => ({
-    ...p,
-    saved_at: p.added_at || new Date().toISOString(), // Use added_at from project_works
-  }));
-
   // Project selection persistence
   const { saveSelection, getSavedPaperId } = useProjectSelection(projectId);
   const router = useRouter();
 
-  const [papers, setPapers] = useState<UserSavedDBPaper[]>(papersWithSavedAt);
+  // Cache for instant restoration on return visits
+  const cachedDetail = useConsoleCache((s) => s.projectDetails[projectId]);
+  const setProjectDetailCache = useConsoleCache((s) => s.setProjectDetail);
+  const updateProjectDetailExtra = useConsoleCache((s) => s.updateProjectDetailExtra);
 
-  // Sync papers when server re-renders with fresh data (e.g. after router.refresh())
-  const initialPaperIds = initialPapers
-    .map((p) => p.id)
-    .sort()
-    .join(",");
-  useEffect(() => {
-    setPapers(
-      initialPapers.map((p) => ({
-        ...p,
-        saved_at: p.added_at || new Date().toISOString(),
-      })),
-    );
-  }, [initialPaperIds]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Transform server-provided papers (if any)
+  const serverPapers: UserSavedDBPaper[] = (initialPapers ?? []).map((p) => ({
+    ...p,
+    saved_at: p.added_at || new Date().toISOString(),
+  }));
 
-  // Refetch when navigating back to this tab (debounced)
+  // Initialize from: server props → cache → empty (will fetch client-side)
+  const [papers, setPapers] = useState<UserSavedDBPaper[]>(
+    serverPapers.length > 0 ? serverPapers : (cachedDetail?.papers ?? []),
+  );
+
+  // Client-side paper fetch — fires when no server props and no cache
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const handleVisibility = () => {
-      if (document.visibilityState === "visible") {
-        clearTimeout(timer);
-        timer = setTimeout(() => router.refresh(), 2000);
+    // If server already provided papers, just cache them
+    if (serverPapers.length > 0) {
+      setProjectDetailCache(projectId, serverPapers);
+      return;
+    }
+    // If cache already has data, skip the fetch
+    if (cachedDetail?.papers && cachedDetail.papers.length > 0) return;
+    // Fetch papers from API
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/projects/${projectId}/papers`);
+        if (!res.ok || cancelled) return;
+        const { papers: fetched } = await res.json();
+        const transformed: UserSavedDBPaper[] = (fetched ?? []).map((p: ProjectPaper) => ({
+          ...p,
+          saved_at: p.added_at || new Date().toISOString(),
+        }));
+        if (!cancelled) {
+          setPapers(transformed);
+          setProjectDetailCache(projectId, transformed);
+        }
+      } catch (err) {
+        console.error("Failed to fetch project papers:", err);
       }
-    };
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", handleVisibility);
-    };
-  }, [router]);
+    })();
+    return () => { cancelled = true; };
+  }, [projectId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sortPreference, setSortPreference] = useState<SortPreference>(
     initialSortPreference,
   );
@@ -157,45 +171,54 @@ export default function ProjectDetailContent({
   const [editingName, setEditingName] = useState(projectName || "");
   const nameInputRef = useRef<HTMLInputElement>(null);
 
-  // Reading progress state
+  // Reading progress state (restore from cache if available)
   const [readingProgressMap, setReadingProgressMap] = useState<
     Record<
       string,
       { maxPageReached: number; totalPages: number; currentPage: number }
     >
-  >({});
+  >(cachedDetail?.readingProgress ?? {});
   const progressSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Fetch reading progress for all papers
+  // Stable key for paper IDs (used as dependency for reading progress fetch)
+  const paperIdsKey = useMemo(() => papers.map((p) => p.id).sort().join(","), [papers]);
+
+  // Fetch reading progress for all papers (skip if cached)
   useEffect(() => {
     if (papers.length === 0) return;
+    // Skip fetch if we already have cached reading progress
+    if (cachedDetail?.readingProgress && Object.keys(cachedDetail.readingProgress).length > 0) return;
+    let cancelled = false;
     const fetchProgress = async () => {
       try {
         const workIds = papers.map((p) => p.id).join(",");
         const res = await fetch(
           `/api/reading-progress?workIds=${encodeURIComponent(workIds)}`,
         );
-        if (res.ok) {
-          const { progress } = await res.json();
-          const map: Record<
-            string,
-            { maxPageReached: number; totalPages: number; currentPage: number }
-          > = {};
-          for (const item of progress) {
-            map[item.work_id] = {
-              maxPageReached: item.max_page_reached,
-              totalPages: item.total_pages,
-              currentPage: item.current_page || 1,
-            };
-          }
+        if (!res.ok || cancelled) return;
+        const { progress } = await res.json();
+        const map: Record<
+          string,
+          { maxPageReached: number; totalPages: number; currentPage: number }
+        > = {};
+        for (const item of progress) {
+          map[item.work_id] = {
+            maxPageReached: item.max_page_reached,
+            totalPages: item.total_pages,
+            currentPage: item.current_page || 1,
+          };
+        }
+        if (!cancelled) {
           setReadingProgressMap(map);
+          updateProjectDetailExtra(projectId, { readingProgress: map });
         }
       } catch (err) {
         console.error("Failed to fetch reading progress:", err);
       }
     };
     fetchProgress();
-  }, [papers]);
+    return () => { cancelled = true; };
+  }, [paperIdsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sortPapers = useCallback(
     (list: UserSavedDBPaper[], sort: SortPreference) => {
@@ -297,7 +320,17 @@ export default function ProjectDetailContent({
     reorderTags,
     assignTag,
     removeTag,
-  } = useTags(workIds);
+  } = useTags(workIds, {
+    initialTags: cachedDetail?.tags,
+    initialWorkTagMap: cachedDetail?.workTagMap,
+  });
+  // Sync tags & workTagMap to cache when they arrive from the network
+  useEffect(() => {
+    if (tags.length > 0) {
+      updateProjectDetailExtra(projectId, { tags, workTagMap });
+    }
+  }, [tags, workTagMap]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const [showTagDialog, setShowTagDialog] = useState(false);
   const [filterTagIds, setFilterTagIds] = useState<string[]>([]);
 
@@ -423,7 +456,7 @@ export default function ProjectDetailContent({
   // Always initialize to first paper to match SSR (no localStorage on server).
   // Restoration from URL/localStorage happens in useEffect after hydration.
   const [selectedPaper, setSelectedPaperState] =
-    useState<UserSavedDBPaper | null>(papersWithSavedAt[0] || null);
+    useState<UserSavedDBPaper | null>(papers[0] || null);
 
   // Memoized wrapper to save selection when paper changes — skeleton controlled by pool status
   const setSelectedPaper = useCallback(
@@ -543,7 +576,7 @@ export default function ProjectDetailContent({
       const fullId = paperParam.startsWith("http")
         ? paperParam
         : `https://openalex.org/${paperParam}`;
-      const urlPaper = papersWithSavedAt.find((p) => p.id === fullId);
+      const urlPaper = papers.find((p) => p.id === fullId);
       if (urlPaper) {
         setSelectedPaperState(urlPaper);
         saveSelection(urlPaper.id);
@@ -554,7 +587,7 @@ export default function ProjectDetailContent({
     if (!restored) {
       const savedPaperId = getSavedPaperId();
       if (savedPaperId) {
-        const savedPaper = papersWithSavedAt.find((p) => p.id === savedPaperId);
+        const savedPaper = papers.find((p) => p.id === savedPaperId);
         if (savedPaper) {
           setSelectedPaperState(savedPaper);
         }
@@ -585,15 +618,11 @@ export default function ProjectDetailContent({
       );
   }, [projectId]);
 
-  // Handle PDF load complete - trigger fadeout animation
+  // Handle PDF load complete - hide skeleton instantly (no slow fadeout)
   const handlePdfLoaded = useCallback(() => {
     setIsPdfLoading(false);
-    setIsSkeletonHiding(true);
-    // Remove skeleton after fadeout animation completes
-    setTimeout(() => {
-      setShowSkeleton(false);
-      setIsSkeletonHiding(false);
-    }, 300);
+    setShowSkeleton(false);
+    setIsSkeletonHiding(false);
   }, []);
 
   // Handle no PDF available - keep skeleton visible with message
@@ -613,8 +642,9 @@ export default function ProjectDetailContent({
     string | null
   >(null);
   const layoutRef = useRef<SwappableResizableLayoutHandle>(null);
-  const [activeTab, setActiveTab] = useState<"papers" | "notes" | "graph" | "agent">(
+  const [activeTab, setActiveTab] = useState<"papers" | "notes" | "graph" | "timeline" | "agent">(
     () => {
+      if (initialTimeline) return "timeline";
       if (typeof window !== "undefined") {
         const params = new URLSearchParams(window.location.search);
         if (params.get("tab") === "notes") return "notes";
@@ -638,8 +668,8 @@ export default function ProjectDetailContent({
     }
     return null;
   });
-  const [userTier, setUserTier] = useState<"free" | "pro" | "lifetime" | "ultra">("free");
-  const [loadingTier, setLoadingTier] = useState(true);
+  // User tier comes from the global Zustand store (populated by Header on auth)
+  const userTier = useQuotaStore((s) => s.subscriptionTier);
   const [notesVersion, setNotesVersion] = useState(0);
 
   // Silently sync URL params when tab, note, or agent session changes.
@@ -659,8 +689,8 @@ export default function ProjectDetailContent({
     } else if (activeTab === "agent") {
       next.set("tab", "agent");
       if (agentSessionId) next.set("session", agentSessionId);
-    } else if (activeTab === "graph") {
-      next.set("view", "graph");
+    } else if (activeTab === "graph" || activeTab === "timeline") {
+      next.set("view", activeTab);
     }
     // papers tab: no extra params needed
 
@@ -696,27 +726,6 @@ export default function ProjectDetailContent({
     "bibtex" | "ris" | null
   >(null);
 
-  // Fetch user subscription tier
-  useEffect(() => {
-    const fetchUserTier = async () => {
-      try {
-        const response = await fetch("/api/profile");
-        if (response.ok) {
-          const data = await response.json();
-          setUserTier(data.subscription_tier || "free");
-        }
-      } catch (error) {
-        console.error(
-          "[ProjectDetailContent] Error fetching user tier:",
-          error,
-        );
-      } finally {
-        setLoadingTier(false);
-      }
-    };
-
-    fetchUserTier();
-  }, []);
 
   // (Citation extraction trigger removed — was a no-op)
   const [showMobilePaperList, setShowMobilePaperList] = useState(false);
@@ -756,7 +765,7 @@ export default function ProjectDetailContent({
   const [isSkeletonHiding, setIsSkeletonHiding] = useState(false);
   // Start with skeleton visible if we have a paper selected (for initial load)
   const [showSkeleton, setShowSkeleton] = useState(
-    () => papersWithSavedAt.length > 0,
+    () => papers.length > 0,
   );
   const [noPdfInfo, setNoPdfInfo] = useState<NoPdfInfo | null>(null);
   const { layout, swapLayout } = useLayoutPreference();
@@ -877,6 +886,16 @@ export default function ProjectDetailContent({
     }
   };
 
+  // Hard refresh: clear cache and refetch server data
+  const clearProjectDetail = useConsoleCache((s) => s.clearProjectDetail);
+  const [refreshing, setRefreshing] = useState(false);
+  const handleRefresh = useCallback(() => {
+    setRefreshing(true);
+    clearProjectDetail(projectId);
+    router.refresh();
+    setTimeout(() => setRefreshing(false), 1500);
+  }, [projectId, router, clearProjectDetail]);
+
   // Handle graph toggle with automatic citation extraction
   const handleGraphToggle = async () => {
     if (!showGraph) {
@@ -918,29 +937,6 @@ export default function ProjectDetailContent({
     }
   };
 
-  const handleShare = async (paper: UserSavedDBPaper) => {
-    const shareText = `${paper.title}\n\nRead on PaperSwipe:\n${process.env.NEXT_PUBLIC_APP_URL}/paper/${paper.id}`;
-
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: paper.title,
-          text: shareText,
-        });
-      } catch (error) {
-        console.error("Error sharing:", error);
-      }
-    } else {
-      // Fallback: copy to clipboard
-      try {
-        await navigator.clipboard.writeText(shareText);
-        showToast({ message: "Link copied to clipboard", type: "success" });
-      } catch (error) {
-        showToast({ message: "Failed to copy link", type: "error" });
-      }
-    }
-  };
-
   const handleDelete = (paper: UserSavedDBPaper) => {
     setPaperToDelete(paper);
     setShowDeleteDialog(true);
@@ -968,7 +964,7 @@ export default function ProjectDetailContent({
           return updated;
         });
 
-        showToast({ message: "Paper removed from project", type: "success" });
+        showToast({ message: "Paper removed from collection", type: "success" });
       } else {
         showToast({ message: "Failed to remove paper", type: "error" });
       }
@@ -995,7 +991,7 @@ export default function ProjectDetailContent({
       });
 
       if (response.ok) {
-        showToast({ message: "Paper added to project", type: "success" });
+        showToast({ message: "Paper added to collection", type: "success" });
         // If added to the current project, update the local list
         if (targetProjectId === projectId) {
           const alreadyExists = papers.some((p) => p.id === selectedPaper.id);
@@ -1012,13 +1008,13 @@ export default function ProjectDetailContent({
           .json()
           .catch(() => ({ error: "Unknown error" }));
         showToast({
-          message: errorData.error || "Failed to add to project",
+          message: errorData.error || "Failed to add to collection",
           type: "error",
         });
       }
     } catch (error) {
       console.error("Error adding paper to project:", error);
-      showToast({ message: "Failed to add to project", type: "error" });
+      showToast({ message: "Failed to add to collection", type: "error" });
     }
   };
 
@@ -1243,8 +1239,8 @@ export default function ProjectDetailContent({
               : "bg-muted/40 text-muted-foreground border-transparent hover:bg-muted/60 hover:text-foreground"
           }`}
         >
-          <Network className="h-3 w-3" />
-          {extractingCitations ? "Loading..." : "Graph"}
+          <GitFork className="h-3 w-3 rotate-90" />
+          {extractingCitations ? "Loading..." : "Citation tree"}
         </button>
         <button
           onClick={() => {
@@ -1280,31 +1276,25 @@ export default function ProjectDetailContent({
       {/* Render content based on active tab */}
       {activeTab === "notes" ? (
         <div className="flex-1 overflow-hidden">
-          {loadingTier ? (
-            <div className="flex items-center justify-center h-full">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : (
-            <ProjectNotes
-              projectId={projectId}
-              userTier={userTier}
-              initialNoteId={selectedNoteId}
-              onNoteSelect={setSelectedNoteId}
-              pinnedPapers={pinnedPapers.map((p) => ({
-                id: p.id,
-                title: p.title,
-              }))}
-              selectedPaperId={selectedPaper?.id}
-              onSelectPaper={(id) => {
-                const paper = papers.find((p) => p.id === id);
-                if (paper) setSelectedPaper(paper);
-              }}
-              onUnpinPaper={(id) => handleTogglePin(id)}
-              onPinPaper={(id) => handleTogglePin(id)}
-              allPapers={papers.map((p) => ({ id: p.id, title: p.title }))}
-              refreshTrigger={notesVersion}
-            />
-          )}
+          <ProjectNotes
+            projectId={projectId}
+            userTier={userTier}
+            initialNoteId={selectedNoteId}
+            onNoteSelect={setSelectedNoteId}
+            pinnedPapers={pinnedPapers.map((p) => ({
+              id: p.id,
+              title: p.title,
+            }))}
+            selectedPaperId={selectedPaper?.id}
+            onSelectPaper={(id) => {
+              const paper = papers.find((p) => p.id === id);
+              if (paper) setSelectedPaper(paper);
+            }}
+            onUnpinPaper={(id) => handleTogglePin(id)}
+            onPinPaper={(id) => handleTogglePin(id)}
+            allPapers={papers.map((p) => ({ id: p.id, title: p.title }))}
+            refreshTrigger={notesVersion}
+          />
         </div>
       ) : activeTab === "graph" ? (
         <>
@@ -1339,7 +1329,7 @@ export default function ProjectDetailContent({
                       className="h-4 w-4 mr-2"
                     />
                     <div className="flex flex-col">
-                      <span>Project Papers Only</span>
+                      <span>Collection Papers Only</span>
                       <span className="text-xs text-muted-foreground">
                         Direct connections only
                       </span>
@@ -1451,33 +1441,22 @@ export default function ProjectDetailContent({
         </>
       ) : activeTab === "agent" ? (
         <div className="flex-1 min-h-0 overflow-hidden">
-          {loadingTier ? (
-            <div className="flex items-center justify-center h-full">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : (
-            <ProjectAgent
-              projectId={projectId}
-              userTier={userTier}
-              papers={papers}
-              projectName={displayName}
-              onNoteSaved={handleNoteSaved}
-              currentPaperId={selectedPaper?.id ?? null}
-              initialSessionId={agentSessionId}
-              onSessionChange={setAgentSessionId}
-            />
-          )}
+          <ProjectAgent
+            projectId={projectId}
+            userTier={userTier}
+            papers={papers}
+            projectName={displayName}
+            onNoteSaved={handleNoteSaved}
+            currentPaperId={selectedPaper?.id ?? null}
+            initialSessionId={agentSessionId}
+            onSessionChange={setAgentSessionId}
+          />
         </div>
       ) : (
         <>
           {/* Integrated controls bar for papers tab */}
           <div className="flex items-center justify-between mb-3 pb-2 border-b">
             <div className="flex items-center gap-2">
-              {(hasActiveFilters || searchQuery.trim()) && (
-                <span className="text-xs text-muted-foreground">
-                  {searchFilteredPapers.length} of {papers.length} papers
-                </span>
-              )}
               {papers.length > 1 && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -1606,6 +1585,12 @@ export default function ProjectDetailContent({
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
+              <span className="text-xs text-muted-foreground">
+                {(hasActiveFilters || searchQuery.trim())
+                  ? `${searchFilteredPapers.length} of ${papers.length}`
+                  : papers.length}{" "}
+                {papers.length === 1 ? "paper" : "papers"}
+              </span>
             </div>
 
             <DropdownMenu>
@@ -1715,7 +1700,7 @@ export default function ProjectDetailContent({
                 onSelectPaper={setSelectedPaper}
                 onAddToProject={handleAddToProject}
                 onAddToBookmarks={handleAddToBookmarks}
-                onShare={handleShare}
+
                 onDelete={handleDelete}
                 deletingPaper={deletingPaper}
                 hideProjectActions
@@ -1740,8 +1725,8 @@ export default function ProjectDetailContent({
   // Header component for reuse
   const headerContent = (
     <div className="flex-shrink-0 mb-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-4 [overflow-wrap:anywhere]">
           <Link
             href="/console/projects"
             onClick={() => {
@@ -1803,14 +1788,19 @@ export default function ProjectDetailContent({
             {isDefault && (
               <span className="text-xs text-muted-foreground">(Default)</span>
             )}
-            <span className="text-sm text-muted-foreground">
-              {papers.length} {papers.length === 1 ? "paper" : "papers"}
-            </span>
+            <button
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+              title="Refresh collection"
+            >
+              <RotateCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+            </button>
           </div>
         </div>
         <>
           {/* Pinned paper tabs */}
-          {pinnedPapersNotes && pinnedPapersNotes.length > 0 && (
+          {activeTab !== "timeline" && pinnedPapersNotes && pinnedPapersNotes.length > 0 && (
             <div className="border-b pl-1 pt-1 flex items-end gap-0 overflow-hidden">
               {pinnedPapers.map((p) => (
                 <button
@@ -1913,8 +1903,21 @@ export default function ProjectDetailContent({
           )}
         </>
 
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-3">
+          <button
+            className="inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted"
+            aria-pressed={activeTab === "timeline"}
+            onClick={() => {
+              setShowGraph(false);
+              setSelectedExternalCitation(null);
+              setActiveTab(activeTab === "timeline" ? "papers" : "timeline");
+            }}
+          >
+            <GitBranch size={16} />
+            {activeTab === "timeline" ? "Back to papers" : "Timeline"}
+          </button>
           {/* PDF visibility toggle */}
+          {activeTab !== "timeline" && (
           <label
             className="flex items-center gap-2 cursor-pointer select-none"
             onClick={(e) => {
@@ -1938,10 +1941,30 @@ export default function ProjectDetailContent({
               ></div>
             </div>
           </label>
+          )}
         </div>
       </div>
     </div>
   );
+
+  if (activeTab === "timeline") {
+    return (
+      <>
+        {headerContent}
+        <ProjectTimeline
+          key={projectId}
+          projectId={projectId}
+          papers={papers}
+          onOpen={id => {
+            const paper = papers.find(item => workKey(item.id) === id);
+            if (!paper) return;
+            setSelectedPaper(paper);
+            setActiveTab("papers");
+          }}
+        />
+      </>
+    );
+  }
 
   // Standard list view with resizable layout
   return (
@@ -1973,7 +1996,7 @@ export default function ProjectDetailContent({
               }}
               onAddToProject={handleAddToProject}
               onAddToBookmarks={handleAddToBookmarks}
-              onShare={handleShare}
+
               onDelete={handleDelete}
               deletingPaper={deletingPaper}
               hideProjectActions
@@ -2002,8 +2025,8 @@ export default function ProjectDetailContent({
           open={showDeleteDialog}
           onOpenChange={setShowDeleteDialog}
           onConfirm={confirmDelete}
-          title="Remove from project?"
-          description="This paper will be removed from this project. This action cannot be undone."
+          title="Remove from collection?"
+          description="This paper will be removed from this collection. This action cannot be undone."
           confirmText="Remove"
         />
 

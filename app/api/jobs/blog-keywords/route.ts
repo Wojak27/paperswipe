@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { discoverKeywords, discoverFromUserDecks } from '@/lib/blog/keyword-research';
+import { isAuthorizedCronRequest } from '@/lib/cron-auth';
 
 /**
  * Blog Keyword Discovery Cron Job
@@ -12,8 +13,7 @@ import { discoverKeywords, discoverFromUserDecks } from '@/lib/blog/keyword-rese
  * Vercel cron: Protected by CRON_SECRET header
  */
 export async function GET(request: Request) {
-  const authHeader = request.headers.get('authorization');
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isAuthorizedCronRequest(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

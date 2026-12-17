@@ -18,8 +18,6 @@ let state = {
   authenticated: false,
   user: null,
   isOnPdfPage: false,
-  canUploadPdf: false,
-  uploadInProgress: false,
 };
 
 // DOM elements
@@ -56,11 +54,6 @@ const elements = {
   searchInput: document.getElementById('search-input'),
   searchBtn: document.getElementById('search-btn'),
   searchResults: document.getElementById('search-results'),
-  pdfUploadSection: document.getElementById('pdf-upload-section'),
-  uploadPdfBtn: document.getElementById('upload-pdf-btn'),
-  uploadProgress: document.getElementById('upload-progress'),
-  progressFill: document.getElementById('progress-fill'),
-  uploadStatus: document.getElementById('upload-status'),
 };
 
 /**
@@ -100,14 +93,33 @@ function detectPaperFromPdfUrl(url) {
     }
   }
 
-  // 5. IEEE Xplore PDF URLs: ieeexplore.ieee.org/ielx7/{pub}/{issue}/{article}.pdf
+  // 5. NeurIPS / NIPS PDF URLs
+  // e.g. proceedings.neurips.cc/paper_files/paper/2024/file/{hash}-Paper-Conference.pdf
+  // or   papers.nips.cc/paper_files/paper/2023/file/{hash}-Paper.pdf
+  const neuripsMatch = url.match(/(?:proceedings\.neurips\.cc|papers\.nips\.cc)\/paper_files\/paper\/(\d{4})\/file\/([a-f0-9]+)/i);
+  if (neuripsMatch) {
+    return {
+      type: 'neurips_pdf',
+      id: neuripsMatch[2],
+      year: neuripsMatch[1],
+      source: 'pdf_url',
+    };
+  }
+
+  // 6. IEEE Xplore PDF URLs: ieeexplore.ieee.org/ielx7/{pub}/{issue}/{article}.pdf
   const ieeeMatch = url.match(/ieeexplore\.ieee\.org\/.*?\/(\d{7,})\.pdf/i);
   if (ieeeMatch) {
     const articleNumber = ieeeMatch[1].replace(/^0+/, ''); // strip leading zeros
     return { type: 'ieee_article', id: articleNumber, source: 'pdf_url' };
   }
 
-  // 6. Generic: extract a meaningful title from the PDF filename
+  // 7. ScienceDirect / Elsevier (PII in URL path or query param)
+  const sdPathMatch = url.match(/sciencedirect(?:assets)?\.com\/.*?1-s2\.0-(S\d{16,})/i);
+  if (sdPathMatch) return { type: 'sciencedirect_pii', id: sdPathMatch[1], source: 'pdf_url' };
+  const sdQueryMatch = url.match(/[?&]pii=(S\d{16,})/i);
+  if (sdQueryMatch) return { type: 'sciencedirect_pii', id: sdQueryMatch[1], source: 'pdf_url' };
+
+  // 8. Generic: extract a meaningful title from the PDF filename
   try {
     const pathname = new URL(url).pathname;
     const filename = pathname.split('/').pop()?.replace(/\.pdf$/i, '');
@@ -181,6 +193,48 @@ async function uploadPdfToZotero(pdfUrl, sessionID) {
 /**
  * Show a specific state and hide others
  */
+/**
+ * Show a "scanning PDF" loading state while offscreen extraction runs.
+ */
+function showScanningState() {
+  showState('loading');
+  const loadingEl = document.getElementById('loading');
+  const p = loadingEl?.querySelector('p');
+  if (p) p.textContent = 'Scanning PDF for paper info...';
+}
+
+/**
+ * Poll extraction status (non-blocking) until PDF extraction completes or times out.
+ * Returns the cache result if found, or null.
+ */
+async function waitForPdfExtraction(tabId, maxWait = 20000) {
+  const start = Date.now();
+  const pollInterval = 1500;
+
+  while (Date.now() - start < maxWait) {
+    await new Promise(r => setTimeout(r, pollInterval));
+    try {
+      const status = await chrome.runtime.sendMessage({
+        action: 'peekExtractionStatus',
+        tabId,
+      });
+      if (status?.status === 'ready') return {
+        hit: true,
+        paperInfo: status.paperInfo,
+        openalexData: status.openalexData,
+        otherVersions: status.otherVersions,
+        s2Data: status.s2Data,
+        s2Tried: status.s2Tried,
+        s2RateLimited: status.s2RateLimited,
+      };
+      if (status?.status !== 'extracting') return null; // failed or gone
+    } catch {
+      return null;
+    }
+  }
+  return null; // timed out
+}
+
 function showState(stateName) {
   // Always hide sign-in banner on state change (shown explicitly when needed)
   const banner = document.getElementById('sign-in-banner');
@@ -217,6 +271,7 @@ async function init() {
     state.isOnPdfPage = pdfCheck?.isPdf || false;
 
     // Try background pre-fetched cache first (instant if available)
+    let extractionInProgress = false;
     try {
       const cached = await chrome.runtime.sendMessage({
         action: 'getCachedPaper',
@@ -229,12 +284,14 @@ async function init() {
         state.s2Data = cached.s2Data || null;
         state.s2Tried = cached.s2Tried || false;
         state.s2RateLimited = cached.s2RateLimited || false;
+      } else if (cached?.extracting) {
+        extractionInProgress = true;
       }
     } catch (e) {
     }
 
     // If no cache hit, fall back to content script detection
-    if (!state.paperInfo) {
+    if (!state.paperInfo && !extractionInProgress) {
       try {
         state.paperInfo = await chrome.tabs.sendMessage(tab.id, { action: 'getPaperInfo' });
       } catch (error) {
@@ -255,10 +312,24 @@ async function init() {
     }
 
     // If content script returned nothing, try URL-based detection for PDFs
-    if (!state.paperInfo && tab.url) {
+    if (!state.paperInfo && !extractionInProgress && tab.url) {
       const isPdf = tab.url.match(/\.pdf(\?|#|$)/i) || state.isOnPdfPage;
       if (isPdf) {
         state.paperInfo = detectPaperFromPdfUrl(tab.url);
+      }
+    }
+
+    // PDF extraction in progress: show scanning state and poll for completion
+    if (!state.paperInfo && extractionInProgress) {
+      showScanningState();
+      const result = await waitForPdfExtraction(tab.id);
+      if (result) {
+        state.paperInfo = result.paperInfo;
+        state.openalexData = result.openalexData;
+        state.otherVersions = result.otherVersions || null;
+        state.s2Data = result.s2Data || null;
+        state.s2Tried = result.s2Tried || false;
+        state.s2RateLimited = result.s2RateLimited || false;
       }
     }
 
@@ -300,6 +371,70 @@ async function init() {
         }
       } catch (e) {
         console.error('[Paperswipe] IEEE document page fetch failed:', e);
+      }
+    }
+
+    // NeurIPS PDF: fetch the abstract page to resolve title/DOI
+    if (state.paperInfo.type === 'neurips_pdf' && !state.openalexData) {
+      try {
+        const hash = state.paperInfo.id;
+        const year = state.paperInfo.year;
+        // Try both Abstract-Conference.html and Abstract.html patterns
+        for (const suffix of ['Abstract-Conference.html', 'Abstract.html']) {
+          const absUrl = `https://proceedings.neurips.cc/paper_files/paper/${year}/hash/${hash}-${suffix}`;
+          const res = await fetch(absUrl);
+          if (res.ok) {
+            const html = await res.text();
+            // Try DOI first
+            const doiMatch = html.match(/<meta\s+name="citation_doi"\s+content="([^"]+)"/i);
+            if (doiMatch) {
+              const doi = doiMatch[1].replace(/^https?:\/\/doi\.org\//, '');
+              if (doi.startsWith('10.')) {
+                state.paperInfo = { type: 'doi', id: doi, source: 'neurips', url: absUrl };
+                break;
+              }
+            }
+            // Fall back to title
+            const titleMatch = html.match(/<meta\s+name="citation_title"\s+content="([^"]+)"/i)
+              || html.match(/<title>([^<]+)<\/title>/i);
+            if (titleMatch && titleMatch[1].length > 10) {
+              const title = titleMatch[1].replace(/\s*\|\s*NeurIPS.*$/i, '').trim();
+              state.paperInfo = {
+                type: 'title_search', id: title, source: 'neurips',
+                url: absUrl, metadata: { title },
+              };
+              break;
+            }
+          }
+        }
+      } catch (e) {
+        console.error('[Paperswipe] NeurIPS abstract page fetch failed:', e);
+      }
+    }
+
+    // ScienceDirect PII: fetch article page to resolve DOI
+    if (state.paperInfo.type === 'sciencedirect_pii' && !state.openalexData) {
+      try {
+        const articleUrl = `https://www.sciencedirect.com/science/article/pii/${state.paperInfo.id}`;
+        const res = await fetch(articleUrl);
+        if (res.ok) {
+          const html = await res.text();
+          const doiMatch = html.match(/<meta\s+name="citation_doi"\s+content="([^"]+)"/i);
+          if (doiMatch) {
+            const doi = doiMatch[1].replace(/^https?:\/\/doi\.org\//, '');
+            if (doi.startsWith('10.')) {
+              state.paperInfo = { type: 'doi', id: doi, source: 'sciencedirect', url: articleUrl };
+            }
+          }
+          if (state.paperInfo.type === 'sciencedirect_pii') {
+            const titleMatch = html.match(/<meta\s+name="citation_title"\s+content="([^"]+)"/i);
+            if (titleMatch && titleMatch[1].length > 10) {
+              state.paperInfo = { type: 'title_search', id: titleMatch[1], source: 'sciencedirect', url: articleUrl, metadata: { title: titleMatch[1] } };
+            }
+          }
+        }
+      } catch (e) {
+        console.error('[Paperswipe] ScienceDirect article page fetch failed:', e);
       }
     }
 
@@ -361,8 +496,6 @@ async function init() {
     if (state.authenticated) {
       // Load projects and current status in parallel
       await Promise.all([loadProjects(), loadInteractionStatus(), loadQuota()]);
-      // Check if we're on a PDF page and can upload
-      await checkPdfUploadEligibility();
     } else {
       // Not authenticated: show paper but disable actions, show sign-in banner
       const actionsEl = document.querySelector('.actions');
@@ -959,13 +1092,11 @@ async function toggleProjectMembership(row) {
         projectId,
         paperId,
         paper: state.openalexData,
+        s2Data: state.s2Data || undefined,
       });
       row.classList.add('active');
       row.querySelector('.project-check').textContent = '✓';
       row.querySelector('.project-action').textContent = '−';
-
-      // Auto-upload PDF if on a PDF page
-      await tryAutoUploadPdf();
 
       // Remember last-used project
       await chrome.storage.local.set({ lastUsedProjectId: projectId });
@@ -1091,11 +1222,10 @@ async function handleHotClick() {
         paperId,
         interactionAction: 'hot',
         paper: state.openalexData,
+        s2Data: state.s2Data || undefined,
       });
       state.currentAction = 'hot';
 
-      // Auto-upload PDF if on a PDF page
-      await tryAutoUploadPdf();
     }
     updateStatusDisplay();
     await loadQuota(); // Refresh quota
@@ -1131,10 +1261,10 @@ async function handleBookmarkClick() {
         paperId,
         interactionAction: 'bookmark',
         paper: state.openalexData,
+        s2Data: state.s2Data || undefined,
       });
       state.currentAction = 'bookmark';
 
-      await tryAutoUploadPdf();
     }
     updateStatusDisplay();
     await loadQuota();
@@ -1194,41 +1324,6 @@ async function handleCreateProject() {
  * Try to automatically upload PDF if on a PDF page
  * This runs silently in the background after saving a paper
  */
-async function tryAutoUploadPdf() {
-  // Only try if we're on a PDF page and have OpenAlex data
-  if (!state.isOnPdfPage || !state.openalexData?.id) {
-    return;
-  }
-
-  try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab?.url) return;
-
-    // Check if upload is allowed (work exists in DB, no existing PDF)
-    const canUploadResult = await chrome.runtime.sendMessage({
-      action: 'checkCanUpload',
-      workId: state.openalexData.id,
-    });
-
-    if (!canUploadResult?.canUpload) {
-      return; // Can't upload, silently skip
-    }
-
-    // Upload the PDF in the background
-    const result = await chrome.runtime.sendMessage({
-      action: 'uploadPdf',
-      workId: state.openalexData.id,
-      pdfUrl: tab.url,
-    });
-
-    if (result.success) {
-    }
-  } catch (error) {
-    // Silently fail - PDF upload is a nice-to-have, not critical
-    console.error('Auto PDF upload failed:', error);
-  }
-}
-
 /**
  * Handle login button click
  */
@@ -1366,103 +1461,6 @@ function escapeHtml(text) {
   const div = document.createElement('div');
   div.textContent = text;
   return div.innerHTML;
-}
-
-/**
- * Check if we're on a PDF page and show status
- */
-async function checkPdfUploadEligibility() {
-  // If we're on a PDF page with OpenAlex data, show PDF status
-  if (state.isOnPdfPage && state.openalexData?.id) {
-    try {
-      const canUploadResult = await chrome.runtime.sendMessage({
-        action: 'checkCanUpload',
-        workId: state.openalexData.id,
-      });
-
-      state.canUploadPdf = canUploadResult?.canUpload || false;
-
-      // Show PDF status section
-      elements.pdfUploadSection.classList.remove('hidden');
-
-      if (state.canUploadPdf) {
-        // PDF will be uploaded when saving
-        elements.uploadPdfBtn.querySelector('.label').textContent = 'PDF will be saved';
-        elements.uploadPdfBtn.disabled = true;
-        elements.uploadPdfBtn.classList.add('info');
-      } else if (canUploadResult?.existingPdf) {
-        // PDF already uploaded
-        elements.uploadPdfBtn.querySelector('.label').textContent = 'PDF already saved';
-        elements.uploadPdfBtn.disabled = true;
-        elements.uploadPdfBtn.classList.add('success');
-      }
-    } catch (error) {
-      console.error('Failed to check upload eligibility:', error);
-      state.canUploadPdf = false;
-    }
-  }
-}
-
-/**
- * Handle PDF upload button click
- */
-async function handlePdfUpload() {
-  if (state.uploadInProgress || !state.canUploadPdf) return;
-
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  const workId = state.openalexData?.id;
-
-  if (!workId || !tab.url) {
-    alert('Cannot upload: missing paper or PDF information');
-    return;
-  }
-
-  state.uploadInProgress = true;
-  elements.uploadPdfBtn.disabled = true;
-  elements.uploadProgress.classList.remove('hidden');
-  updateUploadProgress(10, 'Fetching PDF...');
-
-  try {
-    updateUploadProgress(30, 'Compressing...');
-
-    const result = await chrome.runtime.sendMessage({
-      action: 'uploadPdf',
-      workId: workId,
-      pdfUrl: tab.url,
-    });
-
-    if (result.error) {
-      throw new Error(result.error);
-    }
-
-    updateUploadProgress(100, 'Upload complete!');
-    elements.uploadStatus.classList.add('upload-success');
-
-    // Disable the button after successful upload
-    elements.uploadPdfBtn.querySelector('.label').textContent = 'PDF Uploaded';
-    state.canUploadPdf = false;
-
-    // Show compression info if significant
-    if (result.compressionRatio && result.compressionRatio < 0.9) {
-      const savedPercent = Math.round((1 - result.compressionRatio) * 100);
-      elements.uploadStatus.textContent = `Uploaded! (${savedPercent}% smaller)`;
-    }
-  } catch (error) {
-    console.error('PDF upload failed:', error);
-    elements.uploadStatus.textContent = error.message || 'Upload failed';
-    elements.uploadStatus.classList.add('upload-error');
-    elements.uploadPdfBtn.disabled = false;
-  } finally {
-    state.uploadInProgress = false;
-  }
-}
-
-/**
- * Update upload progress display
- */
-function updateUploadProgress(percent, status) {
-  elements.progressFill.style.width = `${percent}%`;
-  elements.uploadStatus.textContent = status;
 }
 
 // Event listeners
@@ -1653,11 +1651,6 @@ elements.createProjectBtn.addEventListener('click', handleCreateProject);
 elements.newProjectName.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') handleCreateProject();
 });
-
-// PDF upload event listener
-if (elements.uploadPdfBtn) {
-  elements.uploadPdfBtn.addEventListener('click', handlePdfUpload);
-}
 
 // Search event listeners
 if (elements.searchBtn) {

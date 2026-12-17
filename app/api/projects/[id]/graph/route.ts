@@ -6,6 +6,7 @@ export const runtime = 'nodejs';
 interface GraphNode {
   id: string;
   name: string;
+  title?: string; // Full title (name may be truncated)
   val: number;
   color: string;
   inProject: boolean; // Flag to indicate if this is a project paper or external citation
@@ -112,7 +113,8 @@ export async function GET(
           authors,
           categories,
           cited_papers,
-          published_at: w.publication_date
+          published_at: w.publication_date ||
+            (openalexData.publication_year ? `${openalexData.publication_year}-01-01` : null)
         };
       })
       .filter((p): p is NonNullable<typeof p> => p !== null);
@@ -174,6 +176,7 @@ export async function GET(
       nodes.push({
         id: paper.id,
         name: paper.title.length > 50 ? paper.title.substring(0, 50) + '...' : paper.title,
+        title: paper.title,
         val: nodeVal,
         color,
         inProject: true,
@@ -260,57 +263,64 @@ export async function GET(
       externalCitationCounts.set(citationId, count);
     });
 
-    // Fetch titles for external citations that don't have them yet
-    const missingTitleIds = Array.from(externalCitations).filter(
-      id => !externalCitationMetadata.get(id)
-    );
+    // Resolve titles + publication years for external citations so the
+    // temporal citation tree can place them on the time axis.
+    const externalYears = new Map<string, number>();
+    const allExternalIds = Array.from(externalCitations);
+    const shortId = (id: string) => id.replace('https://openalex.org/', '');
+    const byShortId = new Map(allExternalIds.map(id => [shortId(id), id]));
 
-    if (missingTitleIds.length > 0) {
-      // Try fetching from our works table first
-      const { data: existingWorks } = await supabase
-        .from('works')
-        .select('id, title')
-        .in('id', missingTitleIds);
-
-      if (existingWorks) {
-        for (const work of existingWorks) {
-          if (work.title) {
+    if (allExternalIds.length > 0) {
+      // Try our works table first (chunked to keep the query URL short)
+      for (let i = 0; i < allExternalIds.length; i += 200) {
+        const chunk = allExternalIds.slice(i, i + 200);
+        const { data: existingWorks } = await supabase
+          .from('works')
+          .select('id, title, publication_year, publication_date')
+          .in('id', chunk);
+        for (const work of existingWorks || []) {
+          if (work.title && !externalCitationMetadata.get(work.id)) {
             externalCitationMetadata.set(work.id, work.title);
           }
+          const year = work.publication_year ||
+            (work.publication_date ? new Date(work.publication_date).getUTCFullYear() : null);
+          if (year) externalYears.set(work.id, year);
         }
       }
 
-      // For remaining ones without titles, try OpenAlex API in batch
-      const stillMissing = missingTitleIds.filter(id => !externalCitationMetadata.get(id));
-      if (stillMissing.length > 0) {
-        // OpenAlex supports pipe-separated IDs (max ~50 per request)
-        const batches = [];
-        for (let i = 0; i < stillMissing.length; i += 50) {
-          batches.push(stillMissing.slice(i, i + 50));
-        }
+      // For anything still missing a title or year, ask OpenAlex in batches of 50
+      const stillMissing = allExternalIds.filter(
+        id => !externalCitationMetadata.get(id) || !externalYears.has(id)
+      );
+      const batches: string[][] = [];
+      for (let i = 0; i < stillMissing.length; i += 50) {
+        batches.push(stillMissing.slice(i, i + 50));
+      }
 
-        for (const batch of batches) {
-          try {
-            const filter = batch.map(id => {
-              // Strip https://openalex.org/ prefix if present
-              return id.replace('https://openalex.org/', '');
-            }).join('|');
-            const res = await fetch(
-              `https://api.openalex.org/works?filter=openalex:${filter}&select=id,title&per_page=50`,
-              { signal: AbortSignal.timeout(5000) }
-            );
-            if (res.ok) {
-              const data = await res.json();
-              for (const work of data.results || []) {
-                if (work.title) {
-                  externalCitationMetadata.set(work.id, work.title);
-                }
-              }
+      const fetchBatch = async (batch: string[]) => {
+        try {
+          const filter = batch.map(shortId).join('|');
+          const res = await fetch(
+            `https://api.openalex.org/works?filter=openalex:${filter}&select=id,title,publication_year&per_page=50`,
+            { signal: AbortSignal.timeout(5000) }
+          );
+          if (!res.ok) return;
+          const data = await res.json();
+          for (const work of data.results || []) {
+            const key = byShortId.get(shortId(work.id)) || work.id;
+            if (work.title && !externalCitationMetadata.get(key)) {
+              externalCitationMetadata.set(key, work.title);
             }
-          } catch {
-            // Timeout or error — skip, we'll fall back to formatted IDs
+            if (work.publication_year) externalYears.set(key, work.publication_year);
           }
+        } catch {
+          // Timeout or error — skip, we'll fall back to formatted IDs / undated
         }
+      };
+
+      // Limited concurrency so large reference lists don't serialize 5s timeouts
+      for (let i = 0; i < batches.length; i += 5) {
+        await Promise.all(batches.slice(i, i + 5).map(fetchBatch));
       }
     }
 
@@ -348,10 +358,14 @@ export async function GET(
       nodes.push({
         id: citationId,
         name: displayName,
+        title: title || displayName,
         val: nodeVal, // Now based on logarithmic citation count
         color: '#9ca3af', // Grey for external citations
         inProject: false,
-        citationCount
+        citationCount,
+        publishedAt: externalYears.has(citationId)
+          ? `${externalYears.get(citationId)}-01-01`
+          : undefined
       });
     });
 

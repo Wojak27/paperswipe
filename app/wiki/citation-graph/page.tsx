@@ -15,7 +15,7 @@ export default function CitationGraphPage() {
         <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20">Beta</span>
       </h1>
       <p className="text-muted-foreground text-base mt-0 mb-8">
-        The Citation Graph visualises how papers in your project are connected — who cites whom, which papers share references, and where the influential hubs are.
+        The Citation Graph visualises how papers in your collection are connected — who cites whom, which papers share references, and where the influential hubs are.
       </p>
 
       <figure className="not-prose my-8 rounded-xl overflow-hidden border border-border shadow-sm">
@@ -29,9 +29,22 @@ export default function CitationGraphPage() {
         />
       </figure>
 
+      <h2>Trace a citation over time</h2>
+      <p>
+        Open <strong>Timeline</strong> in the collection header. Papers appear in publication
+        order, with undated papers last. Each arrow points to the work being cited.
+        Select two papers to see the shortest known citation chain, the papers along
+        it, shared references and works citing both papers.
+      </p>
+      <p>
+        If a chain changes direction, the comparison labels each step. Turn off
+        <strong> Include outside papers</strong> to stay within the collection.
+        Results depend on recorded references and may miss connections.
+      </p>
+
       <h2>Opening the graph</h2>
       <p>
-        Inside any project, click the <strong>Graph</strong> tab (Pro feature). The graph loads with each paper as a node and citation relationships as edges. Use the <strong>Export</strong> button to download the graph data.
+        Inside any collection, click the <strong>Graph</strong> tab (Pro feature). The graph loads with each paper as a node and citation relationships as edges. Use the <strong>Export</strong> button to download the graph data.
       </p>
 
       <h2>Reading the graph</h2>
@@ -43,12 +56,12 @@ export default function CitationGraphPage() {
           <ul>
             <li>Green — liked / saved</li>
             <li>Red — disliked / skipped</li>
-            <li>Blue — unseen (in your project but not yet swiped)</li>
+            <li>Blue — unseen (in your collection but not yet swiped)</li>
             <li>Orange — bookmarked</li>
-            <li>Grey — connecting reference (cites a paper in your project but isn&rsquo;t in your project itself)</li>
+            <li>Grey — connecting reference (cites a paper in your collection but isn&rsquo;t in your collection itself)</li>
           </ul>
         </li>
-        <li><strong>Clusters</strong> — papers that cite each other heavily tend to cluster together, revealing sub-themes in your project.</li>
+        <li><strong>Clusters</strong> — papers that cite each other heavily tend to cluster together, revealing sub-themes in your collection.</li>
       </ul>
 
       <h2>Interacting with the graph</h2>
@@ -58,9 +71,9 @@ export default function CitationGraphPage() {
         <li><strong>Scroll / pinch</strong> to zoom in and out.</li>
       </ul>
 
-      <h2>Discovering papers outside your project</h2>
+      <h2>Discovering papers outside your collection</h2>
       <p>
-        Grey <em>connecting reference</em> nodes represent papers that appear in the citation network but aren&rsquo;t in your project yet. Click one to see its details, then add it to your project if it looks relevant.
+        Grey <em>connecting reference</em> nodes represent papers that appear in the citation network but aren&rsquo;t in your collection yet. Click one to see its details, then add it to your collection if it looks relevant.
       </p>
 
       <WikiPagination slug="citation-graph" />

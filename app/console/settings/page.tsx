@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import PromoCodeInput from '@/components/payments/PromoCodeInput';
 import UpgradeToProSection from '@/components/payments/UpgradeToProSection';
@@ -6,6 +7,10 @@ import StripeStatusBanner from '@/components/payments/StripeStatusBanner';
 import ManageSubscriptionButton from '@/components/payments/ManageSubscriptionButton';
 import { Crown, Mail } from 'lucide-react';
 import Link from 'next/link';
+
+export const metadata: Metadata = {
+  title: 'Settings',
+};
 
 interface RedeemedCode {
   code: string;

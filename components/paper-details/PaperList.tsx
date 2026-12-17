@@ -10,7 +10,6 @@ interface PaperListProps {
   onSelectPaper: (paper: UserSavedDBPaper) => void;
   onAddToProject: (paper: UserSavedDBPaper) => void;
   onAddToBookmarks?: (paper: UserSavedDBPaper) => void;
-  onShare: (paper: UserSavedDBPaper) => void;
   onDelete: (paper: UserSavedDBPaper) => void;
   deletingPaper: string | null;
   className?: string;
@@ -38,7 +37,6 @@ export default function PaperList({
   onSelectPaper,
   onAddToProject,
   onAddToBookmarks,
-  onShare,
   onDelete,
   deletingPaper,
   className = '',
@@ -61,7 +59,6 @@ export default function PaperList({
           onClick={() => onSelectPaper(paper)}
           onAddToProject={onAddToProject}
           onAddToBookmarks={onAddToBookmarks}
-          onShare={onShare}
           onDelete={onDelete}
           deletingPaper={deletingPaper}
           hideProjectActions={hideProjectActions}

@@ -1,6 +1,11 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import ProjectsList from '@/components/project-management/ProjectsList';
+import { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Collections',
+};
 
 export default async function ProjectsPage() {
   const supabase = await createClient();

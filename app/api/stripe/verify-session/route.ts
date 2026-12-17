@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getAdminClient } from '@/lib/supabase/server';
 import Stripe from 'stripe';
 
 export const runtime = 'nodejs'; // Stripe requires Node.js runtime
@@ -54,8 +54,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Update user profile to Pro tier
-    const { error: updateError } = await supabase
+    // Update user profile to Pro tier. Subscription fields are not writable by
+    // the account owner (see migration 101), so this uses the service role; the
+    // payment and its owner were verified against Stripe above.
+    const { error: updateError } = await getAdminClient()
       .from('profiles')
       .update({
         subscription_tier: 'pro',

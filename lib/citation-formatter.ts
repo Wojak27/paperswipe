@@ -19,24 +19,32 @@ export interface CitablePaper {
   doi?: string;
 }
 
+const BIBTEX_ESCAPES: Record<string, string> = {
+  '\\': '\\textbackslash{}',
+  $: '\\$',
+  '#': '\\#',
+  '%': '\\%',
+  '&': '\\&',
+  _: '\\_',
+  '<': '\\textless{}',
+  '>': '\\textgreater{}',
+  '^': '\\textasciicircum{}',
+  '~': '\\textasciitilde{}',
+};
+
 /**
- * Sanitize BibTeX string by escaping special characters
- * Removes or escapes: {}, $, \, #, %, &
+ * Sanitize a string for use inside a BibTeX field value.
+ * Braces are removed (so a value can never unbalance the entry) and LaTeX
+ * special characters are escaped. Everything is escaped in a single pass:
+ * escaping one character at a time re-escapes the backslashes that earlier
+ * steps just added.
  */
 export function sanitizeBibTeXString(str: string): string {
   if (!str) return '';
 
   return str
-    .replace(/[{}]/g, '') // Remove braces
-    .replace(/\$/g, '\\$')
-    .replace(/\\/g, '\\textbackslash{}')
-    .replace(/#/g, '\\#')
-    .replace(/%/g, '\\%')
-    .replace(/&/g, '\\&')
-    .replace(/</g, '\\textless{}')
-    .replace(/>/g, '\\textgreater{}')
-    .replace(/\^/g, '\\textasciicircum{}')
-    .replace(/~/g, '\\textasciitilde{}')
+    .replace(/[{}]/g, '')
+    .replace(/[\\$#%&_<>^~]/g, (ch) => BIBTEX_ESCAPES[ch])
     .trim();
 }
 
@@ -70,37 +78,40 @@ export function generateCitationKey(paperId: string, year?: number): string {
  * Format authors for BibTeX (Last, First and Last, First and ...)
  */
 export function formatAuthorsForBibTeX(authors: string[]): string {
-  if (!authors || authors.length === 0) return '';
+  return toSurnameFirst(authors).join(' and ');
+}
 
-  const formatted = authors.map(author => {
-    const parts = author.trim().split(/\s+/);
-    if (parts.length === 0) return '';
+/**
+ * "First Middle Last" -> "Last, First Middle". Blank names are dropped and
+ * names that already contain a comma are assumed to be surname-first.
+ */
+function toSurnameFirst(authors: string[]): string[] {
+  if (!authors || authors.length === 0) return [];
+
+  const result: string[] = [];
+  for (const raw of authors) {
+    const author = (raw || '').trim();
+    if (!author) continue;
+
+    if (author.includes(',')) {
+      result.push(author);
+      continue;
+    }
 
     // Assume last part is surname, rest is first name(s)
+    const parts = author.split(/\s+/);
     const surname = parts[parts.length - 1];
     const firstname = parts.slice(0, -1).join(' ');
-
-    return firstname ? `${surname}, ${firstname}` : surname;
-  });
-
-  return formatted.join(' and ');
+    result.push(firstname ? `${surname}, ${firstname}` : surname);
+  }
+  return result;
 }
 
 /**
  * Format authors for RIS (Lastname, Firstname;)
  */
 export function formatAuthorsForRIS(authors: string[]): string[] {
-  if (!authors || authors.length === 0) return [];
-
-  return authors.map(author => {
-    const parts = author.trim().split(/\s+/);
-    if (parts.length === 0) return '';
-
-    const surname = parts[parts.length - 1];
-    const firstname = parts.slice(0, -1).join(' ');
-
-    return firstname ? `${surname}, ${firstname}` : surname;
-  });
+  return toSurnameFirst(authors);
 }
 
 /**
@@ -112,23 +123,30 @@ export function getPublicationType(paper: CitablePaper): 'inproceedings' | 'arti
 }
 
 /**
- * Extract year from published_at date string
+ * Extract the year from a published_at date string, or null if there is none.
+ *
+ * ISO dates are read textually: `new Date('2024-01-01').getFullYear()` is 2023
+ * anywhere west of UTC, because date-only strings are parsed as UTC midnight.
  */
-export function extractYear(publishedAt: string): number {
-  try {
-    return new Date(publishedAt).getFullYear();
-  } catch {
-    return new Date().getFullYear();
-  }
+export function extractYear(publishedAt: string): number | null {
+  if (!publishedAt) return null;
+
+  const iso = /^\s*(\d{4})(?:-|$|\s)/.exec(publishedAt);
+  if (iso) return Number(iso[1]);
+
+  const year = new Date(publishedAt).getUTCFullYear();
+  return Number.isNaN(year) ? null : year;
 }
+
+const MAX_ABSTRACT_LENGTH = 500;
 
 /**
  * Generate BibTeX entry for a single paper
  */
-export function generateBibTeX(paper: CitablePaper): string {
+export function generateBibTeX(paper: CitablePaper, citationKeyOverride?: string): string {
   const pubType = getPublicationType(paper);
   const year = paper.year || extractYear(paper.published_at);
-  const citationKey = generateCitationKey(paper.id, year);
+  const citationKey = citationKeyOverride ?? generateCitationKey(paper.id, year ?? undefined);
 
   const authorStr = formatAuthorsForBibTeX(paper.authors);
   const title = sanitizeBibTeXString(paper.title);
@@ -140,7 +158,9 @@ export function generateBibTeX(paper: CitablePaper): string {
     entry += `  author = {${authorStr}},\n`;
   }
 
-  entry += `  year = {${year}},\n`;
+  if (year) {
+    entry += `  year = {${year}},\n`;
+  }
 
   if (paper.venue) {
     const venue = sanitizeBibTeXString(paper.venue);
@@ -168,8 +188,10 @@ export function generateBibTeX(paper: CitablePaper): string {
 
   // Optional abstract
   if (paper.abstract) {
-    const abstract = sanitizeBibTeXString(paper.abstract.substring(0, 500)); // Truncate long abstracts
-    entry += `  abstract = {${abstract}...},\n`;
+    // Truncate long abstracts
+    const truncated = paper.abstract.length > MAX_ABSTRACT_LENGTH;
+    const abstract = sanitizeBibTeXString(paper.abstract.substring(0, MAX_ABSTRACT_LENGTH));
+    entry += `  abstract = {${abstract}${truncated ? '...' : ''}},\n`;
   }
 
   entry += '}';
@@ -189,8 +211,17 @@ export function generateBibTeXFile(papers: CitablePaper[], projectName?: string)
     content += `% Date: ${new Date().toISOString()}\n\n`;
   }
 
+  // BibTeX keys must be unique within a file; reference managers silently drop
+  // (or overwrite with) later entries that reuse a key.
+  const seenKeys = new Map<string, number>();
   content += papers
-    .map(paper => generateBibTeX(paper))
+    .map(paper => {
+      const year = paper.year || extractYear(paper.published_at);
+      const baseKey = generateCitationKey(paper.id, year ?? undefined);
+      const count = (seenKeys.get(baseKey) || 0) + 1;
+      seenKeys.set(baseKey, count);
+      return generateBibTeX(paper, count > 1 ? `${baseKey}_${count}` : baseKey);
+    })
     .join('\n\n');
 
   return content;
@@ -220,7 +251,9 @@ export function generateRIS(paper: CitablePaper): string {
   });
 
   // Year
-  entry += `PY  - ${year}\n`;
+  if (year) {
+    entry += `PY  - ${year}\n`;
+  }
 
   // Conference/Journal
   if (paper.venue) {
@@ -246,15 +279,16 @@ export function generateRIS(paper: CitablePaper): string {
     entry += `ID  - arXiv:${arxivMatch[1]}\n`;
   }
 
-  // Keywords (categories)
+  // Keywords (categories): RIS wants one keyword per KW line
   if (paper.categories && paper.categories.length > 0) {
-    entry += `KW  - ${paper.categories.join('; ')}\n`;
+    for (const category of paper.categories) {
+      entry += `KW  - ${sanitizeRISString(category)}\n`;
+    }
   }
 
-  // Citation count if available
-  if (paper.citation_count !== undefined) {
-    entry += `ER  - \n`;
-    entry += `\nC1  - ${paper.citation_count} citations\n`;
+  // Citation count, as a note. It has to come before ER, which ends the record.
+  if (paper.citation_count !== undefined && paper.citation_count !== null) {
+    entry += `N1  - ${paper.citation_count} citations\n`;
   }
 
   entry += 'ER  - \n';
@@ -265,19 +299,13 @@ export function generateRIS(paper: CitablePaper): string {
 /**
  * Generate complete RIS file content
  */
-export function generateRISFile(papers: CitablePaper[], projectName?: string): string {
-  let content = '';
-
-  if (projectName) {
-    content += `TI  - ${sanitizeRISString(projectName)}\n`;
-    content += `DA  - ${new Date().toISOString()}\n\n`;
-  }
-
-  content += papers
+export function generateRISFile(papers: CitablePaper[], _projectName?: string): string {
+  // RIS has no comment or file-header syntax: anything before the first "TY"
+  // tag is a malformed record, so the file is just the records. The project
+  // name is carried by the download's filename instead.
+  return papers
     .map(paper => generateRIS(paper))
     .join('\n');
-
-  return content;
 }
 
 /**

@@ -58,6 +58,13 @@ async function extractPdfMetadata(url) {
       return null;
     }
 
+    // Skip very large PDFs to avoid memory issues
+    const contentLength = response.headers.get('content-length');
+    if (contentLength && parseInt(contentLength) > 50 * 1024 * 1024) {
+      console.warn('[Paperswipe] PDF too large for extraction:', contentLength);
+      return null;
+    }
+
     const arrayBuffer = await response.arrayBuffer();
     const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
 

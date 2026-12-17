@@ -21,7 +21,7 @@ export default function GettingStartedPage() {
         <Link href="/console/deck" className="text-teal-600 dark:text-teal-400">
           /console/deck
         </Link>{" "}
-        and you can immediately swipe through abstracts from arXiv, bioRxiv, medRxiv, and thousands of other sources. An account is only required when you want to save papers to a project.
+        and you can immediately swipe through abstracts from arXiv, bioRxiv, medRxiv, and thousands of other sources. An account is only required when you want to save papers to a collection.
       </p>
 
       <h2>2. Create an account</h2>
@@ -44,7 +44,7 @@ export default function GettingStartedPage() {
         <Link href="/hot" className="text-teal-600 dark:text-teal-400">
           Review
         </Link>{" "}
-        tab to see the papers you saved. Papers here expire after 24 hours — this is intentional. Open the PDF, skim it, and either move it to a project or let it expire. No backlog, no guilt.
+        tab to see the papers you saved. Papers here expire after 24 hours — this is intentional. Open the PDF, skim it, and either move it to a collection or let it expire. No backlog, no guilt.
       </p>
 
       <h2>Next steps</h2>
@@ -57,7 +57,7 @@ export default function GettingStartedPage() {
         </li>
         <li>
           <Link href="/wiki/projects" className="text-teal-600 dark:text-teal-400">
-            Set up a Project
+            Set up a Collection
           </Link>{" "}
           to organise papers by topic or chapter
         </li>

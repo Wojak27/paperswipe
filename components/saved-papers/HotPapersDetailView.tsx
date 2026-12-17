@@ -69,19 +69,19 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
         }
 
         showToast({
-          message: 'Paper added to project',
+          message: 'Paper added to collection',
           type: 'success',
         });
       } else {
         const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
         showToast({
-          message: errorData.error || 'Failed to add to project',
+          message: errorData.error || 'Failed to add to collection',
           type: 'error'
         });
       }
     } catch (error) {
       console.error('Error adding paper to project:', error);
-      showToast({ message: 'Failed to add to project', type: 'error' });
+      showToast({ message: 'Failed to add to collection', type: 'error' });
     }
   };
 
@@ -186,41 +186,6 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
     }
   };
 
-  const handleShare = async (paper: UserSavedDBPaper) => {
-    trackEvent('paper_shared');
-    // Use our own URL if available
-    const paperUrl = `${process.env.NEXT_PUBLIC_APP_URL}/paper/${paper.id}`
-
-    const shareText = `${paper.title}\n\n${paperUrl}`;
-
-    try {
-      // Try native share API first (mobile/modern browsers)
-      if (navigator.share) {
-        await navigator.share({
-          title: paper.title,
-          text: shareText,
-          url: paperUrl,
-        });
-        showToast({
-          message: 'Shared successfully',
-          type: 'success',
-        });
-      } else {
-        // Fallback to clipboard
-        await navigator.clipboard.writeText(shareText);
-        showToast({
-          message: 'Link copied to clipboard',
-          type: 'success',
-        });
-      }
-    } catch (error) {
-      // If user cancels share dialog, error is thrown but it's not really an error
-      if (error instanceof Error && error.name !== 'AbortError') {
-        console.error('Error sharing paper:', error);
-        showToast({ message: 'Failed to share', type: 'error' });
-      }
-    }
-  };
 
   if (papers.length === 0) {
     return (
@@ -261,7 +226,7 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
             onSelectPaper={setSelectedPaper}
             onAddToProject={handleAddToProject}
             onAddToBookmarks={handleAddToBookmarks}
-            onShare={handleShare}
+
             onDelete={handleDelete}
             deletingPaper={deletingPaper}
             hideTimeRemaining
@@ -288,7 +253,7 @@ export default function HotPapersDetailView({ papers: initialPapers }: HotPapers
             }}
             onAddToProject={handleAddToProject}
             onAddToBookmarks={handleAddToBookmarks}
-            onShare={handleShare}
+
             onDelete={handleDelete}
             deletingPaper={deletingPaper}
             hideTimeRemaining

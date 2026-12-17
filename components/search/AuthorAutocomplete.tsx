@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Search, Loader2 } from 'lucide-react';
+import { searchAuthors as searchS2Authors, S2RateLimitError } from '@/lib/semantic-scholar';
 
 interface Author {
   id: string;
@@ -54,13 +55,18 @@ export default function AuthorAutocomplete({
     setIsLoading(true);
 
     try {
-      const response = await fetch(`/api/search/authors?q=${encodeURIComponent(searchQuery)}`);
-      const data = await response.json();
-
-      setSuggestions(data.authors || []);
+      const authors = await searchS2Authors(searchQuery, 10);
+      setSuggestions(authors.map(a => ({
+        id: a.authorId,
+        name: a.name,
+        paperCount: a.paperCount,
+        citationCount: a.citationCount,
+      })));
       setShowDropdown(true);
     } catch (error) {
-      console.error('Author search error:', error);
+      if (!(error instanceof S2RateLimitError)) {
+        console.error('Author search error:', error);
+      }
       setSuggestions([]);
     } finally {
       setIsLoading(false);

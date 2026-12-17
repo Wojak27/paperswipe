@@ -2,8 +2,9 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { FolderPlus, Trash2, Bookmark, Share2, Quote, Tag, Pin } from 'lucide-react';
+import { FolderPlus, Trash2, Bookmark, Copy, Quote, Tag, Pin, Sparkles, Loader2, ExternalLink, Check } from 'lucide-react';
 import { timeAgo, timeRemaining, getTimeRemainingColor } from '@/lib/time';
+import { lookupFromOpenAlex, S2Paper, S2RateLimitError } from '@/lib/semantic-scholar';
 import { generateBadges, getBadgeClasses } from '@/lib/badges';
 import { UserSavedDBPaper } from '@/components/saved-papers/HotPapersList';
 import type { Tag as TagType } from '@/hooks/useTags';
@@ -14,7 +15,6 @@ interface PaperListItemProps {
   onClick: () => void;
   onAddToProject: (paper: UserSavedDBPaper) => void;
   onAddToBookmarks?: (paper: UserSavedDBPaper) => void;
-  onShare: (paper: UserSavedDBPaper) => void;
   onDelete: (paper: UserSavedDBPaper) => void;
   deletingPaper: string | null;
   /** Hide project/bookmark buttons and time info (for project paper listing) */
@@ -41,7 +41,6 @@ export default function PaperListItem({
   onClick,
   onAddToProject,
   onAddToBookmarks,
-  onShare,
   onDelete,
   deletingPaper,
   hideProjectActions = false,
@@ -55,6 +54,39 @@ export default function PaperListItem({
 }: PaperListItemProps) {
   const [showTagDropdown, setShowTagDropdown] = useState(false);
   const tagDropdownRef = useRef<HTMLDivElement>(null);
+  const [s2Data, setS2Data] = useState<S2Paper | null>(null);
+  const [s2Loading, setS2Loading] = useState(false);
+  const [s2Error, setS2Error] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopyLink() {
+    const url = `${process.env.NEXT_PUBLIC_APP_URL}/paper/${paper.id}`;
+    const text = `${paper.title}\n\n${url}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function fetchS2() {
+    setS2Loading(true);
+    setS2Error(null);
+    try {
+      const result = await lookupFromOpenAlex(paper);
+      if (result) {
+        setS2Data(result);
+      } else {
+        setS2Error('Not found on S2');
+      }
+    } catch (e) {
+      setS2Error(e instanceof S2RateLimitError ? 'Rate limited — try again in a few minutes' : 'Lookup failed');
+    } finally {
+      setS2Loading(false);
+    }
+  }
 
   useEffect(() => {
     if (!showTagDropdown) return;
@@ -142,6 +174,11 @@ export default function PaperListItem({
                 {venue && (
                   <span className={`px-1.5 py-0 rounded-full text-[10px] font-medium truncate ${venueColorClasses}`}>
                     {venue}
+                  </span>
+                )}
+                {s2Data?.venue && !venue?.toLowerCase().includes(s2Data.venue.toLowerCase().slice(0, 10)) && (
+                  <span className="px-1.5 py-0 rounded-full text-[10px] font-medium truncate bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300">
+                    {s2Data.venueShort || s2Data.venue}
                   </span>
                 )}
               </div>
@@ -258,10 +295,10 @@ export default function PaperListItem({
                 variant="outline"
                 onClick={() => onAddToProject(paper)}
                 className="h-7 px-2 gap-1"
-                title="Add to Project"
+                title="Add to Collection"
               >
                 <FolderPlus className="h-3 w-3" />
-                <span className="text-xs">Project</span>
+                <span className="text-xs">Collection</span>
               </Button>
             )}
             {!hideProjectActions && onAddToBookmarks && (
@@ -279,14 +316,14 @@ export default function PaperListItem({
             <Button
               size="sm"
               variant="outline"
-              onClick={() => onShare(paper)}
+              onClick={handleCopyLink}
               className="h-7 px-2 gap-1"
-              title="Share"
+              title="Copy link to clipboard"
             >
-              <Share2 className="h-3 w-3" />
-              <span className="text-xs">Share</span>
+              {copied ? <Check className="h-3 w-3 text-green-600" /> : <Copy className="h-3 w-3" />}
+              <span className="text-xs">{copied ? 'Copied' : 'Copy'}</span>
             </Button>
-            {allTags && allTags.filter(t => t.name !== '__show__').length > 0 && onToggleTag && (
+            {onToggleTag && (
               <div className="relative" ref={tagDropdownRef}>
                 <Button
                   size="sm"
@@ -300,7 +337,7 @@ export default function PaperListItem({
                 </Button>
                 {showTagDropdown && (
                   <div className="absolute bottom-full mb-1 left-0 z-50 bg-background border rounded-lg p-1.5 shadow-lg min-w-[160px]">
-                    {allTags.filter(t => t.name !== '__show__').map(tag => {
+                    {(allTags ?? []).filter(t => t.name !== '__show__').map(tag => {
                       const assigned = paperTags?.some(t => t.id === tag.id) ?? false;
                       return (
                         <label
@@ -327,6 +364,17 @@ export default function PaperListItem({
             )}
             <Button
               size="sm"
+              variant="outline"
+              onClick={fetchS2}
+              disabled={s2Loading || !!s2Data}
+              className="h-7 px-2 gap-1"
+              title="Fetch from Semantic Scholar"
+            >
+              {s2Loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+              <span className="text-xs">{s2Data ? 'S2' : 'S2 Lookup'}</span>
+            </Button>
+            <Button
+              size="sm"
               variant="ghost"
               onClick={() => onDelete(paper)}
               disabled={deletingPaper === paper.id}
@@ -337,6 +385,44 @@ export default function PaperListItem({
               <span className="text-xs">Remove</span>
             </Button>
           </div>
+
+          {/* Semantic Scholar data */}
+          {s2Error && (
+            <p className="text-xs text-muted-foreground italic">{s2Error}</p>
+          )}
+          {s2Data && (
+            <div className="rounded-md bg-muted/50 px-2.5 py-2 space-y-1.5 text-xs">
+              {/* Conference / venue — prominent */}
+              {(s2Data.venue || s2Data.venueShort) && (
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded-full font-medium bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300">
+                    {s2Data.venue || s2Data.venueShort}
+                  </span>
+                  {s2Data.venueType && (
+                    <span className="text-muted-foreground capitalize">{s2Data.venueType}</span>
+                  )}
+                </div>
+              )}
+              <div className="flex items-center gap-3 text-muted-foreground">
+                <span className="flex items-center gap-1 font-medium text-foreground">
+                  <Quote className="h-3 w-3" />
+                  {s2Data.citationCount.toLocaleString()} citations
+                </span>
+                {s2Data.year && <span>{s2Data.year}</span>}
+              </div>
+              {s2Data.tldr && (
+                <p className="text-muted-foreground leading-relaxed">{s2Data.tldr.text}</p>
+              )}
+              <a
+                href={s2Data.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-primary hover:underline"
+              >
+                Semantic Scholar <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          )}
         </>
       )}
     </div>

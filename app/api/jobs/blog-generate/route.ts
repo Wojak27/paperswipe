@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { runNextJob } from '@/lib/blog/article-agent';
+import { isAuthorizedCronRequest } from '@/lib/cron-auth';
 
 // Allow up to 5 minutes for the full LangGraph pipeline
 export const maxDuration = 300;
@@ -14,8 +15,7 @@ export const maxDuration = 300;
  * Vercel cron: Protected by CRON_SECRET header
  */
 export async function GET(request: Request) {
-  const authHeader = request.headers.get('authorization');
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isAuthorizedCronRequest(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

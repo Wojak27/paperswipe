@@ -39,20 +39,13 @@ interface DeckCacheStore {
 // Custom storage implementation for Map and Set serialization
 const customStorage = {
   getItem: (name: string) => {
-    // SSR safety check
-    if (typeof window === 'undefined') {
-      return null;
-    }
+    if (typeof window === 'undefined') return null;
 
     const str = localStorage.getItem(name);
-    if (!str) {
-      console.log('[DeckCache] No data found in localStorage for:', name);
-      return null;
-    }
+    if (!str) return null;
 
     try {
       const data = JSON.parse(str);
-      console.log('[DeckCache] Loaded from localStorage, keys:', Object.keys(data.state?.caches || {}));
 
       // Deserialize Map and Sets
       if (data.state?.caches) {
@@ -67,26 +60,20 @@ const customStorage = {
         data.state.caches = caches;
       }
       return data;
-    } catch (error) {
-      console.error('[DeckCache] Error deserializing cache:', error);
-      // Clear corrupted data
+    } catch {
       localStorage.removeItem(name);
       return null;
     }
   },
   setItem: (name: string, value: any) => {
-    // SSR safety check
-    if (typeof window === 'undefined') {
-      return;
-    }
+    if (typeof window === 'undefined') return;
 
     try {
-      // Deep clone to avoid mutating the original
       const data = JSON.parse(JSON.stringify({
         ...value,
         state: {
           ...value.state,
-          caches: {}, // Will be replaced
+          caches: {},
         }
       }));
 
@@ -103,17 +90,13 @@ const customStorage = {
         data.state.caches = serializedCaches;
       }
 
-      const jsonStr = JSON.stringify(data);
-      localStorage.setItem(name, jsonStr);
-      console.log('[DeckCache] Saved to localStorage, keys:', Object.keys(data.state?.caches || {}));
-    } catch (error) {
-      console.error('[DeckCache] Error serializing cache:', error);
+      localStorage.setItem(name, JSON.stringify(data));
+    } catch {
+      // Silently fail — cache is best-effort
     }
   },
   removeItem: (name: string) => {
-    if (typeof window === 'undefined') {
-      return;
-    }
+    if (typeof window === 'undefined') return;
     localStorage.removeItem(name);
   },
 };
@@ -129,40 +112,23 @@ export const useDeckCache = create<DeckCacheStore>()(
       },
 
       getCache: (deckId: string) => {
-        const allCaches = get().caches;
-        console.log(`[DeckCache] getCache called for ${deckId}, available keys:`, Array.from(allCaches.keys()));
-
-        const cache = allCaches.get(deckId);
-
-        if (!cache) {
-          console.log(`[DeckCache] No cache found for deck ${deckId}`);
-          return undefined;
-        }
+        const cache = get().caches.get(deckId);
+        if (!cache) return undefined;
 
         // Check if cache is still valid (less than 30 minutes old)
-        const now = Date.now();
-        const cacheAge = now - cache.timestamp;
-        const maxAge = 30 * 60 * 1000; // 30 minutes
-
-        if (cacheAge > maxAge) {
-          // Cache is too old, remove it
-          console.log(`[DeckCache] Cache expired for deck ${deckId}, age: ${Math.round(cacheAge / 1000 / 60)} minutes`);
+        const cacheAge = Date.now() - cache.timestamp;
+        if (cacheAge > 30 * 60 * 1000) {
           get().clearCache(deckId);
           return undefined;
         }
 
-        console.log(`[DeckCache] Cache hit for deck ${deckId}, ${cache.papers.length} papers, age: ${Math.round(cacheAge / 1000)} seconds`);
         return cache;
       },
 
       saveCache: (deckId: string, entry) => {
         set((state) => {
           const newCaches = new Map(state.caches);
-          newCaches.set(deckId, {
-            ...entry,
-            timestamp: Date.now(),
-          });
-          console.log(`[DeckCache] Saved to localStorage: deck ${deckId}, ${entry.papers.length} papers, index ${entry.currentIndex}`);
+          newCaches.set(deckId, { ...entry, timestamp: Date.now() });
           return { caches: newCaches };
         });
       },
@@ -171,33 +137,24 @@ export const useDeckCache = create<DeckCacheStore>()(
         set((state) => {
           const newCaches = new Map(state.caches);
           newCaches.delete(deckId);
-          console.log(`[DeckCache] Cleared cache for deck ${deckId}`);
           return { caches: newCaches };
         });
       },
 
       clearAllCaches: () => {
-        console.log(`[DeckCache] Cleared all caches`);
         set({ caches: new Map() });
       },
 
       clearOldCaches: () => {
         set((state) => {
           const now = Date.now();
-          const maxAge = 30 * 60 * 1000; // 30 minutes
+          const maxAge = 30 * 60 * 1000;
           const newCaches = new Map(state.caches);
-          let clearedCount = 0;
 
           for (const [deckId, cache] of newCaches.entries()) {
-            const cacheAge = now - cache.timestamp;
-            if (cacheAge > maxAge) {
+            if (now - cache.timestamp > maxAge) {
               newCaches.delete(deckId);
-              clearedCount++;
             }
-          }
-
-          if (clearedCount > 0) {
-            console.log(`[DeckCache] Cleared ${clearedCount} expired caches`);
           }
 
           return { caches: newCaches };
@@ -208,7 +165,6 @@ export const useDeckCache = create<DeckCacheStore>()(
       name: 'deck-cache-storage',
       storage: customStorage as any,
       onRehydrateStorage: () => (state) => {
-        console.log('[DeckCache] Hydration complete, caches:', state?.caches?.size || 0);
         state?.setHasHydrated(true);
       },
     }

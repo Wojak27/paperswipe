@@ -1,7 +1,7 @@
 // Unit tests for Email Templates
 // Run with: pnpm test tests/unit/email-templates.test.ts
 
-import { describe, it, expect, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { EmailTemplates } from '@/lib/email-campaigns/email-templates';
 import { PersonalizedRecommendation } from '@/lib/email-campaigns/recommendation-engine';
 

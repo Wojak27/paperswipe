@@ -17,9 +17,17 @@ interface SearchBarProps {
   isExpanded?: boolean;
   onExpandChange?: (expanded: boolean) => void;
   fullWidth?: boolean;
+  /**
+   * Where the bar lives. 'header' (default) is the compact pill in the top bar with
+   * results centred under it; 'spotlight' is the large bar inside a centred dialog
+   * with results dropping down from it.
+   */
+  placement?: 'header' | 'spotlight';
+  /** Called when the user dismisses the bar (X button or Escape). */
+  onClose?: () => void;
 }
 
-export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChange, fullWidth }: SearchBarProps = {}) {
+export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChange, fullWidth, placement = 'header', onClose }: SearchBarProps = {}) {
   // Detect desktop for auto-expand
   const [isDesktop, setIsDesktop] = useState(false);
   const [internalIsExpanded, setInternalIsExpanded] = useState(false);
@@ -44,6 +52,9 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
   const [resultRevision, setResultRevision] = useState(0);
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Aborts the in-flight search so a slow response for an older query can never
+  // overwrite the results of a newer one.
+  const searchAbortRef = useRef<AbortController | null>(null);
   const router = useRouter();
   const { showToast } = useToast();
 
@@ -105,26 +116,36 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
 
   const handleSearch = async () => {
     trackEvent('search_executed');
+    searchAbortRef.current?.abort();
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
     try {
       setLoading(true);
-      const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+      const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`, {
+        signal: controller.signal,
+      });
 
       if (!response.ok) {
         throw new Error('Search failed');
       }
 
       const data = await response.json();
-      console.log('Search results:', data.papers);
+      if (controller.signal.aborted) return;
       setResults(data.papers || []);
       setResultRevision(r => r + 1);
     } catch (error) {
+      // A newer search replaced this one; its own handler owns the UI state.
+      if (controller.signal.aborted) return;
       console.error('Search error:', error);
       showToast({
         message: 'Search failed',
         type: 'error'
       });
     } finally {
-      setLoading(false);
+      if (searchAbortRef.current === controller) {
+        searchAbortRef.current = null;
+        setLoading(false);
+      }
     }
   };
 
@@ -232,9 +253,20 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
     if (!isDesktop) {
       setIsExpanded(false);
     }
+    searchAbortRef.current?.abort();
+    searchAbortRef.current = null;
+    setLoading(false);
     setShowResults(false);
     setResults([]);
     setQuery('');
+    onClose?.();
+  };
+
+  // A result was opened: hide the results and let the host close the bar.
+  const dismissAfterNavigate = () => {
+    setShowResults(false);
+    setQuery('');
+    onClose?.();
   };
 
   const handleCreateDeck = async (deckId: string, deckName: string) => {
@@ -259,8 +291,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
 
       if (response.ok) {
         const { deck } = await response.json();
-        setShowResults(false);
-        setQuery('');
+        dismissAfterNavigate();
         const mode = deckId.startsWith('search:') ? 'relevant' : 'new';
         router.push(`/console/deck?tab=${deck.id}&queries=${encodeURIComponent(JSON.stringify([deckQuery]))}&mode=${mode}`);
       } else {
@@ -276,10 +307,10 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
 
   return (
     <>
-      <div ref={searchRef} className="relative flex items-center">
+      <div ref={searchRef} className={`relative flex items-center ${placement === 'spotlight' ? 'w-full' : ''}`}>
         {/* Animated border wrapper when loading */}
         <div
-          className={`relative overflow-hidden bg-transparent ${loading && isExpanded ? 'p-[2px]' : ''}`}
+          className={`relative overflow-hidden bg-transparent ${loading && isExpanded ? 'p-[2px]' : ''} ${placement === 'spotlight' ? 'w-full shadow-2xl' : ''}`}
           style={{ borderRadius: '9999px' }}
         >
           {/* Moving border animation */}
@@ -295,7 +326,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
           <div
             className={`relative flex items-center gap-2 rounded-full transition-all duration-200 bg-background ${
               isExpanded
-                ? `${fullWidth ? 'w-full' : 'w-[240px] sm:w-[300px]'} px-3 py-1.5 ${loading ? '' : 'border border-border'}`
+                ? `${fullWidth ? 'w-full' : 'w-[240px] sm:w-[300px]'} ${placement === 'spotlight' ? 'px-4 py-3' : 'px-3 py-1.5'} ${loading ? '' : 'border border-border'}`
                 : 'w-9 border border-border'
             }`}
           >
@@ -316,16 +347,24 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
                   placeholder="Search papers..."
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  className="flex-1 h-7 border-0 px-0 focus-visible:ring-0 focus-visible:ring-offset-0 text-sm"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') handleClose();
+                  }}
+                  aria-label="Search papers"
+                  className={`flex-1 border-0 px-0 focus-visible:ring-0 focus-visible:ring-offset-0 ${placement === 'spotlight' ? 'h-8 text-base' : 'h-7 text-sm'}`}
                 />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={handleClose}
-                  className="h-6 w-6 flex-shrink-0 p-0 hover:bg-transparent"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
+                {/* Nothing to clear or collapse on an empty desktop header bar, so no X there. */}
+                {(query || onClose || !isDesktop) && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleClose}
+                    aria-label={query ? 'Clear search' : 'Close search'}
+                    className="h-6 w-6 flex-shrink-0 p-0 hover:bg-transparent"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
               </>
             )}
           </div>
@@ -393,7 +432,11 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
 
           return (
             <div
-              className="fixed top-14 left-1/2 -translate-x-1/2 w-[90vw] sm:w-[480px] md:w-[560px] lg:w-[620px] max-h-[70vh] bg-background/95 backdrop-blur-xl border border-border/50 rounded-2xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200"
+              className={`${
+                placement === 'spotlight'
+                  ? 'absolute left-0 right-0 top-full mt-3 max-h-[52vh]'
+                  : 'fixed top-[calc(var(--header-top,0px)+3.5rem)] left-1/2 -translate-x-1/2 w-[90vw] sm:w-[480px] md:w-[560px] lg:w-[620px] max-h-[70vh]'
+              } bg-background/95 backdrop-blur-xl border border-border/50 rounded-2xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200`}
               style={{
                 animationTimingFunction: 'cubic-bezier(0.32, 0.72, 0, 1)',
               }}
@@ -447,7 +490,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
                           <div className="flex items-start gap-2">
                             <Library className="h-4 w-4 text-purple-600 dark:text-purple-400 mt-0.5 flex-shrink-0" />
                             <div className="flex-1">
-                              <Link href={`/source/${venue.id}`} onClick={() => { setShowResults(false); setQuery(''); }} className="group">
+                              <Link href={`/source/${venue.id}`} onClick={dismissAfterNavigate} className="group">
                                 <h3 className="font-semibold text-sm line-clamp-2 group-hover:text-primary group-hover:underline cursor-pointer">
                                   {venue.name}
                                 </h3>
@@ -515,7 +558,7 @@ export default function SearchBar({ isExpanded: externalIsExpanded, onExpandChan
                             animationFillMode: 'backwards',
                           }}
                         >
-                          <Link href={`/paper/${paper.id.replace('https://openalex.org/', '')}`} onClick={() => { setShowResults(false); setQuery(''); }}>
+                          <Link href={`/paper/${paper.id.replace('https://openalex.org/', '')}`} onClick={dismissAfterNavigate}>
                             <h3 className="font-semibold text-sm mb-2 line-clamp-2 hover:text-primary hover:underline cursor-pointer">
                               {paper.title}
                             </h3>

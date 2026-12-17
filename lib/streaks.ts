@@ -96,6 +96,9 @@ export async function updateStreak(userId: string, supabase?: SupabaseClient): P
     // Streak broken - reset to 1
     newStreak = 1;
   }
+  // A swipe today always means a streak of at least one day (covers rows that
+  // were created without a last_swipe_date).
+  newStreak = Math.max(1, newStreak);
 
   const newLongest = Math.max(existing.longest_streak, newStreak);
 

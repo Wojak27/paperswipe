@@ -88,7 +88,7 @@ export function WebApplicationJsonLd() {
     "featureList": [
       "AI-powered paper recommendations",
       "Swipe-based paper discovery",
-      "Paper organization into projects",
+      "Paper organization into collections",
       "PDF preview and reading",
       "Daily personalized feeds"
     ],
@@ -137,15 +137,15 @@ export function FAQPageJsonLd() {
         "name": "What is Hot?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Hot is your collection of papers you swiped right on. Papers stay in Hot for 24 hours, giving you time to review them more carefully before deciding to save to a project or let them expire."
+          "text": "Hot is your collection of papers you swiped right on. Papers stay in Hot for 24 hours, giving you time to review them more carefully before deciding to save to a collection or let them expire."
         }
       },
       {
         "@type": "Question",
-        "name": "Can I organize papers into projects?",
+        "name": "Can I organize papers into collections?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes! You can create projects to organize papers by topic, research project, or any way you prefer. This helps you build a personal research library for deep-dive reading."
+          "text": "Yes! You can create collections to organize papers by topic, research area, or any way you prefer. This helps you build a personal research library for deep-dive reading."
         }
       }
     ]

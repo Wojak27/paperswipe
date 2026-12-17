@@ -14,6 +14,7 @@ import PaperList from "@/components/paper-details/PaperList";
 import SwappableResizableLayout from "@/components/navigation-layout/SwappableResizableLayout";
 import { UserSavedDBPaper } from "@/components/saved-papers/HotPapersList";
 import ConfirmDeleteDialog from "@/components/shared-ui/ConfirmDeleteDialog";
+import { useConsoleCache } from "@/lib/consoleCacheStore";
 interface SavedPapersViewProps {
   papers: UserSavedDBPaper[];
   type: "hot" | "bookmark";
@@ -27,6 +28,7 @@ export default function SavedPapersView({
 }: SavedPapersViewProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const clearProjectDetail = useConsoleCache((s) => s.clearProjectDetail);
   const [papers, setPapers] = useState(initialPapers);
   const [selectedPaper, setSelectedPaper] = useState<UserSavedDBPaper | null>(
     initialPapers[0] || null,
@@ -120,15 +122,11 @@ export default function SavedPapersView({
     }
   }, []);
 
-  // Handle PDF load complete - trigger fadeout animation
+  // Handle PDF load complete - hide skeleton instantly
   const handlePdfLoaded = useCallback(() => {
     setIsPdfLoading(false);
-    setIsSkeletonHiding(true);
-    // Remove skeleton after fadeout animation completes
-    setTimeout(() => {
-      setShowSkeleton(false);
-      setIsSkeletonHiding(false);
-    }, 300);
+    setShowSkeleton(false);
+    setIsSkeletonHiding(false);
   }, []);
 
   // Handle no PDF available - keep skeleton visible with message
@@ -197,8 +195,11 @@ export default function SavedPapersView({
           });
         }
 
+        // Invalidate cached project detail so it refetches on next visit
+        clearProjectDetail(projectId);
+
         showToast({
-          message: "Paper added to project",
+          message: "Paper added to collection",
           type: "success",
         });
       } else {
@@ -206,13 +207,13 @@ export default function SavedPapersView({
           .json()
           .catch(() => ({ error: "Unknown error" }));
         showToast({
-          message: errorData.error || "Failed to add to project",
+          message: errorData.error || "Failed to add to collection",
           type: "error",
         });
       }
     } catch (error) {
       console.error("Error adding paper to project:", error);
-      showToast({ message: "Failed to add to project", type: "error" });
+      showToast({ message: "Failed to add to collection", type: "error" });
     }
   };
 
@@ -331,40 +332,6 @@ export default function SavedPapersView({
     }
   };
 
-  const handleShare = async (paper: UserSavedDBPaper) => {
-    // Use our link to the paper
-    const paperUrl = `${process.env.NEXT_PUBLIC_APP_URL}/paper/${paper.id}`;
-    const shareText = `${paper.title}\n\n${paperUrl}`;
-
-    try {
-      // Try native share API first (mobile/modern browsers)
-      if (navigator.share) {
-        await navigator.share({
-          title: paper.title,
-          text: shareText,
-          url: paperUrl,
-        });
-        showToast({
-          message: "Shared successfully",
-          type: "success",
-        });
-      } else {
-        // Fallback to clipboard
-        await navigator.clipboard.writeText(shareText);
-        showToast({
-          message: "Link copied to clipboard",
-          type: "success",
-        });
-      }
-    } catch (error) {
-      // If user cancels share dialog, error is thrown but it's not really an error
-      if (error instanceof Error && error.name !== "AbortError") {
-        console.error("Error sharing paper:", error);
-        showToast({ message: "Failed to share", type: "error" });
-      }
-    }
-  };
-
   if (papers.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 space-y-4">
@@ -397,7 +364,7 @@ export default function SavedPapersView({
       onSelectPaper={handleSelectPaper}
       onAddToProject={handleAddToProject}
       onAddToBookmarks={type === "hot" ? handleAddToBookmarks : undefined}
-      onShare={handleShare}
+
       onDelete={handleDelete}
       deletingPaper={deletingPaper}
       hideTimeRemaining={type === "bookmark"}
@@ -451,7 +418,7 @@ export default function SavedPapersView({
             }}
             onAddToProject={handleAddToProject}
             onAddToBookmarks={type === "hot" ? handleAddToBookmarks : undefined}
-            onShare={handleShare}
+      
             onDelete={handleDelete}
             deletingPaper={deletingPaper}
             hideTimeRemaining={type === "bookmark"}

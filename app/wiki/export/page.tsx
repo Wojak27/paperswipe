@@ -3,7 +3,7 @@ import { WikiPagination } from "../wiki-pagination";
 
 export const metadata: Metadata = {
   title: "Zotero & BibTeX Export",
-  description: "Export your projects to BibTeX or RIS for use in Zotero, Mendeley, Overleaf, and LaTeX.",
+  description: "Export your collections to BibTeX or RIS for use in Zotero, Mendeley, Overleaf, and LaTeX.",
 };
 
 export default function ExportPage() {
@@ -11,19 +11,19 @@ export default function ExportPage() {
     <article className="prose prose-neutral dark:prose-invert max-w-none">
       <h1 className="text-3xl font-bold mb-2">Zotero & BibTeX Export</h1>
       <p className="text-muted-foreground text-base mt-0 mb-8">
-        When you&rsquo;re ready to write, PaperSwipe can export your project papers as a BibTeX or RIS file — ready to import into Zotero, Mendeley, JabRef, Overleaf, or any LaTeX workflow.
+        When you&rsquo;re ready to write, PaperSwipe can export your collection papers as a BibTeX or RIS file — ready to import into Zotero, Mendeley, JabRef, Overleaf, or any LaTeX workflow.
       </p>
 
-      <h2>Exporting a project</h2>
+      <h2>Exporting a collection</h2>
       <p>
-        From any project, click <strong>Export</strong> and choose a format:
+        From any collection, click <strong>Export</strong> and choose a format:
       </p>
       <ul>
         <li><strong>BibTeX (.bib)</strong> — compatible with LaTeX, Overleaf, Zotero, Mendeley, and JabRef.</li>
         <li><strong>RIS (.ris)</strong> — compatible with Zotero, Mendeley, EndNote, and most reference managers.</li>
       </ul>
       <p>
-        The file downloads immediately and contains all papers currently in the project.
+        The file downloads immediately and contains all papers currently in the collection.
       </p>
 
       <h2>Importing into Zotero</h2>
@@ -33,7 +33,7 @@ export default function ExportPage() {
 
       <h2>Importing papers from Zotero into PaperSwipe</h2>
       <p>
-        You can also go the other way: export a collection from Zotero as a BibTeX file, then use <strong>Add papers → Import from BibTeX</strong> inside a PaperSwipe project to pull those papers in.
+        You can also go the other way: export a collection from Zotero as a BibTeX file, then use <strong>Add papers → Import from BibTeX</strong> inside a PaperSwipe collection to pull those papers in.
       </p>
 
       <h2>What&rsquo;s included in each export</h2>

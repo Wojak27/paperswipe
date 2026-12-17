@@ -32,10 +32,10 @@ export default function ReviewQueuePage() {
       </p>
       <ul>
         <li>
-          <strong>Project</strong> — move the paper to one of your projects for deeper reading and annotation.
+          <strong>Collection</strong> — move the paper to one of your collections for deeper reading and annotation.
         </li>
         <li>
-          <strong>Bookmark</strong> — add it to your permanent bookmark list without committing to a project yet.
+          <strong>Bookmark</strong> — add it to your permanent bookmark list without committing to a collection yet.
         </li>
         <li>
           <strong>Share</strong> — copy a link to the paper.
@@ -53,7 +53,7 @@ export default function ReviewQueuePage() {
         Most reference managers and bookmark tools fail because they have no pressure to act. Papers pile up indefinitely, creating an anxiety-inducing backlog.
       </p>
       <p>
-        The 24-hour expiry changes this dynamic. You know that if you don&rsquo;t look at a paper today, it&rsquo;s gone — so you actually open it. And because you&rsquo;re only deciding whether to <em>save it to a project</em> (not read it fully right now), the bar is low. Skim the introduction and conclusion; 2 minutes is enough.
+        The 24-hour expiry changes this dynamic. You know that if you don&rsquo;t look at a paper today, it&rsquo;s gone — so you actually open it. And because you&rsquo;re only deciding whether to <em>save it to a collection</em> (not read it fully right now), the bar is low. Skim the introduction and conclusion; 2 minutes is enough.
       </p>
 
       <h2>What happens when a paper expires?</h2>

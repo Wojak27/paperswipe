@@ -154,14 +154,14 @@ export default function SourcePageClient({ initialData, sourceId }: { initialDat
       });
 
       if (response.ok) {
-        showToast({ message: 'Paper added to project', type: 'success' });
+        showToast({ message: 'Paper added to collection', type: 'success' });
       } else {
         const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
-        showToast({ message: errorData.error || 'Failed to add to project', type: 'error' });
+        showToast({ message: errorData.error || 'Failed to add to collection', type: 'error' });
       }
     } catch (error) {
       console.error('Error adding paper to project:', error);
-      showToast({ message: 'Failed to add to project', type: 'error' });
+      showToast({ message: 'Failed to add to collection', type: 'error' });
     }
   };
 

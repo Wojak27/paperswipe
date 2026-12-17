@@ -33,10 +33,10 @@ export default function ProjectRequiredModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-primary" />
-            Project Required
+            Collection Required
           </DialogTitle>
           <DialogDescription>
-            To use the Recommended feed, you need to create a project and save
+            To use the Recommended feed, you need to create a collection and save
             some papers first.
           </DialogDescription>
         </DialogHeader>
@@ -49,11 +49,11 @@ export default function ProjectRequiredModal({
               <ol className="text-sm text-muted-foreground space-y-2 text-left max-w-xs mx-auto">
                 <li className="flex gap-2">
                   <span className="font-semibold flex-shrink-0">1.</span>
-                  <span>Create a project to organize your papers</span>
+                  <span>Create a collection to organize your papers</span>
                 </li>
                 <li className="flex gap-2">
                   <span className="font-semibold flex-shrink-0">2.</span>
-                  <span>Save papers that interest you to your project</span>
+                  <span>Save papers that interest you to your collection</span>
                 </li>
                 <li className="flex gap-2">
                   <span className="font-semibold flex-shrink-0">3.</span>
@@ -70,7 +70,7 @@ export default function ProjectRequiredModal({
           </Button>
           <Button onClick={handleCreateProject} className="gap-2">
             <FolderPlus className="h-4 w-4" />
-            Create Project
+            Create Collection
           </Button>
         </div>
       </DialogContent>

@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     template: "%s | PaperSwipe",
   },
   description:
-    "Discover research papers with AI-powered recommendations from arXiv, bioRxiv & medRxiv. Save, annotate PDFs, and organize into projects. Free to use.",
+    "Discover research papers with AI-powered recommendations from arXiv, bioRxiv & medRxiv. Save, annotate PDFs, and organize into collections. Free to use.",
   keywords: [
     "research papers",
     "academic papers",
@@ -156,17 +156,16 @@ export default function RootLayout({
         <ThemeProvider>
           <AuthProvider>
             <ToastProvider>
+              <AlphaBanner />
               <Header />
               <ConsoleSidebar />
-              <AlphaBanner />
+              <CookieConsent />
               <main
-                className="pt-14 min-h-screen"
-                style={{ paddingTop: "var(--header-offset, 3.5rem)" }}
+                className="min-h-screen pt-[var(--header-offset)] has-[>.landing-page]:pt-0"
               >
                 {children}
               </main>
               <Footer />
-              <CookieConsent />
             </ToastProvider>
           </AuthProvider>
         </ThemeProvider>

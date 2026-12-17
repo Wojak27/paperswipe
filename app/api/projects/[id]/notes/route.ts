@@ -1,18 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { createServiceClient } from '@/lib/supabase/server';
+import { readNoteContent, writeNoteContent, projectNotePath } from '@/lib/note-storage';
+import { getAdminClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
-
-interface ProjectNote {
-  id: string;
-  project_id: string;
-  user_id: string;
-  title: string;
-  content: string;
-  created_at: string;
-  updated_at: string;
-}
 
 // GET /api/projects/[id]/notes - Get all notes for a project
 export async function GET(
@@ -42,13 +33,40 @@ export async function GET(
     // Get all notes for this project
     const { data: notes, error: notesError } = await supabase
       .from('project_notes')
-      .select('*')
+      .select('id, project_id, user_id, title, storage_path, content, created_at, updated_at')
       .eq('project_id', params.id)
       .order('created_at', { ascending: false });
 
     if (notesError) throw notesError;
 
-    return NextResponse.json({ notes: notes || [] });
+    // Resolve content from storage for each note
+    const resolved = await Promise.all(
+      (notes || []).map(async (note) => {
+        let content = '';
+        if (note.storage_path) {
+          try {
+            content = await readNoteContent(note.storage_path);
+          } catch {
+            console.error('[Project Notes] Failed to read storage for note:', note.id);
+            content = '';
+          }
+        } else {
+          // Backward compat: fall back to DB content during transition
+          content = note.content || '';
+        }
+        return {
+          id: note.id,
+          project_id: note.project_id,
+          user_id: note.user_id,
+          title: note.title,
+          content,
+          created_at: note.created_at,
+          updated_at: note.updated_at,
+        };
+      })
+    );
+
+    return NextResponse.json({ notes: resolved });
   } catch (error: any) {
     console.error('[Project Notes] Error fetching notes:', error);
     return NextResponse.json(
@@ -120,21 +138,34 @@ export async function POST(
       }
     }
 
-    // Create note
-    const { data: note, error: noteError } = await supabase
+    // Insert the row (without content in DB)
+    const admin = getAdminClient();
+    const { data: note, error: noteError } = await admin
       .from('project_notes')
       .insert({
         project_id: params.id,
         user_id: user.id,
         title,
-        content,
       })
-      .select()
+      .select('id, project_id, user_id, title, created_at, updated_at')
       .single();
 
     if (noteError) throw noteError;
 
-    return NextResponse.json({ note }, { status: 201 });
+    // Write content to storage if non-empty
+    let storagePath: string | null = null;
+    if (content) {
+      storagePath = projectNotePath(user.id, note.id);
+      await writeNoteContent(storagePath, content);
+      await admin
+        .from('project_notes')
+        .update({ storage_path: storagePath })
+        .eq('id', note.id);
+    }
+
+    return NextResponse.json({
+      note: { ...note, content },
+    }, { status: 201 });
   } catch (error: any) {
     console.error('[Project Notes] Error creating note:', error);
 

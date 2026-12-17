@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { Menu, X, ChevronRight } from "lucide-react";
-import { wikiPages } from "./wiki-config";
+import { wikiPages, wikiSections, pageSection } from "./wiki-config";
 
 export function WikiSidebar() {
   const pathname = usePathname();
@@ -15,8 +15,14 @@ export function WikiSidebar() {
   }, [pathname]);
 
   const navList = (
-    <ul className="space-y-0.5">
-      {wikiPages.map((page) => {
+    <div className="space-y-6">
+      {wikiSections.map((section) => (
+        <div key={section}>
+          <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+            {section}
+          </p>
+          <ul className="space-y-0.5">
+      {wikiPages.filter((page) => pageSection(page) === section).map((page) => {
         const isActive = pathname === `/wiki/${page.slug}`;
         return (
           <li key={page.slug}>
@@ -41,7 +47,10 @@ export function WikiSidebar() {
           </li>
         );
       })}
-    </ul>
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 
   return (

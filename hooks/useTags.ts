@@ -12,10 +12,15 @@ export interface Tag {
   created_at: string;
 }
 
-export function useTags(workIds?: string[]) {
-  const [tags, setTags] = useState<Tag[]>([]);
-  const [workTagMap, setWorkTagMap] = useState<Record<string, Tag[]>>({});
-  const [loading, setLoading] = useState(true);
+interface UseTagsOptions {
+  initialTags?: Tag[];
+  initialWorkTagMap?: Record<string, Tag[]>;
+}
+
+export function useTags(workIds?: string[], options?: UseTagsOptions) {
+  const [tags, setTags] = useState<Tag[]>(options?.initialTags ?? []);
+  const [workTagMap, setWorkTagMap] = useState<Record<string, Tag[]>>(options?.initialWorkTagMap ?? {});
+  const [loading, setLoading] = useState(!options?.initialTags);
 
   const fetchTags = useCallback(async () => {
     try {
@@ -64,14 +69,21 @@ export function useTags(workIds?: string[]) {
   }, []);
 
   useEffect(() => {
+    // Skip fetch if initial cached tags were provided
+    if (options?.initialTags && options.initialTags.length > 0) {
+      setLoading(false);
+      return;
+    }
     fetchTags();
-  }, [fetchTags]);
+  }, [fetchTags]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Stable serialized key for workIds
   const workIdsKey = useMemo(() => (workIds || []).sort().join(','), [workIds]);
 
   useEffect(() => {
     if (workIds && workIds.length > 0) {
+      // Skip fetch if initial cached workTagMap was provided
+      if (options?.initialWorkTagMap && Object.keys(options.initialWorkTagMap).length > 0) return;
       fetchWorkTags(workIds);
     }
   }, [workIdsKey, fetchWorkTags]); // eslint-disable-line react-hooks/exhaustive-deps

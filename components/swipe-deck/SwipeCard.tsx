@@ -11,13 +11,8 @@ import {
   ChevronRight,
   ExternalLink,
   Zap,
-  Quote,
-  BookOpen,
-  Home,
   Lock,
-  Unlock,
   Users,
-  FileText,
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -51,7 +46,6 @@ function SwipeCard({
   reelMode,
 }: SwipeCardProps) {
   // Helper functions for scaling
-  const fs = (remSize: number) => `${remSize * fontScale}rem`;
   const sp = (pxSize: number) => `${pxSize * fontScale}px`;
 
   // Check if mobile on mount
@@ -429,6 +423,51 @@ function SwipeCard({
     setPdfExpanded((p) => !p);
   };
 
+  const source = paper.primary_location?.source;
+  const publisher = source?.host_organization;
+  const resources = [
+    { label: "Publisher", href: paper.primary_location?.landing_page_url },
+    { label: "DOI", href: paper.doi?.startsWith("https://doi.org/") ? paper.doi : paper.doi && `https://doi.org/${paper.doi}` },
+    { label: "Open access PDF", href: paper.best_oa_location?.pdf_url },
+  ];
+  const paperHeading = (
+    <div className="mb-5 border-b pb-4">
+      {paper.primary_topic?.display_name && (
+        <Link
+          href={`/topic/${paper.primary_topic.id?.replace("https://openalex.org/", "") || ""}`}
+          onClick={e => e.stopPropagation()}
+          className="mb-2 inline-block text-sm font-medium text-[#176b60] hover:underline dark:text-teal-300"
+        >
+          {paper.primary_topic.display_name}
+        </Link>
+      )}
+      <h2 className={`break-words font-serif leading-tight tracking-tight ${loadPdf ? "text-2xl xl:text-3xl" : "text-3xl md:text-4xl"}`}>
+        {paper.title}
+      </h2>
+      {authorsDisplay && <p className="mt-2 text-sm">{authorsDisplay}</p>}
+      <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
+        {isNew() && <span className="font-medium text-[#176b60] dark:text-teal-300">New</span>}
+        {paper.publication_date && <span>{timeAgo(paper.publication_date)}</span>}
+        {paper.cited_by_count != null && <span>{paper.cited_by_count} {paper.cited_by_count === 1 ? "citation" : "citations"}</span>}
+        {paper.open_access && <span title={paper.open_access.oa_status}>{paper.open_access.is_oa ? "Open access" : "Closed access"}</span>}
+        {loadPdf && pdfDocRef.current && <span>{totalPages} pp.</span>}
+      </p>
+      {(source?.display_name || publisher) && (
+        <p className="mt-1 break-words text-sm text-muted-foreground">
+          {[source?.display_name, publisher?.startsWith("http") ? null : publisher].filter(Boolean).join(" · ")}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-x-5 text-sm font-medium text-[#176b60] dark:text-teal-300">
+        {resources.map(({ label, href }) => href && (
+          <a key={label} href={href} target="_blank" rel="noopener noreferrer"
+            onClick={e => e.stopPropagation()} className="mt-3 inline-flex items-center gap-1 hover:underline">
+            {label} <ExternalLink size={13} />
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <>
       <div
@@ -442,214 +481,19 @@ function SwipeCard({
           borderRadius: reelMode ? 0 : sp(16),
         }}
       >
-        {/* Title First */}
-        <h2
-          className={`font-bold leading-tight sticky top-0 bg-card z-10 p-2 md:px-6 md:py-3 lg:hidden ${loadPdf ? "text-lg sm:text-xl md:text-2xl" : "text-xl sm:text-2xl md:text-3xl"}`}
-          style={{ marginBottom: sp(12) }}
-        >
-          {paper.title}
-        </h2>
-        {/* Mobile Layout - Vertical Stack with Scroll Container */}
-        <div
-          className="flex flex-col lg:hidden overflow-y-auto h-full transition-all duration-300"
-          style={{
-            WebkitOverflowScrolling: "touch",
-          }}
-        >
-          {/* Content section with padding */}
-          <div
-            className={loadPdf ? "p-4 md:px-6 md:py-5" : "px-8 py-7 md:px-12 md:py-8 max-w-2xl mx-auto"}
-            style={{ position: "relative" }}
-          >
-            {/* Top Category - on its own line */}
-            {paper.primary_topic?.display_name && (
-              <Link
-                href={`/topic/${paper.primary_topic.id?.replace("https://openalex.org/", "") || ""}`}
-                onClick={(e) => e.stopPropagation()}
-                className={`inline-block font-semibold text-primary hover:underline mb-2 ${loadPdf ? "text-sm" : "text-base"}`}
-              >
-                {paper.primary_topic.display_name}
-              </Link>
-            )}
-
-            {/* Citations Count - below category */}
-            {paper.cited_by_count !== undefined && (
-              <div
-                className={`flex items-center gap-1 text-amber-600 dark:text-amber-500 font-medium mb-4 ${loadPdf ? "text-sm" : "text-base"}`}
-              >
-                <Quote
-                  size={loadPdf ? 14 : 16}
-                  className="text-amber-600 dark:text-amber-500"
-                />
-                <span>{paper.cited_by_count} citations</span>
-              </div>
-            )}
-
-            {/* Metadata row - badges */}
-            <div
-              className="flex items-center flex-wrap text-muted-foreground text-xs sm:text-sm"
-              style={{
-                gap: sp(8),
-                marginBottom: sp(12),
-                lineHeight: 1.4,
-              }}
-            >
-              {isNew() && (
-                <span className="bg-green-500/10 text-green-600 dark:text-green-400 px-2 py-0.5 rounded font-medium">
-                  NEW
-                </span>
-              )}
-              {/* Open Access badge */}
-              {paper.open_access?.is_oa ? (
-                <span
-                  className={`flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
-                    paper.open_access.oa_status === "gold"
-                      ? "bg-yellow-500/10 text-yellow-700 dark:text-yellow-400"
-                      : paper.open_access.oa_status === "green"
-                        ? "bg-green-500/10 text-green-700 dark:text-green-400"
-                        : paper.open_access.oa_status === "hybrid"
-                          ? "bg-orange-500/10 text-blue-700 dark:text-orange-400"
-                          : paper.open_access.oa_status === "bronze"
-                            ? "bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                            : paper.open_access.oa_status === "diamond"
-                              ? "bg-cyan-500/10 text-cyan-700 dark:text-cyan-400"
-                              : "bg-green-500/10 text-green-700 dark:text-green-400"
-                  }`}
-                >
-                  <Unlock size={12} />
-                  <span>Open Access</span>
-                </span>
-              ) : (
-                <span className="flex items-center gap-1 bg-gray-500/10 text-gray-600 dark:text-gray-400 px-2 py-0.5 rounded font-medium">
-                  <Lock size={12} />
-                  <span>Closed</span>
-                </span>
-              )}
-              <span>•</span>
-              <span>{totalPages}p</span>
-              <span>•</span>
-              <span>{timeAgo(paper.publication_date)}</span>
-            </div>
-
-            {/* Publisher and Source badges */}
-            <div
-              className="flex items-center flex-wrap text-muted-foreground text-xs"
-              style={{
-                gap: sp(8),
-                marginBottom: sp(12),
-                lineHeight: 1.4,
-              }}
-            >
-              {/* Publisher badge */}
-              {paper.primary_location?.source?.host_organization && (
-                <div className="flex items-center gap-1 bg-slate-500/10 text-slate-700 dark:text-slate-400 px-2 py-0.5 rounded">
-                  <Home size={12} />
-                  <span
-                    className="font-medium truncate"
-                    title={paper.primary_location?.source?.host_organization}
-                    style={{ maxWidth: sp(150) }}
-                  >
-                    {paper.primary_location?.source?.host_organization}
-                  </span>
-                </div>
-              )}
-              {/* Source/Venue badge */}
-              {paper.primary_location?.source?.display_name && (
-                <div className="flex items-center gap-1 bg-blue-500/10 text-blue-700 dark:text-blue-400 px-2 py-0.5 rounded">
-                  <BookOpen size={12} />
-                  <span
-                    className="font-medium truncate"
-                    title={paper.primary_location?.source?.display_name}
-                    style={{ maxWidth: sp(120) }}
-                  >
-                    {paper.primary_location?.source?.display_name}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Action buttons - Publisher and PDF links */}
-            <div className="flex flex-wrap gap-2 mb-4">
-              {paper.primary_location?.landing_page_url && (
-                <a
-                  href={paper.primary_location.landing_page_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground text-xs font-medium rounded-md hover:bg-primary/90 transition-colors"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  Publisher Page
-                </a>
-              )}
-              {paper.doi && (
-                <a
-                  href={`https://doi.org/${paper.doi}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-secondary text-secondary-foreground text-xs font-medium rounded-md hover:bg-secondary/80 transition-colors"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  DOI
-                </a>
-              )}
-              {paper.best_oa_location?.pdf_url && (
-                <a
-                  href={paper.best_oa_location.pdf_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-green-500/10 text-green-700 dark:text-green-400 text-xs font-medium rounded-md hover:bg-green-500/20 transition-colors"
-                >
-                  <FileText className="h-3.5 w-3.5" />
-                  Open Access PDF
-                </a>
-              )}
-            </div>
-
-            {/* Topic tags */}
-            {/* <div
-              className="flex flex-wrap"
-              style={{ gap: sp(8), marginBottom: sp(16) }}
-            >
-              {paper.categories.slice(0, 5).map((cat) => (
-                <span
-                  key={cat}
-                  className="bg-secondary text-secondary-foreground rounded-full"
-                  style={{ padding: `${sp(3)} ${sp(10)}`, fontSize: fs(0.7) }}
-                >
-                  {cat}
-                </span>
-              ))}
-            </div> */}
-
-            {/* TL;DR Block - TODO */}
-            {/* <div style={{ marginBottom: sp(16) }}>
-              <h3
-                className="font-semibold text-muted-foreground flex items-center gap-1"
-                style={{ fontSize: fs(0.8), marginBottom: sp(8) }}
-              >
-                <span>💡</span> TL;DR
-              </h3>
-              <p
-                className="text-muted-foreground italic"
-                style={{ fontSize: fs(0.875), lineHeight: 1.5 }}
-              >
-                TODO: Summary placeholder
-              </p>
-            </div> */}
-
+        {/* Keep the title and abstract in the same mobile scroll area. */}
+        <div className="h-full overflow-y-auto lg:hidden">
+          <div className="relative mx-auto max-w-2xl px-5 py-6 md:px-8">
+            {paperHeading}
             {/* Abstract */}
             <div style={{ marginBottom: sp(16) }}>
               <h3 className="font-semibold text-muted-foreground flex items-center gap-1 text-sm sm:text-base" style={{ marginBottom: sp(8) }}>
                 {abstractLabel || "Abstract"}
               </h3>
               <div
-                className={`text-foreground leading-relaxed markdown-content text-justify ${loadPdf ? "text-sm sm:text-base md:text-lg" : "text-base sm:text-lg md:text-xl"}`}
+                className={`text-foreground markdown-content max-w-[72ch] break-words ${loadPdf ? "text-sm sm:text-base md:text-lg" : "text-base sm:text-lg md:text-xl"}`}
                 style={{
                   lineHeight: 1.7,
-                  textAlign: "justify",
                   hyphens: "auto",
                 }}
               >
@@ -1278,174 +1122,17 @@ function SwipeCard({
           )}
 
           {/* Right Side - Metadata Content */}
-          <div
-            className={`overflow-y-auto flex flex-col hover:bg-muted/30 transition-colors rounded-lg ${loadPdf ? "w-1/2 p-4 xl:p-6" : "flex-1 p-8 xl:p-10 max-w-3xl mx-auto"}`}
-          >
-            {/* Title First */}
-            <h2
-              className={`font-bold leading-tight ${loadPdf ? "text-lg xl:text-xl 2xl:text-2xl" : "text-2xl xl:text-3xl 2xl:text-4xl"}`}
-              style={{ marginBottom: sp(8) }}
-            >
-              {paper.title}
-            </h2>
-
-            {/* Category - below title */}
-            {paper.primary_topic?.display_name && (
-              <Link
-                href={`/topic/${paper.primary_topic.id?.replace("https://openalex.org/", "") || ""}`}
-                onClick={(e) => e.stopPropagation()}
-                className={`inline-block font-semibold text-primary hover:underline mb-2 ${loadPdf ? "text-sm" : "text-base"}`}
-              >
-                {paper.primary_topic.display_name}
-              </Link>
-            )}
-
-            {/* Citations Count - below category */}
-            {paper.cited_by_count !== undefined && (
-              <div
-                className={`flex items-center gap-1.5 text-amber-600 dark:text-amber-500 font-medium mb-4 ${loadPdf ? "text-sm" : "text-base"}`}
-              >
-                <Quote
-                  size={loadPdf ? 14 : 18}
-                  className="text-amber-600 dark:text-amber-500"
-                />
-                <span>{paper.cited_by_count} citations</span>
-              </div>
-            )}
-
-            {/* Metadata badges row */}
-            <div
-              className="flex items-center flex-wrap text-muted-foreground text-sm"
-              style={{
-                gap: sp(8),
-                marginBottom: sp(16),
-                lineHeight: 1.4,
-              }}
-            >
-              {isNew() && (
-                <span className="bg-green-500/10 text-green-600 dark:text-green-400 px-2 py-0.5 rounded font-medium">
-                  NEW
-                </span>
-              )}
-              {/* Open Access badge */}
-              {paper.open_access?.is_oa ? (
-                <span
-                  className={`flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
-                    paper.open_access.oa_status === "gold"
-                      ? "bg-yellow-500/10 text-yellow-700 dark:text-yellow-400"
-                      : paper.open_access.oa_status === "green"
-                        ? "bg-green-500/10 text-green-700 dark:text-green-400"
-                        : paper.open_access.oa_status === "hybrid"
-                          ? "bg-orange-500/10 text-blue-700 dark:text-orange-400"
-                          : paper.open_access.oa_status === "bronze"
-                            ? "bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                            : paper.open_access.oa_status === "diamond"
-                              ? "bg-cyan-500/10 text-cyan-700 dark:text-cyan-400"
-                              : "bg-green-500/10 text-green-700 dark:text-green-400"
-                  }`}
-                >
-                  <Unlock size={12} />
-                  <span>Open Access</span>
-                </span>
-              ) : (
-                <span className="flex items-center gap-1 bg-gray-500/10 text-gray-600 dark:text-gray-400 px-2 py-0.5 rounded font-medium">
-                  <Lock size={12} />
-                  <span>Closed</span>
-                </span>
-              )}
-              <span>•</span>
-              <span>{totalPages}p</span>
-              <span>•</span>
-              <span>{timeAgo(paper.publication_date)}</span>
-            </div>
-
-            {/* Publisher and Source badges */}
-            <div
-              className="flex items-center flex-wrap text-muted-foreground text-xs"
-              style={{
-                gap: sp(8),
-                marginBottom: sp(16),
-                lineHeight: 1.4,
-              }}
-            >
-              {/* Publisher badge */}
-              {paper.primary_location?.source?.host_organization && (
-                <div className="flex items-center gap-1 bg-slate-500/10 text-slate-700 dark:text-slate-400 px-2 py-0.5 rounded">
-                  <Home size={12} />
-                  <span
-                    className="font-medium truncate"
-                    title={paper.primary_location?.source?.host_organization}
-                    style={{ maxWidth: sp(200) }}
-                  >
-                    {paper.primary_location?.source?.host_organization}
-                  </span>
-                </div>
-              )}
-              {/* Source/Venue badge */}
-              {paper.primary_location?.source?.display_name && (
-                <div className="flex items-center gap-1 bg-blue-500/10 text-blue-700 dark:text-blue-400 px-2 py-0.5 rounded">
-                  <BookOpen size={12} />
-                  <span
-                    className="font-medium truncate"
-                    title={paper.primary_location?.source?.display_name}
-                    style={{ maxWidth: sp(150) }}
-                  >
-                    {paper.primary_location?.source?.display_name}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Action buttons - Publisher and PDF links */}
-            <div className="flex flex-wrap gap-2 mb-4">
-              {paper.primary_location?.landing_page_url && (
-                <a
-                  href={paper.primary_location.landing_page_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground text-xs font-medium rounded-md hover:bg-primary/90 transition-colors"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  Publisher Page
-                </a>
-              )}
-              {paper.doi && (
-                <a
-                  href={`https://doi.org/${paper.doi}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-secondary text-secondary-foreground text-xs font-medium rounded-md hover:bg-secondary/80 transition-colors"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  DOI
-                </a>
-              )}
-              {paper.best_oa_location?.pdf_url && (
-                <a
-                  href={paper.best_oa_location.pdf_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-green-500/10 text-green-700 dark:text-green-400 text-xs font-medium rounded-md hover:bg-green-500/20 transition-colors"
-                >
-                  <FileText className="h-3.5 w-3.5" />
-                  Open Access PDF
-                </a>
-              )}
-            </div>
-
+          <div className={`overflow-y-auto ${loadPdf ? "w-1/2 p-5 xl:p-8" : "mx-auto max-w-3xl flex-1 p-8 xl:p-10"}`}>
+            {paperHeading}
             {/* Abstract */}
             <div className="flex-1" style={{ marginBottom: sp(16) }}>
               <h3 className="font-semibold text-muted-foreground flex items-center gap-1 text-base" style={{ marginBottom: sp(8) }}>
                 {abstractLabel || "Abstract"}
               </h3>
               <div
-                className={`text-foreground leading-relaxed markdown-content text-justify ${loadPdf ? "text-base xl:text-lg" : "text-lg xl:text-xl 2xl:text-2xl"}`}
+                className={`text-foreground markdown-content max-w-[72ch] break-words ${loadPdf ? "text-base xl:text-lg" : "text-lg xl:text-xl"}`}
                 style={{
                   lineHeight: 1.7,
-                  textAlign: "justify",
                   hyphens: "auto",
                 }}
               >

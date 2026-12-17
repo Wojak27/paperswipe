@@ -42,28 +42,28 @@ const faqs: FAQItem[] = [
   // Features
   {
     category: 'features',
-    question: 'What are Projects and how do I use them?',
-    answer: 'Projects are collections where you can organize papers by topic or research area. Create a project, add papers to it, and use features like citation graphs, AI chat about your papers, and collaborative note-taking. It\'s like a research folder with superpowers.'
+    question: 'What are Collections and how do I use them?',
+    answer: 'Collections are where you can organize papers by topic or research area. Create a collection, add papers to it, and use features like citation graphs, AI chat about your papers, and collaborative note-taking. It\'s like a research folder with superpowers.'
   },
   {
     category: 'features',
     question: 'What is the AI Chatbot and how does it work?',
-    answer: 'Our AI chatbot can answer questions about papers in your projects. It reads the PDFs and uses AI to help you understand concepts, compare papers, find connections, and get summaries. Just open a project and start chatting!'
+    answer: 'Our AI chatbot can answer questions about papers in your collections. It reads the PDFs and uses AI to help you understand concepts, compare papers, find connections, and get summaries. Just open a collection and start chatting!'
   },
   {
     category: 'features',
     question: 'What are Citation Graphs?',
-    answer: 'Citation graphs visualize how papers in your project reference each other. You can see which papers are foundational (cited by many), explore reference chains, and discover related work. It\'s a powerful way to understand the research landscape.'
+    answer: 'Citation graphs visualize how papers in your collection reference each other. You can see which papers are foundational (cited by many), explore reference chains, and discover related work. It\'s a powerful way to understand the research landscape.'
   },
   {
     category: 'features',
     question: 'How does the recommendation system work?',
-    answer: 'Our AI learns from your swipes, saves, and project organization. It considers paper topics, authors, citations, and your interaction patterns to suggest papers you\'ll find valuable. The more you use PaperSwipe, the better your recommendations become.'
+    answer: 'Our AI learns from your swipes, saves, and collection organization. It considers paper topics, authors, citations, and your interaction patterns to suggest papers you\'ll find valuable. The more you use PaperSwipe, the better your recommendations become.'
   },
   {
     category: 'features',
     question: 'Can I search for specific papers or topics?',
-    answer: 'Yes! Use the search feature to find papers by title, author, or keyword. You can also filter by category and date. If you want to explore a specific topic area, you can also create custom searches within your projects.'
+    answer: 'Yes! Use the search feature to find papers by title, author, or keyword. You can also filter by category and date. If you want to explore a specific topic area, you can also create custom searches within your collections.'
   },
 
   // Account
@@ -87,7 +87,7 @@ const faqs: FAQItem[] = [
     question: 'How do I delete my account?',
     answer: (
       <>
-        We\'re sorry to see you go! To delete your account, please post a request on <a href="https://www.reddit.com/r/PaperSwipe/" target="_blank" rel="noopener noreferrer" className="text-teal-600 dark:text-teal-400 hover:underline">r/PaperSwipe</a> or DM us there with your email address. We\'ll process your request within 48 hours. Note that this action is permanent and will delete all your saved papers, projects, and preferences.
+        We\'re sorry to see you go! To delete your account, please post a request on <a href="https://www.reddit.com/r/PaperSwipe/" target="_blank" rel="noopener noreferrer" className="text-teal-600 dark:text-teal-400 hover:underline">r/PaperSwipe</a> or DM us there with your email address. We\'ll process your request within 48 hours. Note that this action is permanent and will delete all your saved papers, collections, and preferences.
       </>
     )
   },
@@ -105,8 +105,8 @@ const faqs: FAQItem[] = [
       <>
         We offer three tiers:
         <ul className="list-disc list-inside mt-2 space-y-2">
-          <li><strong>Free:</strong> 10 papers/day, basic features, 1 project</li>
-          <li><strong>Pro ($9.99/month):</strong> 100 papers/day, unlimited projects, AI chat, citation graphs, priority support</li>
+          <li><strong>Free:</strong> 10 papers/day, basic features, 1 collection</li>
+          <li><strong>Pro ($9.99/month):</strong> 100 papers/day, unlimited collections, AI chat, citation graphs, priority support</li>
           <li><strong>Lifetime:</strong> One-time payment for all Pro features forever</li>
         </ul>
         Check our <Link href="/pricing" className="text-teal-600 dark:text-teal-400 hover:underline">Pricing</Link> page for current details.
@@ -142,7 +142,7 @@ const faqs: FAQItem[] = [
   {
     category: 'technical',
     question: 'Can I export my saved papers?',
-    answer: 'Yes! From your Projects page, you can export papers in various formats including BibTeX for citations, CSV for spreadsheets, or JSON for custom integrations. This feature is available to Pro users.'
+    answer: 'Yes! From your Collections page, you can export papers in various formats including BibTeX for citations, CSV for spreadsheets, or JSON for custom integrations. This feature is available to Pro users.'
   },
   {
     category: 'technical',

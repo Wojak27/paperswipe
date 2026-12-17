@@ -142,7 +142,7 @@ export default function ReadingListClient({ data, isAuthenticated }: ReadingList
         <div className="flex flex-wrap gap-2">
           <Button onClick={handleFork} disabled={forking}>
             <BookmarkPlus className="w-4 h-4 mr-2" />
-            {forking ? 'Saving...' : 'Save to My Projects'}
+            {forking ? 'Saving...' : 'Save to My Collections'}
           </Button>
           <ExportDropdown
             projectId={readingList.id}
@@ -178,7 +178,7 @@ export default function ReadingListClient({ data, isAuthenticated }: ReadingList
         open={showLoginPrompt}
         onClose={() => setShowLoginPrompt(false)}
         title="Sign in to save"
-        description="Create an account or sign in to save this reading list to your projects."
+        description="Create an account or sign in to save this reading list to your collections."
       />
     </div>
   );

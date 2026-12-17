@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClientFromRequest, getAdminClient } from '@/lib/supabase/server';
 import { stripOpenAlexData } from '@/lib/openalex';
+import { transformWorkToDBPaper } from '@/lib/papers';
 
 export const runtime = 'nodejs';
 
@@ -9,6 +10,48 @@ export const runtime = 'nodejs';
  */
 function extractShortId(id: string): string {
   return id.replace(/^https:\/\/openalex\.org\//, '');
+}
+
+// GET /api/projects/[id]/papers - Fetch all papers in a project
+export async function GET(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  const supabase = await createClientFromRequest(request);
+
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  // Verify project belongs to user
+  const { data: project, error: projectError } = await supabase
+    .from('projects')
+    .select('id')
+    .eq('id', params.id)
+    .eq('user_id', user.id)
+    .single();
+
+  if (projectError || !project) {
+    return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+  }
+
+  const { data: projectWorks } = await supabase
+    .from('project_works')
+    .select(`work_id, added_at, works (*)`)
+    .eq('project_id', params.id)
+    .order('added_at', { ascending: false });
+
+  const papers = ((projectWorks as any[] | null) ?? [])
+    .map((pw) => {
+      if (!pw.works) return null;
+      const paper = transformWorkToDBPaper(pw.works);
+      return { ...paper, added_at: pw.added_at };
+    })
+    .filter(Boolean);
+
+  return NextResponse.json({ papers });
 }
 
 // POST /api/projects/[id]/papers - Add paper to project
@@ -26,7 +69,7 @@ export async function POST(
 
   try {
     const body = await request.json();
-    const { paperId, paper } = body;
+    const { paperId, paper, s2Data } = body;
 
     if (!paperId) {
       return NextResponse.json(
@@ -58,6 +101,18 @@ export async function POST(
 
     // Ensure work exists in works table first (to satisfy foreign key constraint)
     if (paper) {
+      // Merge S2 data into openalex_data for enriched storage
+      const strippedData = stripOpenAlexData(paper);
+      const enrichedData = s2Data
+        ? { ...strippedData, s2: s2Data }
+        : strippedData;
+
+      // Use higher citation count between OpenAlex and S2
+      const citedByCount = Math.max(
+        paper.cited_by_count || 0,
+        s2Data?.citationCount || 0
+      );
+
       const { error: workError } = await supabaseAdmin
         .from('works')
         .upsert({
@@ -69,13 +124,13 @@ export async function POST(
           publication_year: paper.publication_year || null,
           type: paper.type || null,
           language: paper.language || null,
-          cited_by_count: paper.cited_by_count || 0,
+          cited_by_count: citedByCount,
           is_retracted: paper.is_retracted || false,
           is_oa: paper.open_access?.is_oa || false,
           oa_status: paper.open_access?.oa_status || null,
           oa_url: paper.open_access?.oa_url || null,
           pdf_url: paper.primary_location?.pdf_url || paper.open_access?.oa_url || null,
-          openalex_data: stripOpenAlexData(paper),
+          openalex_data: enrichedData,
           last_updated_at: new Date().toISOString(),
         }, {
           onConflict: 'id'
