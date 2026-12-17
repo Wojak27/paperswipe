@@ -3,6 +3,14 @@ export interface WikiPage {
   title: string;
   description: string;
   badge?: string;
+  /** Sidebar group; pages without one belong to the user guide. */
+  section?: "Self-hosting";
+}
+
+export const wikiSections = ["User guide", "Self-hosting"] as const;
+
+export function pageSection(page: WikiPage): (typeof wikiSections)[number] {
+  return page.section ?? "User guide";
 }
 
 export const wikiPages: WikiPage[] = [
@@ -72,6 +80,36 @@ export const wikiPages: WikiPage[] = [
     slug: "search",
     title: "Search Tips",
     description: "Get the most out of PaperSwipe's search across 474 million papers.",
+  },
+  {
+    slug: "self-hosting",
+    title: "Self-Hosting Setup",
+    description: "Run your own PaperSwipe: database, configuration, authentication and first start.",
+    section: "Self-hosting",
+  },
+  {
+    slug: "configuration",
+    title: "Configuration Reference",
+    description: "Every environment variable, what it does, and what happens when it is empty.",
+    section: "Self-hosting",
+  },
+  {
+    slug: "ai-providers",
+    title: "AI Providers & Local Models",
+    description: "Use OpenAI, Anthropic, Gemini and others, or run the AI features on Ollama, LM Studio, llama.cpp or vLLM.",
+    section: "Self-hosting",
+  },
+  {
+    slug: "deployment",
+    title: "Deploying to Production",
+    description: "Deploy to Vercel or any Node.js host, schedule background jobs, and set up Stripe, email and the extension.",
+    section: "Self-hosting",
+  },
+  {
+    slug: "contributing",
+    title: "Contributing & License",
+    description: "Development workflow, project structure, and the noncommercial license.",
+    section: "Self-hosting",
   },
 ];
 
